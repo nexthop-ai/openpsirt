@@ -36,6 +36,7 @@ submission, an expired session and a closed tab leave the words.
 | Rule | Reason |
 |---|---|
 | Restoring is into an empty field only, once per draft key; a key first seen with text in the field is settled then | The key changes under an open editor; cleared prefill stays cleared |
+| Only text somebody changed is kept; text a screen filled in is not | It is filled in again from its source, and a kept copy would be restored over a newer version of it |
 | What is on screen is stored under the key it was typed under | Key and text move in separate renders |
 | Storage a browser refuses is tolerated on every read and write | The text on screen is the real thing |
 | A draft key names everything the text is about, the build and the version included | One name ships at two versions |

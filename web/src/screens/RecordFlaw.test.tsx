@@ -221,3 +221,82 @@ describe("an empty list of builds to pick from", () => {
     expect(unpicked("sonic", read)).toBe("Nothing is declared here yet");
   });
 });
+
+describe("recording a flaw from a report", () => {
+  const problems: Record<string, string> = {};
+
+  beforeEach(() => {
+    problems["SONIC-R-1"] = "The socket answers before anyone signs in.";
+    problems["SONIC-R-2"] = "The banner names the build.";
+    serve((path, init) => {
+      if (path === "/v1/session/me") {
+        return {
+          data: {
+            identity: "ana",
+            name: "Ana",
+            admin: false,
+            kind: "person",
+            reach: [{ product: "sonic", name: "sonic", may_hide: true, triages_public: true }],
+          },
+        };
+      }
+      if (path === "/v1/products") return { data: { items: [{ name: "sonic" }] } };
+      if (path === "/v1/products/{product}/reports/{reference}") {
+        const reference = (init as { params: { path: { reference: string } } }).params.path
+          .reference;
+        return {
+          data: {
+            reference,
+            product: "sonic",
+            reported_problem: problems[reference],
+            found_here: true,
+          },
+        };
+      }
+      return { data: { items: [], total: 0 } };
+    });
+  });
+
+  // Keyed, because a router reads its address once and each visit names a report.
+  let visits = 0;
+  async function open(reference: string) {
+    visits++;
+    mount.render(
+      <div key={visits}>
+        {screen(<RecordFlaw />, `/record-a-flaw?product=sonic&from=${reference}`)}
+      </div>,
+    );
+    await settle();
+  }
+  async function leave() {
+    mount.render(<div key="away" />);
+    await settle();
+  }
+  const description = () => mount.host().querySelector("textarea")?.value;
+
+  it("shows the report's current problem after a visit that changed nothing", async () => {
+    await open("SONIC-R-1");
+    await leave();
+    problems["SONIC-R-1"] = "The socket answers before anyone signs in, on every port.";
+    await open("SONIC-R-1");
+    expect(description()).toBe("The socket answers before anyone signs in, on every port.");
+  });
+
+  it("restores what somebody typed when the same report is recorded again", async () => {
+    await open("SONIC-R-1");
+    change(mount.host().querySelector("textarea"), "The socket answers on the management port.");
+    await settle();
+    await leave();
+    await open("SONIC-R-1");
+    expect(description()).toBe("The socket answers on the management port.");
+  });
+
+  it("offers a draft only for the report it was typed for", async () => {
+    await open("SONIC-R-1");
+    change(mount.host().querySelector("textarea"), "The socket answers on the management port.");
+    await settle();
+    await leave();
+    await open("SONIC-R-2");
+    expect(description()).toBe("The banner names the build.");
+  });
+});
