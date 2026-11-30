@@ -36184,11 +36184,11 @@ paths:
         scope: person
         note: Answers only what you may see.
   /v1/query.{format}:
-    post:
+    get:
       description: |-
-        The answer a query runs to, as a file: one row per group, the breakdown columns then the measure columns.
+        The answer a query runs to, as a file: one row per group, the breakdown columns then the measure columns. A plain link fetches it.
 
-        Takes the body the query takes, and is refused the same way. The file states the query it answers, and whether the limit cut it.
+        The `query` parameter carries the JSON a query takes, URL-encoded, and is refused as that JSON is. A query longer than 4096 characters is refused; send fewer filter values, or run it as a query. The file states the query it answers, and whether the limit cut it.
 
         Read with your own visibility, so two people asking may get different files.
 
@@ -36203,12 +36203,14 @@ paths:
               - csv
               - json
             type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/QueryBody"
-        required: true
+        - description: The query, as the JSON a query takes, URL-encoded
+          explode: false
+          in: query
+          name: query
+          required: true
+          schema:
+            description: The query, as the JSON a query takes, URL-encoded
+            type: string
       responses:
         "200":
           description: OK

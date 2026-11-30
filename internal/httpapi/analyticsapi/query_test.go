@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -124,6 +126,14 @@ func ask(t *testing.T, r *httpapitest.Reach, who, body string) answer {
 	return out
 }
 
+// exported fetches a query's answer as a file through the link a browser
+// follows.
+func exported(t *testing.T, r *httpapitest.Reach, who, format, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	return httpapitest.AsPerson(t, r, who, http.MethodGet,
+		"/v1/query."+format+"?query="+url.QueryEscape(body), "")
+}
+
 func TestAQueryCountsWhatIsOpenByEachMeasure(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		queried(t, r)
@@ -229,7 +239,7 @@ func TestAQueryCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 			if got := ask(t, r, c.who, byProduct).rowsAsText(); !slices.Equal(got, c.byProduct) {
 				t.Errorf("%s was told by product %v, want %v", c.who, got, c.byProduct)
 			}
-			file := httpapitest.AsPerson(t, r, c.who, http.MethodPost, "/v1/query.csv", byProduct)
+			file := exported(t, r, c.who, "csv", byProduct)
 			if file.Code != http.StatusOK {
 				t.Fatalf("%s asked for the file and got %d: %s", c.who, file.Code, file.Body.String())
 			}
@@ -240,12 +250,14 @@ func TestAQueryCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 
 		// A product somebody may not read is answered as one never declared,
 		// for a query naming it and its file alike.
-		for _, path := range []string{"/v1/query", "/v1/query.json"} {
-			for _, product := range []string{"theirs", "never-declared"} {
-				got := httpapitest.AsPerson(t, r, "reader", http.MethodPost, path,
-					`{"measures":["findings"],"product":"`+product+`"}`)
+		for _, product := range []string{"theirs", "never-declared"} {
+			body := `{"measures":["findings"],"product":"` + product + `"}`
+			for form, got := range map[string]*httptest.ResponseRecorder{
+				"query": httpapitest.AsPerson(t, r, "reader", http.MethodPost, "/v1/query", body),
+				"file":  exported(t, r, "reader", "json", body),
+			} {
 				if got.Code != http.StatusNotFound {
-					t.Errorf("%s naming %s answered %d: %s", path, product, got.Code, got.Body.String())
+					t.Errorf("a %s naming %s answered %d: %s", form, product, got.Code, got.Body.String())
 				}
 			}
 		}
@@ -255,12 +267,20 @@ func TestAQueryCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 		if got := httpapitest.AsPerson(t, r, "nothing", http.MethodPost, "/v1/query", total); got.Code != http.StatusUnauthorized {
 			t.Errorf("somebody granted nothing was answered %d: %s", got.Code, got.Body.String())
 		}
+		if got := exported(t, r, "nothing", "csv", total); got.Code != http.StatusUnauthorized {
+			t.Errorf("somebody granted nothing was handed a file: %d: %s", got.Code, got.Body.String())
+		}
 
 		// Somebody who is not a person is refused, before anything is read.
-		for _, path := range []string{"/v1/query", "/v1/query.csv"} {
-			if got := r.AsKey(t, http.MethodPost, path); got != http.StatusForbidden {
-				t.Errorf("a pipeline key asking %s answered %d", path, got)
-			}
+		if got := r.AsKey(t, http.MethodPost, "/v1/query"); got != http.StatusForbidden {
+			t.Errorf("a pipeline key asking a query answered %d", got)
+		}
+		if got := r.AsKey(t, http.MethodGet, "/v1/query.csv?query="+url.QueryEscape(total)); got != http.StatusForbidden {
+			t.Errorf("a pipeline key asking for a file answered %d", got)
+		}
+		// Without a query, too: authorization comes before the link is read.
+		if got := r.AsKey(t, http.MethodGet, "/v1/query.csv"); got != http.StatusForbidden {
+			t.Errorf("a pipeline key asking for a file with no query answered %d", got)
 		}
 	})
 }
@@ -293,8 +313,7 @@ func TestAQueryIsCutAtItsLimitAndSaysSo(t *testing.T) {
 			t.Errorf("a limit past the cap answered %d: %s", over.Code, over.Body.String())
 		}
 
-		file := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query.csv",
-			`{"measures":["findings"],"by":["severity"]}`)
+		file := exported(t, r, "private", "csv", `{"measures":["findings"],"by":["severity"]}`)
 		if !strings.Contains(file.Body.String(), "yes, at 2 groups") {
 			t.Errorf("a cut file did not say so:\n%s", file.Body.String())
 		}
@@ -305,7 +324,7 @@ func TestAQueryFileHoldsTheAnswer(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		queried(t, r)
 		const body = `{"measures":["findings","issues"],"by":["severity","exploited"]}`
-		file := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query.csv", body)
+		file := exported(t, r, "private", "csv", body)
 		if file.Code != http.StatusOK {
 			t.Fatalf("the file answered %d: %s", file.Code, file.Body.String())
 		}
@@ -325,7 +344,7 @@ func TestAQueryFileHoldsTheAnswer(t *testing.T) {
 			t.Errorf("the file does not state its query:\n%s", file.Body.String())
 		}
 
-		file = httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query.json", body)
+		file = exported(t, r, "private", "json", body)
 		var held struct {
 			Items []map[string]string `json:"items"`
 		}
@@ -374,11 +393,32 @@ func TestAQueryEveryShapeOfMistakeIsRefused(t *testing.T) {
 			`{"measures":["findings"],"limit":-1}`:                                                                             "the limit is -1",
 			`{"measures":["findings"],"limit":501}`:                                                                            "the limit is 501",
 		} {
-			for _, path := range []string{"/v1/query", "/v1/query.csv"} {
-				got := httpapitest.AsPerson(t, r, "private", http.MethodPost, path, body)
+			for form, got := range map[string]*httptest.ResponseRecorder{
+				"query": httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", body),
+				"file":  exported(t, r, "private", "csv", body),
+			} {
 				if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), says) {
-					t.Errorf("%s %s answered %d, wanted 422 saying %q: %s", path, body, got.Code, says, got.Body.String())
+					t.Errorf("a %s of %s answered %d, wanted 422 saying %q: %s", form, body, got.Code, says, got.Body.String())
 				}
+			}
+		}
+
+		// A link carries the query as text, so what a body's decoding refuses
+		// is refused here in words.
+		long := `{"measures":["findings"],"where":[{"field":"ecosystem","values":["` +
+			strings.Repeat("a", 4096) + `"]}]}`
+		for link, says := range map[string]string{
+			"/v1/query.csv":        "required query parameter is missing",
+			"/v1/query.csv?query=": "required query parameter is missing",
+			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":`):                         "is not a query",
+			"/v1/query.csv?query=" + url.QueryEscape(`["findings"]`):                         "is not a query",
+			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":["findings"],"from":"f"}`): "is not a query",
+			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":["findings"]}{}`):          "more than one value",
+			"/v1/query.csv?query=" + url.QueryEscape(long):                                   "past the 4096 a link carries",
+		} {
+			got := httpapitest.AsPerson(t, r, "private", http.MethodGet, link, "")
+			if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), says) {
+				t.Errorf("%.60s answered %d, wanted 422 saying %q: %s", link, got.Code, says, got.Body.String())
 			}
 		}
 

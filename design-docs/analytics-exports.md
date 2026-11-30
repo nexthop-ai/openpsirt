@@ -60,7 +60,7 @@ complete list exists to filter afterwards. A file is read one of three ways.
 | A file states what narrowed or computed it, one label and value per fact, leaving out a fact with nothing to say | Nothing else says everything below medium was never in it (REQ-30), what threshold a column used, or which builds compare |
 | What narrowed it is the request's own query | It reproduces the file |
 | The register states no line, and names its build | |
-| Every CSV record is the header's width, statements and markers included | CSV has no comment convention |
+| Every CSV record is one width: the header's, and at least two fields, statements and markers included | CSV has no comment convention, and a statement is a label and a value |
 | One document uses one key convention | |
 | A field with no value, or one the list leaves out, is an empty cell, never zero; every signal the list carries is a column | An unscored finding as zero sorts with the 0.0-rated |
 | A cell a spreadsheet reads as a formula is neutralized | Component names arrive from others, and the files are opened by the most privileged |

@@ -6,8 +6,11 @@ package analyticsapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -118,6 +121,33 @@ func queryLimits(ctx context.Context, in core.Deps) (query.Limits, error) {
 	return lim, nil
 }
 
+// queryLinkLength is the most characters a query carried in a link holds.
+// Percent-encoding can triple JSON, and a load balancer commonly refuses a
+// request line past 16 KiB.
+const queryLinkLength = 4096
+
+// linkedQuery reads the query a file link carries, refusing what is too long
+// or is not the JSON a query takes, with the same strictness as a body.
+func linkedQuery(raw string) (QueryBody, error) {
+	if n := utf8.RuneCountInString(raw); n > queryLinkLength {
+		return QueryBody{}, huma.Error422UnprocessableEntity(fmt.Sprintf(
+			"the query is %d characters, past the %d a link carries: send fewer filter values, "+
+				"or run it with POST /v1/query", n, queryLinkLength))
+	}
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var body QueryBody
+	if err := dec.Decode(&body); err != nil {
+		return QueryBody{}, huma.Error422UnprocessableEntity(
+			"the query parameter is not a query: " + err.Error() + ". Send the JSON a query takes")
+	}
+	if dec.More() {
+		return QueryBody{}, huma.Error422UnprocessableEntity(
+			"the query parameter holds more than one value: send one JSON object")
+	}
+	return body, nil
+}
+
 // queryAsked is a query read: who asks, the query checked, and the scope it
 // names resolved.
 type queryAsked struct {
@@ -214,20 +244,26 @@ func registerQuery(api huma.API, in core.Deps) {
 	})
 
 	huma.Register(api, core.Requiring(huma.Operation{
-		OperationID: "export-query", Method: http.MethodPost, Path: "/v1/query.{format}",
+		OperationID: "export-query", Method: http.MethodGet, Path: "/v1/query.{format}",
 		Summary: "Export a chart query's answer",
 		Description: "The answer a query runs to, as a file: one row per group, the breakdown " +
-			"columns then the measure columns.\n\n" +
-			"Takes the body the query takes, and is refused the same way. The file states the " +
-			"query it answers, and whether the limit cut it.\n\n" +
+			"columns then the measure columns. A plain link fetches it.\n\n" +
+			"The `query` parameter carries the JSON a query takes, URL-encoded, and is refused " +
+			"as that JSON is. A query longer than " + strconv.Itoa(queryLinkLength) + " characters " +
+			"is refused; send fewer filter values, or run it as a query. The file states the query " +
+			"it answers, and whether the limit cut it.\n\n" +
 			"Read with your own visibility, so two people asking may get different files.",
 		Tags: []string{"Analytics"},
 	}, core.AnyPerson, "Exports only what you may see."), func(ctx context.Context, input *struct {
 		Format string `path:"format" enum:"csv,json"`
-		Body   QueryBody
+		Query  string `query:"query" required:"true" doc:"The query, as the JSON a query takes, URL-encoded"`
 	}) (*huma.StreamResponse, error) {
 		in := core.Of(ctx, in)
-		asked, err := input.Body.read(ctx, in)
+		body, err := linkedQuery(input.Query)
+		if err != nil {
+			return nil, err
+		}
+		asked, err := body.read(ctx, in)
 		if err != nil {
 			return nil, err
 		}
@@ -247,7 +283,7 @@ func registerQuery(api huma.API, in core.Deps) {
 			}
 			rows = append(rows, cells)
 		}
-		said, err := json.Marshal(input.Body)
+		said, err := json.Marshal(body)
 		if err != nil {
 			return nil, core.WentWrong(in.Log(), "the query could not be stated", err)
 		}

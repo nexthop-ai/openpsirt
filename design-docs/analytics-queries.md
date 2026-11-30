@@ -185,7 +185,12 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 
 | Rule | Reason |
 |---|---|
-| A file takes the body the query takes | One query, one answer, whatever the format |
+| A file is a read, fetched by a link | A plain download link fetches it |
+| The link carries the query's JSON, URL-encoded, in one parameter | One query, one answer, whatever the format |
+| The parameter is read as strictly as a body: an unknown member, a second value or a malformed one is refused | A link and a body accept the same trees |
+| A query past 4,096 characters in a link is refused, naming fewer filter values or the query form | Percent-encoding can triple JSON, and a load balancer commonly refuses a request line past 16 KiB |
+| An empty or absent parameter is refused | A file answers a stated query |
+| The operation's declaration refuses a caller before the parameter is read | Authorization comes before any name is resolved (REQ-42) |
 | A file states its query, as JSON, and whether the limit cut it | What narrowed a file is stated in it |
 | The answer is read whole before the first byte | It is bounded by the groups setting |
 

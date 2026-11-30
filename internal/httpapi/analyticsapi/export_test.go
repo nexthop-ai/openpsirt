@@ -282,6 +282,7 @@ func TestAnExportReadsTheFixturesTwoIssues(t *testing.T) {
 				"product": "mine", "branch_or_tag": "master", "variant": "broadcom", "format": "csv",
 				"from": "master", "from_variant": "broadcom",
 				"to": "master", "to_variant": "broadcom",
+				"query": url.QueryEscape(`{"measures":["findings"]}`),
 			}
 			examined := 0
 			for path, item := range r.API.OpenAPI().Paths {

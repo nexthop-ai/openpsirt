@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -361,7 +362,9 @@ var asCSV = exportFormat{
 	extension:   "csv",
 	open: func(ctx huma.Context, out Exporting, now time.Time) sink {
 		w := csv.NewWriter(ctx.BodyWriter())
-		width := len(out.Header)
+		// At least as wide as a stated fact, a label and its value, so a file
+		// of one column still has one field count.
+		width := max(len(out.Header), 2)
 		// The file's own header, above the column names, because a
 		// spreadsheet has nowhere else to carry it.
 		//
@@ -373,9 +376,9 @@ var asCSV = exportFormat{
 		for _, said := range preamble(out, now, ctx.URL().RawQuery) {
 			_ = w.Write(padded(inert([]string{"# " + said.Label, said.Value}), width))
 		}
-		_ = w.Write(out.Header)
+		_ = w.Write(padded(slices.Clone(out.Header), width))
 		return sink{
-			row:   func(row []string) { _ = w.Write(inert(row)) },
+			row:   func(row []string) { _ = w.Write(padded(inert(row), width)) },
 			flush: w.Flush,
 			cutShort: func() {
 				_ = w.Write(padded(

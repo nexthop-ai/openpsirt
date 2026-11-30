@@ -6653,19 +6653,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
          * Export a chart query's answer
-         * @description The answer a query runs to, as a file: one row per group, the breakdown columns then the measure columns.
+         * @description The answer a query runs to, as a file: one row per group, the breakdown columns then the measure columns. A plain link fetches it.
          *
-         *     Takes the body the query takes, and is refused the same way. The file states the query it answers, and whether the limit cut it.
+         *     The `query` parameter carries the JSON a query takes, URL-encoded, and is refused as that JSON is. A query longer than 4096 characters is refused; send fewer filter values, or run it as a query. The file states the query it answers, and whether the limit cut it.
          *
          *     Read with your own visibility, so two people asking may get different files.
          *
          *     Requires: any signed-in person, and not a pipeline key. Exports only what you may see.
          */
-        post: operations["export-query"];
+        get: operations["export-query"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -28185,18 +28185,17 @@ export interface operations {
     };
     "export-query": {
         parameters: {
-            query?: never;
+            query: {
+                /** @description The query, as the JSON a query takes, URL-encoded */
+                query: string;
+            };
             header?: never;
             path: {
                 format: "csv" | "json";
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryBody"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
