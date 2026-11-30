@@ -4,7 +4,11 @@ The query language charts are drawn from: the query tree, the catalog its names
 come from, the checker, the statement a query becomes, the answer table, and
 its files.
 
-Satisfies REQ-17, REQ-30, REQ-42, REQ-43, REQ-50, REQ-66, REQ-71, REQ-74.
+Satisfies REQ-17, REQ-30, REQ-42, REQ-43, REQ-50, REQ-66, REQ-71, REQ-74, REQ-91.
+
+REQ-91: a chart is a query of this language, naming a measure, breakdowns and
+filters from the catalog; the server checks it, translates it and adds the
+reader's visibility, and no caller writes SQL.
 
 ## Contents
 
