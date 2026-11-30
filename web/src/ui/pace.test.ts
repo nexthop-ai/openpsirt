@@ -34,6 +34,7 @@ type Drawn = {
   type?: string;
   stack?: string;
   barWidth?: string;
+  barGap?: string;
   data?: [number, number][];
   markLine?: { data?: { xAxis: number }[] };
   endLabel?: { formatter: (point: { value: unknown }) => string };
@@ -116,6 +117,8 @@ describe("the trend chart", () => {
     expect(series(option, "Returned")?.data?.[1]).toEqual([at("2026-01-11"), 2]);
     expect(series(option, "Corrected")?.data?.[1]).toEqual([at("2026-01-11"), -10]);
     expect(series(option, "New")?.stack).toBe(series(option, "Returned")?.stack);
+    // In and out share the day's place rather than standing side by side.
+    expect(series(option, "Corrected")).toMatchObject({ barGap: "-100%" });
     expect(series(option, "Corrected")?.stack).not.toBe(series(option, "New")?.stack);
     // The flows' scale is the flows', whatever open runs to.
     expect(axes(option, "yAxis")[1]).toMatchObject({ min: -42, max: 42 });

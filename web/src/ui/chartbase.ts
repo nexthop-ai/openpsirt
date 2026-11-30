@@ -253,6 +253,9 @@ export function dayAxis(
     min,
     max,
     minInterval: DAY_MS,
+    // The span given already holds the bars at either end; widened for
+    // them, an axis of bars and one of lines would put a day at two places.
+    containShape: false,
     axisLine: { show: false },
     axisTick: {
       show: dated,

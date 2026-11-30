@@ -244,6 +244,8 @@ describe("the burndown chart", () => {
     expect(series(option, "Returned")?.data).toEqual([[at("2026-10-01"), 1]]);
     expect(series(option, "Fixed")?.data).toEqual([[at("2026-10-01"), -2]]);
     expect(series(option, "Dismissed")?.data).toEqual([[at("2026-10-01"), -1]]);
+    // In and out share the day's place rather than standing side by side.
+    expect(series(option, "Fixed")).toMatchObject({ barGap: "-100%" });
   });
 
   it("marks a first scan with a rule, and says its count on hover", () => {

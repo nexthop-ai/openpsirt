@@ -28,7 +28,23 @@ function chart(): { label: string | null; series: string[] } {
   };
 }
 
+// Where a day falls across the drawn chart, on one x axis.
+function placed(axis: number, day: string): number {
+  const host = mount.host().querySelector<HTMLElement>(".echart");
+  const drawn = host ? getInstanceByDom(host) : undefined;
+  return Number(drawn?.convertToPixel({ xAxisIndex: axis }, Date.parse(`${day}T00:00:00Z`)));
+}
+
 describe("the charts on a page", () => {
+  it("put a day at one place in both of the trend's panels", () => {
+    mount.render(
+      <Pace points={[point("2026-01-04", 5, 1, 2), point("2026-01-05", 6, 3, 1)]} unit="days" />,
+    );
+    for (const day of ["2026-01-04", "2026-01-05"]) {
+      expect(placed(1, day)).toBeCloseTo(placed(0, day), 5);
+    }
+  });
+
   it("draw the trend as a labelled image, and nothing for no steps", () => {
     mount.render(<Pace points={[point("2026-01-04", 0, 0, 0)]} />);
     expect(mount.host().querySelector(".echart")).toBeNull();

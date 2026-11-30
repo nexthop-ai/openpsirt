@@ -191,6 +191,9 @@ export function paceOption(
     xAxisIndex: 1,
     yAxisIndex: 1,
     stack: side > 0 ? "in" : "out",
+    // What arrived and what left share the day's place, one above the zero
+    // line and one below, rather than standing side by side.
+    barGap: "-100%",
     // A bar's width follows the closest two days, so dates a day apart on a
     // scale of months stay two bars.
     barWidth: "60%",

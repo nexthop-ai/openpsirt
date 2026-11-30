@@ -285,6 +285,9 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
       xAxisIndex: 1,
       yAxisIndex: 1,
       stack: side > 0 ? "in" : "out",
+      // What arrived and what left share the day's place, one above the zero
+      // rule and one below, rather than standing side by side.
+      barGap: "-100%",
       barMaxWidth: 10,
       color: paint(color),
       data: days.map((day) => [day.at, side * day[flow]]),
