@@ -237,11 +237,12 @@ mix stays visible.
 
 ### Burndown sheet
 
-The catalog's findings burndown page draws both panels for the scope picked.
+The catalog's findings burndown page draws its three panels for the scope picked: what is left, the day's flows, and added and done.
 
 | Rule | Reason |
 |---|---|
-| The left panel is the line from day 0's start, the day's added above a zero rule and its fixed and dismissed below, in two colors, and the marks as dashed rules whose counts hover reads | The trend's chart shape, with done split |
+| The left panel is the line from day 0's start, with the marks as dashed rules whose counts hover reads | The trend's chart shape |
+| The flows panel beneath it draws the day's added above a zero rule and its fixed and dismissed below, in two colors | Done split, so the mix stays visible |
 | Beside the total, the left panel draws a line for each severity band holding anything; an unrated issue is among the medium | A total falling while critical holds steady reads as progress |
 | The day's flows take one scale on both sides of the zero rule | A day's in and out compare |
 | Hover on a day reads left, each band, each flow, both running totals and the dotted line where it reaches the day, and a mark's counts | |

@@ -1,6 +1,8 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { type ScanCounts, scanMarks } from "./chartbase";
+
 // The parts the two-band flow charts share: a line of what is open above, the
 // flows that moved it as bars on either side of a zero line beneath, a mark
 // on a step a first scan or a gap explains, and the dates under the axis. The
@@ -32,20 +34,9 @@ export function roundTicks(lo: number, hi: number, want: number): number[] {
   return out;
 }
 
-// What a mark says of one step: a first scan's baseline, and what came back
-// after an upload lost most of a build. Neither is a move.
-export function scanLines(
-  date: string,
-  p: { first_scans?: number; baseline?: number; restored?: number },
-): string[] {
-  const lines: string[] = [];
-  if ((p.first_scans ?? 0) > 0 || (p.baseline ?? 0) > 0) {
-    lines.push(`${date}: first scan: ${(p.baseline ?? 0).toLocaleString()}`);
-  }
-  if ((p.restored ?? 0) > 0) {
-    lines.push(`${date}: returned after a gap: ${(p.restored ?? 0).toLocaleString()}`);
-  }
-  return lines;
+// What a mark says of one step, each line after its date.
+export function scanLines(date: string, p: ScanCounts): string[] {
+  return scanMarks(p).map((mark) => `${date}: ${mark.toLowerCase()}`);
 }
 
 // A mark on one step: a dashed rule through the upper band, said on hover.

@@ -9,6 +9,7 @@ import {
   EDGES,
   countAxis,
   datesWritten,
+  scanMarks,
   dayAxis,
   dayOf,
   frame,
@@ -23,8 +24,7 @@ import { DAY_MS } from "./when";
 // the day's flows beneath on their own scale, new and returned up, fixed and
 // dismissed down; and the running totals of added and done since day 0.
 
-export type BurnPoint = Body<"BurnPointBody">;
-export type Projection = Body<"ProjectionBody">;
+type Projection = Body<"ProjectionBody">;
 type Chosen = Body<"ChosenBody">;
 type Band = (typeof BANDS)[number];
 
@@ -176,17 +176,6 @@ export function burnLabel(burndown: Burndown): string {
   );
 }
 
-// What a mark says of one day: a first scan's baseline, and what came back
-// after an upload lost most of a build. Neither is a move.
-function markWords(day: Day): string[] {
-  const words: string[] = [];
-  if (day.first_scans > 0 || day.baseline > 0) {
-    words.push(`First scan: ${day.baseline.toLocaleString()}`);
-  }
-  if (day.restored > 0) words.push(`Returned after a gap: ${day.restored.toLocaleString()}`);
-  return words;
-}
-
 // The panels, top to bottom, in pixels: where each grid starts and how tall
 // it is, and where the slider sits.
 export const LAYOUT = {
@@ -205,12 +194,12 @@ const BAND_WORDS: Record<Band, string> = {
 };
 
 // The chart's option, from the burndown and the page's token values.
-export function burndownOption(burndown: Burndown, paint: Paint): ChartOption {
+export function burndownOption(burndown: Burndown, paint: Paint, paper = false): ChartOption {
   const days = daysOf(burndown);
   const { first, right, end } = burnSpan(days, burndown.notes);
   const last = days.at(-1);
   const totals = running(days);
-  const marks = new Map(days.map((day) => [day.at, markWords(day)]));
+  const marks = new Map(days.map((day) => [day.at, scanMarks(day)]));
   // The days drawn, and the day the dotted line reaches zero where it does so
   // inside the chart.
   const dates = datesWritten(
@@ -289,7 +278,7 @@ export function burndownOption(burndown: Burndown, paint: Paint): ChartOption {
         symbol: "none",
         label: { show: false },
         lineStyle: { type: "dashed", width: 1, color: paint("var(--faint)") },
-        data: days.filter((day) => markWords(day).length > 0).map((day) => ({ xAxis: day.at })),
+        data: days.filter((day) => scanMarks(day).length > 0).map((day) => ({ xAxis: day.at })),
       },
     },
     ...(
@@ -337,7 +326,7 @@ export function burndownOption(burndown: Burndown, paint: Paint): ChartOption {
   });
 
   return {
-    ...frame(paint, LAYOUT.left.top, (day) => marks.get(day) ?? []),
+    ...frame(paint, LAYOUT.left.top, paper, (day) => marks.get(day) ?? []),
     title: {
       text: "Added and done since day 0",
       top: LAYOUT.totals.top - 26,
@@ -374,7 +363,7 @@ export function burndownOption(burndown: Burndown, paint: Paint): ChartOption {
       countAxis(2, paint),
     ],
     axisPointer: { link: [{ xAxisIndex: "all" }] },
-    dataZoom: zoom([0, 1, 2], LAYOUT.slider, paint),
+    dataZoom: zoom([0, 1, 2], LAYOUT.slider, paint, paper),
     series,
   };
 }

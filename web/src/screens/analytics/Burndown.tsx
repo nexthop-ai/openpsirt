@@ -130,7 +130,7 @@ export function Burndown() {
   const answered = useMemo(() => (data ? burndownResult(data) : undefined), [data]);
   const rows = answered?.rows ?? [];
   const build = useCallback(
-    (paint: Paint) => (answered ? burndownOption(answered, paint) : {}),
+    (paint: Paint, paper: boolean) => (answered ? burndownOption(answered, paint, paper) : {}),
     [answered],
   );
 

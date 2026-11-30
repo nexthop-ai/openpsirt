@@ -219,20 +219,22 @@ stack, the ring and the releases use Recharts.
 |---|---|
 | A chart draws from one result: breakdown columns, then measure columns, a row per combination of breakdown values, and notes for what belongs to the whole answer | One shape whatever produced it; an adapter turns an endpoint's own answer into it |
 | The option is built by a pure function of the result and the page's token values | Tested without drawing |
-| Every color and font is written as its token and read from the page before drawing | The library draws with values and cannot read a custom property |
+| Every color and font is written as its token and read from the page before drawing; a fill laid over a mark takes its token's value at an opacity | The library draws with values and cannot read a custom property |
 | A change of look, the operating system's included, and the move to paper redraw with the tokens then in force | Paper takes the light tokens |
 | A redraw for the look keeps the zoom and the series switched off | Only colors differ |
 | Nothing animates | A page captured or printed before an animation ends shows an empty plot |
 | The SVG renderer | A printed chart stays sharp, and a test's DOM holds what was drawn |
 | Hover is a crosshair, and the readout names the date and every series with a point on it, with its value | A line ending today is not read on a day it does not reach |
+| Days are UTC days on the axis, under the crosshair and in the readout, the crosshair naming the day and a whole count | In local time a day's start falls on the evening before, west of UTC |
 | A flow drawn below zero reads as its count | |
-| The wheel zooms inside the plot only with Ctrl held, as a trackpad pinch sends it; a drag inside the plot pans; a slider beneath sets the span; a control resets it | A plain wheel scrolls the page, which a tall chart would otherwise trap |
+| The wheel zooms inside the plot only with Ctrl held, as a trackpad pinch sends it; a drag inside the plot pans, and a swipe there still scrolls the page; a slider beneath sets the span; a control resets it | A plain wheel or a swipe scrolls the page, which a tall chart would otherwise trap, on a phone as well |
 | A daily axis writes its dates by the trend's rule above, as MM-DD, and a day past the last step only where the chart names it | The library's own labels mix levels and overprint, as "Oct 6 8" |
 | Panels on one time axis zoom and hover together | A day sits at one place in every panel |
 | A legend entry switches its series off and on | |
 | A control saves the chart as an SVG image, on the page's surface color | |
 | The chart is one image to a screen reader, labeled with what it shows | The drawing's parts are not read |
 | The chart takes its container's width, follows it as it changes, and is released when it leaves the page | |
+| On paper the chart is drawn at a width the page holds, over its whole span with every series, a whole legend and no controls; the reader's zoom and switched-off series come back with the screen | It keeps the pixel width it was drawn at, its controls are drawn inside it where the print stylesheet cannot reach, and the printed header names the whole span (`design-docs/analytics-catalog.md` § The analytics catalog) |
 | The library is imported module by module, by the screens drawing a chart | `design-docs/interface.md` § The initial load |
 | The parts every chart shares, the frame, the zoom and the axes, are built in one place | A second copy drifts from the first |
 

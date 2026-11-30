@@ -45,6 +45,23 @@ export function datesWritten(days: number[], besides: number[] = []): number[] {
   return [...days.filter((_, i) => labelled(i, last, every)), ...besides];
 }
 
+// What a step holds that a mark explains.
+export type ScanCounts = { first_scans?: number; baseline?: number; restored?: number };
+
+// What a mark says of one step: a first scan's baseline, and what came back
+// after an upload lost most of a build. Neither is a move. One copy, so the
+// trend and the burndown agree on what counts as either.
+export function scanMarks(p: ScanCounts): string[] {
+  const marks: string[] = [];
+  if ((p.first_scans ?? 0) > 0 || (p.baseline ?? 0) > 0) {
+    marks.push(`First scan: ${(p.baseline ?? 0).toLocaleString()}`);
+  }
+  if ((p.restored ?? 0) > 0) {
+    marks.push(`Returned after a gap: ${(p.restored ?? 0).toLocaleString()}`);
+  }
+  return marks;
+}
+
 // A day as YYYY-MM-DD, from the start of that day in UTC.
 function dayWords(at: number): string {
   return new Date(at).toISOString().slice(0, 10);
@@ -75,9 +92,13 @@ function readout(besides: (day: number) => string[] = () => []) {
 // crosshair readout on the axis, a legend whose entries switch a series off and
 // on, and controls saving the chart as an image and resetting its zoom, in a
 // column down the right edge from a height, clear of the legend.
+//
+// On paper the controls are left out and the legend is laid out whole, since
+// nothing there can be pressed.
 export function frame(
   paint: Paint,
   controlsTop: number,
+  paper: boolean,
   besides?: (day: number) => string[],
 ): ChartOption {
   const text = { color: paint("var(--muted)"), fontFamily: paint("var(--font)"), fontSize: 11 };
@@ -85,12 +106,24 @@ export function frame(
     // An animation draws from nothing, so a page captured or printed before
     // it ends shows an empty plot.
     animation: false,
+    // Days are UTC days everywhere else; in local time the axis puts a day's
+    // start on the evening before, west of UTC.
+    useUTC: true,
     textStyle: text,
     tooltip: {
       trigger: "axis",
       axisPointer: {
         type: "cross",
-        label: { backgroundColor: paint("var(--muted)"), fontFamily: paint("var(--mono)") },
+        label: {
+          backgroundColor: paint("var(--muted)"),
+          fontFamily: paint("var(--mono)"),
+          // The day under the axis, as the readout names it, and a count
+          // beside it, a flow below zero read as the count it is.
+          formatter: (pointed: { axisDimension?: string; value?: unknown }) =>
+            pointed.axisDimension === "x"
+              ? dayWords(Number(pointed.value))
+              : Math.round(Math.abs(Number(pointed.value))).toLocaleString(),
+        },
       },
       confine: true,
       backgroundColor: paint("var(--surface)"),
@@ -99,7 +132,7 @@ export function frame(
       formatter: readout(besides),
     },
     legend: {
-      type: "scroll",
+      type: paper ? "plain" : "scroll",
       top: 0,
       left: 0,
       itemWidth: 14,
@@ -109,6 +142,7 @@ export function frame(
       pageTextStyle: text,
     },
     toolbox: {
+      show: !paper,
       orient: "vertical",
       top: controlsTop,
       right: 0,
@@ -126,6 +160,15 @@ export function frame(
   };
 }
 
+// A color at an opacity, for a fill laid over what it marks. A six-digit hex
+// value, which every color token is, gains its alpha; anything else is kept.
+export function faded(color: string, alpha: number): string {
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
+  if (!hex) return color;
+  const [r, g, b] = hex.slice(1).map((pair) => parseInt(pair, 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 // The room beside a plot: the count labels to its left, end labels and the
 // controls to its right. The slider lines up with the plot above it.
 export const EDGES = { left: 48, right: 72 } as const;
@@ -133,7 +176,12 @@ export const EDGES = { left: 48, right: 72 } as const;
 // Zoom over the given x axes together: the wheel with Ctrl held, or a pinch,
 // inside the plot, a drag inside it to pan, and a slider at a height from the
 // top. A plain wheel scrolls the page, so a tall chart does not trap it.
-export function zoom(axes: number[], top: number, paint: Paint): DataZoomComponentOption[] {
+export function zoom(
+  axes: number[],
+  top: number,
+  paint: Paint,
+  paper: boolean,
+): DataZoomComponentOption[] {
   return [
     {
       type: "inside",
@@ -142,16 +190,20 @@ export function zoom(axes: number[], top: number, paint: Paint): DataZoomCompone
       zoomOnMouseWheel: "ctrl",
       moveOnMouseWheel: false,
       moveOnMouseMove: true,
+      // A touch is read as the mouse, so a swipe beginning inside the plot
+      // would otherwise never scroll the page on a phone.
+      preventDefaultMouseMove: false,
     },
     {
       type: "slider",
+      show: !paper,
       xAxisIndex: axes,
       filterMode: "none",
       top,
       height: 20,
       ...EDGES,
       borderColor: paint("var(--line)"),
-      fillerColor: "rgba(128, 128, 128, 0.12)",
+      fillerColor: faded(paint("var(--accent)"), 0.12),
       handleStyle: { borderColor: paint("var(--faint)") },
       moveHandleStyle: { color: paint("var(--line-strong)") },
       dataBackground: {

@@ -18,14 +18,10 @@
   display: block;
   overflow: visible;
 }
-/* A chart ECharts draws: the container sets the width, and the drawing
-   scales with it where the page narrows under it, as on paper. */
+/* A chart ECharts draws at its container's width; it is redrawn at a paper
+   width for print. */
 .echart {
   width: 100%;
-}
-.echart svg {
-  max-width: 100%;
-  height: auto;
 }
 .chart .gridline {
   stroke: var(--line);

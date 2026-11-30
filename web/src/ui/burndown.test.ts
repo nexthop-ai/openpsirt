@@ -3,8 +3,6 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  type BurnPoint,
-  type Projection,
   burnLabel,
   burndownOption,
   burndownResult,
@@ -12,8 +10,12 @@ import {
   projectionEnd,
   running,
 } from "./burndown";
-import type { ChartOption } from "./chartbase";
+import type { Body } from "../api/client";
+import { type ChartOption, faded } from "./chartbase";
 import { BANDS } from "./severities";
+
+type BurnPoint = Body<"BurnPointBody">;
+type Projection = Body<"ProjectionBody">;
 
 const point = (at: string, left: number, of: Partial<BurnPoint> = {}): BurnPoint => ({
   at,
@@ -298,5 +300,49 @@ describe("the burndown chart", () => {
     ]);
     expect(written(totals)).toEqual(written(flows));
     expect(written(left)).toEqual([]);
+  });
+
+  it("names the day and a count under the crosshair, in UTC", () => {
+    const option = drawn([point("2026-10-05", 9)], pace({}));
+    expect(option.useUTC).toBe(true);
+    const label = (
+      option.tooltip as {
+        axisPointer: {
+          label: { formatter: (p: { axisDimension: string; value: number }) => string };
+        };
+      }
+    ).axisPointer.label.formatter;
+    expect(label({ axisDimension: "x", value: at("2026-10-05") })).toBe("2026-10-05");
+    expect(label({ axisDimension: "y", value: -1.53 })).toBe("2");
+  });
+
+  it("lets a swipe inside the plot scroll the page", () => {
+    const [inside] = drawn([point("2026-10-01", 9)], pace({})).dataZoom as object[];
+    expect(inside).toMatchObject({ type: "inside", preventDefaultMouseMove: false });
+  });
+
+  it("prints with no controls and its legend whole", () => {
+    const option = burndownOption(
+      burndownResult({
+        since: "2026-10-01",
+        start: 0,
+        points: [point("2026-10-01", 9)],
+        projection: pace({}),
+        chosen: [],
+        more_chosen: false,
+      }),
+      (token) => token,
+      true,
+    );
+    expect(option.toolbox).toMatchObject({ show: false });
+    expect(option.legend).toMatchObject({ type: "plain" });
+    expect((option.dataZoom as object[])[1]).toMatchObject({ type: "slider", show: false });
+  });
+});
+
+describe("a faded color", () => {
+  it("gives a token's hex value an alpha and keeps anything else", () => {
+    expect(faded("#2f5fd8", 0.12)).toBe("rgba(47, 95, 216, 0.12)");
+    expect(faded("var(--accent)", 0.12)).toBe("var(--accent)");
   });
 });
