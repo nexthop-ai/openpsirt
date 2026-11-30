@@ -79,7 +79,10 @@ describe("a chart a reader has set", () => {
   let accent = "#111111";
   const real = window.getComputedStyle.bind(window);
 
-  afterEach(() => document.documentElement.removeAttribute("data-look"));
+  afterEach(() => {
+    document.documentElement.removeAttribute("data-look");
+    vi.unstubAllGlobals();
+  });
 
   function drawnSet(): ECharts {
     vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) =>
@@ -125,5 +128,24 @@ describe("a chart a reader has set", () => {
     expect(state(chart).toolbox[0]?.show).toBe(true);
     expect(state(chart).dataZoom[0]).toMatchObject({ start: 20, end: 60 });
     expect(state(chart).legend[0]?.selected.Other).toBe(false);
+  });
+
+  it("goes to paper and back when only the print media query says so", () => {
+    // A browser may send the media query's change without the print events.
+    let changed: ((event: { matches: boolean }) => void) | undefined;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      addEventListener: (_: string, listener: typeof changed) => {
+        if (query === "print") changed = listener;
+      },
+      removeEventListener: () => {},
+    }));
+    const chart = drawnSet();
+    act(() => changed?.({ matches: true }));
+    expect(chart.getWidth()).toBe(680);
+    expect(state(chart).toolbox[0]?.show).toBe(false);
+    act(() => changed?.({ matches: false }));
+    expect(chart.getWidth()).toBe(560);
+    expect(state(chart).dataZoom[0]).toMatchObject({ start: 20, end: 60 });
   });
 });

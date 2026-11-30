@@ -88,6 +88,16 @@ function readout(besides: (day: number) => string[] = () => []) {
   };
 }
 
+// What the crosshair says on an axis: a day on a time axis, as the readout
+// names it; a count on a value axis, whole, a flow below zero read as the
+// count it is; and a category, such as a release, as it is written.
+function pointerWords(pointed: { axisDimension?: string; value?: unknown }): string {
+  if (typeof pointed.value !== "number") return String(pointed.value ?? "");
+  return pointed.axisDimension === "x"
+    ? dayWords(pointed.value)
+    : Math.round(Math.abs(pointed.value)).toLocaleString();
+}
+
 // What every chart carries: no animation, the page's fonts and colors, a
 // crosshair readout on the axis, a legend whose entries switch a series off and
 // on, and controls saving the chart as an image and resetting its zoom, in a
@@ -117,12 +127,7 @@ export function frame(
         label: {
           backgroundColor: paint("var(--muted)"),
           fontFamily: paint("var(--mono)"),
-          // The day under the axis, as the readout names it, and a count
-          // beside it, a flow below zero read as the count it is.
-          formatter: (pointed: { axisDimension?: string; value?: unknown }) =>
-            pointed.axisDimension === "x"
-              ? dayWords(Number(pointed.value))
-              : Math.round(Math.abs(Number(pointed.value))).toLocaleString(),
+          formatter: pointerWords,
         },
       },
       confine: true,

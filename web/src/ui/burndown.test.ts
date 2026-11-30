@@ -308,12 +308,14 @@ describe("the burndown chart", () => {
     const label = (
       option.tooltip as {
         axisPointer: {
-          label: { formatter: (p: { axisDimension: string; value: number }) => string };
+          label: { formatter: (p: { axisDimension: string; value: number | string }) => string };
         };
       }
     ).axisPointer.label.formatter;
     expect(label({ axisDimension: "x", value: at("2026-10-05") })).toBe("2026-10-05");
     expect(label({ axisDimension: "y", value: -1.53 })).toBe("2");
+    // A category, such as a release on another chart's axis, as it is written.
+    expect(label({ axisDimension: "x", value: "v1.0" })).toBe("v1.0");
   });
 
   it("lets a swipe inside the plot scroll the page", () => {

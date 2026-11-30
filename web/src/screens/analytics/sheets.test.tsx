@@ -12,6 +12,7 @@ import { location, mounted, screen, serve, settle, type Answer } from "../../tes
 import { BANDS } from "../../ui/severities";
 import { change } from "../../test/controls";
 import { withoutCanvas } from "../../test/canvas";
+import { getInstanceByDom } from "echarts/core";
 
 const mount = mounted();
 
@@ -338,6 +339,20 @@ describe("the findings burndown", () => {
     expect(text()).toContain("Zero by 2026-11-10 at this pace.");
     expect(text()).toContain("Added and done since day 0");
     expect(links("CSV")[0]).toContain("severity=high");
+  });
+
+  it("prints its chart with no controls", async () => {
+    serve((path) => (path === "/v1/burndown" ? answer({ zero_on: "2026-11-10" }) : undefined));
+    mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
+    await settle();
+    const host = mount.host().querySelector<HTMLElement>(".echart");
+    const chart = host && getInstanceByDom(host);
+    if (!chart) throw new Error("no chart was drawn");
+    const controls = () => (chart.getOption() as { toolbox: { show: boolean }[] }).toolbox[0]?.show;
+    expect(controls()).toBe(true);
+    act(() => void window.dispatchEvent(new Event("beforeprint")));
+    expect(controls()).toBe(false);
+    act(() => void window.dispatchEvent(new Event("afterprint")));
   });
 
   it("says it is not converging, and by about how much a day", async () => {
