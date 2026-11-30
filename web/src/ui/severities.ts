@@ -90,3 +90,28 @@ export function ratedAs(word: string | null | undefined): string {
   if (isBand(said) || (BELOW_LOW as readonly string[]).includes(said)) return said;
   return "unrated";
 }
+
+// The four bands, folded the way the server folds them.
+//
+// The server ranks, filters and clocks on four bands and reports the trend in
+// the six words a feed uses. Folded here the way the server folds, because a
+// rating with no word is treated as a medium rather than dismissed as a low,
+// and the screen has no business disagreeing with what the deadline is set
+// from: counted as low, one real deployment read 1,415 low on the front page
+// where the list agreed on 38.
+//
+// Seeded from the ladder, so every band the chart draws a series for is a key
+// of every row, and a split always sums to its count. The words are the
+// ladder's own: a band stays, the words beneath low are low, and every other
+// word is medium.
+export function folded(by: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = Object.fromEntries(BANDS.map((band) => [band, 0]));
+  for (const [word, count] of Object.entries(by)) {
+    const band = rungs.has(word) ? word : beneath.has(word) ? "low" : "medium";
+    out[band] = (out[band] ?? 0) + count;
+  }
+  return out;
+}
+
+const rungs = new Set<string>(BANDS);
+const beneath = new Set<string>(BELOW_LOW);
