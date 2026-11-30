@@ -152,7 +152,7 @@ export function Editor({
     if (start < 0) return;
     const written = mentionOf(identity);
     const next = value.slice(0, start) + written + " " + value.slice(field.selectionStart);
-    onChange(next);
+    edit(next);
     setTyping(null);
     queueMicrotask(() => {
       field.focus();
@@ -166,10 +166,18 @@ export function Editor({
   //
   // Once per draft rather than once per mount, because the key changes under a
   // mounted editor whenever what it is about changes. A key first seen with
-  // text in the field is settled then: the effect below has already kept that
-  // text as the draft, so restoring it when the field is next emptied would put
-  // back what somebody just deleted.
+  // text in the field is settled then, so emptying the field later never puts
+  // an older draft back over what somebody just deleted.
   const restored = useRef<string | undefined>(undefined);
+
+  // Whether somebody changed the text under this key. Only that is kept: text
+  // a caller filled in can be filled in again, and kept as a draft it would be
+  // restored over a newer version of what it was filled from.
+  const typed = useRef(false);
+  function edit(next: string) {
+    typed.current = true;
+    onChange(next);
+  }
   useEffect(() => {
     if (restored.current === draftKey || !draftKey) return;
     restored.current = draftKey;
@@ -186,9 +194,10 @@ export function Editor({
   useEffect(() => {
     if (writtenUnder.current !== draftKey) {
       writtenUnder.current = draftKey;
+      typed.current = false;
       return;
     }
-    keep(draftKey, value);
+    if (typed.current) keep(draftKey, value);
   }, [draftKey, value]);
 
   function surround(mark: Mark) {
@@ -199,7 +208,7 @@ export function Editor({
     const end = field.selectionEnd;
     const chosen = value.slice(start, end);
     const next = value.slice(0, start) + before + chosen + after + value.slice(end);
-    onChange(next);
+    edit(next);
     // Put the cursor where somebody would carry on typing, which is inside
     // the marks when nothing was selected and after them when something was.
     queueMicrotask(() => {
@@ -250,7 +259,7 @@ export function Editor({
       const field = box.current;
       const live = field ? field.value : latest.current;
       const at = field ? field.selectionStart : live.length;
-      onChange(live.slice(0, at) + written + live.slice(at));
+      edit(live.slice(0, at) + written + live.slice(at));
       queueMicrotask(() => field?.focus());
     } catch (error) {
       // Said here rather than thrown away. The two refusals somebody can act
@@ -355,7 +364,7 @@ export function Editor({
           aria-label={label ?? "Markdown"}
           placeholder={placeholder}
           onChange={(event) => {
-            onChange(event.target.value);
+            edit(event.target.value);
             setTyping(mentions?.product ? partial(event.target) : null);
           }}
           onKeyUp={(event) => setTyping(mentions?.product ? partial(event.currentTarget) : null)}

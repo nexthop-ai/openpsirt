@@ -64,7 +64,8 @@ export function RecordFlaw() {
   // The product the link names, where it names one: Vulnerability reports opens this with
   // its own product picked.
   const [product, setProduct] = useState(params.get("product") ?? scope.product ?? "");
-  const draftKey = `record:${product}`;
+  // A draft from one report is not offered when recording another.
+  const draftKey = fromReport ? `record:${product}:${fromReport}` : `record:${product}`;
   const report = useReport(fromReport ? product : "", fromReport);
   const afterReport = useAfterReport();
   // The lines, and the ways they are built. Both are sets: the same code

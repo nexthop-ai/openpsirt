@@ -15,7 +15,7 @@ import { nothingToReview } from "./reach";
 import { Review, type Other, type Plan } from "./Review";
 import { useWho } from "../app/session";
 import { useOutcomes, type Classes } from "./outcomes";
-import { DECIDE_KEPT, keepAnswer, ownsSession, restoreAnswer } from "../app/drafts";
+import { DECIDE_KEPT, keep, keepAnswer, ownsSession, restoreAnswer } from "../app/drafts";
 import { DAY_MS } from "./when";
 
 // One decision about this finding. Outcome, the justification where it does
@@ -351,9 +351,40 @@ export function Decide({
   // Written as it is chosen, beside the prose the editor is already keeping.
   // A draft that keeps three paragraphs and loses what they argued for is one
   // somebody has to read to find out what they meant.
+  //
+  // A prefill is kept by neither half until something in the form changes,
+  // and then by both: it is gone on a reload, the editor keeps only typed
+  // prose, and an answer restored without its reasoning reads as a decision.
+  const filled = JSON.stringify({
+    outcome,
+    justification,
+    until,
+    fixedVersion,
+    mitigation,
+    lands,
+    scope,
+    reasoning,
+  });
+  const started = useRef(prefill ? filled : null);
   useEffect(() => {
+    if (started.current !== null) {
+      if (started.current === filled) return;
+      started.current = null;
+      keep(draftKey, reasoning);
+    }
     keepAnswer(draftKey, { outcome, justification, until, fixedVersion, mitigation, lands, scope });
-  }, [draftKey, outcome, justification, until, fixedVersion, mitigation, lands, scope]);
+  }, [
+    draftKey,
+    filled,
+    outcome,
+    justification,
+    until,
+    fixedVersion,
+    mitigation,
+    lands,
+    scope,
+    reasoning,
+  ]);
 
   const open = useMemo(
     () => occurrences.filter((p) => p.decision_occurrence == null),

@@ -38,6 +38,24 @@ function Writing({ start = "", draftKey }: { start?: string; draftKey?: string }
 }
 
 describe("the editor", () => {
+  const drafts = () => Object.keys(window.localStorage).filter((key) => key.endsWith(":decide:1"));
+
+  it("keeps no draft of prefilled text nobody changed", async () => {
+    serve(() => ({ data: { items: [] } }));
+    mount.render(screen(<Writing start="Filled in from a rule." draftKey="decide:1" />));
+    await settle();
+    expect(drafts()).toEqual([]);
+  });
+
+  it("keeps a draft of prefilled text somebody changed", async () => {
+    serve(() => ({ data: { items: [] } }));
+    mount.render(screen(<Writing start="Filled in from a rule." draftKey="decide:1" />));
+    await settle();
+    change(mount.host().querySelector("textarea"), "Filled in from a rule, then reworded.");
+    await settle();
+    expect(drafts()).not.toEqual([]);
+  });
+
   it("keeps what was typed while a file was uploading", async () => {
     serve(() => ({ data: { items: [] } }));
     let answer: (value: unknown) => void = () => undefined;

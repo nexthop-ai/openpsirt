@@ -13,7 +13,7 @@ import {
   type SuppressionRule,
 } from "../api/codeFindings";
 import { analyticsReportAt, codeFindingsAt } from "../app/routes";
-import { Editor } from "../ui/Editor";
+import { Editor, forget } from "../ui/Editor";
 import { Empty } from "../ui/Empty";
 import { Failed } from "../ui/Failed";
 import { Loading } from "../ui/Loading";
@@ -220,6 +220,7 @@ function ProposeForm({ product }: { product: string }) {
             },
             {
               onSuccess: () => {
+                forget(`suppression-rule:${product}`);
                 setRule("");
                 setPrefix("");
                 setReason("");
