@@ -233,13 +233,26 @@ func TestAWriteOnAnAdvisoryNeedsTheRoleOnEveryProductItCovers(t *testing.T) {
 				refused.Code, refused.Body.String())
 		}
 		// And the refusal carries no internal identifier, which is what the
-		// arm exists to withhold. Matched as a whole number: a small
-		// identifier is a digit of the status the body also carries.
+		// arm exists to withhold. Every field but the status is searched,
+		// since the status is a number an identifier can equal.
+		var said map[string]any
+		if err := json.Unmarshal(refused.Body.Bytes(), &said); err != nil {
+			t.Fatalf("the refusal is not an object: %v: %s", err, refused.Body.String())
+		}
+		if said["detail"] != "not authorized" {
+			t.Errorf("the refusal says %q, where it says only that it is not authorized",
+				said["detail"])
+		}
+		delete(said, "status")
+		rest, err := json.Marshal(said)
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, leaked := range []int64{mine, theirs} {
 			whole := regexp.MustCompile(`\b` + strconv.FormatInt(leaked, 10) + `\b`)
-			if whole.MatchString(refused.Body.String()) {
-				t.Errorf("the refusal names an internal product identifier: %s",
-					refused.Body.String())
+			if whole.Match(rest) {
+				t.Errorf("the refusal names internal product identifier %d: %s",
+					leaked, refused.Body.String())
 			}
 		}
 	})
