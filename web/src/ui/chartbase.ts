@@ -30,6 +30,21 @@ export function dayOf(at?: string): number {
   return Date.parse(`${(at ?? "").slice(0, 10)}T00:00:00Z`);
 }
 
+// Whether a step's date is written under the axis: every few steps, and the
+// last, with the one before the last left out within a step of it, where the
+// two overprint.
+export function labelled(i: number, last: number, every: number): boolean {
+  return i === last || (i % every === 0 && last - i >= every);
+}
+
+// The days a daily series writes under its axis: about eight of them, by
+// labelled, and any day after the last step named besides.
+export function datesWritten(days: number[], besides: number[] = []): number[] {
+  const last = days.length - 1;
+  const every = Math.max(1, Math.ceil(days.length / 8));
+  return [...days.filter((_, i) => labelled(i, last, every)), ...besides];
+}
+
 // A day as YYYY-MM-DD, from the start of that day in UTC.
 function dayWords(at: number): string {
   return new Date(at).toISOString().slice(0, 10);
@@ -115,11 +130,19 @@ export function frame(
 // controls to its right. The slider lines up with the plot above it.
 export const EDGES = { left: 48, right: 72 } as const;
 
-// Zoom over the given x axes together: the wheel and a drag inside the plot,
-// and a slider at a height from the top.
+// Zoom over the given x axes together: the wheel with Ctrl held, or a pinch,
+// inside the plot, a drag inside it to pan, and a slider at a height from the
+// top. A plain wheel scrolls the page, so a tall chart does not trap it.
 export function zoom(axes: number[], top: number, paint: Paint): DataZoomComponentOption[] {
   return [
-    { type: "inside", xAxisIndex: axes, filterMode: "none" },
+    {
+      type: "inside",
+      xAxisIndex: axes,
+      filterMode: "none",
+      zoomOnMouseWheel: "ctrl",
+      moveOnMouseWheel: false,
+      moveOnMouseMove: true,
+    },
     {
       type: "slider",
       xAxisIndex: axes,
@@ -141,26 +164,32 @@ export function zoom(axes: number[], top: number, paint: Paint): DataZoomCompone
   ];
 }
 
-// A day axis on one grid, to scale in time from a first day to a last, its
-// dates written or not.
+// A day axis on one grid, to scale in time from a first day to a last, with
+// the days given written beneath it as MM-DD, or none.
 export function dayAxis(
   grid: number,
   min: number,
   max: number,
-  dated: boolean,
+  dates: number[],
   paint: Paint,
 ): XAXisComponentOption {
+  const dated = dates.length > 0;
   return {
     type: "time",
     gridIndex: grid,
     min,
     max,
     minInterval: DAY_MS,
-    splitNumber: 6,
     axisLine: { show: false },
-    axisTick: { show: dated, lineStyle: { color: paint("var(--line-strong)") } },
+    axisTick: {
+      show: dated,
+      customValues: dates,
+      lineStyle: { color: paint("var(--line-strong)") },
+    },
     axisLabel: {
       show: dated,
+      customValues: dates,
+      formatter: (value: number) => dayWords(value).slice(5),
       color: paint("var(--faint)"),
       fontFamily: paint("var(--mono)"),
       fontSize: 9.5,

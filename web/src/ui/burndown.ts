@@ -8,6 +8,7 @@ import {
   type Series,
   EDGES,
   countAxis,
+  datesWritten,
   dayAxis,
   dayOf,
   frame,
@@ -210,6 +211,14 @@ export function burndownOption(burndown: Burndown, paint: Paint): ChartOption {
   const last = days.at(-1);
   const totals = running(days);
   const marks = new Map(days.map((day) => [day.at, markWords(day)]));
+  // The days drawn, and the day the dotted line reaches zero where it does so
+  // inside the chart.
+  const dates = datesWritten(
+    days.map((day) => day.at),
+    end && burndown.notes.projection.zero_on && dayOf(burndown.notes.projection.zero_on) === end.at
+      ? [end.at]
+      : [],
+  );
   const line = (color: string, width: number) => ({
     type: "line" as const,
     showSymbol: days.length === 1,
@@ -337,9 +346,9 @@ export function burndownOption(burndown: Burndown, paint: Paint): ChartOption {
     },
     grid: [grid(LAYOUT.left), grid(LAYOUT.flows), grid(LAYOUT.totals)],
     xAxis: [
-      dayAxis(0, first, right, false, paint),
-      dayAxis(1, first, right, true, paint),
-      dayAxis(2, first, right, true, paint),
+      dayAxis(0, first, right, [], paint),
+      dayAxis(1, first, right, dates, paint),
+      dayAxis(2, first, right, dates, paint),
     ],
     yAxis: [
       // From zero: a burndown is read for how far it is from zero.

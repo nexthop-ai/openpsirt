@@ -268,9 +268,35 @@ describe("the burndown chart", () => {
     const option = drawn([point("2026-10-01", 9)], pace({}));
     expect(option.animation).toBe(false);
     expect(option.dataZoom).toEqual([
-      expect.objectContaining({ type: "inside", xAxisIndex: [0, 1, 2] }),
+      expect.objectContaining({ type: "inside", xAxisIndex: [0, 1, 2], zoomOnMouseWheel: "ctrl" }),
       expect.objectContaining({ type: "slider", xAxisIndex: [0, 1, 2] }),
     ]);
     expect(option.axisPointer).toEqual({ link: [{ xAxisIndex: "all" }] });
+  });
+
+  it("writes a date every few days and under the last, and the day zero is reached", () => {
+    const points = Array.from({ length: 30 }, (_, i) =>
+      point(new Date(at("2026-10-01") + i * 86_400_000).toISOString().slice(0, 10), 30 - i),
+    );
+    const option = drawn(points, pace({ converging: true, per_day: 1, zero_on: "2026-11-20" }));
+    const written = (axis: unknown) =>
+      (axis as { axisLabel: { customValues: number[] } }).axisLabel.customValues.map((day) =>
+        new Date(day).toISOString().slice(5, 10),
+      );
+    const [left, flows, totals] = axes(option);
+    // Every fourth day of thirty; the 29th is left out a day before the 30th.
+    expect(written(flows)).toEqual([
+      "10-01",
+      "10-05",
+      "10-09",
+      "10-13",
+      "10-17",
+      "10-21",
+      "10-25",
+      "10-30",
+      "11-20",
+    ]);
+    expect(written(totals)).toEqual(written(flows));
+    expect(written(left)).toEqual([]);
   });
 });

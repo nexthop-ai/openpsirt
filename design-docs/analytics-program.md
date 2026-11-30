@@ -246,6 +246,7 @@ The catalog's findings burndown page draws both panels for the scope picked.
 | The day's flows take one scale on both sides of the zero rule | A day's in and out compare |
 | Hover on a day reads left, each band, each flow, both running totals and the dotted line where it reaches the day, and a mark's counts | |
 | The three panels are one chart on one time axis, zoomed and hovered together, the zoom reset by a control | |
+| The day the dotted line reaches zero is written under the axis where it falls inside the chart | |
 | A legend entry switches a line, a flow, the dotted line or the marks off and on | |
 | A dotted line runs from today's count toward zero at the rate; the chart widens by as much again as is drawn at most, and past that the line ends at the edge at the count it would reach there | Two years of history and a ten-year date on one axis flatten the history |
 | The added and done panel spans the left panel's days, the dotted line's included | A day sits at one place in both, so the two are read against each other |

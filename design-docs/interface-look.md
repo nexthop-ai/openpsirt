@@ -226,7 +226,8 @@ stack, the ring and the releases use Recharts.
 | The SVG renderer | A printed chart stays sharp, and a test's DOM holds what was drawn |
 | Hover is a crosshair, and the readout names the date and every series with a point on it, with its value | A line ending today is not read on a day it does not reach |
 | A flow drawn below zero reads as its count | |
-| The wheel and a drag inside the plot zoom and pan; a slider beneath sets the span; a control resets it | |
+| The wheel zooms inside the plot only with Ctrl held, as a trackpad pinch sends it; a drag inside the plot pans; a slider beneath sets the span; a control resets it | A plain wheel scrolls the page, which a tall chart would otherwise trap |
+| A daily axis writes its dates by the trend's rule above, as MM-DD, and a day past the last step only where the chart names it | The library's own labels mix levels and overprint, as "Oct 6 8" |
 | Panels on one time axis zoom and hover together | A day sits at one place in every panel |
 | A legend entry switches its series off and on | |
 | A control saves the chart as an SVG image, on the page's surface color | |

@@ -4,14 +4,7 @@
 // The parts the two-band flow charts share: a line of what is open above, the
 // flows that moved it as bars on either side of a zero line beneath, a mark
 // on a step a first scan or a gap explains, and the dates under the axis. The
-// issue trend's pace and the burndown are drawn from these.
-
-// Whether a step's date is written under the axis: every few steps, and the
-// last, with the one before the last left out within a step of it, where the
-// two overprint.
-export function labelled(i: number, last: number, every: number): boolean {
-  return i === last || (i % every === 0 && last - i >= every);
-}
+// issue trend's pace is drawn from these.
 
 // Which points name their date under the axis: the last always, then each
 // earlier one far enough from the label after it to be read.
