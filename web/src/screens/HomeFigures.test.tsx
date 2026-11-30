@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Home, figuresShown } from "./Home";
 import type { CodeFindingTrend } from "../api/codeFindings";
 import type { Who } from "../app/session";
+import { charts, marksSaid } from "../test/charts";
 import { location, mounted, screen, serve, settle } from "../test/mount";
 import { on } from "../ui/when";
 import { reaching, readingDependencies } from "../test/reach";
@@ -251,14 +252,14 @@ describe("the Security testing figures", () => {
 
   it("name each analyzer change's product on the line over several products", async () => {
     await home(person([codeOnly("sonic"), codeOnly("edge")]), "/?figures=security-testing");
-    const titles = [...mount.host().querySelectorAll("title")].map((each) => each.textContent);
-    expect(titles.some((each) => each?.startsWith("sonic clang: new version"))).toBe(true);
+    const said = charts(mount.host()).flatMap(marksSaid);
+    expect(said.some((each) => each.startsWith("sonic clang: new version"))).toBe(true);
   });
 
   it("name no product on an analyzer change where one is picked", async () => {
     await home(person([codeOnly("sonic")]), "/products/sonic");
-    const titles = [...mount.host().querySelectorAll("title")].map((each) => each.textContent);
-    expect(titles.some((each) => each?.startsWith("clang: new version"))).toBe(true);
+    const said = charts(mount.host()).flatMap(marksSaid);
+    expect(said.some((each) => each.startsWith("clang: new version"))).toBe(true);
   });
 
   it("open the queue each counts, narrowed to the product picked", async () => {

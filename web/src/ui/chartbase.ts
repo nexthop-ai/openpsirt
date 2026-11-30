@@ -33,7 +33,7 @@ export function dayOf(at?: string): number {
 // Whether a step's date is written under the axis: every few steps, and the
 // last, with the one before the last left out within a step of it, where the
 // two overprint.
-export function labelled(i: number, last: number, every: number): boolean {
+function labelled(i: number, last: number, every: number): boolean {
   return i === last || (i % every === 0 && last - i >= every);
 }
 
@@ -46,7 +46,7 @@ export function datesWritten(days: number[], besides: number[] = []): number[] {
 }
 
 // What a step holds that a mark explains.
-export type ScanCounts = { first_scans?: number; baseline?: number; restored?: number };
+type ScanCounts = { first_scans?: number; baseline?: number; restored?: number };
 
 // What a mark says of one step: a first scan's baseline, and what came back
 // after an upload lost most of a build. Neither is a move. One copy, so the
@@ -70,21 +70,28 @@ function dayWords(at: number): string {
 // One series' entry in the hover readout.
 type Hovered = { seriesName?: string; marker?: unknown; value?: unknown; axisValue?: unknown };
 
-// The hover readout: the day, then every series with a point on that day and
-// its value, then whatever the chart says of the day besides. A series with no
-// point on the day is left out, so a line ending today is not read on a day it
-// does not reach. Flows drawn below zero read as the count they are.
-function readout(besides: (day: number) => string[] = () => []) {
+// What hover reads a step as: its day on a time axis, its name on one of names.
+export type At = number | string;
+
+// The hover readout: the step, then every series with a point on it and its
+// value, then whatever the chart says of the step besides. On a time axis a
+// series with no point on the day is left out, so a line ending today is not
+// read on a day it does not reach. Flows drawn below zero read as the count
+// they are.
+function readout(besides: (step: At) => string[] = () => []) {
   return (params: unknown): string => {
     const all = (Array.isArray(params) ? params : [params]) as Hovered[];
-    const day = Number(all[0]?.axisValue);
+    const head = all[0]?.axisValue;
+    const step: At = typeof head === "number" ? head : String(head ?? "");
     const lines = all.flatMap((each) => {
-      const [at, value] = Array.isArray(each.value) ? each.value : [];
-      if (Number(at) !== day || typeof value !== "number") return [];
+      const [at, value] = Array.isArray(each.value) ? each.value : [step, each.value];
+      if (at !== step && Number(at) !== step) return [];
+      if (typeof value !== "number") return [];
       const said = Math.round(Math.abs(value)).toLocaleString();
       return [`${String(each.marker ?? "")}${each.seriesName ?? ""} <b>${said}</b>`];
     });
-    return [dayWords(day), ...lines, ...besides(day)].join("<br>");
+    const named = typeof step === "number" ? dayWords(step) : step;
+    return [named, ...lines, ...besides(step)].join("<br>");
   };
 }
 
@@ -109,7 +116,7 @@ export function frame(
   paint: Paint,
   controlsTop: number,
   paper: boolean,
-  besides?: (day: number) => string[],
+  besides?: (step: At) => string[],
 ): ChartOption {
   const text = { color: paint("var(--muted)"), fontFamily: paint("var(--font)"), fontSize: 11 };
   return {
@@ -180,12 +187,14 @@ export const EDGES = { left: 48, right: 72 } as const;
 
 // Zoom over the given x axes together: the wheel with Ctrl held, or a pinch,
 // inside the plot, a drag inside it to pan, and a slider at a height from the
-// top. A plain wheel scrolls the page, so a tall chart does not trap it.
+// top. A plain wheel scrolls the page, so a tall chart does not trap it. The
+// slider's ends read as days, or as the names of named steps.
 export function zoom(
   axes: number[],
   top: number,
   paint: Paint,
   paper: boolean,
+  named = false,
 ): DataZoomComponentOption[] {
   return [
     {
@@ -216,7 +225,7 @@ export function zoom(
         areaStyle: { color: paint("var(--line)") },
       },
       textStyle: { color: paint("var(--muted)"), fontFamily: paint("var(--mono)"), fontSize: 10 },
-      labelFormatter: (value: number) => dayWords(value),
+      labelFormatter: (value: number, said?: string) => (named ? (said ?? "") : dayWords(value)),
     },
   ];
 }
@@ -266,5 +275,145 @@ export function countAxis(grid: number, paint: Paint): YAXisComponentOption {
     splitNumber: 3,
     axisLabel: { color: paint("var(--faint)"), fontFamily: paint("var(--mono)"), fontSize: 9.5 },
     splitLine: { lineStyle: { color: paint("var(--line)") } },
+  };
+}
+
+// A count axis with zero across its middle, one scale on both sides, from the
+// larger of what arrived and what left: arrivals drawn up, departures down,
+// each labeled as the count it is.
+export function flowAxis(grid: number, most: number, paint: Paint): YAXisComponentOption {
+  return {
+    ...countAxis(grid, paint),
+    min: -most,
+    max: most,
+    interval: most,
+    axisLabel: {
+      color: paint("var(--faint)"),
+      fontFamily: paint("var(--mono)"),
+      fontSize: 9.5,
+      formatter: (value: number | string) => Math.abs(Number(value)).toLocaleString(),
+    },
+    // The rule at zero is the stronger of the three.
+    splitLine: {
+      lineStyle: {
+        color: [paint("var(--line)"), paint("var(--line-strong)"), paint("var(--line)")],
+      },
+    },
+  };
+}
+
+// An axis of named steps on one grid, such as releases, every name written:
+// a name every other step leaves somebody counting to find theirs.
+export function namedAxis(grid: number, names: string[], paint: Paint): XAXisComponentOption {
+  return {
+    type: "category",
+    gridIndex: grid,
+    data: names,
+    axisLine: { lineStyle: { color: paint("var(--line-strong)") } },
+    axisTick: { show: false },
+    axisLabel: {
+      interval: 0,
+      color: paint("var(--faint)"),
+      fontFamily: paint("var(--mono)"),
+      fontSize: 9.5,
+      hideOverlap: false,
+    },
+  };
+}
+
+// A count, short: counts run to five figures, and a short label keeps the
+// axis's width the same whatever the numbers do.
+function brief(value: number): string {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(value >= 10_000 ? 0 : 1)}k`;
+  return String(value);
+}
+
+// The labels of a fitted axis: brief where that tells them apart, whole numbers
+// where two brief labels would read the same, as 8,271 and 8,290 both read 8.3k.
+export function tickWords(ticks: number[]): string[] {
+  const brieflySaid = ticks.map(brief);
+  return new Set(brieflySaid).size === brieflySaid.length
+    ? brieflySaid
+    : ticks.map((v) => v.toLocaleString());
+}
+
+// A count axis labeled briefly, for a chart whose counts run to five figures.
+export function briefAxis(grid: number, paint: Paint): YAXisComponentOption {
+  return {
+    ...countAxis(grid, paint),
+    axisLabel: {
+      color: paint("var(--faint)"),
+      fontFamily: paint("var(--mono)"),
+      fontSize: 9.5,
+      formatter: (value: number | string) => brief(Number(value)),
+    },
+  };
+}
+
+// A handful of round values from a floor to a top, for a fitted axis.
+export function roundTicks(lo: number, hi: number, want: number): number[] {
+  const span = Math.max(1, hi - lo);
+  const raw = span / want;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? mag * 10;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v);
+  return out;
+}
+
+// The width a plot is laid out at, in pixels, for deciding which dates fit
+// under it; the drawing scales from it with its container.
+const NOMINAL = 560 - EDGES.left - EDGES.right;
+
+// The days a series to scale in time writes under its axis, from the first
+// day of the axis to its last: the last always, then each earlier one far
+// enough from the date after it to be read.
+export function datesClear(days: number[], min: number, max: number): number[] {
+  const span = Math.max(1, max - min);
+  const named: number[] = [];
+  let next = Infinity;
+  for (let i = days.length - 1; i >= 0; i--) {
+    const at = days[i] ?? 0;
+    const x = ((at - min) / span) * NOMINAL;
+    if (next - x >= 40) {
+      named.unshift(at);
+      next = x;
+    }
+  }
+  return named;
+}
+
+// The span a series of bars sits on: half the closest two days' gap past its
+// first and last, so a bar centered on an end stays whole. One day where there
+// is one step.
+export function barSpan(days: number[]): { min: number; max: number } {
+  const gaps = days
+    .slice(1)
+    .map((at, i) => at - (days[i] ?? 0))
+    .filter((gap) => gap > 0);
+  const half = (gaps.length > 0 ? Math.min(...gaps) : DAY_MS) / 2;
+  return { min: (days[0] ?? 0) - half, max: (days.at(-1) ?? 0) + half };
+}
+
+// A legend entry of its own for the marks on a plot: a series with no points,
+// whose dashed rules stand at the steps given, so the legend switches them off
+// and on.
+export function markRules(name: string, grid: number, at: At[], paint: Paint): Series {
+  return {
+    type: "line",
+    name,
+    xAxisIndex: grid,
+    yAxisIndex: grid,
+    color: paint("var(--faint)"),
+    lineStyle: { width: 1, type: "dashed", color: paint("var(--faint)") },
+    data: [],
+    markLine: {
+      silent: true,
+      symbol: "none",
+      label: { show: false },
+      lineStyle: { type: "dashed", width: 1, color: paint("var(--faint)") },
+      data: at.map((step) => ({ xAxis: step })),
+    },
   };
 }

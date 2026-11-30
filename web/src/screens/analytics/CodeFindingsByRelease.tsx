@@ -64,7 +64,6 @@ export function CodeFindingsByRelease() {
               <h3>Not fixed in each release</h3>
               <Releases
                 counts="code findings not fixed"
-                each="not fixed"
                 points={releases.map((each) => ({
                   branch_or_tag: each.branch_or_tag,
                   branch_or_tag_name: each.branch_or_tag_name,

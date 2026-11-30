@@ -7,11 +7,8 @@ import { type ECharts, getInstanceByDom } from "echarts/core";
 import type { Paint } from "./chartbase";
 import { EChart } from "./EChart";
 import { mounted } from "../test/mount";
-import { withoutCanvas } from "../test/canvas";
 
 const mount = mounted();
-
-withoutCanvas();
 
 const build = () => ({
   animation: false,

@@ -8,13 +8,15 @@ import {
   type CodeFindingTrend as Trend,
 } from "../../api/codeFindings";
 import { codeFindingsAt } from "../../app/routes";
-import { Pace, Stack, type StackPart } from "../../ui/Charts";
+import { Pace, Stack } from "../../ui/Charts";
+import type { StackPart } from "../../ui/stack";
 import { Empty } from "../../ui/Empty";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
 import { Wide } from "../../ui/Wide";
 import { CODE_FINDING_METHODS } from "../codeFindings";
 import {
+  CODE_WORDS,
   TIERS,
   marksOf,
   markerSaid,
@@ -177,7 +179,6 @@ function Drawn({
     at: point.at,
     ...Object.fromEntries(parts.map((part) => [part.key, partAt(point, by, part.key)])),
   }));
-  const markers = trend.markers ?? [];
   const absent = trend.no_longer_detected;
 
   if (!points.some((p) => p.not_fixed > 0 || p.opened > 0 || p.fixed > 0)) {
@@ -195,23 +196,7 @@ function Drawn({
     <>
       <section className="panel">
         <h3>Not fixed, new and fixed</h3>
-        <Pace points={paced} words={WORDS} marks={marksOf(trend)} unit={unit} />
-        <div className="legend">
-          <span>
-            <i style={{ background: "var(--accent)" }} /> Not fixed
-          </span>
-          <span>
-            <i style={{ background: "var(--sev-high)" }} /> New
-          </span>
-          <span>
-            <i style={{ background: "var(--ok)" }} /> Fixed
-          </span>
-          {markers.length > 0 && (
-            <span title="A tool, version or rule-set change, or a run that can't be compared">
-              <i style={{ background: "var(--faint)" }} /> Analyzer changed
-            </span>
-          )}
-        </div>
+        <Pace points={paced} words={CODE_WORDS} marks={marksOf(trend)} unit={unit} />
         <p className="hint">
           Counted once per code finding, by when its run was applied. Only fixing takes one off the
           line.
@@ -238,13 +223,6 @@ function Drawn({
         ) : (
           <>
             <Stack rows={split} parts={parts} />
-            <div className="legend">
-              {parts.map((part) => (
-                <span key={part.key}>
-                  <i style={{ background: part.color }} /> {part.label}
-                </span>
-              ))}
-            </div>
           </>
         )}
         {by === "tier" && (
@@ -297,11 +275,3 @@ function Drawn({
     </>
   );
 }
-
-const WORDS = {
-  line: "not fixed",
-  what: "Code findings not fixed",
-  fresh: "new code findings",
-  back: "returned",
-  done: "fixed",
-};

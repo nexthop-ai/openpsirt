@@ -4,6 +4,7 @@
 import { act } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CodeFindingTrend } from "./CodeFindingTrend";
+import { charts, marksSaid } from "../../test/charts";
 import { mounted, screen, serve, settle } from "../../test/mount";
 import { codeReader } from "../../test/reach";
 
@@ -85,7 +86,11 @@ describe("code findings over time", () => {
       "semgrep/default: not comparable, analyzed fewer units than expected (2 builds)",
     );
     expect(rows[0]).not.toContain("cppcheck");
-    expect(mount.host().querySelectorAll(".chart .stepmark").length).toBe(1);
+    const pace = charts(mount.host()).find((each) => each.label.startsWith("Code findings"));
+    expect(marksSaid(pace)).toEqual([
+      "cppcheck/default: rule set changed from 2 rules to 3 rules",
+      "semgrep/default: not comparable, analyzed fewer units than expected (2 builds)",
+    ]);
   });
 
   it("names its table's steps as days by default", async () => {

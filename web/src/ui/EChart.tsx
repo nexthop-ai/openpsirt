@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useRef } from "react";
-import { BarChart, LineChart } from "echarts/charts";
+import { BarChart, LineChart, PieChart } from "echarts/charts";
 import {
   DataZoomInsideComponent,
   DataZoomSliderComponent,
@@ -31,6 +31,7 @@ register([
   LegendScrollComponent,
   LineChart,
   MarkLineComponent,
+  PieChart,
   SVGRenderer,
   TitleComponent,
   ToolboxComponent,

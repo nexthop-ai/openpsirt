@@ -11,7 +11,6 @@ import { Support } from "./Support";
 import { location, mounted, screen, serve, settle, type Answer } from "../../test/mount";
 import { BANDS } from "../../ui/severities";
 import { change } from "../../test/controls";
-import { withoutCanvas } from "../../test/canvas";
 import { getInstanceByDom } from "echarts/core";
 
 const mount = mounted();
@@ -297,8 +296,6 @@ describe("the backlog over time", () => {
 });
 
 describe("the findings burndown", () => {
-  withoutCanvas();
-
   const point = (at: string, left: number) => ({
     at,
     left,

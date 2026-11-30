@@ -3,6 +3,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import type { Who } from "../app/session";
+import { charts, marksSaid } from "../test/charts";
 import { mounted, screen, serve, settle } from "../test/mount";
 import { reaching, readingDependencies } from "../test/reach";
 import { CodeFindings } from "./CodeFindings";
@@ -193,12 +194,11 @@ describe("the component screen's security testing", () => {
     await component(BOTH);
     expect(text()).toContain("Code findings · 30 days");
     expect(
-      mount.host().querySelector('svg[aria-label^="Code findings not fixed from 4 to 3"]'),
+      mount.host().querySelector('.echart[aria-label^="Code findings not fixed from 4 to 3"]'),
     ).not.toBeNull();
-    expect(mount.host().querySelector('svg[aria-label^="Open findings"]')).toBeNull();
-    expect(mount.host().querySelector(".chart .stepmark title")?.textContent).toBe(
-      "clang-tidy/default: new version from 18.1 to 19.1",
-    );
+    expect(mount.host().querySelector('.echart[aria-label^="Open findings"]')).toBeNull();
+    const code = charts(mount.host()).find((each) => each.label.startsWith("Code findings"));
+    expect(marksSaid(code)).toEqual(["clang-tidy/default: new version from 18.1 to 19.1"]);
     expect(hrefOf("Code findings over time →")).toBe(
       "/analytics/code-findings-over-time?branch_or_tag=master&variant=arm&beneath=libnl3&beneath_version=3.7&beneath_ecosystem=deb",
     );
@@ -222,7 +222,9 @@ describe("the component screen's security testing", () => {
       },
     });
     expect(text()).not.toContain("Nothing opened or closed");
-    expect(mount.host().querySelector('svg[aria-label*="first scans brought 2"]')).not.toBeNull();
+    expect(
+      mount.host().querySelector('.echart[aria-label*="first scans brought 2"]'),
+    ).not.toBeNull();
   });
 
   it("opens the burndown of the name at any version with the branch and variant emptied", async () => {
@@ -290,7 +292,7 @@ describe("the component screen's security testing", () => {
     await component(BOTH, {}, undefined, { [TREND]: 403 });
     expect(text()).toContain("3 code findings open");
     expect(text()).toContain("You don't read code findings in sonic.");
-    expect(mount.host().querySelector('svg[aria-label^="Code findings not fixed"]')).toBeNull();
+    expect(mount.host().querySelector('.echart[aria-label^="Code findings not fixed"]')).toBeNull();
   });
 
   it("reads a refused count in a product the session does not list as held elsewhere", async () => {

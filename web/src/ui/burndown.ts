@@ -12,11 +12,13 @@ import {
   scanMarks,
   dayAxis,
   dayOf,
+  flowAxis,
   frame,
+  markRules,
   zoom,
 } from "./chartbase";
 import { type Result, counts, result, values } from "./result";
-import { BANDS, COLORS, folded } from "./severities";
+import { BANDS, BAND_WORDS, COLORS, folded } from "./severities";
 import { DAY_MS } from "./when";
 
 // The findings burndown as one chart of three panels on one time axis: what is
@@ -186,13 +188,6 @@ export const LAYOUT = {
   height: 540,
 } as const;
 
-const BAND_WORDS: Record<Band, string> = {
-  critical: "Critical",
-  high: "High",
-  medium: "Medium",
-  low: "Low",
-};
-
 // The chart's option, from the burndown and the page's token values.
 export function burndownOption(burndown: Burndown, paint: Paint, paper = false): ChartOption {
   const days = daysOf(burndown);
@@ -267,20 +262,12 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
       lineStyle: { width: 1.5, type: "dotted", color: paint("var(--accent)") },
       data: ahead,
     },
-    {
-      ...line("var(--faint)", 1),
-      name: "First scan or gap",
-      xAxisIndex: 0,
-      yAxisIndex: 0,
-      data: [],
-      markLine: {
-        silent: true,
-        symbol: "none",
-        label: { show: false },
-        lineStyle: { type: "dashed", width: 1, color: paint("var(--faint)") },
-        data: days.filter((day) => scanMarks(day).length > 0).map((day) => ({ xAxis: day.at })),
-      },
-    },
+    markRules(
+      "First scan or gap",
+      0,
+      days.filter((day) => scanMarks(day).length > 0).map((day) => day.at),
+      paint,
+    ),
     ...(
       [
         ["New", "new", "var(--sev-high)", 1],
@@ -326,7 +313,7 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
   });
 
   return {
-    ...frame(paint, LAYOUT.left.top, paper, (day) => marks.get(day) ?? []),
+    ...frame(paint, LAYOUT.left.top, paper, (day) => marks.get(Number(day)) ?? []),
     title: {
       text: "Added and done since day 0",
       top: LAYOUT.totals.top - 26,
@@ -342,24 +329,7 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
     yAxis: [
       // From zero: a burndown is read for how far it is from zero.
       countAxis(0, paint),
-      {
-        ...countAxis(1, paint),
-        min: -most,
-        max: most,
-        interval: most,
-        axisLabel: {
-          color: paint("var(--faint)"),
-          fontFamily: paint("var(--mono)"),
-          fontSize: 9.5,
-          formatter: (value: number | string) => Math.abs(Number(value)).toLocaleString(),
-        },
-        // The rule at zero is the stronger of the three.
-        splitLine: {
-          lineStyle: {
-            color: [paint("var(--line)"), paint("var(--line-strong)"), paint("var(--line)")],
-          },
-        },
-      },
+      flowAxis(1, most, paint),
       countAxis(2, paint),
     ],
     axisPointer: { link: [{ xAxisIndex: "all" }] },
