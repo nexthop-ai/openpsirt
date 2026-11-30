@@ -143,10 +143,6 @@ var fixStates = func() []string {
 	return out
 }()
 
-// fixStateCarried folds an absent fix state into unknown, so every finding
-// is in one of fixStates.
-const fixStateCarried = `COALESCE(NULLIF("f"."fix_state", ''), '` + string(finding.FixUnknown) + `')`
-
 // carriedValue is a field read from the first level's own column of its
 // name.
 func carriedValue(name string) func(bun.IDB) string {
@@ -199,9 +195,9 @@ func Current() Catalog {
 		},
 		{
 			Name: fieldFixState, Label: "Fix", Kind: Text,
-			Description: "What upstream has done: fixed is a fixed version released, none is no fix released, unscheduled is no fix planned, unknown is the scanner said nothing",
+			Description: "What upstream has done: fixed is a fixed version released, none is no fix released, unscheduled is no fix planned, unknown is nobody said, as for a flaw recorded here",
 			Values:      fixStates, Breakdown: true, Filter: true,
-			carried: fixStateCarried, value: carriedValue(fieldFixState),
+			carried: `"f"."fix_state"`, value: carriedValue(fieldFixState),
 		},
 		{
 			Name: fieldExploited, Label: "Exploited", Kind: Boolean,

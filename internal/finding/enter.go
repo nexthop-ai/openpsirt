@@ -475,6 +475,7 @@ func (s *Store) Enter(ctx context.Context, subject access.Subject, in Entering) 
 				ComponentID:        occurrence.component,
 				ConsumerID:         optional(occurrence.consumerID),
 				OccurrenceIdentity: OccurrenceIdentity(occurrence.name, occurrence.consumer),
+				FixState:           FixUnknown,
 				OpenedAt:           now,
 			}
 			// An embargo gets an end where somebody outside reported

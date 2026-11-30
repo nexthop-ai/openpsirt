@@ -78,6 +78,7 @@ The chain is the baseline, then one migration per release.
 | 47 | The baseline: v0.13.0's schema, made at once on an empty database (§ The baseline) |
 | 48 | v0.13.0's schema into v0.14.0's |
 | 49 | v0.14.0's schema into v0.15.0's |
+| 50 | v0.15.0's rows into v0.16.0's; the schema is unchanged |
 
 `design-docs/database-upgrades.md` says what each does. A tagged release's
 migration, and every declaration it reads, never changes again, because a
