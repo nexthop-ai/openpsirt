@@ -67,11 +67,18 @@ function dayWords(at: number): string {
   return new Date(at).toISOString().slice(0, 10);
 }
 
+// Text for the hover readout, which the library sets as markup: a release,
+// a build, a series or an analyzer's words come from an upload and are written
+// as the characters they are.
+export function encoded(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
 // One series' entry in the hover readout.
 type Hovered = { seriesName?: string; marker?: unknown; value?: unknown; axisValue?: unknown };
 
 // What hover reads a step as: its day on a time axis, its name on one of names.
-export type At = number | string;
+type At = number | string;
 
 // The hover readout: the step, then every series with a point on it and its
 // value, then whatever the chart says of the step besides. On a time axis a
@@ -88,10 +95,10 @@ function readout(besides: (step: At) => string[] = () => []) {
       if (at !== step && Number(at) !== step) return [];
       if (typeof value !== "number") return [];
       const said = Math.round(Math.abs(value)).toLocaleString();
-      return [`${String(each.marker ?? "")}${each.seriesName ?? ""} <b>${said}</b>`];
+      return [`${String(each.marker ?? "")}${encoded(each.seriesName ?? "")} <b>${said}</b>`];
     });
-    const named = typeof step === "number" ? dayWords(step) : step;
-    return [named, ...lines, ...besides(step)].join("<br>");
+    const named = typeof step === "number" ? dayWords(step) : encoded(step);
+    return [named, ...lines, ...besides(step).map(encoded)].join("<br>");
   };
 }
 

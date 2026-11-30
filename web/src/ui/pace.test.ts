@@ -276,3 +276,13 @@ describe("the trend on paper", () => {
     expect(option.legend).toMatchObject({ type: "plain" });
   });
 });
+
+describe("a mark's words on hover", () => {
+  it("are written as the characters they are, never as markup", () => {
+    const option = drawn([point("2026-01-04", 5, 1, 0)], false, [
+      { step: 0, said: '<img src="x">: new version' },
+    ]);
+    expect(hovered(option, "2026-01-04")).toContain("&#60;img src=&#34;x&#34;&#62;: new version");
+    expect(hovered(option, "2026-01-04")).not.toContain("<img");
+  });
+});

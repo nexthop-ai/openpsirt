@@ -91,3 +91,17 @@ describe("bars on paper", () => {
     expect((option.dataZoom as { show?: boolean }[])[1]?.show).toBe(false);
   });
 });
+
+describe("the hover readout over upload-supplied names", () => {
+  it("writes a release's name as the characters it is, never as markup", () => {
+    const option = barsOption(
+      releasesResult([{ branch_or_tag: "<b>x</b>", open: 1 }], "Open"),
+      paint,
+    );
+    const tooltip = option.tooltip as { formatter: (params: unknown) => string };
+    const said = tooltip.formatter([
+      { seriesName: "<img src=x>", marker: "", axisValue: "<b>x</b>", value: 1 },
+    ]);
+    expect(said).toBe("&#60;b&#62;x&#60;/b&#62;<br>&#60;img src=x&#62; <b>1</b>");
+  });
+});

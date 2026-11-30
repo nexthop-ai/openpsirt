@@ -240,6 +240,7 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | Hover on an axis is a crosshair, and the readout names the date or the name of the step and every series with a point on it, with its value; hover on a ring slice names its band, count and share | A line ending today is not read on a day it does not reach |
 | Days are UTC days on the axis, under the crosshair and in the readout, the crosshair naming the day, a whole count, or a category as written | In local time a day's start falls on the evening before, west of UTC |
 | A flow drawn below zero reads as its count | |
+| The readout writes every name and mark in it, a release, a build, a series or an analyzer's words, as the characters it is | The library sets the readout as markup, and the names come from uploads (REQ-66) |
 | The wheel zooms inside the plot only with Ctrl held, as a trackpad pinch sends it; a drag inside the plot pans, and a swipe there still scrolls the page; a slider beneath sets the span; a control resets it | A plain wheel or a swipe scrolls the page, which a tall chart would otherwise trap, on a phone as well |
 | A daily axis writes its dates by the rules above, as MM-DD, and a day past the last step only where the chart names it | The library's own labels mix levels and overprint, as "Oct 6 8" |
 | Panels on one time axis zoom and hover together | A day sits at one place in every panel |

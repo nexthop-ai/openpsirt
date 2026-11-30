@@ -1,7 +1,7 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { type ChartOption, type Paint, frame } from "./chartbase";
+import { type ChartOption, type Paint, encoded, frame } from "./chartbase";
 import { type Result, counts, result, values } from "./result";
 import { folded } from "./severities";
 import { SEVERITY_PARTS } from "./stack";
@@ -58,7 +58,7 @@ export function ringOption(ring: RingResult, paint: Paint, paper = false): Chart
       formatter: (params: unknown) => {
         const slice = params as Hovered;
         const value = typeof slice.value === "number" ? slice.value.toLocaleString() : "";
-        return `${String(slice.marker ?? "")}${slice.name ?? ""} <b>${value}</b> (${slice.percent ?? 0}%)`;
+        return `${String(slice.marker ?? "")}${encoded(slice.name ?? "")} <b>${value}</b> (${slice.percent ?? 0}%)`;
       },
     },
     legend: {

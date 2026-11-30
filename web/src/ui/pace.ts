@@ -12,6 +12,7 @@ import {
   datesWritten,
   dayAxis,
   dayOf,
+  encoded,
   flowAxis,
   frame,
   markRules,
@@ -244,7 +245,7 @@ export function paceOption(
       tooltip: {
         show: words.markSaid !== undefined,
         formatter: (entry: { name?: string }) =>
-          entry.name === words.mark ? (words.markSaid ?? "") : (entry.name ?? ""),
+          encoded(entry.name === words.mark ? (words.markSaid ?? "") : (entry.name ?? "")),
       },
     },
     grid: [grid(PACE.open), grid(PACE.flows)],
