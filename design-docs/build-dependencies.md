@@ -136,7 +136,7 @@ ISC, MIT, MPL-2.0 (REQ-01). `make licenses` checks Go and npm against one
 | An exception names a module the classifier cannot read, with the license read by hand and why the tool fails | A lower threshold accepts every unreadable license |
 | An exception names a package whole, or a scope with a trailing `/` | `argparse` admits neither `argparse-lite` nor `@someone/argparse` |
 | An SPDX expression is evaluated: `MIT AND ISC` needs both, `(MPL-2.0 OR Apache-2.0)` either; one not parsed to its end is refused | |
-| A shipped dependency under Apache-2.0 whose package carries a NOTICE file has that text in `NOTICE`, under its third-party section | The license makes the text travel with the work, and `NOTICE` travels with every release archive and the image. Checked by a person when a dependency is added |
+| A shipped dependency under Apache-2.0 whose package carries a NOTICE file has that text in `NOTICE`, under its third-party section, and a bundled one under a BSD license has its copyright and license text there, the code it embeds included | The license makes the text travel with the work, and `NOTICE` travels with every release archive and the image. Checked by a person when a dependency is added |
 
 | Exception | Reason |
 |---|---|
