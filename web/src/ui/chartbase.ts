@@ -1,0 +1,184 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+import type {
+  BarSeriesOption,
+  DataZoomComponentOption,
+  EChartsOption,
+  LineSeriesOption,
+  XAXisComponentOption,
+  YAXisComponentOption,
+} from "echarts";
+import { DAY_MS } from "./when";
+
+// The parts every chart drawn with ECharts shares, as plain data: the frame of
+// tooltip, legend, zoom and image export, and the axes a daily series sits on.
+// Only types come from the library here, so an option is built and tested
+// without loading it.
+
+export type ChartOption = EChartsOption;
+
+export type Series = LineSeriesOption | BarSeriesOption;
+
+// Turns a token written as `var(--name)` into the value the page holds for it.
+// The library draws with values and cannot read a custom property, so every
+// color and font in an option is written as its token and resolved here.
+export type Paint = (token: string) => string;
+
+// A date as the start of its day in UTC, for an axis drawn to scale in time.
+export function dayOf(at?: string): number {
+  return Date.parse(`${(at ?? "").slice(0, 10)}T00:00:00Z`);
+}
+
+// A day as YYYY-MM-DD, from the start of that day in UTC.
+function dayWords(at: number): string {
+  return new Date(at).toISOString().slice(0, 10);
+}
+
+// One series' entry in the hover readout.
+type Hovered = { seriesName?: string; marker?: unknown; value?: unknown; axisValue?: unknown };
+
+// The hover readout: the day, then every series with a point on that day and
+// its value, then whatever the chart says of the day besides. A series with no
+// point on the day is left out, so a line ending today is not read on a day it
+// does not reach. Flows drawn below zero read as the count they are.
+function readout(besides: (day: number) => string[] = () => []) {
+  return (params: unknown): string => {
+    const all = (Array.isArray(params) ? params : [params]) as Hovered[];
+    const day = Number(all[0]?.axisValue);
+    const lines = all.flatMap((each) => {
+      const [at, value] = Array.isArray(each.value) ? each.value : [];
+      if (Number(at) !== day || typeof value !== "number") return [];
+      const said = Math.round(Math.abs(value)).toLocaleString();
+      return [`${String(each.marker ?? "")}${each.seriesName ?? ""} <b>${said}</b>`];
+    });
+    return [dayWords(day), ...lines, ...besides(day)].join("<br>");
+  };
+}
+
+// What every chart carries: no animation, the page's fonts and colors, a
+// crosshair readout on the axis, a legend whose entries switch a series off and
+// on, and controls saving the chart as an image and resetting its zoom, in a
+// column down the right edge from a height, clear of the legend.
+export function frame(
+  paint: Paint,
+  controlsTop: number,
+  besides?: (day: number) => string[],
+): ChartOption {
+  const text = { color: paint("var(--muted)"), fontFamily: paint("var(--font)"), fontSize: 11 };
+  return {
+    // An animation draws from nothing, so a page captured or printed before
+    // it ends shows an empty plot.
+    animation: false,
+    textStyle: text,
+    tooltip: {
+      trigger: "axis",
+      axisPointer: {
+        type: "cross",
+        label: { backgroundColor: paint("var(--muted)"), fontFamily: paint("var(--mono)") },
+      },
+      confine: true,
+      backgroundColor: paint("var(--surface)"),
+      borderColor: paint("var(--line-strong)"),
+      textStyle: { ...text, color: paint("var(--ink)") },
+      formatter: readout(besides),
+    },
+    legend: {
+      type: "scroll",
+      top: 0,
+      left: 0,
+      itemWidth: 14,
+      itemHeight: 8,
+      textStyle: text,
+      inactiveColor: paint("var(--line-strong)"),
+      pageTextStyle: text,
+    },
+    toolbox: {
+      orient: "vertical",
+      top: controlsTop,
+      right: 0,
+      itemSize: 14,
+      iconStyle: { borderColor: paint("var(--muted)") },
+      emphasis: { iconStyle: { borderColor: paint("var(--accent)") } },
+      feature: {
+        restore: { title: "Reset zoom" },
+        saveAsImage: {
+          title: "Save image",
+          backgroundColor: paint("var(--surface)"),
+        },
+      },
+    },
+  };
+}
+
+// The room beside a plot: the count labels to its left, end labels and the
+// controls to its right. The slider lines up with the plot above it.
+export const EDGES = { left: 48, right: 72 } as const;
+
+// Zoom over the given x axes together: the wheel and a drag inside the plot,
+// and a slider at a height from the top.
+export function zoom(axes: number[], top: number, paint: Paint): DataZoomComponentOption[] {
+  return [
+    { type: "inside", xAxisIndex: axes, filterMode: "none" },
+    {
+      type: "slider",
+      xAxisIndex: axes,
+      filterMode: "none",
+      top,
+      height: 20,
+      ...EDGES,
+      borderColor: paint("var(--line)"),
+      fillerColor: "rgba(128, 128, 128, 0.12)",
+      handleStyle: { borderColor: paint("var(--faint)") },
+      moveHandleStyle: { color: paint("var(--line-strong)") },
+      dataBackground: {
+        lineStyle: { color: paint("var(--faint)") },
+        areaStyle: { color: paint("var(--line)") },
+      },
+      textStyle: { color: paint("var(--muted)"), fontFamily: paint("var(--mono)"), fontSize: 10 },
+      labelFormatter: (value: number) => dayWords(value),
+    },
+  ];
+}
+
+// A day axis on one grid, to scale in time from a first day to a last, its
+// dates written or not.
+export function dayAxis(
+  grid: number,
+  min: number,
+  max: number,
+  dated: boolean,
+  paint: Paint,
+): XAXisComponentOption {
+  return {
+    type: "time",
+    gridIndex: grid,
+    min,
+    max,
+    minInterval: DAY_MS,
+    splitNumber: 6,
+    axisLine: { show: false },
+    axisTick: { show: dated, lineStyle: { color: paint("var(--line-strong)") } },
+    axisLabel: {
+      show: dated,
+      color: paint("var(--faint)"),
+      fontFamily: paint("var(--mono)"),
+      fontSize: 9.5,
+      hideOverlap: true,
+    },
+    splitLine: { show: false },
+  };
+}
+
+// A count axis on one grid, from zero, its grid in the page's hairline.
+export function countAxis(grid: number, paint: Paint): YAXisComponentOption {
+  return {
+    type: "value",
+    gridIndex: grid,
+    min: 0,
+    minInterval: 1,
+    splitNumber: 3,
+    axisLabel: { color: paint("var(--faint)"), fontFamily: paint("var(--mono)"), fontSize: 9.5 },
+    splitLine: { lineStyle: { color: paint("var(--line)") } },
+  };
+}

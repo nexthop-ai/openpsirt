@@ -18,7 +18,8 @@ import {
 import type { Body } from "../api/client";
 import { BANDS as LADDER, COLORS, folded } from "./severities";
 import { type Step, began, outran, settled } from "./trend";
-import { FlowBars, FlowMark, dayOf, labelled, namedAt, roundTicks, scanLines } from "./flowchart";
+import { dayOf } from "./chartbase";
+import { FlowBars, FlowMark, labelled, namedAt, roundTicks, scanLines } from "./flowchart";
 
 // The step a calendar trend is drawn in, the windows each is asked over, and
 // the words a heading carries. Daily shows a team fixing dozens a day; weekly

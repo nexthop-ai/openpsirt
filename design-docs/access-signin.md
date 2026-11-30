@@ -257,8 +257,8 @@ sign-ins in flight.
 Every response carries (REQ-69): no content-type sniffing, no framing by any
 page, referrers kept to this origin, and a content security policy permitting
 only the bundled interface's own scripts, styles and fonts, `data:` images, and
-requests to itself. Inline styles are allowed, because the chart library writes
-them.
+requests to itself. Inline styles are allowed, because both chart libraries
+write them.
 
 | Rule | Reason |
 |---|---|

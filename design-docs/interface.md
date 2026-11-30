@@ -292,8 +292,9 @@ reason.
 ## The initial load
 
 Screens are split by route. One 820 KB bundle became a 248 KB initial load, with
-the chart library (369 KB) and the markdown renderer (146 KB) fetched only by
-screens using them.
+Recharts (369 KB) and the markdown renderer (146 KB) fetched only by screens
+using them. ECharts, 633 KB and 212 KB compressed, arrives with the report
+sheets, and nothing the first page loads imports it.
 
 ## Local development
 
