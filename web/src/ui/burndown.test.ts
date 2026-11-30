@@ -176,6 +176,16 @@ describe("the burndown chart", () => {
     expect(Number(left?.max)).toBeGreaterThan(Number(today));
   });
 
+  it("runs every panel half a day past day 0 and today, so the bars at either end stay whole", () => {
+    const option = drawn([point("2026-10-01", 10), point("2026-10-02", 9, { fixed: 1 })], pace({}));
+    for (const axis of axes(option)) {
+      expect(axis).toMatchObject({
+        min: at("2026-10-01") - 43_200_000,
+        max: at("2026-10-02") + 43_200_000,
+      });
+    }
+  });
+
   it("ends the dotted line where the projection says, at most as far again as is drawn", () => {
     const points = [point("2026-10-01", 20), point("2026-10-05", 18)];
     const ahead = pace({ converging: true, per_day: 1, zero_on: "2026-10-23" });

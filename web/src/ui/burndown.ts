@@ -7,6 +7,7 @@ import {
   type Paint,
   type Series,
   EDGES,
+  barSpan,
   countAxis,
   datesWritten,
   scanMarks,
@@ -117,18 +118,21 @@ export function projectionEnd(
   };
 }
 
-// The days every panel spans: from day 0 to the dotted line's end, or to the
-// last day where there is none, the dotted line widening the chart by as much
-// again as is drawn at most. One span puts a day at one place in all three.
+// The span every panel shares: from half a bar's gap before day 0 to the
+// dotted line's end, or to half a gap past the last day where that is
+// further, the dotted line widening the chart by as much again as is drawn at
+// most. One span puts a day at one place in all three, and the bars at either
+// end stay whole.
 function burnSpan(
   days: Day[],
   notes: BurnNotes,
-): { first: number; right: number; end: { at: number; left: number } | null } {
+): { left: number; right: number; end: { at: number; left: number } | null } {
   const first = dayOf(notes.since);
   const last = days.at(-1)?.at ?? first;
   const drawn = Math.max(DAY_MS, last - first);
   const end = projectionEnd(days.at(-1), notes.projection, last + drawn);
-  return { first, right: end ? Math.max(last, end.at) : last, end };
+  const { min, max } = barSpan([first, ...days.map((day) => day.at).filter((at) => at > first)]);
+  return { left: min, right: Math.max(max, end?.at ?? max), end };
 }
 
 // The projection in words: the day it reaches zero, or that it does not.
@@ -191,7 +195,7 @@ export const LAYOUT = {
 // The chart's option, from the burndown and the page's token values.
 export function burndownOption(burndown: Burndown, paint: Paint, paper = false): ChartOption {
   const days = daysOf(burndown);
-  const { first, right, end } = burnSpan(days, burndown.notes);
+  const { left, right, end } = burnSpan(days, burndown.notes);
   const last = days.at(-1);
   const totals = running(days);
   const marks = new Map(days.map((day) => [day.at, scanMarks(day)]));
@@ -322,9 +326,9 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
     },
     grid: [grid(LAYOUT.left), grid(LAYOUT.flows), grid(LAYOUT.totals)],
     xAxis: [
-      dayAxis(0, first, right, [], paint),
-      dayAxis(1, first, right, dates, paint),
-      dayAxis(2, first, right, dates, paint),
+      dayAxis(0, left, right, [], paint),
+      dayAxis(1, left, right, dates, paint),
+      dayAxis(2, left, right, dates, paint),
     ],
     yAxis: [
       // From zero: a burndown is read for how far it is from zero.
