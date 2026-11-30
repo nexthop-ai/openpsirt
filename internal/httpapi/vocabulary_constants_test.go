@@ -25,6 +25,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/ingest"
 	"github.com/nexthop-ai/openpsirt/internal/notify"
 	"github.com/nexthop-ai/openpsirt/internal/patchbranch"
+	"github.com/nexthop-ai/openpsirt/internal/query"
 	"github.com/nexthop-ai/openpsirt/internal/series"
 	"github.com/nexthop-ai/openpsirt/internal/setting"
 	"github.com/nexthop-ai/openpsirt/internal/sourcelink"
@@ -105,6 +106,7 @@ func TestEveryVocabularyListsEveryConstantOfItsType(t *testing.T) {
 		listed(finding.Closures()),
 		listed(finding.VariantSpreads(), "AnyVariants"),
 		listed(finding.GroupedBy()),
+		listed(query.Kinds()),
 		listed(finding.DateStandings()),
 		listed(finding.Directions()),
 		listed(finding.ReportActs()),

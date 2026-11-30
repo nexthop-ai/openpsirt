@@ -42,6 +42,8 @@ func Register(api huma.API, in core.Deps) {
 	registerAnalytics(api, in)
 	registerBurndown(api, in)
 	registerMeasures(api, in)
+	// Charts drawn from checked queries, their files and the catalog.
+	registerQuery(api, in)
 	registerEffort(api, in)
 	registerCarry(api, in)
 	registerIssueDocument(api, in)

@@ -1,0 +1,251 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+// Package query is the language charts are drawn from: a query names a
+// measure, breakdowns and filters from a catalog, is checked against it, and
+// is translated into one statement that carries the reader's visibility.
+//
+// Nothing in a query is SQL. Every name is looked up in the catalog, every
+// expression and join a statement holds is written here, and every value a
+// query carries is bound as a parameter (REQ-66).
+package query
+
+import (
+	"github.com/uptrace/bun"
+
+	"github.com/nexthop-ai/openpsirt/internal/database"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/rating"
+)
+
+// Kind is the kind of value a column holds.
+type Kind string
+
+const (
+	// Text is a word or a name.
+	Text Kind = "text"
+	// Boolean is true or false.
+	Boolean Kind = "boolean"
+	// Count is a whole number of things counted.
+	Count Kind = "count"
+)
+
+// Kinds is every kind a column may hold, in the order a client reads them.
+func Kinds() []Kind { return []Kind{Text, Boolean, Count} }
+
+// Measure is a number a query asks for over every group.
+type Measure struct {
+	Name        string
+	Label       string
+	Description string
+	// Supports is the breakdowns this measure may be grouped by.
+	Supports []string
+	// counted is the aggregate over the first level's rows, read as
+	// "grouped".
+	counted string
+}
+
+// Field is a fact about a finding a query may break down by, filter on, or
+// both.
+type Field struct {
+	Name        string
+	Label       string
+	Description string
+	Kind        Kind
+	// Values is every value a closed field takes, in the order a chart
+	// draws them. Empty for an open field.
+	Values []string
+	// Breakdown and Filter say how a query may use the field.
+	Breakdown bool
+	Filter    bool
+	// NeedsProduct is a breakdown whose values repeat across products: two
+	// products may each hold a branch called main.
+	NeedsProduct bool
+	// carried is the expression over "f", "b" and "st" the first level
+	// groups by and filters on, empty for a field read after the first
+	// level.
+	carried string
+	// value is the field's value over the first level's rows, read as
+	// "grouped", with the joins it needs.
+	value func(db bun.IDB) string
+	joins []join
+}
+
+// join is a table joined to the first level's rows, named by its alias so
+// two fields needing one table join it once.
+type join struct {
+	alias string
+	sql   string
+}
+
+// Catalog is every measure and field a query may name.
+type Catalog struct {
+	Measures []Measure
+	Fields   []Field
+}
+
+// measure is the measure of this name, or nil.
+func (c Catalog) measure(name string) *Measure {
+	for i := range c.Measures {
+		if c.Measures[i].Name == name {
+			return &c.Measures[i]
+		}
+	}
+	return nil
+}
+
+// field is the field of this name, or nil.
+func (c Catalog) field(name string) *Field {
+	for i := range c.Fields {
+		if c.Fields[i].Name == name {
+			return &c.Fields[i]
+		}
+	}
+	return nil
+}
+
+// The field names, spelled once: a query, the catalog and the checker's
+// pairing rule all read them.
+const (
+	fieldSeverity    = "severity"
+	fieldProduct     = "product"
+	fieldBranchOrTag = "branch_or_tag"
+	fieldVariant     = "variant"
+	fieldEcosystem   = "ecosystem"
+	fieldFixState    = "fix_state"
+	fieldExploited   = "exploited"
+	fieldHeld        = "held"
+)
+
+// Each table a field reads beyond the first level, joined on the first
+// level's columns.
+var (
+	joinIssue = join{"v", `JOIN "vulnerability" AS "v" ON "v"."id" = "grouped"."vulnerability_id"`}
+	// joinRating is the product's own rating of the issue, which the
+	// severity a finding is judged by reads first.
+	joinRating      = join{"ir", rating.For(rating.OnGrouped)}
+	joinComponent   = join{"c", `JOIN "component" AS "c" ON "c"."id" = "grouped"."component_id"`}
+	joinProduct     = join{"p", `JOIN "product" AS "p" ON "p"."id" = "grouped"."product_id"`}
+	joinBranchOrTag = join{"bt", `JOIN "branch_or_tag" AS "bt" ON "bt"."id" = "grouped"."k_branch_or_tag"`}
+	joinVariant     = join{"va", `JOIN "variant" AS "va" ON "va"."id" = "grouped"."k_variant"`}
+)
+
+// fixStates is the fix states one finding is counted under, in the domain's
+// order. Mixed is a state of a group whose occurrences disagree, never of one
+// finding.
+var fixStates = func() []string {
+	var out []string
+	for _, state := range finding.FixStates() {
+		if state != finding.FixMixed {
+			out = append(out, string(state))
+		}
+	}
+	return out
+}()
+
+// fixStateCarried folds an absent fix state into unknown, so every finding
+// is in one of fixStates.
+const fixStateCarried = `COALESCE(NULLIF("f"."fix_state", ''), '` + string(finding.FixUnknown) + `')`
+
+// carriedValue is a field read from the first level's own column of its
+// name.
+func carriedValue(name string) func(bun.IDB) string {
+	return func(bun.IDB) string { return `"grouped"."k_` + name + `"` }
+}
+
+// fixedValue is a field whose expression does not vary by engine.
+func fixedValue(expr string) func(bun.IDB) string {
+	return func(bun.IDB) string { return expr }
+}
+
+// Current is the catalog of current-state measures: what is open now, among
+// the findings the reader may read.
+func Current() Catalog {
+	fields := []Field{
+		{
+			Name: fieldSeverity, Label: "Severity", Kind: Text,
+			Description: "The band of the rating in force: the product's own where it states one, the published one otherwise. An issue no rating names counts as medium",
+			Values:      finding.Bands(), Breakdown: true, Filter: true,
+			value: fixedValue(rating.BandExpr), joins: []join{joinIssue, joinRating},
+		},
+		{
+			Name: fieldProduct, Label: "Product", Kind: Text,
+			Description: "The product the finding's build belongs to, by name. Narrowed by the scope, never by a filter",
+			Breakdown:   true,
+			value:       fixedValue(`"p"."name"`), joins: []join{joinProduct},
+		},
+		{
+			Name: fieldBranchOrTag, Label: "Branch or tag", Kind: Text,
+			Description: "The branch or tag the finding's build belongs to, by name. Broken down only with the product, or within one product",
+			Breakdown:   true, NeedsProduct: true,
+			carried: `"b"."branch_or_tag_id"`,
+			value:   fixedValue(`"bt"."name"`), joins: []join{joinBranchOrTag},
+		},
+		{
+			Name: fieldVariant, Label: "Variant", Kind: Text,
+			Description: "The variant the finding's build belongs to, by name. Broken down only with the product, or within one product",
+			Breakdown:   true, NeedsProduct: true,
+			carried: `"b"."variant_id"`,
+			value:   fixedValue(`"va"."name"`), joins: []join{joinVariant},
+		},
+		{
+			Name: fieldEcosystem, Label: "Ecosystem", Kind: Text,
+			Description: "The type the component's package identifier names, such as deb, golang or pypi, in lower case. A component with no package identifier is none",
+			Breakdown:   true, Filter: true,
+			value: func(db bun.IDB) string {
+				return database.PackageType(db, database.Composed(`"c"."purl"`))
+			},
+			joins: []join{joinComponent},
+		},
+		{
+			Name: fieldFixState, Label: "Fix", Kind: Text,
+			Description: "What upstream has done: fixed is a fixed version released, none is no fix released, unscheduled is no fix planned, unknown is the scanner said nothing",
+			Values:      fixStates, Breakdown: true, Filter: true,
+			carried: fixStateCarried, value: carriedValue(fieldFixState),
+		},
+		{
+			Name: fieldExploited, Label: "Exploited", Kind: Boolean,
+			Description: "Whether the issue is known to be exploited",
+			Breakdown:   true, Filter: true,
+			carried: `(CASE WHEN "f"."urgency_exploited" THEN 1 ELSE 0 END)`, value: carriedValue(fieldExploited),
+		},
+		{
+			Name: fieldHeld, Label: "Held", Kind: Boolean,
+			Description: "Whether a person or a team holds the finding",
+			Breakdown:   true, Filter: true,
+			carried: `(CASE WHEN "f"."assigned_to" IS NULL THEN 0 ELSE 1 END)`, value: carriedValue(fieldHeld),
+		},
+	}
+	var every []string
+	for _, f := range fields {
+		if f.Breakdown {
+			every = append(every, f.Name)
+		}
+	}
+	measures := []Measure{
+		{
+			Name: "findings", Label: "Findings",
+			Description: "Open findings: one component at one occurrence in one build",
+			counted:     `COALESCE(SUM("grouped"."occurrences"), 0)`,
+		},
+		{
+			Name: "issues_at_components", Label: "Issues at components",
+			Description: "Open issues at components, each counted once however many occurrences it has, and once in each product",
+			counted:     `COUNT(*)`,
+		},
+		{
+			Name: "issues", Label: "Issues",
+			Description: "Distinct issues with an open finding",
+			counted:     `COUNT(DISTINCT "grouped"."vulnerability_id")`,
+		},
+		{
+			Name: "components", Label: "Components",
+			Description: "Distinct components with an open finding",
+			counted:     `COUNT(DISTINCT "grouped"."component_id")`,
+		},
+	}
+	for i := range measures {
+		measures[i].Supports = every
+	}
+	return Catalog{Measures: measures, Fields: fields}
+}

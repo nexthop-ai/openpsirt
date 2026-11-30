@@ -159,7 +159,7 @@ One description, registered from one area per thing somebody works on.
 | Findings | The findings lists, one finding, entered findings, disclosure, issue notes, one issue, the component graph, collaborators, reports from outside and rulings on them |
 | Handing work out | Assignment, assignment rules, teams, labels, bulk acts, planned upgrades, one component |
 | Decisions | The review queue, proposing, approving, re-affirmation, comments, incidents, response windows, assessments, scrutiny, readiness |
-| Analytics | Trends, comparisons, the compliance register, coverage, measures, effort, the audit, and each list's export |
+| Analytics | Trends, comparisons, the compliance register, coverage, measures, effort, the audit, chart queries, and each list's export |
 | Advisories | Advisories, VEX, supplier imports, the suppliers read on a schedule, outbound destinations |
 | Administration | The catalog, people and their roles, role bindings, keys, tokens, settings, the trail, failed jobs, saved filters, notifications, the caller's own session |
 

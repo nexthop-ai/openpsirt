@@ -1,0 +1,216 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package query
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+
+	"github.com/uptrace/bun"
+
+	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
+)
+
+// Column is one column of an answer: a breakdown or a measure, by its
+// catalog name.
+type Column struct {
+	Name string
+	Kind Kind
+}
+
+// Table is a query's answer: the breakdown columns, then the measure
+// columns, and a row per group.
+type Table struct {
+	Columns []Column
+	// Rows hold a string for a text column, a bool for a boolean one and an
+	// int64 for a count.
+	Rows [][]any
+	// Truncated is that more groups matched than the limit let through.
+	Truncated bool
+}
+
+// Store answers checked queries.
+type Store struct{ db bun.IDB }
+
+// NewStore answers queries through db.
+func NewStore(db bun.IDB) *Store { return &Store{db: db} }
+
+// Run answers a checked query over the open findings a subject may read in a
+// scope.
+//
+// One statement, three levels deep. The first groups the open findings the
+// finding store hands over, already narrowed to what the subject reads, on
+// their own columns: the product, the issue, the component, and each
+// breakdown and filter a finding row holds. The second joins what the rest
+// read and groups by the breakdowns, counting each measure. The third orders
+// the groups and keeps the limit and one more, which says whether the answer
+// was cut.
+func (s *Store) Run(ctx context.Context, subject access.Subject, scope finding.Scope, q Checked) (Table, error) {
+	if len(q.measures) == 0 {
+		return Table{}, fmt.Errorf("answer a query that was never checked")
+	}
+	out := Table{Columns: columnsOf(q)}
+	first, ok := finding.NewStore(s.db).OpenReadable(subject, scope)
+	if !ok {
+		if len(q.by) == 0 {
+			out.Rows = [][]any{zeros(q)}
+		}
+		return out, nil
+	}
+	for _, f := range q.by {
+		if f.carried != "" {
+			first = first.ColumnExpr(f.carried + ` AS "k_` + f.Name + `"`).GroupExpr(f.carried)
+		}
+	}
+	for _, c := range q.where {
+		if c.field.carried != "" {
+			first = first.Where(c.field.carried+` IN (?)`, bun.List(c.values))
+		}
+	}
+	first = first.
+		ColumnExpr(`"st"."product_id" AS "product_id"`).
+		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
+		ColumnExpr(`"f"."component_id" AS "component_id"`).
+		ColumnExpr(`COUNT(*) AS "occurrences"`).
+		GroupExpr(`"st"."product_id", "f"."vulnerability_id", "f"."component_id"`)
+
+	second := s.db.NewSelect().TableExpr(`(?) AS "grouped"`, first)
+	joined := map[string]bool{}
+	joinFor := func(f *Field) {
+		for _, j := range f.joins {
+			if !joined[j.alias] {
+				joined[j.alias] = true
+				second = second.Join(j.sql)
+			}
+		}
+	}
+	for _, f := range q.by {
+		joinFor(f)
+		value := f.value(s.db)
+		second = second.ColumnExpr(value + ` AS "` + breakdownColumn(f) + `"`).GroupExpr(value)
+	}
+	for _, c := range q.where {
+		if c.field.carried == "" {
+			joinFor(c.field)
+			second = second.Where(c.field.value(s.db)+` IN (?)`, bun.List(c.values))
+		}
+	}
+	for _, m := range q.measures {
+		second = second.ColumnExpr(m.counted + ` AS "` + measureColumn(m) + `"`)
+	}
+
+	third := s.db.NewSelect().TableExpr(`(?) AS "answer"`, second)
+	for _, f := range q.by {
+		third = third.ColumnExpr(`"answer"."` + breakdownColumn(f) + `"`)
+	}
+	for _, m := range q.measures {
+		third = third.ColumnExpr(`"answer"."` + measureColumn(m) + `"`)
+	}
+	third = third.OrderExpr(ordered(q.sortBy, q.sortField, q.descending))
+	for _, f := range q.by {
+		if breakdownColumn(f) != q.sortBy {
+			third = third.OrderExpr(ordered(breakdownColumn(f), f, false))
+		}
+	}
+	third = third.Limit(int64(q.limit) + 1)
+
+	rows, err := third.Rows(ctx)
+	if err != nil {
+		return Table{}, fmt.Errorf("answer the query: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		row, err := scanRow(rows, out.Columns)
+		if err != nil {
+			return Table{}, err
+		}
+		out.Rows = append(out.Rows, row)
+	}
+	if err := rows.Err(); err != nil {
+		return Table{}, fmt.Errorf("read the query's answer: %w", err)
+	}
+	if len(out.Rows) > q.limit {
+		out.Rows, out.Truncated = out.Rows[:q.limit], true
+	}
+	return out, nil
+}
+
+// columnsOf is the columns of a query's answer: each breakdown, then each
+// measure.
+func columnsOf(q Checked) []Column {
+	columns := make([]Column, 0, len(q.by)+len(q.measures))
+	for _, f := range q.by {
+		columns = append(columns, Column{Name: f.Name, Kind: f.Kind})
+	}
+	for _, m := range q.measures {
+		columns = append(columns, Column{Name: m.Name, Kind: Count})
+	}
+	return columns
+}
+
+// zeros is the one row of a query with no breakdown over nothing.
+func zeros(q Checked) []any {
+	row := make([]any, 0, len(q.measures))
+	for range q.measures {
+		row = append(row, int64(0))
+	}
+	return row
+}
+
+// breakdownColumn and measureColumn are the names a statement gives a
+// breakdown's and a measure's column. Apart, so a field and a measure sharing
+// a name cannot meet.
+func breakdownColumn(f *Field) string { return "by_" + f.Name }
+func measureColumn(m *Measure) string { return "m_" + m.Name }
+
+// ordered is one ordering over a column of the answer. A closed field orders
+// by its catalog order, which is the order a chart draws it in; anything else
+// by its value.
+func ordered(column string, f *Field, descending bool) string {
+	expr := `"answer"."` + column + `"`
+	if f != nil && len(f.Values) > 0 {
+		var b strings.Builder
+		b.WriteString("CASE " + expr)
+		for i, v := range f.Values {
+			fmt.Fprintf(&b, " WHEN '%s' THEN %d", v, i)
+		}
+		fmt.Fprintf(&b, " ELSE %d END", len(f.Values))
+		expr = b.String()
+	}
+	if descending {
+		return expr + " DESC"
+	}
+	return expr + " ASC"
+}
+
+// scanRow reads one row of the answer into the types its columns hold.
+func scanRow(rows *sql.Rows, columns []Column) ([]any, error) {
+	held := make([]any, len(columns))
+	for i, c := range columns {
+		switch c.Kind {
+		case Text:
+			held[i] = new(string)
+		default:
+			held[i] = new(int64)
+		}
+	}
+	if err := rows.Scan(held...); err != nil {
+		return nil, fmt.Errorf("read a row of the query's answer: %w", err)
+	}
+	row := make([]any, len(columns))
+	for i, c := range columns {
+		switch c.Kind {
+		case Text:
+			row[i] = *held[i].(*string)
+		case Boolean:
+			row[i] = *held[i].(*int64) != 0
+		default:
+			row[i] = *held[i].(*int64)
+		}
+	}
+	return row, nil
+}

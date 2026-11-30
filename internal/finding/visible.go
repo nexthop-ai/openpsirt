@@ -7,6 +7,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/finding/kind"
 )
 
 // onlyReadable narrows a query to what one person may read: the products they
@@ -85,4 +86,29 @@ func orCarried(q *bun.SelectQuery, subject access.Subject, products []int64, all
 		args = append(args, bun.List(mine), access.Public)
 	}
 	return q.Where(where, args...)
+}
+
+// OpenReadable is every open finding a subject may read in a scope, as a
+// statement over "finding" AS "f", "build" AS "b" and "branch_or_tag" AS "st"
+// for a caller that chooses its own columns and grouping. The kinds are the
+// ones Statistics reads.
+//
+// Visibility is applied here, by onlyReadable, so a caller composing a count
+// cannot leave it out: a condition it adds only narrows further. It answers
+// false, and no statement, for a subject that reads no finding anywhere: a
+// non-person, or a person holding nothing, whose product list is empty and
+// would render as a membership in nothing.
+func (s *Store) OpenReadable(subject access.Subject, scope Scope) (*bun.SelectQuery, bool) {
+	products, all := subject.Products()
+	if subject.Kind != access.Person || (!all && len(products) == 0) {
+		return nil, false
+	}
+	kinds, kindArgs := kind.Statistics.Where(`"f"."kind"`)
+	q := s.db.NewSelect().
+		TableExpr(`"finding" AS "f"`).
+		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
+		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
+		Where(`"f"."closed_at" IS NULL`).
+		Where(kinds, kindArgs...)
+	return scope.Narrow(onlyReadable(q, subject, products, all)), true
 }

@@ -11289,6 +11289,268 @@ components:
       required:
         - items
       type: object
+    QueryAnswerBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/QueryAnswerBody.json
+          format: uri
+          readOnly: true
+          type: string
+        columns:
+          description: The breakdowns, then the measures, in the order each row holds them
+          items:
+            $ref: "#/components/schemas/QueryColumnBody"
+          type:
+            - array
+            - "null"
+        notes:
+          $ref: "#/components/schemas/QueryNotesBody"
+          description: What the answer says about itself
+        rows:
+          description: One row per group, each value in its column's kind
+          items:
+            items: {}
+            type:
+              - array
+              - "null"
+          type:
+            - array
+            - "null"
+        truncated:
+          description: Whether more groups matched than the limit let through
+          type: boolean
+      required:
+        - columns
+        - rows
+        - truncated
+        - notes
+      type: object
+    QueryBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/QueryBody.json
+          format: uri
+          readOnly: true
+          type: string
+        branch_or_tag:
+          description: Limit to one branch or tag of the product, by name
+          type: string
+        by:
+          description: The breakdowns, by catalog name, in the order the columns take. None answers one row of totals
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        limit:
+          description: The most groups answered, from 1 to the deployment's cap. Absent, the cap
+          format: int64
+          type: integer
+        measures:
+          description: The measures asked for, by catalog name, at least one. Each becomes a column after the breakdowns
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        product:
+          description: Limit to one product, by name. Empty means every product you can see
+          type: string
+        sort:
+          $ref: "#/components/schemas/QuerySort"
+          description: The order of the groups. Absent, the first measure, most first
+        variant:
+          description: Limit to one variant of the product, by name
+          type: string
+        where:
+          description: The filters, each on a different field. Every one must hold
+          items:
+            $ref: "#/components/schemas/QueryCondition"
+          type:
+            - array
+            - "null"
+      type: object
+    QueryCatalogBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/QueryCatalogBody.json
+          format: uri
+          readOnly: true
+          type: string
+        fields:
+          description: Every field a query breaks down by or filters on
+          items:
+            $ref: "#/components/schemas/QueryFieldBody"
+          type:
+            - array
+            - "null"
+        limits:
+          $ref: "#/components/schemas/QueryLimitsBody"
+          description: How large a query may be
+        measures:
+          description: Every measure
+          items:
+            $ref: "#/components/schemas/QueryMeasureBody"
+          type:
+            - array
+            - "null"
+      required:
+        - measures
+        - fields
+        - limits
+      type: object
+    QueryColumnBody:
+      additionalProperties: false
+      properties:
+        kind:
+          description: "What the column's values are: text, true or false, or a count"
+          enum:
+            - text
+            - boolean
+            - count
+          type: string
+        name:
+          description: The breakdown or measure, by its catalog name
+          type: string
+      required:
+        - name
+        - kind
+      type: object
+    QueryCondition:
+      additionalProperties: false
+      properties:
+        field:
+          description: The field filtered on, by its catalog name
+          type: string
+        values:
+          description: "The values kept: text for a text field, true or false for a boolean one. A finding holding any of them is kept"
+          items: {}
+          type:
+            - array
+            - "null"
+      required:
+        - field
+        - values
+      type: object
+    QueryFieldBody:
+      additionalProperties: false
+      properties:
+        breakdown:
+          description: Whether a query may break down by it
+          type: boolean
+        description:
+          description: What it holds
+          type: string
+        filter:
+          description: Whether a query may filter on it
+          type: boolean
+        kind:
+          description: What its values are
+          enum:
+            - text
+            - boolean
+            - count
+          type: string
+        label:
+          description: The name a screen shows
+          type: string
+        name:
+          description: The name a query uses
+          type: string
+        needs_product:
+          description: Whether breaking down by it needs the product as well, as a breakdown or in the scope, since two products may use one name
+          type: boolean
+        values:
+          description: Every value it takes, in the order a chart draws them. Absent where the values are open, such as names
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - name
+        - label
+        - description
+        - kind
+        - breakdown
+        - filter
+      type: object
+    QueryLimitsBody:
+      additionalProperties: false
+      properties:
+        breakdowns:
+          description: The most breakdowns one query asks for
+          format: int64
+          type: integer
+        filter_values:
+          description: The most values one filter names
+          format: int64
+          type: integer
+        groups:
+          description: The most groups one answer holds
+          format: int64
+          type: integer
+      required:
+        - groups
+        - filter_values
+        - breakdowns
+      type: object
+    QueryMeasureBody:
+      additionalProperties: false
+      properties:
+        breakdowns:
+          description: The breakdowns it may be grouped by
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        description:
+          description: What it counts
+          type: string
+        label:
+          description: The name a screen shows
+          type: string
+        name:
+          description: The name a query uses
+          type: string
+      required:
+        - name
+        - label
+        - description
+        - breakdowns
+      type: object
+    QueryNotesBody:
+      additionalProperties: false
+      properties:
+        limit:
+          description: "The most groups this answer could hold: the limit asked for, or the deployment's cap"
+          format: int64
+          type: integer
+      required:
+        - limit
+      type: object
+    QuerySort:
+      additionalProperties: false
+      properties:
+        by:
+          description: A breakdown or a measure of this query, by its catalog name. A breakdown with a fixed set of values sorts in the catalog's order of them
+          type: string
+        descending:
+          description: Whether the order runs from the most to the least
+          type: boolean
+      required:
+        - by
+      type: object
     QueueOutputBody:
       additionalProperties: false
       properties:
@@ -35885,6 +36147,108 @@ paths:
         - Ingest
       x-openpsirt-requires:
         scope: deployment
+  /v1/query:
+    post:
+      description: |-
+        Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters and the scope, and answers a table: the breakdown columns, then the measure columns, then a row per group.
+
+        Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown by branch or tag, or by variant, needs the product beside it or a product in the scope.
+
+        An answer holds at most the limit's groups; `truncated` says more matched. Findings you may not read are in no count, so two people asking may get different answers.
+
+        Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
+      operationId: run-query
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueryBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryAnswerBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Run a chart query
+      tags:
+        - Analytics
+      x-openpsirt-requires:
+        scope: person
+        note: Answers only what you may see.
+  /v1/query.{format}:
+    post:
+      description: |-
+        The answer a query runs to, as a file: one row per group, the breakdown columns then the measure columns.
+
+        Takes the body the query takes, and is refused the same way. The file states the query it answers, and whether the limit cut it.
+
+        Read with your own visibility, so two people asking may get different files.
+
+        Requires: any signed-in person, and not a pipeline key. Exports only what you may see.
+      operationId: export-query
+      parameters:
+        - in: path
+          name: format
+          required: true
+          schema:
+            enum:
+              - csv
+              - json
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueryBody"
+        required: true
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Export a chart query's answer
+      tags:
+        - Analytics
+      x-openpsirt-requires:
+        scope: person
+        note: Exports only what you may see.
+  /v1/query/catalog:
+    get:
+      description: |-
+        Every measure, breakdown and filter a chart query may name, with the values a closed field takes, and the deployment's bounds on one query.
+
+        Requires: any signed-in person, and not a pipeline key
+      operationId: get-query-catalog
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryCatalogBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List the query catalog
+      tags:
+        - Analytics
+      x-openpsirt-requires:
+        scope: person
   /v1/reaffirmations:
     post:
       description: |-

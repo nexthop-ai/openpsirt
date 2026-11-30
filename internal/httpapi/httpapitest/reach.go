@@ -61,6 +61,9 @@ func DeclaredBody(method, path, name string) io.Reader {
 	if method != http.MethodPost {
 		return nil
 	}
+	if strings.HasPrefix(path, "/v1/query") {
+		return strings.NewReader(`{"measures": ["findings"]}`)
+	}
 	if strings.HasSuffix(path, "/suppression-rules") {
 		return strings.NewReader(`{"prefix": "tests", "reason": "used_in_tests", "reasoning": "` + name + `"}`)
 	}

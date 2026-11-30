@@ -1,0 +1,437 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package analyticsapi_test
+
+import (
+	csvlib "encoding/csv"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/catalog"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
+	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
+	"github.com/nexthop-ai/openpsirt/internal/setting"
+)
+
+// queried is the estate every query test reads.
+//
+// In mine's broadcom build: libnl sits under the build and under a consumer,
+// so each issue there is two findings; CVE-2026-0101 is high and fixed there,
+// CVE-2026-0103 low and unscheduled there and at a component with no package
+// identifier, and CVE-2026-0102 is critical, exploited, unfixed and
+// undisclosed at a Go module. Mine's second build holds CVE-2026-0101 once
+// more, and theirs holds it once.
+//
+// So for a reader of both halves of mine: 7 findings, 4 issues at
+// components, 3 issues and 3 components; for a reader of the disclosed half:
+// 6, 3, 2 and 2.
+func queried(t *testing.T, r *httpapitest.Reach) {
+	t.Helper()
+	consumer := httpapitest.SeededConsumer
+	lib := httpapitest.SeededLib
+	module := graph.Described{Purl: "pkg:golang/example.com/socket@v1.2.0", Name: "example.com/socket", Version: "v1.2.0"}
+	vendored := graph.Described{Name: "vendored-zlib", Version: "1.3"}
+	root := httpapitest.SeededRoot
+	r.ScanAt(t, httpapitest.SeededBuild, "query-broadcom", graph.Snapshot{
+		Root:       root,
+		Components: []graph.Described{consumer, lib, module, vendored},
+		Dependencies: []graph.Dependency{
+			{Parent: root, Child: consumer}, {Parent: consumer, Child: lib}, {Parent: root, Child: lib},
+			{Parent: root, Child: module}, {Parent: root, Child: vendored},
+		},
+	}, []finding.Reported{
+		{Issue: finding.Named{Identifier: "CVE-2026-0101", Severity: "high"},
+			Component: lib, FixState: finding.FixedUpstream, FixedIn: "3.9.0"},
+		{Issue: finding.Named{Identifier: "CVE-2026-0102", Severity: "critical", Exploited: true},
+			Component: module, FixState: finding.NoFix},
+		{Issue: finding.Named{Identifier: "CVE-2026-0103", Severity: "low"},
+			Component: lib, FixState: finding.Unscheduled},
+		{Issue: finding.Named{Identifier: "CVE-2026-0103", Severity: "low"},
+			Component: vendored, FixState: finding.Unscheduled},
+	})
+
+	cat := catalog.NewStore(r.DB.DB)
+	mine, err := cat.ProductByName(t.Context(), "mine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cat.DeclareVariant(t.Context(), mine.ID, "second", true); err != nil {
+		t.Fatal(err)
+	}
+	alone := graph.Snapshot{
+		Root: root, Components: []graph.Described{lib},
+		Dependencies: []graph.Dependency{{Parent: root, Child: lib}},
+	}
+	once := []finding.Reported{{Issue: finding.Named{Identifier: "CVE-2026-0101", Severity: "high"},
+		Component: lib, FixState: finding.FixedUpstream, FixedIn: "3.9.0"}}
+	r.ScanAt(t, httpapitest.Build{Product: "mine", BranchOrTag: "master", Variant: "second"}, "query-second", alone, once)
+	r.ScanAt(t, httpapitest.Build{Product: "theirs", BranchOrTag: "master", Variant: "mellanox"}, "query-theirs", alone, once)
+
+	if _, err := r.DB.DB.NewUpdate().Table("finding").
+		Set(`"visibility" = ?`, access.Private).
+		Where(`"vulnerability_id" IN (SELECT "id" FROM "vulnerability" WHERE "identifier" = ?)`, "CVE-2026-0102").
+		Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// answer is a query's answer as the API sends it.
+type answer struct {
+	Columns []struct {
+		Name string `json:"name"`
+		Kind string `json:"kind"`
+	} `json:"columns"`
+	Rows      [][]any `json:"rows"`
+	Truncated bool    `json:"truncated"`
+	Notes     struct {
+		Limit int `json:"limit"`
+	} `json:"notes"`
+}
+
+// rowsAsText is an answer's rows with every value written as text, one row a
+// line, for comparing whole answers.
+func (a answer) rowsAsText() []string {
+	out := make([]string, 0, len(a.Rows))
+	for _, row := range a.Rows {
+		cells := make([]string, 0, len(row))
+		for _, v := range row {
+			cells = append(cells, fmt.Sprint(v))
+		}
+		out = append(out, strings.Join(cells, " "))
+	}
+	return out
+}
+
+// ask runs a query as somebody and decodes the answer, failing on anything
+// but a 200.
+func ask(t *testing.T, r *httpapitest.Reach, who, body string) answer {
+	t.Helper()
+	got := httpapitest.AsPerson(t, r, who, http.MethodPost, "/v1/query", body)
+	if got.Code != http.StatusOK {
+		t.Fatalf("%s asked %s and got %d: %s", who, body, got.Code, got.Body.String())
+	}
+	var out answer
+	if err := json.Unmarshal(got.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestAQueryCountsWhatIsOpenByEachMeasure(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		const totals = `{"measures":["findings","issues_at_components","issues","components"]}`
+		for who, want := range map[string]string{
+			"private": "7 4 3 3",
+			"reader":  "6 3 2 2",
+		} {
+			got := ask(t, r, who, totals)
+			if rows := got.rowsAsText(); !slices.Equal(rows, []string{want}) {
+				t.Errorf("%s was answered %v, want %s", who, rows, want)
+			}
+			if len(got.Columns) != 4 || got.Columns[0].Name != "findings" || got.Columns[0].Kind != "count" {
+				t.Errorf("%s was answered the columns %+v", who, got.Columns)
+			}
+		}
+	})
+}
+
+func TestAQueryBreaksDownByEachField(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		for _, c := range []struct {
+			body string
+			want []string
+		}{
+			// Tied at three, the catalog's order of the bands decides.
+			{`{"measures":["findings"],"by":["severity"]}`, []string{"high 3", "low 3", "critical 1"}},
+			{`{"measures":["findings"],"by":["severity"],"sort":{"by":"severity"}}`,
+				[]string{"critical 1", "high 3", "low 3"}},
+			{`{"measures":["findings","issues"],"by":["ecosystem"]}`,
+				[]string{"deb 5 2", "golang 1 1", "none 1 1"}},
+			{`{"measures":["findings"],"by":["fix_state"],"sort":{"by":"fix_state"}}`,
+				[]string{"fixed 3", "none 1", "unscheduled 3"}},
+			{`{"measures":["findings"],"by":["exploited"]}`, []string{"false 6", "true 1"}},
+			{`{"measures":["findings"],"by":["held"]}`, []string{"false 7"}},
+			{`{"measures":["findings"],"by":["variant"],"product":"mine"}`,
+				[]string{"broadcom 6", "second 1"}},
+			{`{"measures":["issues_at_components"],"by":["product","branch_or_tag","variant"]}`,
+				[]string{"mine master broadcom 4", "mine master second 1"}},
+			{`{"measures":["findings"],"by":["severity","exploited"]}`,
+				[]string{"high false 3", "low false 3", "critical true 1"}},
+		} {
+			if got := ask(t, r, "private", c.body).rowsAsText(); !slices.Equal(got, c.want) {
+				t.Errorf("%s answered %v, want %v", c.body, got, c.want)
+			}
+		}
+	})
+}
+
+func TestAQueryKeepsWhatItsFiltersName(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		for body, want := range map[string]string{
+			`{"measures":["findings"],"where":[{"field":"severity","values":["critical","high"]}]}`:     "4",
+			`{"measures":["findings"],"where":[{"field":"ecosystem","values":["DEB"]}]}`:                "5",
+			`{"measures":["findings"],"where":[{"field":"ecosystem","values":["none","golang"]}]}`:      "2",
+			`{"measures":["findings"],"where":[{"field":"exploited","values":[true]}]}`:                 "1",
+			`{"measures":["findings"],"where":[{"field":"held","values":[true]}]}`:                      "0",
+			`{"measures":["findings"],"where":[{"field":"fix_state","values":["none","unscheduled"]}]}`: "4",
+			`{"measures":["findings"],"where":[{"field":"fix_state","values":["fixed"]},` +
+				`{"field":"severity","values":["low"]}]}`: "0",
+			`{"measures":["findings"],"product":"mine","variant":"second"}`: "1",
+		} {
+			if got := ask(t, r, "private", body).rowsAsText(); !slices.Equal(got, []string{want}) {
+				t.Errorf("%s answered %v, want %s", body, got, want)
+			}
+		}
+	})
+}
+
+// Every count is narrowed to what the asker reads: an undisclosed finding is
+// in no count, no aggregate and no file of somebody who reads only disclosed
+// work, and a product somebody holds nothing on is in nothing of theirs.
+func TestAQueryCountsOnlyWhatTheAskerMayRead(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		const total = `{"measures":["findings","issues"]}`
+		const critical = `{"measures":["findings","issues"],"where":[{"field":"severity","values":["critical"]}]}`
+		const byProduct = `{"measures":["findings"],"by":["product","severity"]}`
+		for _, c := range []struct {
+			who             string
+			total, critical string
+			byProduct       []string
+		}{
+			{"private", "7 3", "1 1", []string{"mine high 3", "mine low 3", "mine critical 1"}},
+			{"admin-reader", "7 3", "1 1", []string{"mine high 3", "mine low 3", "mine critical 1"}},
+			{"reader", "6 2", "0 0", []string{"mine high 3", "mine low 3"}},
+			{"embargo-reader", "1 1", "1 1", []string{"mine critical 1"}},
+			{"outsider", "1 1", "0 0", []string{"theirs high 1"}},
+			{"estate-reader", "7 2", "0 0", []string{"mine high 3", "mine low 3", "theirs high 1"}},
+			// Administering reads nothing, and neither does security testing
+			// reading alone.
+			{"admin", "0 0", "0 0", nil},
+			{"security-testing-reader", "0 0", "0 0", nil},
+		} {
+			if got := ask(t, r, c.who, total).rowsAsText(); !slices.Equal(got, []string{c.total}) {
+				t.Errorf("%s was told the totals %v, want %s", c.who, got, c.total)
+			}
+			if got := ask(t, r, c.who, critical).rowsAsText(); !slices.Equal(got, []string{c.critical}) {
+				t.Errorf("%s was told the criticals %v, want %s", c.who, got, c.critical)
+			}
+			if got := ask(t, r, c.who, byProduct).rowsAsText(); !slices.Equal(got, c.byProduct) {
+				t.Errorf("%s was told by product %v, want %v", c.who, got, c.byProduct)
+			}
+			file := httpapitest.AsPerson(t, r, c.who, http.MethodPost, "/v1/query.csv", byProduct)
+			if file.Code != http.StatusOK {
+				t.Fatalf("%s asked for the file and got %d: %s", c.who, file.Code, file.Body.String())
+			}
+			if said := strings.Contains(file.Body.String(), "critical,"); said != slices.Contains(c.byProduct, "mine critical 1") {
+				t.Errorf("%s was handed a file that names a critical: %t\n%s", c.who, said, file.Body.String())
+			}
+		}
+
+		// A product somebody may not read is answered as one never declared,
+		// for a query naming it and its file alike.
+		for _, path := range []string{"/v1/query", "/v1/query.json"} {
+			for _, product := range []string{"theirs", "never-declared"} {
+				got := httpapitest.AsPerson(t, r, "reader", http.MethodPost, path,
+					`{"measures":["findings"],"product":"`+product+`"}`)
+				if got.Code != http.StatusNotFound {
+					t.Errorf("%s naming %s answered %d: %s", path, product, got.Code, got.Body.String())
+				}
+			}
+		}
+
+		// Somebody granted nothing anywhere is refused at the door, as on
+		// every read.
+		if got := httpapitest.AsPerson(t, r, "nothing", http.MethodPost, "/v1/query", total); got.Code != http.StatusUnauthorized {
+			t.Errorf("somebody granted nothing was answered %d: %s", got.Code, got.Body.String())
+		}
+
+		// Somebody who is not a person is refused, before anything is read.
+		for _, path := range []string{"/v1/query", "/v1/query.csv"} {
+			if got := r.AsKey(t, http.MethodPost, path); got != http.StatusForbidden {
+				t.Errorf("a pipeline key asking %s answered %d", path, got)
+			}
+		}
+	})
+}
+
+func TestAQueryIsCutAtItsLimitAndSaysSo(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		got := ask(t, r, "private", `{"measures":["findings"],"by":["severity"],"limit":2}`)
+		if rows := got.rowsAsText(); !slices.Equal(rows, []string{"high 3", "low 3"}) || !got.Truncated || got.Notes.Limit != 2 {
+			t.Errorf("a limit of 2 answered %v, truncated %t, limit %d", rows, got.Truncated, got.Notes.Limit)
+		}
+		whole := ask(t, r, "private", `{"measures":["findings"],"by":["severity"],"limit":3}`)
+		if whole.Truncated || len(whole.Rows) != 3 {
+			t.Errorf("a limit of exactly the groups answered %d rows, truncated %t", len(whole.Rows), whole.Truncated)
+		}
+
+		// The deployment's cap is the limit where none is sent, and a limit
+		// past it is refused.
+		set := httpapitest.AsPerson(t, r, "admin", http.MethodPut, "/v1/settings/"+setting.QueryGroups, `{"value":"2"}`)
+		if set.Code >= 300 {
+			t.Fatalf("setting the cap answered %d: %s", set.Code, set.Body.String())
+		}
+		capped := ask(t, r, "private", `{"measures":["findings"],"by":["severity"]}`)
+		if !capped.Truncated || len(capped.Rows) != 2 || capped.Notes.Limit != 2 {
+			t.Errorf("under a cap of 2 the answer held %d rows, truncated %t", len(capped.Rows), capped.Truncated)
+		}
+		over := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query",
+			`{"measures":["findings"],"by":["severity"],"limit":3}`)
+		if over.Code != http.StatusUnprocessableEntity {
+			t.Errorf("a limit past the cap answered %d: %s", over.Code, over.Body.String())
+		}
+
+		file := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query.csv",
+			`{"measures":["findings"],"by":["severity"]}`)
+		if !strings.Contains(file.Body.String(), "yes, at 2 groups") {
+			t.Errorf("a cut file did not say so:\n%s", file.Body.String())
+		}
+	})
+}
+
+func TestAQueryFileHoldsTheAnswer(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		const body = `{"measures":["findings","issues"],"by":["severity","exploited"]}`
+		file := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query.csv", body)
+		if file.Code != http.StatusOK {
+			t.Fatalf("the file answered %d: %s", file.Code, file.Body.String())
+		}
+		records, err := csvlib.NewReader(strings.NewReader(file.Body.String())).ReadAll()
+		if err != nil {
+			t.Fatalf("the file does not read as CSV: %v\n%s", err, file.Body.String())
+		}
+		rows := httpapitest.RowsUnder(records)
+		want := [][]string{
+			{"severity", "exploited", "findings", "issues"},
+			{"high", "false", "3", "1"}, {"low", "false", "3", "1"}, {"critical", "true", "1", "1"},
+		}
+		if !slices.EqualFunc(rows, want, slices.Equal) {
+			t.Errorf("the file holds %v, want %v", rows, want)
+		}
+		if !strings.Contains(file.Body.String(), `""measures"":[""findings"",""issues""]`) {
+			t.Errorf("the file does not state its query:\n%s", file.Body.String())
+		}
+
+		file = httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query.json", body)
+		var held struct {
+			Items []map[string]string `json:"items"`
+		}
+		if err := json.Unmarshal(file.Body.Bytes(), &held); err != nil {
+			t.Fatalf("the JSON file does not read: %v\n%s", err, file.Body.String())
+		}
+		if len(held.Items) != 3 || held.Items[2]["severity"] != "critical" || held.Items[2]["findings"] != "1" {
+			t.Errorf("the JSON file holds %v", held.Items)
+		}
+	})
+}
+
+// Every malformed query is refused, saying what was wrong. A name the
+// catalog does not hold is refused whatever it looks like, so SQL in a name
+// never reaches a statement.
+func TestAQueryEveryShapeOfMistakeIsRefused(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		for body, says := range map[string]string{
+			`{}`:                                   "names no measure",
+			`{"measures":[]}`:                      "names no measure",
+			`{"measures":["vulnerabilities"]}`:     "no measure is called",
+			`{"measures":["findings","findings"]}`: "named twice",
+			`{"measures":["findings; DROP TABLE \"finding\""]}`:                                                                "no measure is called",
+			`{"measures":["COUNT(*)"]}`:                                                                                        "no measure is called",
+			`{"measures":["findings"],"by":["\"f\".\"visibility\""]}`:                                                          "no breakdown is called",
+			`{"measures":["findings"],"by":["visibility"]}`:                                                                    "no breakdown is called",
+			`{"measures":["findings"],"by":["severity","severity"]}`:                                                           "named twice",
+			`{"measures":["findings"],"by":["severity","ecosystem","fix_state","held"]}`:                                       "at most 3",
+			`{"measures":["findings"],"by":["branch_or_tag"]}`:                                                                 "needs the product",
+			`{"measures":["findings"],"by":["variant"]}`:                                                                       "needs the product",
+			`{"measures":["findings"],"where":[{"field":"product","values":["mine"]}]}`:                                        "no filter is called",
+			`{"measures":["findings"],"where":[{"field":"visibility","values":["private"]}]}`:                                  "no filter is called",
+			`{"measures":["findings"],"where":[{"field":"1=1 OR \"f\".\"kind\"","values":["x"]}]}`:                             "no filter is called",
+			`{"measures":["findings"],"where":[{"field":"severity","values":[]}]}`:                                             "names no value",
+			`{"measures":["findings"],"where":[{"field":"severity","values":["urgent"]}]}`:                                     "is not a value of severity: send one of critical",
+			`{"measures":["findings"],"where":[{"field":"severity","values":["high') OR ('1'='1"]}]}`:                          "is not a value of severity",
+			`{"measures":["findings"],"where":[{"field":"severity","values":[4]}]}`:                                            "takes text",
+			`{"measures":["findings"],"where":[{"field":"severity","values":["high","HIGH"]}]}`:                                "twice",
+			`{"measures":["findings"],"where":[{"field":"exploited","values":["true"]}]}`:                                      "takes true or false",
+			`{"measures":["findings"],"where":[{"field":"ecosystem","values":["deb'/*"]}]}`:                                    "is not a package type",
+			`{"measures":["findings"],"where":[{"field":"severity","values":["high"]},{"field":"severity","values":["low"]}]}`: "filtered twice",
+			`{"measures":["findings"],"sort":{"by":"severity"}}`:                                                               "none of its breakdowns or measures",
+			`{"measures":["findings"],"sort":{"by":"\"m_findings\""}}`:                                                         "none of its breakdowns or measures",
+			`{"measures":["findings"],"limit":0}`:                                                                              "the limit is 0",
+			`{"measures":["findings"],"limit":-1}`:                                                                             "the limit is -1",
+			`{"measures":["findings"],"limit":501}`:                                                                            "the limit is 501",
+		} {
+			for _, path := range []string{"/v1/query", "/v1/query.csv"} {
+				got := httpapitest.AsPerson(t, r, "private", http.MethodPost, path, body)
+				if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), says) {
+					t.Errorf("%s %s answered %d, wanted 422 saying %q: %s", path, body, got.Code, says, got.Body.String())
+				}
+			}
+		}
+
+		// Too many values in one condition, against the cap.
+		values := make([]string, 51)
+		for i := range values {
+			values[i] = fmt.Sprintf(`"type%d"`, i)
+		}
+		got := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query",
+			`{"measures":["findings"],"where":[{"field":"ecosystem","values":[`+strings.Join(values, ",")+`]}]}`)
+		if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "at most 50") {
+			t.Errorf("51 values answered %d: %s", got.Code, got.Body.String())
+		}
+	})
+}
+
+func TestTheQueryCatalogListsWhatAQueryMayName(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		var cat struct {
+			Measures []struct {
+				Name       string   `json:"name"`
+				Breakdowns []string `json:"breakdowns"`
+			} `json:"measures"`
+			Fields []struct {
+				Name   string   `json:"name"`
+				Kind   string   `json:"kind"`
+				Values []string `json:"values"`
+				Filter bool     `json:"filter"`
+			} `json:"fields"`
+			Limits struct {
+				Groups       int `json:"groups"`
+				FilterValues int `json:"filter_values"`
+				Breakdowns   int `json:"breakdowns"`
+			} `json:"limits"`
+		}
+		httpapitest.Read(t, r, "reader", "/v1/query/catalog", &cat)
+		if len(cat.Measures) == 0 || len(cat.Fields) == 0 {
+			t.Fatalf("the catalog lists nothing: %+v", cat)
+		}
+		if cat.Limits != (struct {
+			Groups       int `json:"groups"`
+			FilterValues int `json:"filter_values"`
+			Breakdowns   int `json:"breakdowns"`
+		}{setting.DefaultQueryGroups, setting.DefaultQueryFilterValues, setting.DefaultQueryBreakdowns}) {
+			t.Errorf("the catalog states the bounds %+v", cat.Limits)
+		}
+		for _, f := range cat.Fields {
+			if f.Name == "severity" && !slices.Equal(f.Values, finding.Bands()) {
+				t.Errorf("severity takes %v", f.Values)
+			}
+		}
+		if got := r.AsKey(t, http.MethodGet, "/v1/query/catalog"); got != http.StatusForbidden {
+			t.Errorf("a pipeline key reading the catalog answered %d", got)
+		}
+	})
+}
