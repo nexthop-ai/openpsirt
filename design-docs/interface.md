@@ -291,10 +291,10 @@ reason.
 
 ## The initial load
 
-Screens are split by route. The first page loads 932 KB, 263 KB compressed,
-Recharts (369 KB) included. The markdown renderer (146 KB) is fetched only by
-screens using it, and ECharts, 633 KB and 212 KB compressed, arrives with the
-report sheets; nothing the first page loads imports it.
+Screens are split by route. The initial load is 1,138 KB of script, 363 KB
+compressed, and 158 KB of style. It holds ECharts, because the component screen
+draws a trend and loads with the first page. The markdown renderer, 138 KB, is
+fetched only by screens using it.
 
 ## Local development
 

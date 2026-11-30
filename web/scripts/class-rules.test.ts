@@ -151,7 +151,7 @@ describe("a class the markup never applies", () => {
   });
 
   it("is not reported at the head of a template, or where a library writes it", () => {
-    expect(unusedClasses(["noticekind", "chip", "recharts-dot"], markup)).toEqual([]);
+    expect(unusedClasses(["noticekind", "chip", "markdown-body"], markup)).toEqual([]);
   });
 });
 
