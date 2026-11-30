@@ -13,10 +13,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/finding/kind"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
 	"github.com/nexthop-ai/openpsirt/internal/setting"
@@ -29,7 +31,8 @@ import (
 // CVE-2026-0103 low and unscheduled there and at a component with no package
 // identifier, and CVE-2026-0102 is critical, exploited, unfixed and
 // undisclosed at a Go module. Mine's second build holds CVE-2026-0101 once
-// more, and theirs holds it once.
+// more, and theirs holds it once. Two more criticals at the module are in no
+// count: CVE-2026-0104 is closed, and CVE-2026-0105 is a code finding.
 //
 // So for a reader of both halves of mine: 7 findings, 4 issues at
 // components, 3 issues and 3 components; for a reader of the disclosed half:
@@ -57,6 +60,10 @@ func queried(t *testing.T, r *httpapitest.Reach) {
 			Component: lib, FixState: finding.Unscheduled},
 		{Issue: finding.Named{Identifier: "CVE-2026-0103", Severity: "low"},
 			Component: vendored, FixState: finding.Unscheduled},
+		{Issue: finding.Named{Identifier: "CVE-2026-0104", Severity: "critical"},
+			Component: module, FixState: finding.FixUnknown},
+		{Issue: finding.Named{Identifier: "CVE-2026-0105", Severity: "critical"},
+			Component: module, FixState: finding.FixUnknown},
 	})
 
 	cat := catalog.NewStore(r.DB.DB)
@@ -76,11 +83,21 @@ func queried(t *testing.T, r *httpapitest.Reach) {
 	r.ScanAt(t, httpapitest.Build{Product: "mine", BranchOrTag: "master", Variant: "second"}, "query-second", alone, once)
 	r.ScanAt(t, httpapitest.Build{Product: "theirs", BranchOrTag: "master", Variant: "mellanox"}, "query-theirs", alone, once)
 
-	if _, err := r.DB.DB.NewUpdate().Table("finding").
-		Set(`"visibility" = ?`, access.Private).
-		Where(`"vulnerability_id" IN (SELECT "id" FROM "vulnerability" WHERE "identifier" = ?)`, "CVE-2026-0102").
-		Exec(t.Context()); err != nil {
-		t.Fatal(err)
+	for _, each := range []struct {
+		set        string
+		value      any
+		identifier string
+	}{
+		{`"visibility" = ?`, access.Private, "CVE-2026-0102"},
+		{`"closed_at" = ?`, time.Now().UTC(), "CVE-2026-0104"},
+		{`"kind" = ?`, kind.Analysis, "CVE-2026-0105"},
+	} {
+		if _, err := r.DB.DB.NewUpdate().Table("finding").
+			Set(each.set, each.value).
+			Where(`"vulnerability_id" IN (SELECT "id" FROM "vulnerability" WHERE "identifier" = ?)`, each.identifier).
+			Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -208,6 +225,108 @@ func TestAQueryKeepsWhatItsFiltersName(t *testing.T) {
 // Every count is narrowed to what the asker reads: an undisclosed finding is
 // in no count, no aggregate and no file of somebody who reads only disclosed
 // work, and a product somebody holds nothing on is in nothing of theirs.
+// rate records a product's own rating of an issue.
+func rate(t *testing.T, r *httpapitest.Reach, product, identifier, severity string) {
+	t.Helper()
+	if _, err := r.DB.DB.NewRaw(`INSERT INTO "issue_rating" ("vulnerability_id", "product_id", "severity")
+		SELECT "v"."id", "p"."id", ? FROM "vulnerability" AS "v", "product" AS "p"
+		WHERE "v"."identifier" = ? AND "p"."name" = ?`,
+		severity, identifier, product).Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A product's own rating of an issue bands it there, and nowhere else.
+func TestAQueryBandsByTheProductsOwnRating(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		rate(t, r, "mine", "CVE-2026-0101", "low")
+		rate(t, r, "theirs", "CVE-2026-0103", "critical")
+		for _, c := range []struct {
+			who, body string
+			want      []string
+		}{
+			{"private", `{"measures":["findings"],"by":["severity"],"sort":{"by":"severity"}}`,
+				[]string{"critical 1", "low 6"}},
+			{"estate-reader", `{"measures":["findings"],"by":["product","severity"]}`,
+				[]string{"mine low 6", "theirs high 1"}},
+		} {
+			if got := ask(t, r, c.who, c.body).rowsAsText(); !slices.Equal(got, c.want) {
+				t.Errorf("%s asked %s and was told %v, want %v", c.who, c.body, got, c.want)
+			}
+		}
+	})
+}
+
+// Groups tied on the sort are ordered by each breakdown in turn, a closed
+// field in its catalog's order. Medium before low is the reverse of the order
+// of their words.
+func TestAQueryBreaksATieInTheCatalogsOrder(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		rate(t, r, "mine", "CVE-2026-0101", "medium")
+		got := ask(t, r, "private", `{"measures":["issues"],"by":["severity"]}`).rowsAsText()
+		if want := []string{"critical 1", "medium 1", "low 1"}; !slices.Equal(got, want) {
+			t.Errorf("three groups tied at one answered %v, want %v", got, want)
+		}
+	})
+}
+
+// Held is whether anybody, a person or a team, holds a finding; a flaw
+// recorded here states no fix, and the chart and the list both call it
+// unknown.
+func TestAQueryCountsWhoHoldsAndWhatNobodySaid(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		ctx := t.Context()
+		var person int64
+		if err := r.DB.DB.NewRaw(`SELECT "party_id" FROM "person" WHERE "identity" = ?`, "private").
+			Scan(ctx, &person); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.DB.DB.NewRaw(`INSERT INTO "party" ("kind") VALUES (?)`, "team").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var team int64
+		if err := r.DB.DB.NewRaw(`SELECT MAX("id") FROM "party"`).Scan(ctx, &team); err != nil {
+			t.Fatal(err)
+		}
+		for identifier, holder := range map[string]int64{"CVE-2026-0102": person, "CVE-2026-0103": team} {
+			var one int64
+			if err := r.DB.DB.NewRaw(`SELECT MIN("f"."id") FROM "finding" AS "f"
+				JOIN "vulnerability" AS "v" ON "v"."id" = "f"."vulnerability_id" WHERE "v"."identifier" = ?`,
+				identifier).Scan(ctx, &one); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.DB.DB.NewRaw(`UPDATE "finding" SET "assigned_to" = ? WHERE "id" = ?`,
+				holder, one).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		const held = `{"measures":["findings"],"by":["held"],"sort":{"by":"held"}}`
+		if got := ask(t, r, "private", held).rowsAsText(); !slices.Equal(got, []string{"false 5", "true 2"}) {
+			t.Errorf("held answered %v, want false 5 and true 2", got)
+		}
+
+		recorded := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/products/mine/findings",
+			`{"builds":[{"branch_or_tag":"master","variant":"broadcom"}],`+
+				`"summary":"The management socket answers before anyone has authenticated.",`+
+				`"severity":"high","component":"libnl-3-200","disclosed":true}`)
+		if recorded.Code != http.StatusCreated {
+			t.Fatalf("recording a flaw answered %d: %s", recorded.Code, recorded.Body.String())
+		}
+		const unknown = `{"measures":["issues_at_components"],"where":[{"field":"fix_state","values":["unknown"]}],"product":"mine"}`
+		charted := ask(t, r, "triager", unknown).rowsAsText()
+		var page struct {
+			Total int `json:"total"`
+		}
+		httpapitest.Read(t, r, "triager", "/v1/products/mine/findings?fix_state=unknown", &page)
+		if !slices.Equal(charted, []string{"1"}) || page.Total != 1 {
+			t.Errorf("a recorded flaw is unknown %v times on a chart and %d in the list, want 1 and 1", charted, page.Total)
+		}
+	})
+}
+
 func TestAQueryCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		queried(t, r)
@@ -243,21 +362,32 @@ func TestAQueryCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 			if file.Code != http.StatusOK {
 				t.Fatalf("%s asked for the file and got %d: %s", c.who, file.Code, file.Body.String())
 			}
-			if said := strings.Contains(file.Body.String(), "critical,"); said != slices.Contains(c.byProduct, "mine critical 1") {
-				t.Errorf("%s was handed a file that names a critical: %t\n%s", c.who, said, file.Body.String())
+			records, err := csvlib.NewReader(strings.NewReader(file.Body.String())).ReadAll()
+			if err != nil {
+				t.Fatalf("%s was handed a file that does not read as CSV: %v", c.who, err)
+			}
+			var held []string
+			for _, row := range httpapitest.RowsUnder(records)[1:] {
+				held = append(held, strings.Join(row, " "))
+			}
+			if !slices.Equal(held, c.byProduct) {
+				t.Errorf("%s was handed a file holding %v, want %v", c.who, held, c.byProduct)
 			}
 		}
 
 		// A product somebody may not read is answered as one never declared,
 		// for a query naming it and its file alike.
-		for _, product := range []string{"theirs", "never-declared"} {
-			body := `{"measures":["findings"],"product":"` + product + `"}`
+		for _, scope := range []string{
+			`"product":"theirs"`, `"product":"never-declared"`,
+			`"product":"theirs","branch_or_tag":"master"`, `"product":"theirs","variant":"mellanox"`,
+		} {
+			body := `{"measures":["findings"],` + scope + `}`
 			for form, got := range map[string]*httptest.ResponseRecorder{
 				"query": httpapitest.AsPerson(t, r, "reader", http.MethodPost, "/v1/query", body),
 				"file":  exported(t, r, "reader", "json", body),
 			} {
 				if got.Code != http.StatusNotFound {
-					t.Errorf("a %s naming %s answered %d: %s", form, product, got.Code, got.Body.String())
+					t.Errorf("a %s naming %s answered %d: %s", form, scope, got.Code, got.Body.String())
 				}
 			}
 		}
@@ -392,6 +522,9 @@ func TestAQueryEveryShapeOfMistakeIsRefused(t *testing.T) {
 			`{"measures":["findings"],"limit":0}`:                                                                              "the limit is 0",
 			`{"measures":["findings"],"limit":-1}`:                                                                             "the limit is -1",
 			`{"measures":["findings"],"limit":501}`:                                                                            "the limit is 501",
+			// Checked before the scope's names are resolved: an unknown
+			// product beside a malformed query is refused as malformed.
+			`{"measures":["vulnerabilities"],"product":"never-declared"}`: "no measure is called",
 		} {
 			for form, got := range map[string]*httptest.ResponseRecorder{
 				"query": httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", body),

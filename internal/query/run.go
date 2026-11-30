@@ -45,7 +45,7 @@ func NewStore(db bun.IDB) *Store { return &Store{db: db} }
 // One statement, three levels deep. The first groups the open findings the
 // finding store hands over, already narrowed to what the subject reads, on
 // their own columns: the product, the issue, the component, and each
-// breakdown and filter a finding row holds. The second joins what the rest
+// breakdown a finding row holds, filtered on each filter it holds. The second joins what the rest
 // read and groups by the breakdowns, counting each measure. The third orders
 // the groups and keeps the limit and one more, which says whether the answer
 // was cut.

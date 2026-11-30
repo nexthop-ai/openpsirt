@@ -52,6 +52,7 @@ measures churn:
 | Removed, upgraded, revised, patched, and a recorded flaw declared fixed are resolutions | |
 | An occurrence closed `invalid`, `unaffected` or `disclaimed` is judged against no deadline, in the compliance rate or the register's met column | It was never work |
 | Closed exactly at the deadline met it | Open at that instant is not yet overdue |
+| A chart query's `findings` measure counts occurrences, and says so in its name and description; every other measure counts the unit above (`design-docs/analytics-queries.md` § The catalog) | A chart may ask how many places an issue sits (REQ-17) without changing what open means on a tile |
 
 ## Computed on demand
 

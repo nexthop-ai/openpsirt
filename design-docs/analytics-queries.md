@@ -6,7 +6,7 @@ its files.
 
 Satisfies REQ-17, REQ-30, REQ-42, REQ-43, REQ-50, REQ-66, REQ-71, REQ-74, REQ-91.
 
-REQ-91: a chart is a query of this language, naming a measure, breakdowns and
+REQ-91: a chart can be built from a query of this language, naming measures, breakdowns and
 filters from the catalog; the server checks it, translates it and adds the
 reader's visibility, and no caller writes SQL.
 
@@ -70,7 +70,7 @@ the API.
 | `branch_or_tag` | Branch and tag names | Beside the product, or within one | Scope only |
 | `variant` | Variant names | Beside the product, or within one | Scope only |
 | `ecosystem` | The type a package identifier names, in lower case; `none` for a component without one | Yes | Yes |
-| `fix_state` | `fixed`, `none`, `unscheduled`, `unknown`; a finding whose scanner said nothing is `unknown` | Yes | Yes |
+| `fix_state` | `fixed`, `none`, `unscheduled`, `unknown`; a finding nobody stated a fix state for, a scanner or a flaw recorded here, is `unknown` | Yes | Yes |
 | `exploited` | True or false | Yes | Yes |
 | `held` | True or false: whether a person or a team holds the finding | Yes | Yes |
 
@@ -92,13 +92,14 @@ A query is checked against the catalog before anything is read. A refusal is
 | Refused | Says |
 |---|---|
 | No measure, or a measure named twice | The measures there are |
+| A breakdown named twice | To name each once |
 | A name the catalog does not hold, as a measure, breakdown, filter or sort key | The names that would be accepted |
 | A breakdown a measure does not support | The breakdowns that measure supports |
 | A branch or tag, or variant, breakdown with no product | To add the product as a breakdown or the scope |
 | A field filtered twice, or a condition with no values | To send the values in one condition |
 | A value of the wrong type: text for a boolean field, anything else for a text field | The type the field takes |
 | A value outside a closed field's values, or an ecosystem not spelled as a package type | The values there are, or the spelling |
-| A value named twice in one condition, after folding to lower case | To name each once |
+| A value named twice in one condition, after trimming and folding to lower case | To name each once |
 | More breakdowns, or more values in one condition, than the bounds allow | The bound |
 | A limit below one or above the groups bound | The range |
 
@@ -106,7 +107,7 @@ A query is checked against the catalog before anything is read. A refusal is
 |---|---|
 | The asker is authorized first, the query checked next, and the scope's names resolved last | A name is looked up only for somebody who may read, in a query that is well formed |
 | A name is looked up, never parsed | A name holding SQL is a name the catalog does not hold |
-| Text values are compared in lower case; true and false as one and zero | The forms the statement compares |
+| Text values are compared trimmed and in lower case; true and false as one and zero | The forms the statement compares |
 | Only the checker makes a checked query, and only a checked query becomes a statement | |
 
 ## The statement
@@ -114,7 +115,7 @@ A query is checked against the catalog before anything is read. A refusal is
 One statement, three levels deep, built through the query builder from the
 catalog's own expressions.
 
-1. The open findings the asker reads in the scope, grouped on their own columns: the product, the issue, the component, and every breakdown and filter a finding row holds (branch or tag, variant, fix state, exploited, held), counting the findings in each group.
+1. The open findings the asker reads in the scope, grouped on their own columns: the product, the issue, the component, and every breakdown a finding row holds (branch or tag, variant, fix state, exploited, held), filtered on every filter it holds, counting the findings in each group.
 2. Those groups joined to what the other fields read, the issue and the product's rating, the component, the catalog's names, filtered on those fields, grouped by the breakdowns and counted for each measure.
 3. The groups ordered and cut at the limit and one more, which says whether the answer was cut.
 
@@ -173,7 +174,7 @@ notes.
 | Columns | The breakdowns, then the measures, each with its name and kind: text, boolean or count |
 | Rows | One row per group, each value in its column's kind |
 | Truncated | Whether more groups matched than the limit let through |
-| Notes | The limit the answer was cut at |
+| Notes | The limit in force, the one asked for or the groups bound, cut or not |
 
 A breakdown value is never empty: every finding has a band, a product, a
 branch or tag, a variant, an ecosystem or `none`, and a fix state.
