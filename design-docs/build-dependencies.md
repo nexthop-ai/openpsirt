@@ -122,8 +122,8 @@ by Dependabot:
 
 ## Licenses
 
-Permitted for shipped dependencies: Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC,
-MIT, MPL-2.0 (REQ-01). `make licenses` checks Go and npm against one
+Permitted for shipped dependencies: 0BSD, Apache-2.0, BSD-2-Clause, BSD-3-Clause,
+ISC, MIT, MPL-2.0 (REQ-01). `make licenses` checks Go and npm against one
 `ALLOWED_LICENSES`, since the interface ships inside the binary.
 
 | Rule | Reason |
