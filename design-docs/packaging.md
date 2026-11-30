@@ -30,6 +30,7 @@ toolchain, the result run on Alpine.
 | Size | ~40 MB |
 | User | Non-root, named by number as the chart runs it, no login shell, no home directory |
 | Extras | The vulnerability scanner; git, for patch-link branches; root certificates; timezone data |
+| Notices | `LICENSE` and `NOTICE` in `/usr/share/doc/openpsirt/`, root-owned and readable by the running user |
 | Healthcheck | Liveness only; readiness needs the database and belongs to the orchestrator |
 
 | Rule | Reason |
@@ -38,6 +39,7 @@ toolchain, the result run on Alpine.
 | The binary is static, CGO off | Part of why the pure-Go SQLite driver was chosen |
 | The base is Alpine | An operator debugging a deployment wants a shell |
 | The user and group are numbers, the ones the chart runs as | A kubelet refuses a pod asking only for runAsNonRoot when the image names its user, since a name could be root |
+| The image carries `LICENSE` and `NOTICE`, as every release archive does | The binary bundles the interface and its dependencies, and Apache-2.0 makes a dependency's notice travel with every redistribution, an image included (`design-docs/build-dependencies.md` § Licenses) |
 
 ## Base version
 
@@ -119,6 +121,7 @@ limit, and the kernel kills the larger on excess.
 | The image runs | An unstartable image |
 | It is not running as root | A security context regression |
 | The bundled scanner runs | A scanner that does not execute on this base |
+| Its `LICENSE` and `NOTICE` match the checkout's | A notice added to the tree and missing from the image |
 | It serves the interface | An image without one, answering the page with a credential refusal |
 | The archive's binary serves the interface | The same, for the archive |
 
