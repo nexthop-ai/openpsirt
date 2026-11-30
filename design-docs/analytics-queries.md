@@ -13,6 +13,7 @@ reader's visibility, and no caller writes SQL.
 ## Contents
 
 - [The query tree](#the-query-tree)
+- [The text syntax](#the-text-syntax)
 - [The catalog](#the-catalog)
 - [Checking](#checking)
 - [The statement](#the-statement)
@@ -24,18 +25,101 @@ reader's visibility, and no caller writes SQL.
 
 ## The query tree
 
-A query is a tree of names and values, sent as JSON. A builder screen and a
-text syntax both produce it, so one checker and one translator stand behind
-every chart.
+A query is a JSON object. It is the only form a query takes; the text syntax
+in § The text syntax is not built.
 
-| Part | Holds |
-|---|---|
-| Measures | One or more measure names; each becomes a column |
-| Breakdowns | Field names, in the order the answer's columns take; none answers one row of totals |
-| Filters | One condition per field: the field's name and the values kept. Every condition holds |
-| Scope | A product, a branch or tag and a variant, by name, each optional, as the scope picker sends them |
-| Sort | A breakdown or measure of the same query, and a direction |
-| Limit | The most groups answered |
+```json
+{
+  "measures": ["issues"],
+  "by": ["ecosystem", "fix_state"],
+  "where": [{"field": "severity", "values": ["critical", "high"]}],
+  "product": "mine",
+  "branch_or_tag": "master",
+  "variant": "broadcom",
+  "sort": {"by": "issues", "descending": true},
+  "limit": 10
+}
+```
+
+| Key | Holds | Absent |
+|---|---|---|
+| `measures` | One or more measure names; each becomes a column after the breakdowns | Refused |
+| `by` | Breakdown names, in the order the answer's columns take | One row of totals |
+| `where` | Conditions, one per field: `field`, a filter name, and `values`, the values kept. A finding holding any value passes; every condition holds | Nothing filtered |
+| `product` | A product, by name | Every product the asker reads |
+| `branch_or_tag` | A branch or tag of the product, by name | Every one |
+| `variant` | A variant of the product, by name | Every one |
+| `sort` | `by`, a breakdown or measure of the same query, and `descending`, true for most first | The first measure, most first |
+| `limit` | The most groups answered, from 1 to the groups bound | The groups bound |
+
+A text value is a string, a boolean value is `true` or `false`, and a limit is
+a whole number.
+
+### Worked examples
+
+Each runs against the estate `TestTheDocumentedQueriesAnswerAsDocumented`
+builds, as a reader of every finding in it. Every response also carries a
+`$schema` link, left out here.
+
+Open findings by severity, no scope:
+
+```json
+{"measures": ["findings"], "by": ["severity"]}
+```
+
+```json
+{
+  "columns": [{"name": "severity", "kind": "text"}, {"name": "findings", "kind": "count"}],
+  "rows": [["high", 3], ["low", 3], ["critical", 1]],
+  "truncated": false,
+  "notes": {"limit": 500}
+}
+```
+
+Distinct issues by ecosystem and fix state in one branch, critical and high
+only, most first, ten groups at most:
+
+```json
+{
+  "measures": ["issues"],
+  "by": ["ecosystem", "fix_state"],
+  "where": [{"field": "severity", "values": ["critical", "high"]}],
+  "product": "mine",
+  "branch_or_tag": "master",
+  "sort": {"by": "issues", "descending": true},
+  "limit": 10
+}
+```
+
+```json
+{
+  "columns": [
+    {"name": "ecosystem", "kind": "text"},
+    {"name": "fix_state", "kind": "text"},
+    {"name": "issues", "kind": "count"}
+  ],
+  "rows": [["deb", "fixed", 1], ["golang", "none", 1]],
+  "truncated": false,
+  "notes": {"limit": 10}
+}
+```
+
+Components with an exploited issue, by product:
+
+```json
+{"measures": ["components"], "by": ["product"], "where": [{"field": "exploited", "values": [true]}]}
+```
+
+```json
+{
+  "columns": [{"name": "product", "kind": "text"}, {"name": "components", "kind": "count"}],
+  "rows": [["mine", 1]],
+  "truncated": false,
+  "notes": {"limit": 500}
+}
+```
+
+### Exclusions
 
 A query never holds a table, a column, a join, an expression, a subquery or a
 fragment of SQL. A field's name implies whatever the statement joins to read
@@ -48,6 +132,158 @@ it.
 | A visibility, as a field or a filter | Visibility is the reader's, added by the translator; a query cannot widen or name it |
 | A product, branch or tag or variant as a filter | The scope names them, resolved as every scoped read resolves them |
 | An unbounded answer | Every answer is cut at its limit and says so |
+
+## The text syntax
+
+Not built: a query is accepted as JSON alone. The syntax below is the text form
+a query takes. It is a strict subset of SQL: every keyword it uses does what it
+does in SQL, anything else SQL offers is a parse error, and it writes nothing
+the tree cannot hold, except where § Tree gaps says.
+
+```ebnf
+query     = "SELECT" , columns , "FROM" , "open_findings" ,
+            [ "WHERE" , condition , { "AND" , condition } ] ,
+            [ "GROUP" , "BY" , name , { "," , name } ] ,
+            [ "ORDER" , "BY" , key , [ "ASC" | "DESC" ] ] ,
+            [ "LIMIT" , integer ] , [ ";" ] ;
+columns   = { name , "," } , aggregate , { "," , aggregate } ;
+aggregate = "COUNT" , "(" , ( "*" | "DISTINCT" , name , { "," , name } ) , ")" ;
+condition = name , ( "=" , literal | "IN" , "(" , literal , { "," , literal } , ")" ) ;
+key       = name | aggregate ;
+literal   = string | "TRUE" | "FALSE" ;
+string    = "'" , { character - "'" | "''" } , "'" ;
+name      = letter , { letter | digit | "_" } ;
+integer   = digit , { digit } ;
+```
+
+| Rule | Detail |
+|---|---|
+| `letter` and `digit` are ASCII; `character` is any character | |
+| Keywords and names match regardless of capitals | As unquoted SQL identifiers and keywords do |
+| A string is single-quoted, and `''` inside one is one quote | SQL's one escape |
+| A string with a space at either end is refused | The tree trims values, which SQL never does |
+| Whitespace separates tokens and is otherwise ignored | |
+
+### The source table
+
+`open_findings` is one row per open finding the reader may read: one
+component at one occurrence in one build (REQ-17), as a view granted to the
+reader would hold it.
+
+| Column | Type | Use |
+|---|---|---|
+| `severity` | Enumeration: `critical`, `high`, `medium`, `low`, in that order | Select, group, filter, order |
+| `fix_state` | Enumeration: `fixed`, `none`, `unscheduled`, `unknown`, in that order | Select, group, filter, order |
+| `product`, `branch_or_tag`, `variant`, `ecosystem` | Text | Select, group, filter, order |
+| `exploited`, `held` | Boolean | Select, group, filter, order |
+| `issue`, `component` | The issue and the component a row is at | Counted only |
+
+An enumeration orders by its declared order, as a SQL enumerated type does.
+Text compares regardless of capitals, as under a case-insensitive collation.
+
+### Keywords
+
+| Keyword | Meaning here | Same as SQL |
+|---|---|---|
+| `SELECT` | The answer's columns: the grouped columns, then the aggregates, in the order written | Yes |
+| `FROM open_findings` | The one source | Yes |
+| `WHERE` | Keeps the rows every condition holds for, before grouping | Yes |
+| `AND` | Both conditions hold | Yes |
+| `=` | The column equals the literal | Yes |
+| `IN (…)` | The column equals one of the literals | Yes |
+| `GROUP BY` | One group per distinct combination of the named columns | Yes |
+| `COUNT(*)` | The rows in a group: findings | Yes |
+| `COUNT(DISTINCT issue)` | The distinct issues in a group | Yes |
+| `COUNT(DISTINCT component)` | The distinct components in a group | Yes |
+| `COUNT(DISTINCT product, issue, component)` | The distinct issues at components, per product | Yes, in MySQL's and MariaDB's spelling; standard SQL has no several-column form |
+| `ORDER BY`, `ASC`, `DESC` | Orders the groups by one column or aggregate; `ASC` when neither is written | Yes |
+| `LIMIT n` | At most n groups, after ordering | Yes |
+| `TRUE`, `FALSE` | Boolean literals | Yes |
+
+| Rule | Detail |
+|---|---|
+| A column in `SELECT` that is not an aggregate is in `GROUP BY`, and a column in `GROUP BY` is in `SELECT` | SQL refuses the first; the second is refused because a group with no label answers nothing a chart draws |
+| Grouped columns come before aggregates in `SELECT` | The answer's columns take that order |
+| `COUNT(DISTINCT …)` takes `issue`, `component`, or `product`, `issue` and `component` in any order | Every other aggregate is refused |
+| With no `ORDER BY`, the groups come largest first by the first aggregate, ties by each grouped column | SQL leaves that order unspecified, so this is one SQL answer |
+| Groups tied on the `ORDER BY` key come in the order of each grouped column | SQL leaves it unspecified too |
+| With no `LIMIT`, every group is answered; more groups than the groups bound is refused, naming the bound and asking for a `LIMIT` | The tree cuts at the bound; the text never returns a cut answer it did not ask for |
+| `LIMIT` takes 1 to the groups bound | `LIMIT 0` and a larger number are refused rather than answered differently |
+| With no `GROUP BY`, one row of totals | As SQL answers aggregates alone, zero over no rows |
+
+### Tree mapping
+
+| Text | Tree |
+|---|---|
+| Grouped columns in `SELECT`, in order | `by` |
+| `COUNT(*)` | `findings` in `measures` |
+| `COUNT(DISTINCT issue)` | `issues` |
+| `COUNT(DISTINCT component)` | `components` |
+| `COUNT(DISTINCT product, issue, component)` | `issues_at_components` |
+| `WHERE` on `severity`, `fix_state`, `ecosystem`, `exploited`, `held` | `where`: one entry per column, `=` and `IN` both writing `values` |
+| `WHERE` on `product`, `branch_or_tag`, `variant` | A filter on that column (§ Tree gaps) |
+| `ORDER BY` key, `ASC` or `DESC` | `sort`: `by` the column or the aggregate's measure, `descending` for `DESC` |
+| `LIMIT n` | `limit` |
+
+The worked examples (§ Worked examples), written as text:
+
+```sql
+SELECT severity, COUNT(*) FROM open_findings GROUP BY severity
+```
+
+```sql
+SELECT ecosystem, fix_state, COUNT(DISTINCT issue)
+FROM open_findings
+WHERE severity IN ('critical', 'high') AND product = 'mine' AND branch_or_tag = 'master'
+GROUP BY ecosystem, fix_state
+ORDER BY COUNT(DISTINCT issue) DESC
+LIMIT 10
+```
+
+```sql
+SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product
+```
+
+### Tree gaps
+
+The tree takes a product, a branch or tag and a variant only as its scope,
+which differs from a SQL filter on those columns.
+
+| Scope | SQL filter |
+|---|---|
+| A name nobody may read answers 404 | Answers no rows |
+| One value each | `IN` takes several |
+| A branch or tag, or a variant, needs the product | Filters on its own, across products |
+
+So the text form needs `product`, `branch_or_tag` and `variant` as filters in
+`where`, answering no rows for a name nobody may read; the tree refuses them
+there.
+
+### Constructs not offered
+
+Each is a parse error naming the construct and saying it is not offered,
+never accepted with another meaning or ignored. The query cannot name what
+§ Exclusions lists in any form.
+
+| Construct | Example |
+|---|---|
+| `OR`, `NOT` | `severity = 'high' OR exploited = TRUE` |
+| Comparisons other than `=` and `IN` | `<>`, `<`, `LIKE`, `BETWEEN`, `IS NULL` |
+| `JOIN`, a second table, a subquery, `WITH`, `UNION`, `INTERSECT`, `EXCEPT` | `FROM open_findings JOIN …` |
+| `HAVING`, `OFFSET`, `NULLS FIRST`, `DISTINCT` outside `COUNT` | `HAVING COUNT(*) > 5` |
+| `SELECT *`, `AS`, expressions, functions and aggregates other than `COUNT` | `SUM(…)`, `LOWER(severity)` |
+| More than one `ORDER BY` key | `ORDER BY severity, product` |
+| Double-quoted identifiers, comments, a second statement | `"severity"`, `--`, `;` followed by more |
+
+| Error | Answer |
+|---|---|
+| A token the grammar does not expect, or input ending early | 422 naming the character position, counted from one, and the tokens expected there |
+| A construct not offered | 422 naming the position and the construct |
+| A string left open | 422 naming the position of its opening quote |
+
+A text query is parsed whole, and refused on any rule above, before the
+checker reads the tree it writes; a parse error is refused before any name is
+looked up.
 
 ## The catalog
 
@@ -201,7 +437,8 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 |---|---|
 | Current state only | The catalog holds no measure over time: what was open on a past day, added, done, returned, time to fix |
 | No decision state | Whether a group is undecided, waiting, agreed or lapsed is defined over every occurrence of an issue at a component (`design-docs/findings-queries.md` § Decision state filters), and no field reads it |
-| No builder screen or text syntax | The tree is accepted as JSON alone |
+| No builder screen | The catalog endpoint offers what one reads |
+| JSON alone | The JSON tree is the only form a query takes; the text syntax (§ The text syntax) is not built |
 | Unmeasured at full size | The statement has not been timed against the full-size fixture; the analytics measurements cover the trend and burndown shapes, not this one |
 | Retired catalog entries count | As in every count over findings, a retired product's open findings are in the answer |
 | The ecosystem is read per group from the component | A component's type is cut from its identifier on every query; nothing stores it |

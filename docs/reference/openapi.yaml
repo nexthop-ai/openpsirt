@@ -36161,6 +36161,23 @@ paths:
       requestBody:
         content:
           application/json:
+            example:
+              branch_or_tag: main
+              by:
+                - ecosystem
+                - fix_state
+              limit: 10
+              measures:
+                - issues
+              product: sonic
+              sort:
+                by: issues
+                descending: true
+              where:
+                - field: severity
+                  values:
+                    - critical
+                    - high
             schema:
               $ref: "#/components/schemas/QueryBody"
         required: true
@@ -36210,6 +36227,8 @@ paths:
           required: true
           schema:
             description: The query, as the JSON a query takes, URL-encoded
+            examples:
+              - "{\"measures\":[\"findings\"],\"by\":[\"severity\"]}"
             type: string
       responses:
         "200":

@@ -28159,6 +28159,33 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "branch_or_tag": "main",
+                 *       "by": [
+                 *         "ecosystem",
+                 *         "fix_state"
+                 *       ],
+                 *       "limit": 10,
+                 *       "measures": [
+                 *         "issues"
+                 *       ],
+                 *       "product": "sonic",
+                 *       "sort": {
+                 *         "by": "issues",
+                 *         "descending": true
+                 *       },
+                 *       "where": [
+                 *         {
+                 *           "field": "severity",
+                 *           "values": [
+                 *             "critical",
+                 *             "high"
+                 *           ]
+                 *         }
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["QueryBody"];
             };
         };

@@ -202,6 +202,22 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 	return table, nil
 }
 
+// queryExample is the query the API document shows on a query and on a
+// file link: distinct issues by ecosystem and fix state in one branch,
+// critical and high only, most first.
+const queryExample = `{"measures":["issues"],"by":["ecosystem","fix_state"],` +
+	`"where":[{"field":"severity","values":["critical","high"]}],` +
+	`"product":"sonic","branch_or_tag":"main","sort":{"by":"issues","descending":true},"limit":10}`
+
+// exampleBody is the example a request body states in the API document.
+func exampleBody(example string) *huma.RequestBody {
+	var value any
+	if err := json.Unmarshal([]byte(example), &value); err != nil {
+		panic(err)
+	}
+	return &huma.RequestBody{Content: map[string]*huma.MediaType{"application/json": {Example: value}}}
+}
+
 // registerQuery answers a query, offers its answer as a file, and lists the
 // catalog its names come from.
 func registerQuery(api huma.API, in core.Deps) {
@@ -217,7 +233,8 @@ func registerQuery(api huma.API, in core.Deps) {
 			"product beside it or a product in the scope.\n\n" +
 			"An answer holds at most the limit's groups; `truncated` says more matched. Findings " +
 			"you may not read are in no count, so two people asking may get different answers.",
-		Tags: []string{"Analytics"},
+		Tags:        []string{"Analytics"},
+		RequestBody: exampleBody(queryExample),
 	}, core.AnyPerson, "Answers only what you may see."), func(ctx context.Context, input *struct {
 		Body QueryBody
 	}) (*struct{ Body QueryAnswerBody }, error) {
@@ -256,7 +273,7 @@ func registerQuery(api huma.API, in core.Deps) {
 		Tags: []string{"Analytics"},
 	}, core.AnyPerson, "Exports only what you may see."), func(ctx context.Context, input *struct {
 		Format string `path:"format" enum:"csv,json"`
-		Query  string `query:"query" required:"true" doc:"The query, as the JSON a query takes, URL-encoded"`
+		Query  string `query:"query" required:"true" example:"{\"measures\":[\"findings\"],\"by\":[\"severity\"]}" doc:"The query, as the JSON a query takes, URL-encoded"`
 	}) (*huma.StreamResponse, error) {
 		in := core.Of(ctx, in)
 		body, err := linkedQuery(input.Query)

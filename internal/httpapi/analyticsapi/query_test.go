@@ -608,3 +608,39 @@ func TestTheQueryCatalogListsWhatAQueryMayName(t *testing.T) {
 		}
 	})
 }
+
+// The worked examples in the chart query design document and the published
+// guide, each with the answer they show.
+func TestTheDocumentedQueriesAnswerAsDocumented(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		for _, c := range []struct {
+			body    string
+			columns []string
+			rows    []string
+			limit   int
+		}{
+			{`{"measures": ["findings"], "by": ["severity"]}`,
+				[]string{"severity text", "findings count"}, []string{"high 3", "low 3", "critical 1"}, 500},
+			{`{"measures": ["issues"], "by": ["ecosystem", "fix_state"],
+			  "where": [{"field": "severity", "values": ["critical", "high"]}],
+			  "product": "mine", "branch_or_tag": "master",
+			  "sort": {"by": "issues", "descending": true}, "limit": 10}`,
+				[]string{"ecosystem text", "fix_state text", "issues count"},
+				[]string{"deb fixed 1", "golang none 1"}, 10},
+			{`{"measures": ["components"], "by": ["product"], "where": [{"field": "exploited", "values": [true]}]}`,
+				[]string{"product text", "components count"}, []string{"mine 1"}, 500},
+		} {
+			got := ask(t, r, "private", c.body)
+			var columns []string
+			for _, col := range got.Columns {
+				columns = append(columns, col.Name+" "+col.Kind)
+			}
+			if !slices.Equal(columns, c.columns) || !slices.Equal(got.rowsAsText(), c.rows) ||
+				got.Truncated || got.Notes.Limit != c.limit {
+				t.Errorf("%s answered columns %v, rows %v, truncated %t, limit %d", c.body,
+					columns, got.rowsAsText(), got.Truncated, got.Notes.Limit)
+			}
+		}
+	})
+}

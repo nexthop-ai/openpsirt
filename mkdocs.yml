@@ -52,6 +52,7 @@ nav:
   - Evaluation: trying.md
   - Build pipelines: pipeline.md
   - Security testing: security-testing.md
+  - Chart queries: charts.md
   - A vendor's release: vendor-release.md
   - Configuration: configuration.md
   - Helm: helm.md
