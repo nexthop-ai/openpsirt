@@ -1,8 +1,8 @@
 # Interface look
 
 How the interface is drawn: tokens and the two looks, state colors, layout and
-control shapes, keyboard reach, how severity and exploitation are marked, and
-where it differs from the mockup.
+control shapes, keyboard reach, how severity and exploitation are marked,
+where it differs from the mockup, and how charts are drawn.
 
 Satisfies REQ-32, REQ-55, REQ-57, REQ-60.
 
@@ -14,6 +14,7 @@ Satisfies REQ-32, REQ-55, REQ-57, REQ-60.
 - [Reachable from a keyboard](#reachable-from-a-keyboard)
 - [The ordering signals](#the-ordering-signals)
 - [Divergence from the mockup](#divergence-from-the-mockup)
+- [Charts](#charts)
 - [Limits](#limits)
 
 ## The look
@@ -175,14 +176,17 @@ Each screen was compared with the restyled mockup control for control.
 | A gray canvas with raised white cards | One white plane with hairlines (§ The work surface) |
 | Uppercase letter-spaced labels; the accent on the primary button, a pressed chip and a selected tab; a tinted severity pill | § The work surface |
 
-The trend is drawn by hand: open as an area in its own band, and beneath it on
-their own scale new with returned stacked above a zero line and corrected below
-it, one x axis. On the chart library's one scale, open in thousands flattens a
-day's tens to the baseline. A build's first scan, and a return after an upload
-that moved a sharp share of its build (`design-docs/analytics-program.md`
+## Charts
+
+The issue trend is drawn by hand: open as an area in its own band, and beneath
+it on their own scale new with returned stacked above a zero line and corrected
+below it, one x axis. A build's first scan, and a return after an upload that
+moved a sharp share of its build (`design-docs/analytics-program.md`
 § Counts by identity), are dashed marks saying how many, never bars, so the
-inventory arriving or coming back sets no scale. The severity
-split and the ring use the library.
+inventory arriving or coming back sets no scale. The findings burndown is drawn
+with ECharts, as linked panels on one time axis with a scale each
+(`design-docs/analytics-program.md` § Burndown sheet). The severity split, the
+stack, the ring and the releases use Recharts.
 
 | Rule | Reason |
 |---|---|
@@ -193,8 +197,46 @@ split and the ring use the library.
 | Severity over time draws whole at once, with no entry animation | An animation clips each area to a rectangle widening from nothing, so a page captured or printed before it ends shows an empty plot |
 | The chart starts at the first step holding anything, so the open line's scale starts where scanning began | Before the first scan nothing is open, and drawn, the line spans zero to the whole inventory |
 | The open axis is labeled in whole numbers where brief labels would read the same | A fitted scale over a backlog moving by tens puts 8,271 and 8,290 both at 8.3k |
-| The trend and the burndown are drawn from one set of parts: the flow bars, the marks, the grid's round values and the dates under the axis | A second copy drifts from the first |
+| The hand-drawn trend takes its flow bars, marks, round grid values and dates from one set of parts | A second copy drifts from the first |
 | A date is written under every few steps and under the last; the one before the last is left out within a step of it | Thirty daily steps put the last two 17 pixels apart |
+
+### Chart library
+
+| ECharts has | Used for |
+|---|---|
+| Zoom by the wheel, a drag and a slider | Two years of daily steps read a week at a time |
+| A legend whose entries switch a series off and on | A line per severity beside the total |
+| A hover readout of every series at one date | The values at a point, where a hand-drawn chart has a title per mark |
+| Image export | A chart carried into a report |
+| Heatmaps, calendars and dependency graphs | Charts Recharts does not draw |
+| Long daily series across many lines | Recharts draws an element per point |
+| A chart described as one object of data | An option built by a pure function and tested without drawing |
+| Apache 2.0 | REQ-01 |
+
+### Charts drawn with ECharts
+
+| Rule | Reason |
+|---|---|
+| A chart draws from one result: breakdown columns, then measure columns, a row per combination of breakdown values, and notes for what belongs to the whole answer | One shape whatever produced it; an adapter turns an endpoint's own answer into it |
+| The option is built by a pure function of the result and the page's token values | Tested without drawing |
+| Every color and font is written as its token and read from the page before drawing; a fill laid over a mark takes its token's value at an opacity | The library draws with values and cannot read a custom property |
+| A change of look, the operating system's included, and the move to paper redraw with the tokens then in force | Paper takes the light tokens |
+| A redraw for the look keeps the zoom and the series switched off | Only colors differ |
+| Nothing animates | A page captured or printed before an animation ends shows an empty plot |
+| The SVG renderer | A printed chart stays sharp, and a test's DOM holds what was drawn |
+| Hover is a crosshair, and the readout names the date and every series with a point on it, with its value | A line ending today is not read on a day it does not reach |
+| Days are UTC days on the axis, under the crosshair and in the readout, the crosshair naming the day, a whole count, or a category as written | In local time a day's start falls on the evening before, west of UTC |
+| A flow drawn below zero reads as its count | |
+| The wheel zooms inside the plot only with Ctrl held, as a trackpad pinch sends it; a drag inside the plot pans, and a swipe there still scrolls the page; a slider beneath sets the span; a control resets it | A plain wheel or a swipe scrolls the page, which a tall chart would otherwise trap, on a phone as well |
+| A daily axis writes its dates by the trend's rule above, as MM-DD, and a day past the last step only where the chart names it | The library's own labels mix levels and overprint, as "Oct 6 8" |
+| Panels on one time axis zoom and hover together | A day sits at one place in every panel |
+| A legend entry switches its series off and on | |
+| A control saves the chart as an SVG image, on the page's surface color | |
+| The chart is one image to a screen reader, labeled with what it shows | The drawing's parts are not read |
+| The chart takes its container's width, follows it as it changes, and is released when it leaves the page | |
+| On paper the chart is drawn at a width the page holds, over its whole span with every series, a whole legend and no controls; the reader's zoom and switched-off series come back with the screen | It keeps the pixel width it was drawn at, its controls are drawn inside it where the print stylesheet cannot reach, and the printed header names the whole span (`design-docs/analytics-catalog.md` § The analytics catalog) |
+| The library is imported module by module, by the screens drawing a chart | `design-docs/interface.md` § The initial load |
+| The parts every chart shares, the frame, the zoom and the axes, are built in one place | A second copy drifts from the first |
 
 ## Limits
 

@@ -1,22 +1,12 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { type ScanCounts, scanMarks } from "./chartbase";
+
 // The parts the two-band flow charts share: a line of what is open above, the
 // flows that moved it as bars on either side of a zero line beneath, a mark
 // on a step a first scan or a gap explains, and the dates under the axis. The
-// issue trend's pace and the burndown are drawn from these.
-
-// Whether a step's date is written under the axis: every few steps, and the
-// last, with the one before the last left out within a step of it, where the
-// two overprint.
-export function labelled(i: number, last: number, every: number): boolean {
-  return i === last || (i % every === 0 && last - i >= every);
-}
-
-// A date as the start of its day in UTC, for an axis drawn to scale in time.
-export function dayOf(at?: string): number {
-  return Date.parse(`${(at ?? "").slice(0, 10)}T00:00:00Z`);
-}
+// issue trend's pace is drawn from these.
 
 // Which points name their date under the axis: the last always, then each
 // earlier one far enough from the label after it to be read.
@@ -44,20 +34,9 @@ export function roundTicks(lo: number, hi: number, want: number): number[] {
   return out;
 }
 
-// What a mark says of one step: a first scan's baseline, and what came back
-// after an upload lost most of a build. Neither is a move.
-export function scanLines(
-  date: string,
-  p: { first_scans?: number; baseline?: number; restored?: number },
-): string[] {
-  const lines: string[] = [];
-  if ((p.first_scans ?? 0) > 0 || (p.baseline ?? 0) > 0) {
-    lines.push(`${date}: first scan: ${(p.baseline ?? 0).toLocaleString()}`);
-  }
-  if ((p.restored ?? 0) > 0) {
-    lines.push(`${date}: returned after a gap: ${(p.restored ?? 0).toLocaleString()}`);
-  }
-  return lines;
+// What a mark says of one step, each line after its date.
+export function scanLines(date: string, p: ScanCounts): string[] {
+  return scanMarks(p).map((mark) => `${date}: ${mark.toLowerCase()}`);
 }
 
 // A mark on one step: a dashed rule through the upper band, said on hover.

@@ -35,6 +35,12 @@ else
 	  || { echo "image runs as root"; exit 1; }
 	@$(DOCKER) run --rm --entrypoint /usr/local/bin/grype $(CHECK_IMAGE) version >/dev/null \
 	  || { echo "image carries no working scanner, so it could ingest and never scan"; exit 1; }
+	@# The notices a redistribution must carry, as this checkout holds them, so
+	@# a notice added to the tree and missing from the image fails here.
+	@for doc in LICENSE NOTICE; do \
+	  $(DOCKER) run --rm --entrypoint cat $(CHECK_IMAGE) /usr/share/doc/openpsirt/$$doc | cmp -s - $$doc \
+	    || { echo "image carries no $$doc, or one differing from this checkout's"; exit 1; }; \
+	done
 	@# That the image serves the interface, not merely that it starts. The Go
 	@# build embeds a git-ignored directory, so an image built from a clean
 	@# checkout can carry no interface at all and pass every other check here.

@@ -224,6 +224,12 @@ RUN addgroup -g 65532 -S openpsirt \
 
 COPY --from=build /out/openpsirt /usr/local/bin/openpsirt
 COPY --from=binary-inventory /out/openpsirt.cdx.json /usr/share/openpsirt/openpsirt.cdx.json
+# The license and the notices that travel with a redistribution, the bundled
+# interface's dependencies included, where a package keeps its documents.
+# Root-owned and world-readable whatever mode the checkout gave them. The
+# mode is symbolic: a numeric one is applied to the directory the copy
+# creates as well, leaving it unsearchable by the image's user.
+COPY --chmod=u=rw,go=r LICENSE NOTICE /usr/share/doc/openpsirt/
 COPY --from=scanner /grype /usr/local/bin/grype
 
 # Where the scanner keeps its vulnerability data. The scanner itself is on the

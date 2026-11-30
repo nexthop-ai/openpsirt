@@ -47,6 +47,7 @@ Satisfies REQ-75.
 | Whole-interface tests, addresses, query keys, screen copy and control names, share one file and one parse | 0.66 s against 1.19 s |
 | A test writing to `console.error` or `console.warn`, or meeting something jsdom does not implement, fails | React reports an update outside `act`, a repeated key and a render that threw there, and a passing run prints them where nobody reads |
 | A test expecting such output replaces the method with a spy that prints nothing, and asserts on the spy | A bare spy calls through to the recorder; each test starts with the recorder back |
+| A test drawing an ECharts chart answers the canvas lookup with none | jsdom has no canvas and reports the lookup; the library then estimates text widths itself |
 | The fake server answers a read in the shape the API document gives it, unless the test is about an answer missing a field, and a screen drawn alone sits beside a route answering every other address | A list body for a one-object read crashes the screen landed on, and a forward to an unrouted address warns |
 | A test scheduling an animation frame waits for it, and a screen cancels its pending frames as it goes | A frame outliving its test fires inside a later one: jsdom has no `scrollIntoView`, and a findings-list frame failed 2 runs of 8 on four cores |
 

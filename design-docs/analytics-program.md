@@ -237,11 +237,18 @@ mix stays visible.
 
 ### Burndown sheet
 
-The catalog's findings burndown page draws both panels for the scope picked.
+The catalog's findings burndown page draws its three panels for the scope picked: what is left, the day's flows, and added and done.
 
 | Rule | Reason |
 |---|---|
-| The left panel is the line from day 0's start, the day's added above a zero rule and its fixed and dismissed below, in two colors, and the marks as dashed rules | The trend's chart shape, with done split |
+| The left panel is the line from day 0's start, with the marks as dashed rules whose counts hover reads | The trend's chart shape |
+| The flows panel beneath it draws the day's added above a zero rule and its fixed and dismissed below, in two colors | Done split, so the mix stays visible |
+| Beside the total, the left panel draws a line for each severity band holding anything; an unrated issue is among the medium | A total falling while critical holds steady reads as progress |
+| The day's flows take one scale on both sides of the zero rule | A day's in and out compare |
+| Hover on a day reads left, each band, each flow, both running totals and the dotted line where it reaches the day, and a mark's counts | |
+| The three panels are one chart on one time axis, zoomed and hovered together, the zoom reset by a control | |
+| The day the dotted line reaches zero is written under the axis where it falls inside the chart | |
+| A legend entry switches a line, a flow, the dotted line or the marks off and on | |
 | A dotted line runs from today's count toward zero at the rate; the chart widens by as much again as is drawn at most, and past that the line ends at the edge at the count it would reach there | Two years of history and a ten-year date on one axis flatten the history |
 | The added and done panel spans the left panel's days, the dotted line's included | A day sits at one place in both, so the two are read against each other |
 | One sentence above the chart, and the chart's label to a screen reader, say nothing is left where nothing is; otherwise they name the zero date, more than ten years, or that it is not converging and about how many a day the backlog grows | The two are one statement |

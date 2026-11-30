@@ -1,0 +1,350 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+import { describe, expect, it } from "vitest";
+import {
+  burnLabel,
+  burndownOption,
+  burndownResult,
+  paceWords,
+  projectionEnd,
+  running,
+} from "./burndown";
+import type { Body } from "../api/client";
+import { type ChartOption, faded } from "./chartbase";
+import { BANDS } from "./severities";
+
+type BurnPoint = Body<"BurnPointBody">;
+type Projection = Body<"ProjectionBody">;
+
+const point = (at: string, left: number, of: Partial<BurnPoint> = {}): BurnPoint => ({
+  at,
+  left,
+  left_by_severity: {},
+  new: 0,
+  returned: 0,
+  fixed: 0,
+  dismissed: 0,
+  restored: 0,
+  baseline: 0,
+  first_scans: 0,
+  ...of,
+});
+
+const pace = (of: Partial<Projection>): Projection => ({
+  days: 14,
+  done: 0,
+  added: 0,
+  per_day: 0,
+  converging: false,
+  ...of,
+});
+
+const at = (day: string) => Date.parse(`${day}T00:00:00Z`);
+
+// The option the screen draws, with every token left as written.
+function drawn(points: BurnPoint[], projection: Projection, start = 0): ChartOption {
+  return burndownOption(
+    burndownResult({
+      since: points[0]?.at ?? "",
+      start,
+      points,
+      projection,
+      chosen: [],
+      more_chosen: false,
+    }),
+    (token) => token,
+  );
+}
+
+type Drawn = {
+  name?: string;
+  data?: [number, number][];
+  markLine?: { data?: { xAxis: number }[] };
+};
+
+function series(option: ChartOption, name: string): Drawn | undefined {
+  return (option.series as Drawn[]).find((each) => each.name === name);
+}
+
+function axes(option: ChartOption): { min?: unknown; max?: unknown }[] {
+  return option.xAxis as { min?: unknown; max?: unknown }[];
+}
+
+describe("the projection's words", () => {
+  it("names the day zero is reached where done outruns added", () => {
+    expect(paceWords(pace({ converging: true, per_day: 2, zero_on: "2026-12-01" }), 40)).toBe(
+      "zero by 2026-12-01 at this pace",
+    );
+  });
+
+  it("says it takes more than ten years where the server names no day", () => {
+    expect(paceWords(pace({ converging: true, per_day: 0.01 }), 40)).toBe(
+      "more than ten years to zero at this pace",
+    );
+  });
+
+  it("says the backlog grows by about the net a day where added outruns done", () => {
+    expect(paceWords(pace({ per_day: -2.34 }), 40)).toBe(
+      "not converging: backlog growing about 2.3 a day",
+    );
+  });
+
+  it("says added keeps pace where the net is zero", () => {
+    expect(paceWords(pace({ per_day: 0 }), 40)).toBe("not converging: added keeps pace with done");
+  });
+});
+
+describe("the dotted line", () => {
+  const last = { at: at("2026-11-05"), left: 10 };
+
+  it("ends at zero on the day it reaches it, inside the chart", () => {
+    const end = projectionEnd(
+      last,
+      pace({ converging: true, per_day: 2, zero_on: "2026-11-10" }),
+      at("2026-11-09") + 86_400_000 * 4,
+    );
+    expect(end).toEqual({ at: at("2026-11-10"), left: 0 });
+  });
+
+  it("ends at the right edge at what it would show there, where zero is past it", () => {
+    const end = projectionEnd(
+      last,
+      pace({ converging: true, per_day: 1, zero_on: "2026-11-15" }),
+      at("2026-11-09"),
+    );
+    expect(end).toEqual({ at: at("2026-11-09"), left: 6 });
+  });
+
+  it("is not drawn where the backlog does not converge", () => {
+    expect(projectionEnd(last, pace({ per_day: -1 }), at("2026-11-09"))).toBeNull();
+  });
+});
+
+describe("the running totals", () => {
+  it("count new and returned as added, fixed and dismissed as done, from zero", () => {
+    expect(
+      running([
+        point("2026-11-01", 5, { new: 2, returned: 1, fixed: 1 }),
+        point("2026-11-02", 4, { new: 1, dismissed: 2, restored: 9, baseline: 9 }),
+      ]),
+    ).toEqual([
+      { at: "2026-11-01", added: 3, done: 1 },
+      { at: "2026-11-02", added: 4, done: 3 },
+    ]);
+  });
+});
+
+describe("the burndown as a result", () => {
+  it("puts the day before the measures and the projection in the notes", () => {
+    const projection = pace({ converging: true, per_day: 1 });
+    const answer = burndownResult({
+      since: "2026-11-01",
+      start: 3,
+      points: [point("2026-11-01", 2, { left_by_severity: { high: 2 } })],
+      projection,
+      chosen: null,
+      more_chosen: false,
+    });
+    expect(answer.columns[0]).toEqual({ name: "day", role: "breakdown", type: "date" });
+    expect(answer.columns.slice(1).every((column) => column.role === "measure")).toBe(true);
+    expect(answer.rows[0]?.slice(0, 6)).toEqual(["2026-11-01", 2, 0, 2, 0, 0]);
+    expect(answer.notes).toEqual({
+      since: "2026-11-01",
+      start: 3,
+      projection,
+      chosen: [],
+      more_chosen: false,
+    });
+  });
+});
+
+describe("the burndown chart", () => {
+  it("puts today at one place in every panel, where the dotted line widens the chart", () => {
+    const option = drawn(
+      [point("2026-10-01", 10), point("2026-10-05", 8, { fixed: 2 })],
+      pace({ converging: true, per_day: 0.5, zero_on: "2026-10-21" }),
+      10,
+    );
+    const [left, flows, totals] = axes(option);
+    expect(flows).toMatchObject({ min: left?.min, max: left?.max });
+    expect(totals).toMatchObject({ min: left?.min, max: left?.max });
+    const today = series(option, "Left")?.data?.at(-1)?.[0];
+    expect(series(option, "Done")?.data?.at(-1)?.[0]).toBe(today);
+    expect(series(option, "Fixed")?.data?.at(-1)?.[0]).toBe(today);
+    // The dotted line runs past today, so today is not the right edge.
+    expect(Number(left?.max)).toBeGreaterThan(Number(today));
+  });
+
+  it("ends the dotted line where the projection says, at most as far again as is drawn", () => {
+    const points = [point("2026-10-01", 20), point("2026-10-05", 18)];
+    const ahead = pace({ converging: true, per_day: 1, zero_on: "2026-10-23" });
+    const option = drawn(points, ahead);
+    const end = projectionEnd({ at: at("2026-10-05"), left: 18 }, ahead, at("2026-10-09"));
+    expect(end).toEqual({ at: at("2026-10-09"), left: 14 });
+    expect(series(option, "At this pace")?.data?.at(-1)).toEqual([end?.at, end?.left]);
+    expect(series(option, "At this pace")?.data?.[0]).toEqual([at("2026-10-05"), 18]);
+    expect(axes(option)[0]?.max).toBe(end?.at);
+  });
+
+  it("says nothing is left when nothing is, whatever the projection says", () => {
+    const points = [point("2026-10-01", 4), point("2026-10-02", 0)];
+    const ahead = pace({ converging: true, per_day: 2, done: 4, zero_on: "2026-10-02" });
+    const said = burnLabel(
+      burndownResult({
+        since: "2026-10-01",
+        start: 4,
+        points,
+        projection: ahead,
+        chosen: [],
+        more_chosen: false,
+      }),
+    );
+    expect(said).toContain("nothing is left");
+    expect(said).not.toContain("at this pace");
+    expect(series(drawn(points, ahead, 4), "At this pace")?.data).toEqual([]);
+  });
+
+  it("draws a line for each band present, an unrated issue among the medium", () => {
+    const option = drawn(
+      [
+        point("2026-10-01", 4, { left_by_severity: { critical: 1, unknown: 2, negligible: 1 } }),
+        point("2026-10-02", 3, { left_by_severity: { critical: 1, "": 2 } }),
+      ],
+      pace({}),
+    );
+    const names = (option.series as Drawn[]).map((each) => each.name);
+    // Each band drawn, by the name its legend entry carries.
+    const drawnBands = BANDS.filter((band) =>
+      names.includes(band.replace(/^./, (c) => c.toUpperCase())),
+    );
+    expect(drawnBands).toEqual(BANDS.filter((band) => band !== "high"));
+    expect(series(option, "Medium")?.data).toEqual([
+      [at("2026-10-01"), 2],
+      [at("2026-10-02"), 2],
+    ]);
+  });
+
+  it("draws what left the backlog beneath the zero rule and what arrived above it", () => {
+    const option = drawn(
+      [point("2026-10-01", 4, { new: 3, returned: 1, fixed: 2, dismissed: 1 })],
+      pace({}),
+    );
+    expect(series(option, "New")?.data).toEqual([[at("2026-10-01"), 3]]);
+    expect(series(option, "Returned")?.data).toEqual([[at("2026-10-01"), 1]]);
+    expect(series(option, "Fixed")?.data).toEqual([[at("2026-10-01"), -2]]);
+    expect(series(option, "Dismissed")?.data).toEqual([[at("2026-10-01"), -1]]);
+  });
+
+  it("marks a first scan with a rule, and says its count on hover", () => {
+    const option = drawn(
+      [point("2026-10-01", 9, { baseline: 9, first_scans: 1 }), point("2026-10-02", 9)],
+      pace({}),
+    );
+    expect(series(option, "First scan or gap")?.markLine?.data).toEqual([
+      { xAxis: at("2026-10-01") },
+    ]);
+    const tooltip = option.tooltip as { formatter: (params: unknown) => string };
+    const hovered = (day: string) =>
+      tooltip.formatter([
+        { seriesName: "Left", marker: "", axisValue: at(day), value: [at(day), 9] },
+      ]);
+    expect(hovered("2026-10-01")).toContain("First scan: 9");
+    expect(hovered("2026-10-02")).not.toContain("First scan");
+  });
+
+  it("reads every series on the hovered day, and none that has no point there", () => {
+    const tooltip = drawn([point("2026-10-01", 9)], pace({})).tooltip as {
+      formatter: (params: unknown) => string;
+    };
+    const day = at("2026-10-01");
+    const said = tooltip.formatter([
+      { seriesName: "Left", marker: "", axisValue: day, value: [day, 9] },
+      { seriesName: "Fixed", marker: "", axisValue: day, value: [day, -2] },
+      { seriesName: "At this pace", marker: "", axisValue: day, value: [day + 86_400_000, 8] },
+    ]);
+    expect(said).toBe("2026-10-01<br>Left <b>9</b><br>Fixed <b>2</b>");
+  });
+
+  it("draws whole at once and zooms and hovers every panel together", () => {
+    const option = drawn([point("2026-10-01", 9)], pace({}));
+    expect(option.animation).toBe(false);
+    expect(option.dataZoom).toEqual([
+      expect.objectContaining({ type: "inside", xAxisIndex: [0, 1, 2], zoomOnMouseWheel: "ctrl" }),
+      expect.objectContaining({ type: "slider", xAxisIndex: [0, 1, 2] }),
+    ]);
+    expect(option.axisPointer).toEqual({ link: [{ xAxisIndex: "all" }] });
+  });
+
+  it("writes a date every few days and under the last, and the day zero is reached", () => {
+    const points = Array.from({ length: 30 }, (_, i) =>
+      point(new Date(at("2026-10-01") + i * 86_400_000).toISOString().slice(0, 10), 30 - i),
+    );
+    const option = drawn(points, pace({ converging: true, per_day: 1, zero_on: "2026-11-20" }));
+    const written = (axis: unknown) =>
+      (axis as { axisLabel: { customValues: number[] } }).axisLabel.customValues.map((day) =>
+        new Date(day).toISOString().slice(5, 10),
+      );
+    const [left, flows, totals] = axes(option);
+    // Every fourth day of thirty; the 29th is left out a day before the 30th.
+    expect(written(flows)).toEqual([
+      "10-01",
+      "10-05",
+      "10-09",
+      "10-13",
+      "10-17",
+      "10-21",
+      "10-25",
+      "10-30",
+      "11-20",
+    ]);
+    expect(written(totals)).toEqual(written(flows));
+    expect(written(left)).toEqual([]);
+  });
+
+  it("names the day and a count under the crosshair, in UTC", () => {
+    const option = drawn([point("2026-10-05", 9)], pace({}));
+    expect(option.useUTC).toBe(true);
+    const label = (
+      option.tooltip as {
+        axisPointer: {
+          label: { formatter: (p: { axisDimension: string; value: number | string }) => string };
+        };
+      }
+    ).axisPointer.label.formatter;
+    expect(label({ axisDimension: "x", value: at("2026-10-05") })).toBe("2026-10-05");
+    expect(label({ axisDimension: "y", value: -1.53 })).toBe("2");
+    // A category, such as a release on another chart's axis, as it is written.
+    expect(label({ axisDimension: "x", value: "v1.0" })).toBe("v1.0");
+  });
+
+  it("lets a swipe inside the plot scroll the page", () => {
+    const [inside] = drawn([point("2026-10-01", 9)], pace({})).dataZoom as object[];
+    expect(inside).toMatchObject({ type: "inside", preventDefaultMouseMove: false });
+  });
+
+  it("prints with no controls and its legend whole", () => {
+    const option = burndownOption(
+      burndownResult({
+        since: "2026-10-01",
+        start: 0,
+        points: [point("2026-10-01", 9)],
+        projection: pace({}),
+        chosen: [],
+        more_chosen: false,
+      }),
+      (token) => token,
+      true,
+    );
+    expect(option.toolbox).toMatchObject({ show: false });
+    expect(option.legend).toMatchObject({ type: "plain" });
+    expect((option.dataZoom as object[])[1]).toMatchObject({ type: "slider", show: false });
+  });
+});
+
+describe("a faded color", () => {
+  it("gives a token's hex value an alpha and keeps anything else", () => {
+    expect(faded("#2f5fd8", 0.12)).toBe("rgba(47, 95, 216, 0.12)");
+    expect(faded("var(--accent)", 0.12)).toBe("var(--accent)");
+  });
+});

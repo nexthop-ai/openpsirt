@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, type Body } from "../../api/client";
 import { unwrap } from "../../api/queries";
@@ -16,7 +16,16 @@ import { Empty } from "../../ui/Empty";
 import { HeldLine } from "../../ui/HeldLine";
 import { notACredential } from "../../ui/noautofill";
 import { BANDS, FLOORS } from "../../ui/severities";
-import { AddedDone, Burn, BurnLegend, paceWords } from "../../ui/Burn";
+import {
+  burnLabel,
+  burndownOption,
+  burndownResult,
+  LAYOUT,
+  leftNow,
+  paceWords,
+} from "../../ui/burndown";
+import type { Paint } from "../../ui/chartbase";
+import { EChart } from "../../ui/EChart";
 import { Sheet } from "./Sheet";
 import { scopeWords } from "./catalog";
 import { Downloads } from "../../ui/Downloads";
@@ -118,7 +127,12 @@ export function Burndown() {
     .filter(Boolean)
     .join(" · ");
   const data = burndown.data;
-  const points = data?.points ?? [];
+  const answered = useMemo(() => (data ? burndownResult(data) : undefined), [data]);
+  const rows = answered?.rows ?? [];
+  const build = useCallback(
+    (paint: Paint, paper: boolean) => (answered ? burndownOption(answered, paint, paper) : {}),
+    [answered],
+  );
 
   return (
     <Sheet
@@ -197,45 +211,27 @@ export function Burndown() {
       ) : (
         <>
           <ChosenLine
-            chosen={data?.chosen ?? []}
-            more={data?.more_chosen ?? false}
+            chosen={answered?.notes.chosen ?? []}
+            more={answered?.notes.more_chosen ?? false}
             asked={!!(narrowed.purl || narrowed.component)}
           />
-          {points.length === 0 ? (
+          {rows.length === 0 ? (
             <Empty title="Nothing to count." detail="Nothing was open here from day 0." />
           ) : (
-            data && (
-              <>
-                <section className="panel">
-                  <h3>Left</h3>
-                  <p className="reading">
-                    {sentence(paceWords(data.projection, points.at(-1)?.left))}
-                  </p>
-                  <Burn
-                    points={points}
-                    start={data.start}
-                    since={data.since}
-                    ahead={data.projection}
-                  />
-                  <BurnLegend />
-                  <p className="hint">
-                    {data.start > 0 && `${data.start.toLocaleString()} at the start of day 0. `}
-                    Pace: the last {data.projection.days} days. Once per issue in each package.
-                  </p>
-                </section>
-                <section className="panel">
-                  <h3>Added and done since day 0</h3>
-                  <AddedDone points={points} since={data.since} ahead={data.projection} />
-                  <div className="legend">
-                    <span>
-                      <i style={{ background: "var(--sev-high)" }} /> Added: new and returned
-                    </span>
-                    <span>
-                      <i style={{ background: "var(--ok)" }} /> Done: fixed and dismissed
-                    </span>
-                  </div>
-                </section>
-              </>
+            answered && (
+              <section className="panel">
+                <h3>Left</h3>
+                <p className="reading">
+                  {sentence(paceWords(answered.notes.projection, leftNow(answered)))}
+                </p>
+                <EChart build={build} label={burnLabel(answered)} height={LAYOUT.height} />
+                <p className="hint">
+                  {answered.notes.start > 0 &&
+                    `${answered.notes.start.toLocaleString()} at the start of day 0. `}
+                  Pace: the last {answered.notes.projection.days} days. Once per issue in each
+                  package.
+                </p>
+              </section>
             )
           )}
         </>

@@ -16,9 +16,10 @@ import {
   YAxis,
 } from "recharts";
 import type { Body } from "../api/client";
-import { BANDS as LADDER, BELOW_LOW, COLORS } from "./severities";
+import { BANDS as LADDER, COLORS, folded } from "./severities";
 import { type Step, began, outran, settled } from "./trend";
-import { FlowBars, FlowMark, dayOf, labelled, namedAt, roundTicks, scanLines } from "./flowchart";
+import { dayOf, labelled } from "./chartbase";
+import { FlowBars, FlowMark, namedAt, roundTicks, scanLines } from "./flowchart";
 
 // The step a calendar trend is drawn in, the windows each is asked over, and
 // the words a heading carries. Daily shows a team fixing dozens a day; weekly
@@ -106,31 +107,6 @@ export function AxisSwitch({
 // A label, where given, names the point under an evenly spaced axis in place of
 // its date: a release by its tag.
 type Point = Step & { at?: string; label?: string };
-
-// The four bands, folded the way the server folds them.
-//
-// The server ranks, filters and clocks on four bands and reports the trend in
-// the six words a feed uses. Folded here the way the server folds, because a
-// rating with no word is treated as a medium rather than dismissed as a low,
-// and the screen has no business disagreeing with what the deadline is set
-// from: counted as low, one real deployment read 1,415 low on the front page
-// where the list agreed on 38.
-//
-// Seeded from the ladder, so every band the chart draws a series for is a key
-// of every row, and a split always sums to its count. The words are the
-// ladder's own: a band stays, the words beneath low are low, and every other
-// word is medium.
-export function folded(by: Record<string, number>): Record<string, number> {
-  const out: Record<string, number> = Object.fromEntries(LADDER.map((band) => [band, 0]));
-  for (const [word, count] of Object.entries(by)) {
-    const band = rungs.has(word) ? word : beneath.has(word) ? "low" : "medium";
-    out[band] = (out[band] ?? 0) + count;
-  }
-  return out;
-}
-
-const rungs = new Set<string>(LADDER);
-const beneath = new Set<string>(BELOW_LOW);
 
 // Derived from the ladder rather than written beside it, so a rung added to the
 // ladder is a band here and the split still sums to the count beside it.

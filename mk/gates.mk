@@ -9,7 +9,7 @@
 .PHONY: govulncheck licenses sbom secrets web-audit unreachable readable negatives reserved confined granted narrowed subjected attached reserved-words weakness-names cppcheck-weaknesses clang-checkers reserved-current unclaimed vendored spdx spdx-fix openapi-current
 
 # Permissive only, for anything that ships. Build tooling is unrestricted.
-ALLOWED_LICENSES := Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,MIT,MPL-2.0
+ALLOWED_LICENSES := 0BSD,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,MIT,MPL-2.0
 
 # Modules the classifier cannot read, whose license has been checked by hand.
 # Each entry needs a reason. Lowering the confidence threshold instead would

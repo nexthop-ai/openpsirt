@@ -9,7 +9,7 @@ import { fileAt } from "../../api/links";
 import { scopeQuery, useScope } from "../../app/scope";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
-import { Mix, Pace, PaceLegend, folded } from "../../ui/Charts";
+import { Mix, Pace, PaceLegend } from "../../ui/Charts";
 import { settled } from "../../ui/trend";
 import { Empty } from "../../ui/Empty";
 import { Sheet } from "./Sheet";
@@ -30,7 +30,7 @@ import { HeldLine } from "../../ui/HeldLine";
 // The ladder, written down once. The columns are fixed rather than read off
 // the data: ones that appear and vanish with the rows are columns nobody can
 // build a spreadsheet against.
-import { BANDS } from "../../ui/severities";
+import { BANDS, folded } from "../../ui/severities";
 import { Downloads } from "../../ui/Downloads";
 
 // The direction of the backlog, and the kind of thing making it move.
