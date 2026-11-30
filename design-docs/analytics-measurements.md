@@ -14,6 +14,7 @@ Benchmark runs behind the analytics rules.
 - [Many builds](#many-builds)
 - [Many small builds](#many-small-builds)
 - [Build date axis](#build-date-axis)
+- [No-fix floor](#no-fix-floor)
 
 ## Early grouping
 
@@ -511,3 +512,32 @@ with half its issues fixed: 4,800 findings, read across every product
 | Cost follows the oldest point plotted | Each point adds the findings opened since the one before; twelve points, the default, read in under two thirds of a second on every engine |
 | Many builds cost their findings, not their count | 200 builds read in their two uploads apiece in at most 35 ms; uploads and scans are read in chunks of builds |
 | Two full images per build cost what the calendar trend costs | The demo's SQLite, September and November SONiC images per build, served: every product 3.35 s against 3.09 s for the 30-day calendar trend, broadcom alone 2.31 s; September broadcom's scan opened 373,331 findings |
+
+## No-fix floor
+
+Justifies `design-docs/analytics-program.md` § No fix and
+`design-docs/analytics.md` § Computed on demand, the burndown's read of the
+fix columns. The image and history of § Burndown and component groups, read
+once without the fix columns and once with them, in one run. Each figure is the
+median of five reads after a warm one.
+
+| Burndown, from the first scan | SQLite without | SQLite with |
+|---|--:|--:|
+| The product | 610 ms | 785 ms |
+| The product, high and worse | 511 ms | 744 ms |
+| The kernel by its name | 684 ms | 726 ms |
+| `pkg:deb/` as a prefix | 740 ms | 908 ms |
+| Beneath the root | 1,971 ms | 1,945 ms |
+| Beneath the kernel | 739 ms | 879 ms |
+
+| Reading | Detail |
+|---|---|
+| The fix columns cost the burndown a read of each finding from the table | Neither column is in the group index, so the moments are no longer read from the index alone: 610 ms against 785 for the product |
+| A walk hides the cost | Beneath the root, the walk dominates: 1,971 ms against 1,945, within noise |
+| The trend keeps the index-only read | It reads no fix column |
+
+| Caveat | Detail |
+|---|---|
+| SQLite alone | The PostgreSQL test server's 1 GB data volume filled while seeding the history; other runs shared the machine |
+| One build | § Many builds has what a deployment of 15 builds costs without the fix columns |
+

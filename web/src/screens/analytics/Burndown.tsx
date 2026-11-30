@@ -72,6 +72,9 @@ export function Burndown() {
   const floor = (BANDS as readonly string[]).includes(params.get("severity") ?? "")
     ? (params.get("severity") as Band)
     : "";
+  // The projection aims at what has no fixed version unless the address
+  // turns that off.
+  const toNoFix = params.get("no_fix_floor") !== "false";
   const narrowed = {
     component: params.get("component") ?? undefined,
     purl: params.get("purl") ?? undefined,
@@ -87,6 +90,7 @@ export function Burndown() {
     ...(variant ? { variant } : {}),
     ...(sinceAsked ? { since: sinceAsked } : {}),
     ...(floor ? { severity: floor } : {}),
+    ...(toNoFix ? {} : { no_fix_floor: "false" }),
     ...Object.fromEntries(Object.entries(narrowed).filter((entry) => !!entry[1])),
   } as Record<string, string>;
   const needsBuild =
@@ -143,6 +147,7 @@ export function Burndown() {
       asked={[
         data ? `from ${data.since}` : sinceAsked ? `from ${sinceAsked}` : "from the first scan",
         floor && FLOOR_WORDS[floor],
+        !toNoFix && "to zero",
       ]
         .filter(Boolean)
         .join(", ")}
@@ -173,6 +178,14 @@ export function Burndown() {
             </button>
           ))}
         </div>
+        <label title="Project down to what has no fixed version. Off projects to zero">
+          <input
+            type="checkbox"
+            checked={toNoFix}
+            onChange={(event) => change({ no_fix_floor: event.target.checked ? "" : "false" })}
+          />{" "}
+          Stop at no fix
+        </label>
         {/* Keyed on the address's choice, so the box empties when Everything
             or a step back clears it. */}
         <Chooser

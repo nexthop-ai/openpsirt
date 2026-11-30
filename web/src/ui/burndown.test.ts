@@ -21,6 +21,8 @@ const point = (at: string, left: number, of: Partial<BurnPoint> = {}): BurnPoint
   at,
   left,
   left_by_severity: {},
+  no_fix: 0,
+  no_fix_by_severity: {},
   new: 0,
   returned: 0,
   fixed: 0,
@@ -32,6 +34,8 @@ const point = (at: string, left: number, of: Partial<BurnPoint> = {}): BurnPoint
 });
 
 const pace = (of: Partial<Projection>): Projection => ({
+  to_floor: true,
+  target: 0,
   days: 14,
   done: 0,
   added: 0,
@@ -48,6 +52,7 @@ function drawn(points: BurnPoint[], projection: Projection, start = 0): ChartOpt
     burndownResult({
       since: points[0]?.at ?? "",
       start,
+      start_no_fix: 0,
       points,
       projection,
       chosen: [],
@@ -73,7 +78,7 @@ function axes(option: ChartOption): { min?: unknown; max?: unknown }[] {
 
 describe("the projection's words", () => {
   it("names the day zero is reached where done outruns added", () => {
-    expect(paceWords(pace({ converging: true, per_day: 2, zero_on: "2026-12-01" }), 40)).toBe(
+    expect(paceWords(pace({ converging: true, per_day: 2, reached_on: "2026-12-01" }), 40)).toBe(
       "zero by 2026-12-01 at this pace",
     );
   });
@@ -81,6 +86,24 @@ describe("the projection's words", () => {
   it("says it takes more than ten years where the server names no day", () => {
     expect(paceWords(pace({ converging: true, per_day: 0.01 }), 40)).toBe(
       "more than ten years to zero at this pace",
+    );
+  });
+
+  it("names the day only what has no fix is left, where the floor is the target", () => {
+    expect(
+      paceWords(pace({ converging: true, per_day: 2, target: 12, reached_on: "2026-12-01" }), 40),
+    ).toBe("only the 12 with no fix left by 2026-12-01 at this pace");
+  });
+
+  it("says nothing with a fix is left where what is left is at the floor", () => {
+    expect(paceWords(pace({ converging: true, per_day: 2, target: 40 }), 40)).toBe(
+      "nothing with a fix is left",
+    );
+  });
+
+  it("says it takes more than ten years to the floor where the server names no day", () => {
+    expect(paceWords(pace({ converging: true, per_day: 0.01, target: 3 }), 40)).toBe(
+      "more than ten years to the no-fix floor at this pace",
     );
   });
 
@@ -101,7 +124,7 @@ describe("the dotted line", () => {
   it("ends at zero on the day it reaches it, inside the chart", () => {
     const end = projectionEnd(
       last,
-      pace({ converging: true, per_day: 2, zero_on: "2026-11-10" }),
+      pace({ converging: true, per_day: 2, reached_on: "2026-11-10" }),
       at("2026-11-09") + 86_400_000 * 4,
     );
     expect(end).toEqual({ at: at("2026-11-10"), left: 0 });
@@ -110,10 +133,34 @@ describe("the dotted line", () => {
   it("ends at the right edge at what it would show there, where zero is past it", () => {
     const end = projectionEnd(
       last,
-      pace({ converging: true, per_day: 1, zero_on: "2026-11-15" }),
+      pace({ converging: true, per_day: 1, reached_on: "2026-11-15" }),
       at("2026-11-09"),
     );
     expect(end).toEqual({ at: at("2026-11-09"), left: 6 });
+  });
+
+  it("ends at the floor on the day it reaches it, where the floor is the target", () => {
+    const end = projectionEnd(
+      last,
+      pace({ converging: true, per_day: 2, target: 4, reached_on: "2026-11-08" }),
+      at("2026-11-20"),
+    );
+    expect(end).toEqual({ at: at("2026-11-08"), left: 4 });
+  });
+
+  it("stops at the floor at the right edge, where it would pass it there", () => {
+    const end = projectionEnd(
+      last,
+      pace({ converging: true, per_day: 2, target: 7 }),
+      at("2026-11-09"),
+    );
+    expect(end).toEqual({ at: at("2026-11-09"), left: 7 });
+  });
+
+  it("is not drawn where what is left is at the floor", () => {
+    expect(
+      projectionEnd(last, pace({ converging: true, per_day: 2, target: 10 }), at("2026-11-09")),
+    ).toBeNull();
   });
 
   it("is not drawn where the backlog does not converge", () => {
@@ -141,6 +188,7 @@ describe("the burndown as a result", () => {
     const answer = burndownResult({
       since: "2026-11-01",
       start: 3,
+      start_no_fix: 1,
       points: [point("2026-11-01", 2, { left_by_severity: { high: 2 } })],
       projection,
       chosen: null,
@@ -148,10 +196,11 @@ describe("the burndown as a result", () => {
     });
     expect(answer.columns[0]).toEqual({ name: "day", role: "breakdown", type: "date" });
     expect(answer.columns.slice(1).every((column) => column.role === "measure")).toBe(true);
-    expect(answer.rows[0]?.slice(0, 6)).toEqual(["2026-11-01", 2, 0, 2, 0, 0]);
+    expect(answer.rows[0]?.slice(0, 7)).toEqual(["2026-11-01", 2, 0, 0, 2, 0, 0]);
     expect(answer.notes).toEqual({
       since: "2026-11-01",
       start: 3,
+      start_no_fix: 1,
       projection,
       chosen: [],
       more_chosen: false,
@@ -163,7 +212,7 @@ describe("the burndown chart", () => {
   it("puts today at one place in every panel, where the dotted line widens the chart", () => {
     const option = drawn(
       [point("2026-10-01", 10), point("2026-10-05", 8, { fixed: 2 })],
-      pace({ converging: true, per_day: 0.5, zero_on: "2026-10-21" }),
+      pace({ converging: true, per_day: 0.5, reached_on: "2026-10-21" }),
       10,
     );
     const [left, flows, totals] = axes(option);
@@ -188,7 +237,7 @@ describe("the burndown chart", () => {
 
   it("ends the dotted line where the projection says, at most as far again as is drawn", () => {
     const points = [point("2026-10-01", 20), point("2026-10-05", 18)];
-    const ahead = pace({ converging: true, per_day: 1, zero_on: "2026-10-23" });
+    const ahead = pace({ converging: true, per_day: 1, reached_on: "2026-10-23" });
     const option = drawn(points, ahead);
     const end = projectionEnd({ at: at("2026-10-05"), left: 18 }, ahead, at("2026-10-09"));
     expect(end).toEqual({ at: at("2026-10-09"), left: 14 });
@@ -199,11 +248,12 @@ describe("the burndown chart", () => {
 
   it("says nothing is left when nothing is, whatever the projection says", () => {
     const points = [point("2026-10-01", 4), point("2026-10-02", 0)];
-    const ahead = pace({ converging: true, per_day: 2, done: 4, zero_on: "2026-10-02" });
+    const ahead = pace({ converging: true, per_day: 2, done: 4, reached_on: "2026-10-02" });
     const said = burnLabel(
       burndownResult({
         since: "2026-10-01",
         start: 4,
+        start_no_fix: 0,
         points,
         projection: ahead,
         chosen: [],
@@ -213,6 +263,36 @@ describe("the burndown chart", () => {
     expect(said).toContain("nothing is left");
     expect(said).not.toContain("at this pace");
     expect(series(drawn(points, ahead, 4), "At this pace")?.data).toEqual([]);
+  });
+
+  it("draws the no-fix floor as a line, and the dotted line down to it", () => {
+    const points = [point("2026-09-25", 20, { no_fix: 6 }), point("2026-10-05", 18, { no_fix: 8 })];
+    const option = drawn(
+      points,
+      pace({ converging: true, per_day: 2, target: 8, reached_on: "2026-10-10" }),
+    );
+    expect(series(option, "No fix")?.data).toEqual([
+      [at("2026-09-25"), 6],
+      [at("2026-10-05"), 8],
+    ]);
+    expect(series(option, "At this pace")?.data?.at(-1)).toEqual([at("2026-10-10"), 8]);
+    const said = burnLabel(
+      burndownResult({
+        since: "2026-09-25",
+        start: 20,
+        start_no_fix: 6,
+        points,
+        projection: pace({ converging: true, per_day: 2, target: 8, reached_on: "2026-10-10" }),
+        chosen: [],
+        more_chosen: false,
+      }),
+    );
+    expect(said).toContain("8 of them with no fix");
+    expect(said).toContain("only the 8 with no fix left by 2026-10-10");
+  });
+
+  it("draws no no-fix line where nothing has gone without a fix", () => {
+    expect(series(drawn([point("2026-10-01", 4)], pace({})), "No fix")).toBeUndefined();
   });
 
   it("draws a line for each band present, an unrated issue among the medium", () => {
@@ -292,7 +372,7 @@ describe("the burndown chart", () => {
     const points = Array.from({ length: 30 }, (_, i) =>
       point(new Date(at("2026-10-01") + i * 86_400_000).toISOString().slice(0, 10), 30 - i),
     );
-    const option = drawn(points, pace({ converging: true, per_day: 1, zero_on: "2026-11-20" }));
+    const option = drawn(points, pace({ converging: true, per_day: 1, reached_on: "2026-11-20" }));
     const written = (axis: unknown) =>
       (axis as { axisLabel: { customValues: number[] } }).axisLabel.customValues.map((day) =>
         new Date(day).toISOString().slice(5, 10),
@@ -340,6 +420,7 @@ describe("the burndown chart", () => {
       burndownResult({
         since: "2026-10-01",
         start: 0,
+        start_no_fix: 0,
         points: [point("2026-10-01", 9)],
         projection: pace({}),
         chosen: [],

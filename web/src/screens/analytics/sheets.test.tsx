@@ -300,6 +300,8 @@ describe("the findings burndown", () => {
     at,
     left,
     left_by_severity: { high: left },
+    no_fix: 3,
+    no_fix_by_severity: { high: 3 },
     new: 1,
     returned: 0,
     fixed: 2,
@@ -312,8 +314,18 @@ describe("the findings burndown", () => {
     data: {
       since: "2026-10-01",
       start: 12,
+      start_no_fix: 3,
       points: [point("2026-10-01", 10), point("2026-10-02", 8)],
-      projection: { days: 2, done: 6, added: 2, per_day: 2, converging: true, ...projection },
+      projection: {
+        to_floor: false,
+        target: 0,
+        days: 2,
+        done: 6,
+        added: 2,
+        per_day: 2,
+        converging: true,
+        ...projection,
+      },
       chosen,
       more_chosen: more,
     },
@@ -322,7 +334,7 @@ describe("the findings burndown", () => {
   it("names the day it reaches zero, and asks with the day 0 and floor the address names", async () => {
     scoped({ product: "sonic" });
     const spy = serve((path) =>
-      path === "/v1/burndown" ? answer({ zero_on: "2026-11-10" }) : undefined,
+      path === "/v1/burndown" ? answer({ reached_on: "2026-11-10" }) : undefined,
     );
     mount.render(
       screen(<Burndown />, "/analytics/findings-burndown?since=2026-10-01&severity=high"),
@@ -339,7 +351,7 @@ describe("the findings burndown", () => {
   });
 
   it("prints its chart with no controls", async () => {
-    serve((path) => (path === "/v1/burndown" ? answer({ zero_on: "2026-11-10" }) : undefined));
+    serve((path) => (path === "/v1/burndown" ? answer({ reached_on: "2026-11-10" }) : undefined));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
     await settle();
     const host = mount.host().querySelector<HTMLElement>(".echart");
@@ -350,6 +362,28 @@ describe("the findings burndown", () => {
     act(() => void window.dispatchEvent(new Event("beforeprint")));
     expect(controls()).toBe(false);
     act(() => void window.dispatchEvent(new Event("afterprint")));
+  });
+
+  it("aims at the no-fix floor unless the address turns it off, and keeps the choice", async () => {
+    scoped({ product: "sonic" });
+    const spy = serve((path) =>
+      path === "/v1/burndown"
+        ? answer({ to_floor: true, target: 3, reached_on: "2026-10-05" })
+        : undefined,
+    );
+    mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
+    await settle();
+    expect(askedOf(spy, "/v1/burndown")[0]).toEqual({ product: "sonic" });
+    expect(text()).toContain("Only the 3 with no fix left by 2026-10-05 at this pace.");
+    const box = mount.host().querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(box?.checked).toBe(true);
+    await act(async () => box?.click());
+    await settle();
+    expect(askedOf(spy, "/v1/burndown").at(-1)).toEqual({
+      product: "sonic",
+      no_fix_floor: "false",
+    });
+    expect(links("CSV").at(-1)).toContain("no_fix_floor=false");
   });
 
   it("says it is not converging, and by about how much a day", async () => {

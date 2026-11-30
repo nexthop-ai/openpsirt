@@ -195,3 +195,44 @@ func TestABurndownFileStatesTheDayZeroItUsedAndWhatWasLeftThen(t *testing.T) {
 		}
 	})
 }
+
+func TestABurndownFileNamesTheNoFixFloorItAimedAtFromWhatTheReaderMaySee(t *testing.T) {
+	// Both issues have no fix, and one of them is undisclosed.
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		if _, err := r.DB.DB.NewUpdate().Table("finding").
+			Set(`"fix_state" = ?`, "none").Set(`"fixed_at" = NULL`).
+			Where("1 = 1").Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.DB.DB.NewUpdate().Table("finding").
+			Set(`"visibility" = ?`, "private").
+			Where(`"vulnerability_id" IN (SELECT "id" FROM "vulnerability" WHERE "identifier" = ?)`,
+				"CVE-2026-1000").
+			Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			who, query, says string
+		}{
+			{"private", "", "the no-fix floor of 2"},
+			{"reader", "", "the no-fix floor of 1"},
+			{"private", "&no_fix_floor=false", "zero, the no-fix floor off"},
+		} {
+			got := httpapitest.AsPerson(t, r, c.who, http.MethodGet, "/v1/burndown.csv?product=mine"+c.query, "")
+			if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), c.says) {
+				t.Errorf("the file as %q with %q does not say %q:\n%s", c.who, c.query, c.says, got.Body.String())
+			}
+		}
+		var body struct {
+			Projection struct {
+				ToFloor bool `json:"to_floor"`
+				Target  int  `json:"target"`
+			} `json:"projection"`
+		}
+		httpapitest.Read(t, r, "reader", "/v1/burndown?product=mine", &body)
+		if !body.Projection.ToFloor || body.Projection.Target != 1 {
+			t.Errorf("projected %+v, want the floor on by default, at the one issue the reader may see", body.Projection)
+		}
+	})
+}

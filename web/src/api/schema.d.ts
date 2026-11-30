@@ -711,9 +711,9 @@ export interface paths {
         };
         /**
          * Show the findings burndown
-         * @description Returns, for each day from day 0 through today, the issues left at its end and the issues that moved in it, with what was left at day 0's start and where the latest 14 days' pace takes the line.
+         * @description Returns, for each day from day 0 through today, the issues left at its end and the issues that moved in it, with what was left at day 0's start and where the latest 14 days' pace takes the line: toward today's no-fix floor, or toward zero where `no_fix_floor` is false.
          *
-         *     Each count is of an issue at a component, as the trend counts. `left` is open and not answered by a dismissal in force: not applicable, wrong match, will not fix or already fixed, agreed by a second person or needing none. `fixed` and `dismissed` pull it down, a statement by a supplier or an upstream that it is not affected counting as dismissed; `new` and `returned` push it up, and a dismissal that lapses or is withdrawn is returned. A deferral, a planned upgrade and a waiting proposal answer nothing. `restored` and `baseline` are marks in no other count.
+         *     Each count is of an issue at a component, as the trend counts. `left` is open and not answered by a dismissal in force: not applicable, wrong match, will not fix or already fixed, agreed by a second person or needing none. `fixed` and `dismissed` pull it down, a statement by a supplier or an upstream that it is not affected counting as dismissed; `new` and `returned` push it up, and a dismissal that lapses or is withdrawn is returned. A deferral, a planned upgrade and a waiting proposal answer nothing. `restored` and `baseline` are marks in no other count. `no_fix` is the part of `left` with no fixed version at the day's end, read from the fix state each finding holds and the day its fixed version became available.
          *
          *     Narrowable as the trend is, and also by `purl`, a package identifier prefix, and by `severity`. `chosen` names the packages a name or a prefix matched, so a name two ecosystems share can be told apart.
          *
@@ -739,7 +739,7 @@ export interface paths {
          * Export the findings burndown
          * @description One row per day from day 0, with what was left at its end, split by severity, what moved in it, and the running totals of added and done since day 0. The counts are the burndown's.
          *
-         *     Each count is of an issue at a component, as the trend counts. `left` is open and not answered by a dismissal in force: not applicable, wrong match, will not fix or already fixed, agreed by a second person or needing none. `fixed` and `dismissed` pull it down, a statement by a supplier or an upstream that it is not affected counting as dismissed; `new` and `returned` push it up, and a dismissal that lapses or is withdrawn is returned. A deferral, a planned upgrade and a waiting proposal answer nothing. `restored` and `baseline` are marks in no other count.
+         *     Each count is of an issue at a component, as the trend counts. `left` is open and not answered by a dismissal in force: not applicable, wrong match, will not fix or already fixed, agreed by a second person or needing none. `fixed` and `dismissed` pull it down, a statement by a supplier or an upstream that it is not affected counting as dismissed; `new` and `returned` push it up, and a dismissal that lapses or is withdrawn is returned. A deferral, a planned upgrade and a waiting proposal answer nothing. `restored` and `baseline` are marks in no other count. `no_fix` is the part of `left` with no fixed version at the day's end, read from the fix state each finding holds and the day its fixed version became available.
          *
          *     Takes the burndown's parameters. Read with your own visibility, like the chart it comes from.
          *
@@ -9182,6 +9182,15 @@ export interface components {
             new: number;
             /**
              * Format: int64
+             * @description The no-fix floor: issues at components left at the end of the day where no open finding of the issue at the component had a fixed version then. A finding with a fixed version and no date it became available counts as fixed throughout, as does one whose fix state the scanner did not give
+             */
+            no_fix: number;
+            /** @description The no-fix floor, split by the severity each held */
+            no_fix_by_severity: {
+                [key: string]: number;
+            };
+            /**
+             * Format: int64
              * @description Issues at components back after an upload removed them that moved a sharp share of its build's inventory. A mark, in no other count
              */
             restored: number;
@@ -9214,6 +9223,11 @@ export interface components {
              * @description Left at the start of day 0
              */
             start: number;
+            /**
+             * Format: int64
+             * @description The no-fix floor at the start of day 0
+             */
+            start_no_fix: number;
         };
         CVSSv3: {
             /** Format: double */
@@ -14378,9 +14392,16 @@ export interface components {
             per_day: number;
             /**
              * Format: date
-             * @description The day what is left reaches zero at that pace. Absent where it does not converge, or would take more than ten years
+             * @description The day what is left reaches the target at that pace. Absent where it does not converge, where what is left is at the target already, or where it would take more than ten years
              */
-            zero_on?: string;
+            reached_on?: string;
+            /**
+             * Format: int64
+             * @description What the projection aims at: today's no-fix floor, or zero where to_floor is false
+             */
+            target: number;
+            /** @description Whether the projection aims at today's no-fix floor; false is aimed at zero */
+            to_floor: boolean;
         };
         "Propose-suppression-ruleRequest": {
             /**
@@ -18373,6 +18394,8 @@ export interface operations {
                 component?: string;
                 /** @description Keep only what is open against components whose package identifier this prefix chooses, whatever version and qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending in a slash such as pkg:github/sonic-net/. Without the slash it is that package alone. Matched without regard to capitals. A prefix that does not start with pkg: and a type is refused */
                 purl?: string;
+                /** @description Whether the projection aims at today's no-fix floor, what is left with no fixed version. False aims it at zero */
+                no_fix_floor?: boolean;
                 /** @description Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices */
                 beneath?: string;
                 /** @description The version, where the build holds that name at several */
@@ -18427,6 +18450,8 @@ export interface operations {
                 component?: string;
                 /** @description Keep only what is open against components whose package identifier this prefix chooses, whatever version and qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending in a slash such as pkg:github/sonic-net/. Without the slash it is that package alone. Matched without regard to capitals. A prefix that does not start with pkg: and a type is refused */
                 purl?: string;
+                /** @description Whether the projection aims at today's no-fix floor, what is left with no fixed version. False aims it at zero */
+                no_fix_floor?: boolean;
                 /** @description Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices */
                 beneath?: string;
                 /** @description The version, where the build holds that name at several */
