@@ -26,7 +26,6 @@ import type { Who } from "../app/session";
 import {
   Pace,
   Stack,
-  type StackPart,
   StepSwitch,
   type TrendStep,
   stepQuery,
@@ -38,9 +37,10 @@ import { Empty } from "../ui/Empty";
 import { Failed } from "../ui/Failed";
 import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
+import type { StackPart } from "../ui/stack";
 import { daysSince } from "../ui/when";
 import { CODE_FINDING_METHODS } from "./codeFindings";
-import { TIERS, codeTrendAt, marksOf, tiersIn } from "./codeTrend";
+import { CODE_WORDS, TIERS, codeTrendAt, marksOf, tiersIn } from "./codeTrend";
 
 // Home's Security testing figures: the code findings to judge and waiting for
 // a judgment, the last step's new and fixed, what is no longer detected, the
@@ -63,14 +63,6 @@ const TIER_COLORS = [
   "var(--sev-medium)",
   "var(--sev-low)",
 ];
-
-const WORDS = {
-  line: "not fixed",
-  what: "Code findings not fixed",
-  fresh: "new code findings",
-  back: "returned",
-  done: "fixed",
-};
 
 // The products whose code findings the figures count: the one picked, where
 // the reader reads them there, or every product they read them in.
@@ -301,26 +293,10 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
                       new: point.opened,
                       corrected: point.fixed,
                     }))}
-                    words={WORDS}
+                    words={CODE_WORDS}
                     marks={marksOf(trend)}
                     unit={stepUnit(step)}
                   />
-                  <div className="legend">
-                    <span>
-                      <i style={{ background: "var(--accent)" }} /> Not fixed
-                    </span>
-                    <span>
-                      <i style={{ background: "var(--sev-high)" }} /> New
-                    </span>
-                    <span>
-                      <i style={{ background: "var(--ok)" }} /> Fixed
-                    </span>
-                    {trend.markers.length > 0 && (
-                      <span title="A tool, version or rule-set change, or a run that can't be compared">
-                        <i style={{ background: "var(--faint)" }} /> Analyzer changed
-                      </span>
-                    )}
-                  </div>
                   <p className="hint">Only fixing takes a code finding off the line.</p>
                 </>
               )
@@ -342,13 +318,6 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
                     rows={trend.points.map((point) => ({ at: point.at, ...point.by_tier }))}
                     parts={tiers}
                   />
-                  <div className="legend">
-                    {tiers.map((part) => (
-                      <span key={part.key}>
-                        <i style={{ background: part.color }} /> {part.label}
-                      </span>
-                    ))}
-                  </div>
                 </>
               )
             }

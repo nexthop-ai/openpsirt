@@ -12,7 +12,6 @@ import { findingsPath, scopeQuery, useScope, type Scoped } from "../app/scope";
 import {
   Mix,
   Pace,
-  PaceLegend,
   Releases,
   Ring,
   AxisSwitch,
@@ -346,7 +345,6 @@ export function DependencyFigures({
           ) : (
             <>
               <Pace points={shown} unit={axisUnit(axis, step)} timed={axis === "built"} />
-              <PaceLegend />
               <p className="reading">{paceReading(shown, axisUnit(axis, step), axisLeast(axis))}</p>
               {axis === "built" && (
                 <p

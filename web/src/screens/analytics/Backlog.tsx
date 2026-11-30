@@ -9,7 +9,7 @@ import { fileAt } from "../../api/links";
 import { scopeQuery, useScope } from "../../app/scope";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
-import { Mix, Pace, PaceLegend } from "../../ui/Charts";
+import { Mix, Pace } from "../../ui/Charts";
 import { settled } from "../../ui/trend";
 import { Empty } from "../../ui/Empty";
 import { Sheet } from "./Sheet";
@@ -104,7 +104,6 @@ export function Backlog() {
           <section className="panel">
             <h3>Open, new, returned and corrected</h3>
             <Pace points={points} unit={daily ? "days" : "weeks"} />
-            <PaceLegend />
             <p className="hint">
               Once per issue in each package. Back after a big inventory change: a mark, not a bar.
             </p>

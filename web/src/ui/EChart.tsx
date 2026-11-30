@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useRef } from "react";
-import { BarChart, LineChart } from "echarts/charts";
+import { BarChart, LineChart, PieChart } from "echarts/charts";
 import {
   DataZoomInsideComponent,
   DataZoomSliderComponent,
@@ -20,8 +20,7 @@ import type { ChartOption, Paint } from "./chartbase";
 // A chart drawn by ECharts from an option built by a pure function.
 //
 // The SVG renderer, so a printed page is sharp and a test's DOM holds what was
-// drawn. Imported module by module, and only by screens drawing a chart, so the
-// library is fetched with those screens and never with the first page.
+// drawn. Imported module by module, so only the parts drawn are bundled.
 
 register([
   BarChart,
@@ -31,6 +30,7 @@ register([
   LegendScrollComponent,
   LineChart,
   MarkLineComponent,
+  PieChart,
   SVGRenderer,
   TitleComponent,
   ToolboxComponent,

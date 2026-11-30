@@ -3,7 +3,20 @@
 
 import type { CodeFindingMarker, CodeFindingTrend } from "../api/codeFindings";
 import { analyticsReportAt } from "../app/routes";
-import type { PaceMark } from "../ui/Charts";
+import type { PaceMark, PaceWords } from "../ui/pace";
+
+// The words a pace chart of code findings is drawn with. Its marks are
+// analyzer changes: a tool, version or rule-set change, or a run that cannot be
+// compared.
+export const CODE_WORDS: PaceWords = {
+  line: "not fixed",
+  what: "Code findings not fixed",
+  fresh: "new code findings",
+  back: "returned",
+  done: "fixed",
+  mark: "Analyzer changed",
+  markSaid: "A tool, version or rule-set change, or a run that can't be compared",
+};
 
 // The address of the Code findings over time page under the catalog.
 const CODE_TREND = "code-findings-over-time";

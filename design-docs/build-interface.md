@@ -47,7 +47,8 @@ Satisfies REQ-75.
 | Whole-interface tests, addresses, query keys, screen copy and control names, share one file and one parse | 0.66 s against 1.19 s |
 | A test writing to `console.error` or `console.warn`, or meeting something jsdom does not implement, fails | React reports an update outside `act`, a repeated key and a render that threw there, and a passing run prints them where nobody reads |
 | A test expecting such output replaces the method with a spy that prints nothing, and asserts on the spy | A bare spy calls through to the recorder; each test starts with the recorder back |
-| A test drawing an ECharts chart answers the canvas lookup with none | jsdom has no canvas and reports the lookup; the library then estimates text widths itself |
+| Every test answers the canvas lookup with none | A screen drawing a chart draws it with ECharts; jsdom has no canvas and reports the lookup, and the library then estimates text widths itself |
+| A screen's test reads a chart through its label and the option it was drawn from | The drawing is the library's; what a chart shows is in its option |
 | The fake server answers a read in the shape the API document gives it, unless the test is about an answer missing a field, and a screen drawn alone sits beside a route answering every other address | A list body for a one-object read crashes the screen landed on, and a forward to an unrouted address warns |
 | A test scheduling an animation frame waits for it, and a screen cancels its pending frames as it goes | A frame outliving its test fires inside a later one: jsdom has no `scrollIntoView`, and a findings-list frame failed 2 runs of 8 on four cores |
 
@@ -56,7 +57,7 @@ Satisfies REQ-75.
 | Check | Rule |
 |---|---|
 | A class this project defines that Tailwind also defines | Tailwind, imported wholesale, emits a utility for any recognized name, and wins for the properties it sets: `class="col fixed"` takes `position: fixed`. Every class the stylesheet defines is put to Tailwind's compiler, so a new utility is caught |
-| A rule that styles nothing | Matched against the whole source, since `col ${kind}` builds a modifier; it reports a name mentioned nowhere. Charting library names and the `language-` prefix are excluded |
+| A rule that styles nothing | Matched against the whole source, since `col ${kind}` builds a modifier; it reports a name mentioned nowhere. A name a library writes is excluded |
 | A class on an element nothing styles | A label with no fill is invisible on a dark canvas. Names Tailwind emits are excluded by asking its compiler |
 | A rule nested inside another rule | Refused, wherever in its parent it sits: the reader takes innermost blocks, so the outer rule would go unread by every check here. A rule inside an at-rule's block is read |
 | A modifier whose bare rule draws a box | A modifier such as `.state.warn` whose own rule sets display, margin, padding, border or background, longhands included, styles every element carrying it, so a table chip draws as a callout. A web test reads every stylesheet |

@@ -60,6 +60,14 @@ export const COLORS: Record<Band, string> = {
   low: "var(--sev-low)",
 };
 
+// The name each band is written by in a chart's legend and hover readout.
+export const BAND_WORDS: Record<Band, string> = {
+  critical: "Critical",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
 // isBand reports whether a word is one of the four, which is what decides
 // whether it gets a color of its own.
 export function isBand(word: string): word is Band {

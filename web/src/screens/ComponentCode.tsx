@@ -18,7 +18,7 @@ import { Loading } from "../ui/Loading";
 import { Pace, StepSwitch, type TrendStep, stepQuery, stepSaid, stepUnit } from "../ui/Charts";
 import { Wide } from "../ui/Wide";
 import { CODE_FINDING_STATES } from "./codeFindings";
-import { codeTrendAt, marksOf } from "./codeTrend";
+import { CODE_WORDS, codeTrendAt, marksOf } from "./codeTrend";
 
 // The security testing half of the component screen: what the analyzers hold
 // on the source package, per series and state, and over thirty days or twelve
@@ -277,11 +277,3 @@ export function CodeHistory({
     </div>
   );
 }
-
-const CODE_WORDS = {
-  line: "not fixed",
-  what: "Code findings not fixed",
-  fresh: "new code findings",
-  back: "returned",
-  done: "fixed",
-};

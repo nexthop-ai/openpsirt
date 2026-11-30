@@ -178,27 +178,40 @@ Each screen was compared with the restyled mockup control for control.
 
 ## Charts
 
-The issue trend is drawn by hand: open as an area in its own band, and beneath
-it on their own scale new with returned stacked above a zero line and corrected
-below it, one x axis. A build's first scan, and a return after an upload that
+Every chart is drawn with ECharts through one base (§ Charts drawn with
+ECharts). The issue trend is two panels on one time axis: open as an area above,
+and beneath it on its own scale new with returned stacked above a zero line and
+corrected below it. A build's first scan, and a return after an upload that
 moved a sharp share of its build (`design-docs/analytics-program.md`
-§ Counts by identity), are dashed marks saying how many, never bars, so the
-inventory arriving or coming back sets no scale. The findings burndown is drawn
-with ECharts, as linked panels on one time axis with a scale each
-(`design-docs/analytics-program.md` § Burndown sheet). The severity split, the
-stack, the ring and the releases use Recharts.
+§ Counts by identity), are dashed rules whose counts hover reads, never bars, so
+the inventory arriving or coming back sets no scale. The findings burndown is
+three such panels (`design-docs/analytics-program.md` § Burndown sheet).
+
+| Chart | Shape |
+|---|---|
+| Trend | Open above; new and returned up, corrected down, beneath; first scans, returns after a gap and analyzer changes as dashed rules |
+| Severity over time, and a split over time | An area per part, stacked, so the top edge is the total |
+| Severity ring | A ring of the bands holding anything, its legend carrying each band's count |
+| Releases, and open findings by build | A bar per release or build, stacked by severity where split |
 
 | Rule | Reason |
 |---|---|
 | Every trend panel on calendar steps offers Daily and Weekly, daily first | |
 | Home's trend panel offers Build date and Scan date, build date first; Daily and Weekly appear by scan date alone | Each says on hover what a point is; a point by build date is a day, placed to scale |
-| By build date, the x axis is to scale in time, bars no wider than the closest two dates leave room for, and a date is named where it clears the next | Two images months apart and two a day apart read as the time between them |
-| The first and last points sit half a bar in from the chart's edges | A bar centered on an end point stays whole however few points there are |
-| Severity over time draws whole at once, with no entry animation | An animation clips each area to a rectangle widening from nothing, so a page captured or printed before it ends shows an empty plot |
-| The chart starts at the first step holding anything, so the open line's scale starts where scanning began | Before the first scan nothing is open, and drawn, the line spans zero to the whole inventory |
+| A dated chart's x axis is a time axis; by build date its days fall to scale, and a date is written where it clears the date after it on a chart 560 pixels wide, the library hiding one that still overlaps | Two images months apart and two a day apart read as the time between them |
+| On a day axis carrying bars, the trend's and the burndown's, a bar is as wide as the closest two days leave room for, and the axis runs half that gap past the first and last steps; the burndown's dotted line may run it further. Areas run from the first step to the last, and a lone step across a day | A bar centered on an end step stays whole however few steps there are |
+| The trend starts at the first step holding anything, so the open scale starts where scanning began | Before the first scan nothing is open, and drawn, the line spans zero to the whole inventory |
+| The open scale is fitted to what open spans, its grid at round values | A flat backlog reads as flat rather than as a line pinned to the floor |
 | The open axis is labeled in whole numbers where brief labels would read the same | A fitted scale over a backlog moving by tens puts 8,271 and 8,290 both at 8.3k |
-| The hand-drawn trend takes its flow bars, marks, round grid values and dates from one set of parts | A second copy drifts from the first |
+| The flows take one scale on both sides of the zero line, from the larger side | A step's in and out compare |
+| On the trend, Returned and the marks have legend entries only where a step holds them; the burndown keeps every entry | An entry that switches nothing off is noise |
+| The legend entry for analyzer changes says on hover what one is | |
+| The open line names its latest count at its end | |
 | A date is written under every few steps and under the last; the one before the last is left out within a step of it | Thirty daily steps put the last two 17 pixels apart |
+| A release or build axis names every one | A name every other bar leaves somebody counting to find theirs |
+| On a chart of one count per release, a release with nothing in it draws a sliver; stacked by severity, an empty build draws nothing above its name | It is visibly there |
+| The count axes of severity over time, the splits and the release bars are labeled briefly, as 5.0k; the flows and the burndown write whole numbers | Counts run to five figures, and a short label keeps the axis's width steady |
+| The ring has no zoom control | It has no axis |
 
 ### Chart library
 
@@ -206,10 +219,10 @@ stack, the ring and the releases use Recharts.
 |---|---|
 | Zoom by the wheel, a drag and a slider | Two years of daily steps read a week at a time |
 | A legend whose entries switch a series off and on | A line per severity beside the total |
-| A hover readout of every series at one date | The values at a point, where a hand-drawn chart has a title per mark |
+| A hover readout of every series at one date | The values at a point, which a title per mark cannot give |
 | Image export | A chart carried into a report |
-| Heatmaps, calendars and dependency graphs | Charts Recharts does not draw |
-| Long daily series across many lines | Recharts draws an element per point |
+| Heatmaps, calendars and dependency graphs | Charts beyond lines, areas, bars and rings |
+| Long daily series across many lines | Two years of daily steps, a line per severity |
 | A chart described as one object of data | An option built by a pure function and tested without drawing |
 | Apache 2.0 | REQ-01 |
 
@@ -224,18 +237,20 @@ stack, the ring and the releases use Recharts.
 | A redraw for the look keeps the zoom and the series switched off | Only colors differ |
 | Nothing animates | A page captured or printed before an animation ends shows an empty plot |
 | The SVG renderer | A printed chart stays sharp, and a test's DOM holds what was drawn |
-| Hover is a crosshair, and the readout names the date and every series with a point on it, with its value | A line ending today is not read on a day it does not reach |
+| Hover on an axis is a crosshair, and the readout names the date or the name of the step and every series with a point on it, with its value; hover on a ring slice names its band, count and share | A line ending today is not read on a day it does not reach |
 | Days are UTC days on the axis, under the crosshair and in the readout, the crosshair naming the day, a whole count, or a category as written | In local time a day's start falls on the evening before, west of UTC |
 | A flow drawn below zero reads as its count | |
+| The readout writes every name and mark in it, a release, a build, a series or an analyzer's words, as the characters it is | The library sets the readout as markup, and the names come from uploads (REQ-66) |
 | The wheel zooms inside the plot only with Ctrl held, as a trackpad pinch sends it; a drag inside the plot pans, and a swipe there still scrolls the page; a slider beneath sets the span; a control resets it | A plain wheel or a swipe scrolls the page, which a tall chart would otherwise trap, on a phone as well |
-| A daily axis writes its dates by the trend's rule above, as MM-DD, and a day past the last step only where the chart names it | The library's own labels mix levels and overprint, as "Oct 6 8" |
+| A daily axis writes its dates by the rules above, as MM-DD, and a day past the last step only where the chart names it | The library's own labels mix levels and overprint, as "Oct 6 8" |
 | Panels on one time axis zoom and hover together | A day sits at one place in every panel |
 | A legend entry switches its series off and on | |
 | A control saves the chart as an SVG image, on the page's surface color | |
 | The chart is one image to a screen reader, labeled with what it shows | The drawing's parts are not read |
 | The chart takes its container's width, follows it as it changes, and is released when it leaves the page | |
 | On paper the chart is drawn at a width the page holds, over its whole span with every series, a whole legend and no controls; the reader's zoom and switched-off series come back with the screen | It keeps the pixel width it was drawn at, its controls are drawn inside it where the print stylesheet cannot reach, and the printed header names the whole span (`design-docs/analytics-catalog.md` § The analytics catalog) |
-| The library is imported module by module, by the screens drawing a chart | `design-docs/interface.md` § The initial load |
+| The library is imported module by module | `design-docs/interface.md` § The initial load |
+| A chart's result is rebuilt only when what the screen hands it changes in content | A screen maps its rows afresh on each render, and a new result redraws the chart, dropping its zoom |
 | The parts every chart shares, the frame, the zoom and the axes, are built in one place | A second copy drifts from the first |
 
 ## Limits

@@ -251,6 +251,7 @@ The catalog's findings burndown page draws its three panels for the scope picked
 | A legend entry switches a line, a flow, the dotted line or the marks off and on | |
 | A dotted line runs from today's count toward zero at the rate; the chart widens by as much again as is drawn at most, and past that the line ends at the edge at the count it would reach there | Two years of history and a ten-year date on one axis flatten the history |
 | The added and done panel spans the left panel's days, the dotted line's included | A day sits at one place in both, so the two are read against each other |
+| Every panel runs half the closest gap between days past day 0 and past the last day, or to the dotted line's end where that is further | The bars at either end stay whole (`design-docs/interface-look.md` § Charts) |
 | One sentence above the chart, and the chart's label to a screen reader, say nothing is left where nothing is; otherwise they name the zero date, more than ten years, or that it is not converging and about how many a day the backlog grows | The two are one statement |
 | Day 0 is a date field, empty for the first scan | |
 | A severity switch keeps a band and worse | |

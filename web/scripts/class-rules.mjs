@@ -141,9 +141,8 @@ export function styleless(names, css) {
 }
 
 // Names that come from somewhere other than our own markup, so their absence
-// says nothing: a charting library writes its own, and print rules are matched
-// by the browser rather than by us.
-const foreign = /^(recharts-|markdown-body$)/;
+// says nothing: a library writes its own.
+const foreign = /^markdown-body$/;
 
 // unusedClasses is every name, in order, that the markup never applies. The
 // markup is the quoted runs of the source, each with a space either side.

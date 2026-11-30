@@ -7,6 +7,7 @@ import { AnalysisCoverage } from "./AnalysisCoverage";
 import { AnalyzerPrecision } from "./AnalyzerPrecision";
 import { CodeFindingsByRelease } from "./CodeFindingsByRelease";
 import { TimeToFix, TimeToJudge } from "./CodeFindingTiming";
+import { charts } from "../../test/charts";
 import { mounted, screen, serve, settle } from "../../test/mount";
 import { codeReader } from "../../test/reach";
 
@@ -286,10 +287,9 @@ describe("analysis coverage", () => {
 describe("code findings by release", () => {
   it("draws a bar per release in the order they went out, and opens each count on the queue", async () => {
     await drawn(() => <CodeFindingsByRelease />, "/analytics/code-findings-by-release", true);
-    const bars = [...mount.host().querySelectorAll(".chart rect title")].map(
-      (each) => each.textContent,
-    );
-    expect(bars).toEqual(["v1.1: 9 not fixed", "v1.2: 3 not fixed"]);
+    expect(charts(mount.host()).map((each) => each.label)).toEqual([
+      "Code findings not fixed in each release: v1.1 9, v1.2 3",
+    ]);
     const dismissed = link("2");
     expect(dismissed.pathname).toBe("/products/sonic/code-findings");
     expect(dismissed.searchParams.get("branch_or_tag")).toBe("v1.1");

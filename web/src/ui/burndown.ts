@@ -7,16 +7,19 @@ import {
   type Paint,
   type Series,
   EDGES,
+  barSpan,
   countAxis,
   datesWritten,
   scanMarks,
   dayAxis,
   dayOf,
+  flowAxis,
   frame,
+  markRules,
   zoom,
 } from "./chartbase";
 import { type Result, counts, result, values } from "./result";
-import { BANDS, COLORS, folded } from "./severities";
+import { BANDS, BAND_WORDS, COLORS, folded } from "./severities";
 import { DAY_MS } from "./when";
 
 // The findings burndown as one chart of three panels on one time axis: what is
@@ -115,18 +118,21 @@ export function projectionEnd(
   };
 }
 
-// The days every panel spans: from day 0 to the dotted line's end, or to the
-// last day where there is none, the dotted line widening the chart by as much
-// again as is drawn at most. One span puts a day at one place in all three.
+// The span every panel shares: from half a bar's gap before day 0 to the
+// dotted line's end, or to half a gap past the last day where that is
+// further, the dotted line widening the chart by as much again as is drawn at
+// most. One span puts a day at one place in all three, and the bars at either
+// end stay whole.
 function burnSpan(
   days: Day[],
   notes: BurnNotes,
-): { first: number; right: number; end: { at: number; left: number } | null } {
+): { left: number; right: number; end: { at: number; left: number } | null } {
   const first = dayOf(notes.since);
   const last = days.at(-1)?.at ?? first;
   const drawn = Math.max(DAY_MS, last - first);
   const end = projectionEnd(days.at(-1), notes.projection, last + drawn);
-  return { first, right: end ? Math.max(last, end.at) : last, end };
+  const { min, max } = barSpan([first, ...days.map((day) => day.at).filter((at) => at > first)]);
+  return { left: min, right: Math.max(max, end?.at ?? max), end };
 }
 
 // The projection in words: the day it reaches zero, or that it does not.
@@ -186,17 +192,10 @@ export const LAYOUT = {
   height: 540,
 } as const;
 
-const BAND_WORDS: Record<Band, string> = {
-  critical: "Critical",
-  high: "High",
-  medium: "Medium",
-  low: "Low",
-};
-
 // The chart's option, from the burndown and the page's token values.
 export function burndownOption(burndown: Burndown, paint: Paint, paper = false): ChartOption {
   const days = daysOf(burndown);
-  const { first, right, end } = burnSpan(days, burndown.notes);
+  const { left, right, end } = burnSpan(days, burndown.notes);
   const last = days.at(-1);
   const totals = running(days);
   const marks = new Map(days.map((day) => [day.at, scanMarks(day)]));
@@ -267,20 +266,12 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
       lineStyle: { width: 1.5, type: "dotted", color: paint("var(--accent)") },
       data: ahead,
     },
-    {
-      ...line("var(--faint)", 1),
-      name: "First scan or gap",
-      xAxisIndex: 0,
-      yAxisIndex: 0,
-      data: [],
-      markLine: {
-        silent: true,
-        symbol: "none",
-        label: { show: false },
-        lineStyle: { type: "dashed", width: 1, color: paint("var(--faint)") },
-        data: days.filter((day) => scanMarks(day).length > 0).map((day) => ({ xAxis: day.at })),
-      },
-    },
+    markRules(
+      "First scan or gap",
+      0,
+      days.filter((day) => scanMarks(day).length > 0).map((day) => day.at),
+      paint,
+    ),
     ...(
       [
         ["New", "new", "var(--sev-high)", 1],
@@ -294,6 +285,9 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
       xAxisIndex: 1,
       yAxisIndex: 1,
       stack: side > 0 ? "in" : "out",
+      // What arrived and what left share the day's place, one above the zero
+      // rule and one below, rather than standing side by side.
+      barGap: "-100%",
       barMaxWidth: 10,
       color: paint(color),
       data: days.map((day) => [day.at, side * day[flow]]),
@@ -326,7 +320,7 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
   });
 
   return {
-    ...frame(paint, LAYOUT.left.top, paper, (day) => marks.get(day) ?? []),
+    ...frame(paint, LAYOUT.left.top, paper, (day) => marks.get(Number(day)) ?? []),
     title: {
       text: "Added and done since day 0",
       top: LAYOUT.totals.top - 26,
@@ -335,31 +329,14 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
     },
     grid: [grid(LAYOUT.left), grid(LAYOUT.flows), grid(LAYOUT.totals)],
     xAxis: [
-      dayAxis(0, first, right, [], paint),
-      dayAxis(1, first, right, dates, paint),
-      dayAxis(2, first, right, dates, paint),
+      dayAxis(0, left, right, [], paint),
+      dayAxis(1, left, right, dates, paint),
+      dayAxis(2, left, right, dates, paint),
     ],
     yAxis: [
       // From zero: a burndown is read for how far it is from zero.
       countAxis(0, paint),
-      {
-        ...countAxis(1, paint),
-        min: -most,
-        max: most,
-        interval: most,
-        axisLabel: {
-          color: paint("var(--faint)"),
-          fontFamily: paint("var(--mono)"),
-          fontSize: 9.5,
-          formatter: (value: number | string) => Math.abs(Number(value)).toLocaleString(),
-        },
-        // The rule at zero is the stronger of the three.
-        splitLine: {
-          lineStyle: {
-            color: [paint("var(--line)"), paint("var(--line-strong)"), paint("var(--line)")],
-          },
-        },
-      },
+      flowAxis(1, most, paint),
       countAxis(2, paint),
     ],
     axisPointer: { link: [{ xAxisIndex: "all" }] },

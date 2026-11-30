@@ -39,8 +39,9 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts"],
     // A test writing to console.error or console.warn fails: React's act and
     // key warnings and a render that threw arrive there, and a passing run
-    // prints them where nobody reads.
-    setupFiles: ["src/test/console.ts"],
+    // prints them where nobody reads. Every test answers that there is no
+    // canvas, since a screen drawing a chart draws it with ECharts.
+    setupFiles: ["src/test/console.ts", "src/test/canvas.ts"],
     // Every spy is restored before each test, so a fake server one test
     // installs never answers the next. A spy a test needs is installed in
     // that test or in a beforeEach.
