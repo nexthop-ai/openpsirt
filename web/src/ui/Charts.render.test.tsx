@@ -1,6 +1,7 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { act } from "react";
 import { describe, expect, it } from "vitest";
 import { BANDS, BAND_WORDS } from "./severities";
 import { getInstanceByDom } from "echarts/core";
@@ -78,4 +79,35 @@ describe("the charts on a page", () => {
     mount.render(<Across releases={[]} />);
     expect(mount.host().querySelector(".echart")).toBeNull();
   });
+});
+
+describe("the charts on paper", () => {
+  // Every chart's option after the page goes to paper: its controls and its
+  // legend as drawn.
+  function printed(): { controls?: boolean; legend?: string }[] {
+    act(() => void window.dispatchEvent(new Event("beforeprint")));
+    return [...mount.host().querySelectorAll<HTMLElement>(".echart")].map((at) => {
+      const option = getInstanceByDom(at)?.getOption() as {
+        toolbox?: { show?: boolean }[];
+        legend?: { type?: string }[];
+      };
+      return { controls: option.toolbox?.[0]?.show, legend: option.legend?.[0]?.type };
+    });
+  }
+
+  const steps = [point("2026-01-04", 5, 1, 0), point("2026-01-05", 6, 1, 0)];
+  const charts = {
+    trend: <Pace points={steps} />,
+    "severity over time": <Mix points={steps} />,
+    ring: <Ring point={steps[1]} />,
+    releases: <Releases points={[{ branch_or_tag: "v1", open: 2 }]} />,
+  };
+
+  for (const [name, chart] of Object.entries(charts)) {
+    it(`draw the ${name} with no controls and a whole legend`, () => {
+      mount.render(chart);
+      expect(printed()).toEqual([{ controls: false, legend: "plain" }]);
+      act(() => void window.dispatchEvent(new Event("afterprint")));
+    });
+  }
 });
