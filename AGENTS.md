@@ -44,7 +44,7 @@ Under `design-docs/`, one subject each: `<area>.md` for an area's core,
 
 - Language-agnostic: behavior, architecture and domain concepts such as SBOM structure, dependency paths, triage outcomes and visibility rules. Never type names, struct fields, function signatures or source paths; those belong in code.
 - Name the decisions satisfied, by ID, and describe each.
-- A decision that only picks a tool (language, router, query builder, chart library) is not named here. It lives in `REQUIREMENTS.md` alone, and the gate carries the list. A decision joins that list only if it picks a tool and nothing else; listing a behavior decision to quiet the gate defeats the list.
+- A choice that only picks a tool (language, router, query builder, chart library) is no row in `REQUIREMENTS.md`. Why it was picked is component selection, described in the design document of the area that uses it.
 - Record what the decisions did not cover, because an auditor cannot tell an unrecorded choice from an accident.
 - Update them in the same change as the code. A lagging design document is trusted and wrong.
 
