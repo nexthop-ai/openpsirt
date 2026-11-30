@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { SuppressionRules } from "./SuppressionRules";
+import { belongTo } from "../app/drafts";
 import { accept, mounted, screen, serve, settle } from "../test/mount";
 import { change, labeled, press } from "../test/controls";
 
@@ -114,5 +115,20 @@ describe("the suppression rules", () => {
       reason: "wont_fix",
       reasoning: "not ours",
     });
+  });
+
+  it("clears a restored reason once the rule is proposed", async () => {
+    window.localStorage.clear();
+    belongTo("oidc:ana");
+    const kept = "openpsirt.draft." + encodeURIComponent("oidc:ana") + ":suppression-rule:sonic";
+    window.localStorage.setItem(kept, JSON.stringify({ text: "not ours", at: Date.now() }));
+    await drawn({ triages_security_testing: true });
+    expect(mount.host().querySelector("textarea")?.value).toBe("not ours");
+    accept(() => ({ status: 201, data: RULES[1] }));
+    change(labeled(mount.host(), "Path"), "vendor");
+    change(mount.host().querySelector<HTMLSelectElement>("#suppression-rule-reason"), "wont_fix");
+    await press(mount.host(), "Propose");
+    await settle();
+    expect(window.localStorage.getItem(kept)).toBeNull();
   });
 });

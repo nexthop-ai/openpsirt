@@ -3,7 +3,8 @@
 
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Decide } from "./Decide";
+import { Decide, draftKeyFor } from "./Decide";
+import { belongTo } from "../app/drafts";
 import { change, only, press, tick } from "../test/controls";
 import { DECIDING_AT as at, serveDecider } from "../test/deciding";
 import { accept, client, mounted, screen, settle, watchInvalidations } from "../test/mount";
@@ -232,5 +233,63 @@ describe("what a decision covers", () => {
     await settle();
     const body = only(sent)[1].body as { also?: unknown };
     expect(body.also).toEqual([{ branch_or_tag: "202411", variant: "x", version: "3.0.1" }]);
+  });
+});
+
+describe("a decision started from a statement", () => {
+  const prose = () =>
+    window.localStorage.getItem(
+      "openpsirt.draft." + encodeURIComponent("oidc:ana") + ":" + draftKeyFor(at),
+    );
+  const answer = () =>
+    window.localStorage.getItem(
+      "openpsirt.draft." + encodeURIComponent("oidc:ana") + ":" + draftKeyFor(at) + ":answer",
+    );
+
+  async function started() {
+    window.localStorage.clear();
+    belongTo("oidc:ana");
+    serveDecider();
+    mount.render(
+      screen(
+        <Decide
+          at={at}
+          occurrences={[{ occurrence: "p1", component: "openssl" }]}
+          onDone={vi.fn()}
+          prefill={{
+            outcome: "not_affected",
+            justification: "vulnerable_code_not_present",
+            reasoning: "The vendor says the code is not present.",
+          }}
+        />,
+      ),
+    );
+    await settle();
+    return mount.host();
+  }
+
+  it("keeps neither half while nothing has changed", async () => {
+    await started();
+    expect(answer()).toBeNull();
+    expect(prose()).toBeNull();
+  });
+
+  it("keeps the filled-in reasoning with the answer once the outcome changes", async () => {
+    const host = await started();
+    const deferred = Array.from(host.querySelectorAll<HTMLButtonElement>("button.outcome")).find(
+      (each) => each.textContent === "Deferred",
+    );
+    act(() => deferred?.click());
+    await settle();
+    expect(JSON.parse(answer() ?? "{}").text).toContain('"outcome":"deferred"');
+    expect(JSON.parse(prose() ?? "{}").text).toBe("The vendor says the code is not present.");
+  });
+
+  it("keeps the answer with the reasoning once the reasoning changes", async () => {
+    const host = await started();
+    change(host.querySelector<HTMLTextAreaElement>("textarea"), "Checked: not built.");
+    await settle();
+    expect(JSON.parse(answer() ?? "{}").text).toContain('"outcome":"not_affected"');
+    expect(JSON.parse(prose() ?? "{}").text).toBe("Checked: not built.");
   });
 });
