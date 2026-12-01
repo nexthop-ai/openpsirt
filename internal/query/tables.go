@@ -422,8 +422,8 @@ func (s *Store) runBuilt(ctx context.Context, subject access.Subject, q Checked,
 			out.Rows = append(out.Rows, e.backlogRows(at, finding.BurnPoint{BySeverity: p.BySeverity})...)
 			continue
 		}
-		// No move by build date is split by band, so each is counted under
-		// one.
+		// Severity by build date is refused, because baseline and a return
+		// after a gap carry no band, so each move is counted under one.
 		moved := map[string]map[string]int{
 			finding.MovedNew: {"": p.New}, finding.MovedReturned: {"": p.Returned},
 			finding.MovedFixed: {"": p.Corrected}, finding.MovedBaseline: {"": p.Baseline},

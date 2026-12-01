@@ -264,7 +264,7 @@ func TestAMoveSplitsByTheBandItsIssueHeld(t *testing.T) {
 func TestASnapshotSplitsIntoWhatIsLeftAndWhatADismissalAnswers(t *testing.T) {
 	p := finding.BurnPoint{Left: 3, NoFix: 1,
 		BySeverity: map[string]int{"high": 2, "low": 1}, NoFixBySeverity: map[string]int{"low": 1},
-		Answered: 4, AnsweredBySeverity: map[string]int{"high": 1, "critical": 3},
+		AnsweredBySeverity:      map[string]int{"high": 1, "critical": 3},
 		AnsweredNoFixBySeverity: map[string]int{"critical": 2}}
 	for _, c := range []struct {
 		where []Condition

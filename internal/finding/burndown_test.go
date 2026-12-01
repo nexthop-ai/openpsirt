@@ -123,7 +123,15 @@ func burnedOver(b *finding.Burndown) burned {
 }
 
 // pointOn is the burndown's day holding a moment.
-func pointOn(b *finding.Burndown, at time.Time) finding.BurnPoint {
+// pointOn is the burndown's point on a day, each point's moves first held to
+// their split by band.
+func pointOn(t *testing.T, b *finding.Burndown, at time.Time) finding.BurnPoint {
+	t.Helper()
+	for _, p := range b.Points {
+		if err := splitByBand(p); err != nil {
+			t.Error(err)
+		}
+	}
 	for _, p := range b.Points {
 		if !p.At.Before(at) {
 			return p
@@ -180,7 +188,7 @@ func TestABurndownCountsAFixAndADismissalInForceAsDoneAndAWaitingOneAsLeft(t *te
 		if got := burnedOver(b); got != (burned{left: 2, fresh: 1, fixed: 1, dismissed: 1, baseline: 3}) {
 			t.Errorf("counted %+v, want three baseline, one new, one fixed, one dismissed and two left", got)
 		}
-		if p := pointOn(b, agreed); p.Dismissed != 1 {
+		if p := pointOn(t, b, agreed); p.Dismissed != 1 {
 			t.Errorf("the day it was agreed says %d dismissed, want the dismissal counted when it took effect", p.Dismissed)
 		}
 		if want := ago(20).Truncate(24 * time.Hour); !b.Since.Equal(want) {
@@ -198,7 +206,7 @@ func TestADismissalNeedingNobodyIsDoneFromItsProposal(t *testing.T) {
 		f.dismissed(t, dismissal{issue: "CVE-2026-2", proposed: ago(7), needsNobody: true, state: "proposed"})
 
 		b := f.burndown(t, "", finding.Within{})
-		if p := pointOn(b, ago(7)); p.Dismissed != 1 {
+		if p := pointOn(t, b, ago(7)); p.Dismissed != 1 {
 			t.Errorf("the day it was proposed says %d dismissed, want one", p.Dismissed)
 		}
 	})
@@ -224,10 +232,10 @@ func TestADismissalThatStopsStandingPutsTheIssueBackAsReturned(t *testing.T) {
 				if got := burnedOver(b); got.dismissed != 0 || got.returned != 1 || got.left != 4 {
 					t.Errorf("counted %+v, want nothing dismissed, one returned and four left", got)
 				}
-				if p := pointOn(b, ago(4)); p.Returned != 1 {
+				if p := pointOn(t, b, ago(4)); p.Returned != 1 {
 					t.Errorf("the day it stopped says %d returned, want one", p.Returned)
 				}
-				if p := pointOn(b, ago(6)); p.Left != 3 {
+				if p := pointOn(t, b, ago(6)); p.Left != 3 {
 					t.Errorf("while it stood %d were left, want three", p.Left)
 				}
 			})
@@ -460,7 +468,7 @@ func TestAnIssueClosedOnTwoDaysIsJudgedByTheClosureOnTheDayItLeft(t *testing.T) 
 		if got := burnedOver(b); got.fixed != 0 || got.dismissed != 1 || got.left != 3 {
 			t.Errorf("counted %+v, want one dismissed by the statement, nothing fixed and three left", got)
 		}
-		if p := pointOn(b, ago(5)); p.Dismissed != 1 {
+		if p := pointOn(t, b, ago(5)); p.Dismissed != 1 {
 			t.Errorf("the day of the statement says %d dismissed, want one", p.Dismissed)
 		}
 	})
@@ -480,7 +488,7 @@ func TestADismissalThatLapsedBeforeTheIssueClosedIsNotDone(t *testing.T) {
 		if got := burnedOver(b); got.dismissed != 0 || got.returned != 1 || got.left != 3 {
 			t.Errorf("counted %+v, want nothing dismissed, one returned and three left", got)
 		}
-		if p := pointOn(b, lapsed); p.Returned != 1 {
+		if p := pointOn(t, b, lapsed); p.Returned != 1 {
 			t.Errorf("the day it lapsed says %d returned, want one", p.Returned)
 		}
 	})
@@ -513,17 +521,17 @@ func TestTheNoFixFloorHoldsAnIssueUntilAFixedVersionOfItIsAvailable(t *testing.T
 		if b.Start != 4 || b.StartNoFix != 3 {
 			t.Errorf("day 0 started with %d left and %d with no fix, want four and three", b.Start, b.StartNoFix)
 		}
-		if p := pointOn(b, ago(10)); p.Left != 4 || p.NoFix != 3 || p.NoFixBySeverity["high"] != 3 {
+		if p := pointOn(t, b, ago(10)); p.Left != 4 || p.NoFix != 3 || p.NoFixBySeverity["high"] != 3 {
 			t.Errorf("before the fix, %d left and %d with no fix (%v), want four and three, all high",
 				p.Left, p.NoFix, p.NoFixBySeverity)
 		}
-		if p := pointOn(b, available); !p.At.Equal(available) || p.NoFix != 3 {
+		if p := pointOn(t, b, available); !p.At.Equal(available) || p.NoFix != 3 {
 			t.Errorf("at the end of the day before the fix, %d with no fix, want three", p.NoFix)
 		}
-		if p := pointOn(b, available.Add(time.Nanosecond)); p.NoFix != 2 {
+		if p := pointOn(t, b, available.Add(time.Nanosecond)); p.NoFix != 2 {
 			t.Errorf("at the end of the fix's day, %d with no fix, want two", p.NoFix)
 		}
-		if p := pointOn(b, ago(3)); p.Left != 4 || p.NoFix != 2 {
+		if p := pointOn(t, b, ago(3)); p.Left != 4 || p.NoFix != 2 {
 			t.Errorf("after the fix, %d left and %d with no fix, want four and two", p.Left, p.NoFix)
 		}
 	})
@@ -535,7 +543,7 @@ func TestAFixStateTheScannerDidNotGiveIsNotOnTheNoFixFloor(t *testing.T) {
 		f.fixHeld(t, "CVE-2026-2", finding.NoFix, nil)
 		f.fixHeld(t, "CVE-2026-3", finding.FixUnknown, nil)
 
-		if p := pointOn(f.burndown(t, "", finding.Within{}), ago(3)); p.NoFix != 1 {
+		if p := pointOn(t, f.burndown(t, "", finding.Within{}), ago(3)); p.NoFix != 1 {
 			t.Errorf("%d with no fix, want CVE-2026-2 alone", p.NoFix)
 		}
 	})
@@ -659,10 +667,10 @@ func TestAMomentTwoBuildsShareHasAFixWhereEitherBuildsFindingsDo(t *testing.T) {
 				c.other(t, f, other)
 
 				b := f.burndown(t, "", finding.Within{})
-				if p := pointOn(b, ago(10)); p.Left != 1 || p.NoFix != c.before {
+				if p := pointOn(t, b, ago(10)); p.Left != 1 || p.NoFix != c.before {
 					t.Errorf("ten days back, %d left and %d with no fix, want one and %d", p.Left, p.NoFix, c.before)
 				}
-				if p := pointOn(b, ago(3)); p.Left != 1 || p.NoFix != c.after {
+				if p := pointOn(t, b, ago(3)); p.Left != 1 || p.NoFix != c.after {
 					t.Errorf("three days back, %d left and %d with no fix, want one and %d", p.Left, p.NoFix, c.after)
 				}
 			})

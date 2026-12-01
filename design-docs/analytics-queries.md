@@ -491,7 +491,7 @@ compute.
 | A build with no upload by a period's end is in no count of it | It did not exist yet |
 | Each upload's findings are its own, recorded when it was scanned; a replaced upload is counted as of its last scan | An upload replaced is never scanned again |
 | `fix_released` and `dismissed` over `built_at` are refused, naming them | An upload's own findings hold neither at its build date |
-| `severity` over `moves.built_at` is refused | The moves by build date are worked out across uploads, never by band |
+| `severity` over `moves.built_at` is refused | By build date, new, returned and fixed carry a band and baseline and a return after a gap carry none |
 | Moves by `built_at` count arrivals and fixes across the whole open set: `fixed` is an issue at a component the next upload no longer holds, and `dismissed` is always zero | An upload's findings are its scan's, dismissed or not |
 | With neither `since` nor `last`, the first period starts on the day of the earliest build date in the selection | Day 0 of the axis is the first build |
 

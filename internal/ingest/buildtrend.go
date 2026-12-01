@@ -17,13 +17,11 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 )
 
-// BuiltTrended is a trend by build date: day 0, one point for each step from
-// the step holding it through the one ending at the coming midnight UTC, and
-// whether each step holds the build time an upload in the scope states.
+// BuiltTrended is a trend by build date: day 0, and one point for each step
+// from the step holding it through the one ending at the coming midnight UTC.
 type BuiltTrended struct {
 	Since  time.Time
 	Points []finding.Point
-	Held   []bool
 }
 
 // BuiltTrend is the trend over a scope by build date, oldest first: one point
@@ -42,8 +40,8 @@ type BuiltTrended struct {
 // before it left it. A step holding no build time reads what the step before
 // it read, so nothing moves in it.
 //
-// Steps end at midnight UTC, the last at the coming one, as the calendar
-// trend's do, and a point is dated by its step's end.
+// Steps end at midnight UTC, the last at the coming one, as the backlog's
+// days do, and a point is dated by its step's end.
 func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope finding.Scope,
 	within finding.Within, step time.Duration, since time.Time) (*BuiltTrended, error) {
 
@@ -129,17 +127,15 @@ func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope fi
 		byBuild[u.BuildID] = append(byBuild[u.BuildID], u)
 	}
 
-	// Every step from the one holding day 0, and which of them hold a build
-	// time.
+	// Every step from the one holding day 0, and the end of the step a
+	// moment falls in.
 	stepEnd := func(at time.Time) time.Time {
 		back := end.Sub(at) / step
 		return end.Add(-back * step)
 	}
-	held := map[time.Time]bool{}
 	var firstBuilt *time.Time
 	for _, ups := range byBuild {
 		for _, u := range ups {
-			held[stepEnd(u.BuiltAt)] = true
 			if firstBuilt == nil || u.BuiltAt.Before(*firstBuilt) {
 				built := u.BuiltAt
 				firstBuilt = &built
@@ -162,10 +158,6 @@ func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope fi
 		ends = append(ends, at)
 	}
 	slices.Reverse(ends)
-	out.Held = make([]bool, len(ends))
-	for k, at := range ends {
-		out.Held[k] = held[at]
-	}
 
 	readings := make([]finding.Reading, len(ends))
 	for k, at := range ends {

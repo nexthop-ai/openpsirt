@@ -274,12 +274,7 @@ func TestMeasureATrendByBuildDateOverManySmallBuilds(t *testing.T) {
 				t.Fatal(err)
 			}
 			took = append(took, time.Since(start))
-			points = points[:0]
-			for k, p := range trended.Points {
-				if trended.Held[k] {
-					points = append(points, p)
-				}
-			}
+			points = heldDays(t, db.DB, trended.Points)
 		}
 		took = took[1:]
 		slices.Sort(took)

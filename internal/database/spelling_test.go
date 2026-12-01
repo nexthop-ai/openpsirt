@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect"
+
 	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/dbtest"
 )
@@ -92,10 +95,26 @@ func TestADayNumberCountsWholeDaysSinceTheEpochInUTC(t *testing.T) {
 		{"2026-03-05 00:00:00", 20517},
 	}
 	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		// PostgreSQL cuts a moment to its day in the session's zone, so it is
+		// asked in a zone far from UTC, the moment stated in UTC: a day cut in
+		// the session's zone lands on another.
+		var on bun.IDB = db.DB
+		suffix := ""
+		if db.DB.Dialect().Name() == dialect.PG {
+			tx, err := db.BeginTx(t.Context(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = tx.Rollback() }()
+			if _, err := tx.ExecContext(t.Context(), `SET LOCAL TIME ZONE 'Pacific/Kiritimati'`); err != nil {
+				t.Fatal(err)
+			}
+			on, suffix = tx, "+00"
+		}
 		for _, c := range cases {
-			moment := database.Composed(database.AsTimestamp(db.DB, "'"+c.moment+"'"))
+			moment := database.Composed(database.AsTimestamp(db.DB, "'"+c.moment+suffix+"'"))
 			var got int64
-			if err := db.DB.NewSelect().ColumnExpr(database.DayNumber(db.DB, moment)).
+			if err := on.NewSelect().ColumnExpr(database.DayNumber(db.DB, moment)).
 				Scan(t.Context(), &got); err != nil {
 				t.Fatalf("%s: %v", c.moment, err)
 			}

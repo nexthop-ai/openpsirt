@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
 )
 
@@ -93,6 +95,35 @@ func TestTheBacklogByBuildDateReadsEachPeriodAtItsNewestBuild(t *testing.T) {
 			day(1) + " new 0", day(1) + " baseline 0", day(0) + " new 0", day(0) + " baseline 0",
 		}; !slices.Equal(moves.cells(), want) {
 			t.Errorf("moves by build date answered %v, want %v", moves.cells(), want)
+		}
+
+		// Yesterday's upload moves the kernel past both issues, and today's
+		// moves it back: two fixed, then two returned.
+		upload := func(hash, version string, back int, reported []finding.Reported) {
+			kernel := graph.Described{Purl: "pkg:deb/debian/linux-image@" + version, Name: "linux-image", Version: version}
+			_, scan := r.ScanAt(t, httpapitest.SeededBuild, hash, graph.Snapshot{
+				Root: httpapitest.SeededRoot, Components: []graph.Described{kernel},
+				Dependencies: []graph.Dependency{{Parent: httpapitest.SeededRoot, Child: kernel}},
+			}, reported)
+			if _, err := r.DB.DB.NewUpdate().Table("scan").Set(`"built_at" = ?`, time.Now().UTC().AddDate(0, 0, -back)).
+				Where(`"id" = ?`, scan).Exec(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		upload("kernel-moved", "5.11", 1, nil)
+		back := graph.Described{Purl: "pkg:deb/debian/linux-image@5.10", Name: "linux-image", Version: "5.10"}
+		upload("kernel-back", "5.10", 0, []finding.Reported{
+			{Issue: finding.Named{Identifier: "CVE-2026-9999", Severity: "high"}, Component: back,
+				FixState: finding.FixedUpstream, FixedIn: "5.10.0-27"},
+			{Issue: finding.Named{Identifier: "CVE-2026-1000", Severity: "low"}, Component: back, FixState: finding.NoFix},
+		})
+		moved := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+
+			`"where":[{"field":"move","values":["returned","fixed"]}],"every":{"column":"built_at","unit":"day","last":3}}`)
+		if want := []string{
+			day(2) + " returned 0", day(2) + " fixed 0", day(1) + " returned 0", day(1) + " fixed 2",
+			day(0) + " returned 2", day(0) + " fixed 0",
+		}; !slices.Equal(moved.cells(), want) {
+			t.Errorf("a fix and a return by build date answered %v, want %v", moved.cells(), want)
 		}
 	})
 }

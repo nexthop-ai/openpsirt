@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/uptrace/bun"
+
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	world "github.com/nexthop-ai/openpsirt/internal/dbtest/fixture"
@@ -117,13 +119,49 @@ func builtTrendSince(t *testing.T, w *world.World, who access.Subject, scope fin
 	if err != nil {
 		t.Fatal(err)
 	}
-	var points []finding.Point
-	for k, p := range trended.Points {
-		if trended.Held[k] {
-			points = append(points, p)
+	return heldDays(t, w.DB.DB, trended.Points)
+}
+
+// heldDays is the daily points whose day holds the build time of an upload a
+// scan reached: a scan of its build, other than a check, started after it
+// arrived and before the next upload of the build did.
+func heldDays(t testing.TB, db bun.IDB, points []finding.Point) []finding.Point {
+	t.Helper()
+	var uploads []struct {
+		BuildID    int64     `bun:"build_id"`
+		BuiltAt    time.Time `bun:"built_at"`
+		ReceivedAt time.Time `bun:"received_at"`
+	}
+	if err := db.NewSelect().TableExpr(`"scan"`).ColumnExpr(`"build_id", "built_at", "received_at"`).
+		OrderExpr(`"build_id", "id"`).Scan(t.Context(), &uploads); err != nil {
+		t.Fatal(err)
+	}
+	var runs []finding.Run
+	if err := finding.Judging(db.NewSelect().Model(&runs).Column("build_id", "started_at")).
+		Scan(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var built []time.Time
+	for i, u := range uploads {
+		next := i+1 < len(uploads) && uploads[i+1].BuildID == u.BuildID
+		for _, run := range runs {
+			if run.BuildID == u.BuildID && !run.StartedAt.Before(u.ReceivedAt) &&
+				(!next || run.StartedAt.Before(uploads[i+1].ReceivedAt)) {
+				built = append(built, u.BuiltAt)
+				break
+			}
 		}
 	}
-	return points
+	var held []finding.Point
+	for _, p := range points {
+		for _, at := range built {
+			if at.Before(p.At) && !at.Before(p.At.Add(-day)) {
+				held = append(held, p)
+				break
+			}
+		}
+	}
+	return held
 }
 
 func TestATrendByBuildDateCountsEachUploadAsOfItsLastScanAtItsBuildDate(t *testing.T) {

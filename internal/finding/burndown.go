@@ -48,11 +48,10 @@ type BurnPoint struct {
 	// NoFixBySeverity the same split by the severity each held.
 	NoFix           int
 	NoFixBySeverity map[string]int
-	// Answered is open and answered by a dismissal in force on every
-	// finding: off the backlog and still open. AnsweredBySeverity splits it
-	// by the severity each held, and AnsweredNoFixBySeverity is the part of
-	// that split with no fixed version, as NoFix is of what was left.
-	Answered                int
+	// AnsweredBySeverity is what is open and answered by a dismissal in
+	// force on every finding, off the backlog and still open, split by the
+	// severity each held; AnsweredNoFixBySeverity is the part of that split
+	// with no fixed version, as NoFix is of what was left.
 	AnsweredBySeverity      map[string]int
 	AnsweredNoFixBySeverity map[string]int
 	// New and Returned push the line up: in the backlog for the first time,
@@ -357,7 +356,6 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 					points[k].NoFixBySeverity[held[k+1]]++
 				}
 			} else if present[k+1] {
-				points[k].Answered++
 				points[k].AnsweredBySeverity[heldOpen[k+1]]++
 				if !fixed[k+1] {
 					points[k].AnsweredNoFixBySeverity[heldOpen[k+1]]++
