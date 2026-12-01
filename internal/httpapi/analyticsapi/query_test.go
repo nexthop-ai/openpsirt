@@ -610,8 +610,8 @@ func TestAQueryEveryShapeOfMistakeIsRefused(t *testing.T) {
 		long := `{"measures":["findings"],"where":[{"field":"ecosystem","values":["` +
 			strings.Repeat("a", 4096) + `"]}]}`
 		for link, says := range map[string]string{
-			"/v1/query.csv":        "required query parameter is missing",
-			"/v1/query.csv?query=": "required query parameter is missing",
+			"/v1/query.csv":        "the link carries no query",
+			"/v1/query.csv?query=": "the link carries no query",
 			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":`):                         "is not a query",
 			"/v1/query.csv?query=" + url.QueryEscape(`["findings"]`):                         "is not a query",
 			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":["findings"],"from":"f"}`): "is not a query",
@@ -679,25 +679,34 @@ func TestTheQueryCatalogListsWhatAQueryMayName(t *testing.T) {
 }
 
 // The worked examples in the chart query design document and the published
-// guide, each with the answer they show.
+// guide, each with the answer they show, as JSON and as text.
 func TestTheDocumentedQueriesAnswerAsDocumented(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		queried(t, r)
 		for _, c := range []struct {
 			body    string
+			text    string
 			columns []string
 			rows    []string
 			limit   int
 		}{
 			{`{"measures": ["findings"], "by": ["severity"]}`,
+				"SELECT severity, COUNT(*) FROM open_findings GROUP BY severity",
 				[]string{"severity text", "findings count"}, []string{"high 3", "low 3", "critical 1"}, 500},
 			{`{"measures": ["issues"], "by": ["ecosystem", "fix_state"],
 			  "where": [{"field": "severity", "values": ["critical", "high"]},
 			    {"field": "product", "values": ["mine"]}, {"field": "branch_or_tag", "values": ["master"]}],
 			  "sort": {"by": "issues", "descending": true}, "limit": 10}`,
+				`SELECT ecosystem, fix_state, COUNT(DISTINCT issue)
+FROM open_findings
+WHERE severity IN ('critical', 'high') AND product = 'mine' AND branch_or_tag = 'master'
+GROUP BY ecosystem, fix_state
+ORDER BY COUNT(DISTINCT issue) DESC
+LIMIT 10`,
 				[]string{"ecosystem text", "fix_state text", "issues count"},
 				[]string{"deb fixed 1", "golang none 1"}, 10},
 			{`{"measures": ["components"], "by": ["product"], "where": [{"field": "exploited", "values": [true]}]}`,
+				"SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product",
 				[]string{"product text", "components count"}, []string{"mine 1"}, 500},
 		} {
 			got := ask(t, r, "private", c.body)
@@ -709,6 +718,18 @@ func TestTheDocumentedQueriesAnswerAsDocumented(t *testing.T) {
 				got.Truncated || got.Notes.Limit != c.limit {
 				t.Errorf("%s answered columns %v, rows %v, truncated %t, limit %d", c.body,
 					columns, got.rowsAsText(), got.Truncated, got.Notes.Limit)
+			}
+
+			// The text answers byte for byte as the JSON, and so do their
+			// files' rows.
+			asJSON := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", c.body)
+			asText := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", textBody(c.text))
+			if asText.Code != http.StatusOK || asText.Body.String() != asJSON.Body.String() {
+				t.Errorf("%s answered %d\n%s\nand as JSON\n%s", c.text, asText.Code, asText.Body.String(), asJSON.Body.String())
+			}
+			if got, want := fileRows(t, exportedText(t, r, "private", "csv", c.text)),
+				fileRows(t, exported(t, r, "private", "csv", c.body)); !slices.Equal(got, want) {
+				t.Errorf("%s was filed as %v, and as JSON %v", c.text, got, want)
 			}
 		}
 	})

@@ -40,6 +40,7 @@ type QueryBody struct {
 	Where    []QueryCondition `json:"where,omitempty" doc:"The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared"`
 	Sort     *QuerySort       `json:"sort,omitempty" doc:"The order of the groups. Absent, the first measure, most first"`
 	Limit    *int             `json:"limit,omitempty" doc:"The most groups answered, from 1 to the deployment's cap. Absent, the cap"`
+	Text     *string          `json:"text,omitempty" doc:"The query written as text, a subset of SQL over the one table open_findings, up to 4096 characters. Sent alone, in place of measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused"`
 
 	// Product, BranchOrTag and Variant are keys a query no longer takes,
 	// read only to refuse them by name with the condition to send instead.
@@ -164,10 +165,70 @@ func linkedQuery(raw string) (QueryBody, error) {
 	return body, nil
 }
 
-// queryAsked is a query read: who asks, and the query checked.
+// linked is the query a file link carries: its JSON in one parameter, or its
+// text in another, never both and never neither. Text is read with the rest
+// of the query, once the asker is authorized.
+func linked(raw, text string) (QueryBody, error) {
+	switch {
+	case raw != "" && text != "":
+		return QueryBody{}, huma.Error422UnprocessableEntity(
+			"the link carries the query both as query and as text: send one of them")
+	case text != "":
+		return QueryBody{Text: &text}, nil
+	case raw != "":
+		return linkedQuery(raw)
+	}
+	return QueryBody{}, huma.Error422UnprocessableEntity(
+		"the link carries no query: send its JSON in query, or its text in text")
+}
+
+// queryAsked is a query read: who asks, the query checked, the tree it was
+// checked as, and the text it was written as, if it was.
 type queryAsked struct {
 	subject access.Subject
 	checked query.Checked
+	tree    QueryBody
+	text    *string
+}
+
+// tree is the query a body sends: its members, or the tree its text writes.
+// Text is read only once the asker is authorized, and before any name in it
+// is looked up.
+func (b QueryBody) tree() (query.Tree, error) {
+	if b.Text != nil {
+		if b.Measures != nil || b.By != nil || b.Where != nil || b.Sort != nil || b.Limit != nil {
+			return query.Tree{}, huma.Error422UnprocessableEntity(
+				"the query is sent both as text and as members: send text alone, or measures and the rest without it")
+		}
+		tree, err := query.Parse(*b.Text)
+		if err != nil {
+			if refusal.In(err) {
+				return query.Tree{}, huma.Error422UnprocessableEntity("the query text is refused " + err.Error())
+			}
+			return query.Tree{}, err
+		}
+		return tree, nil
+	}
+	tree := query.Tree{Measures: b.Measures, By: b.By, Limit: b.Limit}
+	for _, c := range b.Where {
+		tree.Where = append(tree.Where, query.Condition{Field: c.Field, Values: c.Values})
+	}
+	if b.Sort != nil {
+		tree.Sort = &query.Sort{By: b.Sort.By, Descending: b.Sort.Descending}
+	}
+	return tree, nil
+}
+
+// membersOf is a tree as the members of a body send it.
+func membersOf(tree query.Tree) QueryBody {
+	out := QueryBody{Measures: tree.Measures, By: tree.By, Limit: tree.Limit}
+	for _, c := range tree.Where {
+		out.Where = append(out.Where, QueryCondition{Field: c.Field, Values: c.Values})
+	}
+	if tree.Sort != nil {
+		out.Sort = &QuerySort{By: tree.Sort.By, Descending: tree.Sort.Descending}
+	}
+	return out
 }
 
 // read authorizes the request, then checks the query against the catalog. No
@@ -186,12 +247,9 @@ func (b QueryBody) read(ctx context.Context, in core.Deps) (*queryAsked, error) 
 	if err != nil {
 		return nil, err
 	}
-	tree := query.Tree{Measures: b.Measures, By: b.By, Limit: b.Limit}
-	for _, c := range b.Where {
-		tree.Where = append(tree.Where, query.Condition{Field: c.Field, Values: c.Values})
-	}
-	if b.Sort != nil {
-		tree.Sort = &query.Sort{By: b.Sort.By, Descending: b.Sort.Descending}
+	tree, err := b.tree()
+	if err != nil {
+		return nil, err
 	}
 	checked, err := query.Check(query.Current(), tree, lim)
 	if err != nil {
@@ -200,14 +258,21 @@ func (b QueryBody) read(ctx context.Context, in core.Deps) (*queryAsked, error) 
 		}
 		return nil, err
 	}
-	return &queryAsked{subject: subject, checked: checked}, nil
+	return &queryAsked{subject: subject, checked: checked, tree: membersOf(tree), text: b.Text}, nil
 }
 
-// answer runs a query read.
+// answer runs a query read. Text without a LIMIT asks for every group, as
+// SQL answers, so one matching more groups than an answer holds is refused
+// rather than answered cut.
 func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, error) {
 	table, err := query.NewStore(in.DB.DB).Run(ctx, a.subject, a.checked)
 	if err != nil {
 		return query.Table{}, core.WentWrong(in.Log(), "the query could not be answered", err)
+	}
+	if table.Truncated && a.text != nil && a.tree.Limit == nil {
+		return query.Table{}, huma.Error422UnprocessableEntity(fmt.Sprintf(
+			"the query matches more than %d groups, the most an answer holds: add LIMIT %d or fewer, "+
+				"or narrow it with WHERE", a.checked.Limit(), a.checked.Limit()))
 	}
 	return table, nil
 }
@@ -246,7 +311,13 @@ func registerQuery(api huma.API, in core.Deps) {
 			"nothing, the same as one never declared, so naming it answers zero, or no groups, " +
 			"rather than a refusal.\n\n" +
 			"An answer holds at most the limit's groups; `truncated` says more matched. Findings " +
-			"you may not read are in no count, so two people asking may get different answers.",
+			"you may not read are in no count, so two people asking may get different answers.\n\n" +
+			"A query may be sent as text instead, alone in `text`: " +
+			"`SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset " +
+			"of SQL over the one table `open_findings`, and every keyword in it does what it does in SQL. " +
+			"Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character " +
+			"it starts at; so is text past " + strconv.Itoa(query.TextLength) + " characters. Text without " +
+			"`LIMIT` asks for every group, and is refused where more groups match than the deployment's cap.",
 		Tags:        []string{"Analytics"},
 		RequestBody: exampleBody(queryExample),
 	}, core.AnyPerson, "Answers only what you may see."), func(ctx context.Context, input *struct {
@@ -280,17 +351,20 @@ func registerQuery(api huma.API, in core.Deps) {
 		Description: "The answer a query runs to, as a file: one row per group, the breakdown " +
 			"columns then the measure columns. A plain link fetches it.\n\n" +
 			"The `query` parameter carries the JSON a query takes, URL-encoded, and is refused " +
-			"as that JSON is. A query longer than " + strconv.Itoa(queryLinkLength) + " characters " +
-			"is refused; send fewer filter values, or run it as a query. The file states the query " +
-			"it answers, and whether the limit cut it.\n\n" +
+			"as that JSON is. The `text` parameter carries the query written as text instead, as " +
+			"`POST /v1/query` takes it. A link sends one of the two. A query longer than " +
+			strconv.Itoa(queryLinkLength) + " characters is refused; send fewer filter values, or run " +
+			"it as a query. The file states the query it answers, as JSON and as the text sent, and " +
+			"whether the limit cut it.\n\n" +
 			"Read with your own visibility, so two people asking may get different files.",
 		Tags: []string{"Analytics"},
 	}, core.AnyPerson, "Exports only what you may see."), func(ctx context.Context, input *struct {
 		Format string `path:"format" enum:"csv,json"`
-		Query  string `query:"query" required:"true" example:"{\"measures\":[\"findings\"],\"by\":[\"severity\"]}" doc:"The query, as the JSON a query takes, URL-encoded"`
+		Query  string `query:"query" example:"{\"measures\":[\"findings\"],\"by\":[\"severity\"]}" doc:"The query, as the JSON a query takes, URL-encoded. Send this or text"`
+		Text   string `query:"text" example:"SELECT severity, COUNT(*) FROM open_findings GROUP BY severity" doc:"The query written as text, URL-encoded. Send this or query"`
 	}) (*huma.StreamResponse, error) {
 		in := core.Of(ctx, in)
-		body, err := linkedQuery(input.Query)
+		body, err := linked(input.Query, input.Text)
 		if err != nil {
 			return nil, err
 		}
@@ -314,9 +388,13 @@ func registerQuery(api huma.API, in core.Deps) {
 			}
 			rows = append(rows, cells)
 		}
-		said, err := json.Marshal(body)
+		said, err := json.Marshal(asked.tree)
 		if err != nil {
 			return nil, core.WentWrong(in.Log(), "the query could not be stated", err)
+		}
+		about := []core.Stated{{Label: "query", Value: string(said)}}
+		if asked.text != nil {
+			about = append(about, core.Stated{Label: "text", Value: *asked.text})
 		}
 		cut := "no"
 		if table.Truncated {
@@ -324,7 +402,7 @@ func registerQuery(api huma.API, in core.Deps) {
 		}
 		return core.Export(in, input.Format, "query", core.Exporting{
 			What:   "a chart query's answer",
-			About:  []core.Stated{{Label: "query", Value: string(said)}, {Label: "truncated", Value: cut}},
+			About:  append(about, core.Stated{Label: "truncated", Value: cut}),
 			Header: header,
 			Held:   rows,
 		})

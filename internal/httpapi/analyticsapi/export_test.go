@@ -284,6 +284,9 @@ func TestAnExportReadsTheFixturesTwoIssues(t *testing.T) {
 				"to": "master", "to_variant": "broadcom",
 				"query": url.QueryEscape(`{"measures":["findings"]}`),
 			}
+			// Parameters an export needs one of, none required on its own: a
+			// chart query's file takes its query as JSON or as text.
+			oneOf := map[string]bool{"query": true}
 			examined := 0
 			for path, item := range r.API.OpenAPI().Paths {
 				if item.Get == nil || !strings.HasSuffix(path, ".{format}") {
@@ -302,7 +305,7 @@ func TestAnExportReadsTheFixturesTwoIssues(t *testing.T) {
 					case param.Required && !known:
 						t.Errorf("GET %s requires %q and this does not know what to send",
 							path, param.Name)
-					case param.Required:
+					case param.Required, oneOf[param.Name]:
 						query += "&" + param.Name + "=" + value
 					}
 				}

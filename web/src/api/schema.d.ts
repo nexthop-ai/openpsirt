@@ -6639,6 +6639,8 @@ export interface paths {
          *
          *     An answer holds at most the limit's groups; `truncated` says more matched. Findings you may not read are in no count, so two people asking may get different answers.
          *
+         *     A query may be sent as text instead, alone in `text`: `SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset of SQL over the one table `open_findings`, and every keyword in it does what it does in SQL. Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character it starts at; so is text past 4096 characters. Text without `LIMIT` asks for every group, and is refused where more groups match than the deployment's cap.
+         *
          *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
          */
         post: operations["run-query"];
@@ -6659,7 +6661,7 @@ export interface paths {
          * Export a chart query's answer
          * @description The answer a query runs to, as a file: one row per group, the breakdown columns then the measure columns. A plain link fetches it.
          *
-         *     The `query` parameter carries the JSON a query takes, URL-encoded, and is refused as that JSON is. A query longer than 4096 characters is refused; send fewer filter values, or run it as a query. The file states the query it answers, and whether the limit cut it.
+         *     The `query` parameter carries the JSON a query takes, URL-encoded, and is refused as that JSON is. The `text` parameter carries the query written as text instead, as `POST /v1/query` takes it. A link sends one of the two. A query longer than 4096 characters is refused; send fewer filter values, or run it as a query. The file states the query it answers, as JSON and as the text sent, and whether the limit cut it.
          *
          *     Read with your own visibility, so two people asking may get different files.
          *
@@ -14506,6 +14508,8 @@ export interface components {
             measures?: string[] | null;
             /** @description The order of the groups. Absent, the first measure, most first */
             sort?: components["schemas"]["QuerySort"];
+            /** @description The query written as text, a subset of SQL over the one table open_findings, up to 4096 characters. Sent alone, in place of measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused */
+            text?: string;
             /** @description The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared */
             where?: components["schemas"]["QueryCondition"][] | null;
         };
@@ -28243,9 +28247,11 @@ export interface operations {
     };
     "export-query": {
         parameters: {
-            query: {
-                /** @description The query, as the JSON a query takes, URL-encoded */
-                query: string;
+            query?: {
+                /** @description The query, as the JSON a query takes, URL-encoded. Send this or text */
+                query?: string;
+                /** @description The query written as text, URL-encoded. Send this or query */
+                text?: string;
             };
             header?: never;
             path: {
