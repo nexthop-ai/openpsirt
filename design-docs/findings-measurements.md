@@ -342,17 +342,11 @@ Justifies `design-docs/findings-queries.md` § Decision state filters, the row o
 reading the decision side as one table. `make measure` takes it: 22 builds of
 one branch, a kernel under one consumer with 6,000 issues, a quarter of them
 left out and restored each of four nights, and the kernel's closed findings
-written twelve times more. 2,009,480 findings, 293,480 open, 1,815,000 at the
+written twelve times more. Each build closes at its own minute, and each copy a
+week before the next. 2,009,480 findings, 293,480 open, 1,815,000 at the
 kernel's occurrence identity; one decision planning the kernel's upgrade in one
 build, 4,500 decision occurrences at that identity. After planner statistics
 are refreshed, one run each, on servers of their own.
-
-The production deployment it is shaped on holds 8,070,000 findings, 1,750,000
-open, in 22 builds, with one decision of 11,498 occurrences at one occurrence
-identity, and 313,000 findings at its largest identity. Its undecided list
-without the kernel took 33 s to 79 s through one day as statistics moved, and
-70 ms after an automatic analysis at 16:28; the same statement with
-PostgreSQL's per-key lookup cache off, as the application runs it, took 50.9 s.
 
 Each cell is the decision occurrence read beside its issue, then the one
 distinct table with the open-occurrence index (`design-docs/database-schema.md`
@@ -360,19 +354,22 @@ distinct table with the open-occurrence index (`design-docs/database-schema.md`
 
 | Read | PostgreSQL 17 | MySQL 8.4 | MariaDB 11.4 | SQLite |
 |---|---|---|---|---|
-| One build, no filter | 271 → 252 ms | 135 → 91 ms | 126 → 48 ms | 246 → 31 ms |
-| One build, undecided | 335 → 106 ms | 559 → 354 ms | 301 → 141 ms | 583 → 288 ms |
-| One build, undecided, no kernel | 99 → 76 ms | 517 → 448 ms | 278 → 72 ms | 216 → 186 ms |
-| One build, agreed | 1,915 → 122 ms | 573 → 390 ms | 261 → 116 ms | 235 → 193 ms |
-| Every build, undecided, no kernel | 1.96 → 1.35 s | 7.59 → 1.52 s | 4.79 → 0.78 s | 14.7 → 1.21 s |
-| Across products, undecided | 22.8 → 1.19 s | 1.84 → 1.51 s | 1.39 → 1.02 s | 7.33 → 0.95 s |
-| The overview's counts | 4.01 → 0.88 s | 8.69 → 1.68 s | 2.13 → 1.48 s | 7.38 → 1.00 s |
-| The decision's page | 6.32 → 1.16 s | 2.51 → 0.68 s | 1.90 → 2.63 s | 11.4 → 0.79 s |
-| Remediation, 90 days | 6.62 → 1.45 s | 76 → 71 s | 6.39 → 5.24 s | 26.9 → 15.4 s |
+| One build, no filter | 179 → 64 ms | 103 → 155 ms | 97 → 77 ms | 46 → 58 ms |
+| One build, undecided | 148 → 105 ms | 450 → 448 ms | 280 → 257 ms | 250 → 166 ms |
+| One build, undecided, no kernel | 66 → 77 ms | 403 → 460 ms | 285 → 218 ms | 218 → 126 ms |
+| One build, agreed | 287 → 127 ms | 425 → 382 ms | 358 → 315 ms | 290 → 205 ms |
+| Every build, undecided, no kernel | 1.33 → 0.68 s | 1.49 → 1.45 s | 0.74 → 0.69 s | 5.22 → 0.68 s |
+| Across products, undecided | 3.47 → 1.25 s | 1.64 → 1.58 s | 0.99 → 0.90 s | 1.04 → 1.02 s |
+| The overview's counts | 2.05 → 0.86 s | 1.84 → 1.53 s | 1.68 → 1.40 s | 0.94 → 1.02 s |
+| The decision's page | 3.00 → 1.46 s | 2.26 → 0.76 s | 1.48 → 0.67 s | 0.49 → 0.62 s |
+| Remediation, 90 days | 3.06 → 1.16 s | 91 → 85 s | 4.67 → 4.37 s | 7.68 → 8.18 s |
 
 | Observation | Detail |
 |---|---|
 | The plan holds whatever the estimates | PostgreSQL forced to merge joins: 2.43 s for the decision occurrence beside its issue, merged on the issue alone over the issue index's open findings, against 1.11 s merged on issue and identity together. An equality on the identity through the distinct table is estimated at every decision occurrence, so no estimate narrows the match to one hot identity |
-| The open-occurrence index on PostgreSQL | The builds a decision covers, 4.7 s against 0.89 s with it; built in 2.9 s over 2,009,480 findings |
-| MariaDB keeps the occurrence index | Its statistics give the closing time no weight, so the decision's page reads every closed finding at each occurrence and issue: 2.6 s to 2.7 s in two runs |
-| MySQL's remediation | The time-to-fix statement, which reads no decision occurrence, takes 71 s of it |
+| The open-occurrence index on PostgreSQL | The builds a decision covers, 2.28 s against 0.78 s with it, and its reach 2.14 s against 0.69 s |
+| MariaDB reads a decision's page by the issue | Through the issue's open rows, 22 findings per decision occurrence: the reach in 0.33 s with the open-occurrence index in place and unused |
+| A closing time shared by every copy | With every copied finding closed at the moment it copies, MySQL's and MariaDB's sampled statistics see four closing times in two million rows: MariaDB then reads each open finding beside every closed one at its occurrence and issue, the decision's page 2.63 s against 1.90 s |
+| SQLite's decision page | The distinct table costs SQLite more than the probes it saves: 0.49 s against 0.43 s warm, in alternated runs, 40 ms of it the distinct step |
+| MySQL tests conditions in written order | With the versions first, each closed finding at a kernel's identity is looked up twice in the component table: 8.0 s against 3.7 s for the undecided list across products |
+| MySQL's remediation | The time-to-fix statement, which reads no decision occurrence, takes most of it |

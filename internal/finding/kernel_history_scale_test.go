@@ -13,8 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/uptrace/bun"
-
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/database"
@@ -32,14 +30,12 @@ import (
 // occurrences. A kernel occurrence identity then holds every issue, in every
 // build, open and closed.
 const (
-	// kernelHistoryBuilds is how many variants of the branch the product holds. A
-	// production deployment holds 22 builds and 7,964,969 finding rows.
+	// kernelHistoryBuilds is how many variants of the branch the product holds.
 	kernelHistoryBuilds = 22
 	// historyNights is how many scans each build receives after its first.
 	historyNights = 4
-	// historyKernelIssues is how many issues the kernel carries. A
-	// production deployment holds one decision covering 11,498 issues at one
-	// kernel occurrence identity.
+	// historyKernelIssues is how many issues the kernel carries, each
+	// covered by the one decision standing at the kernel's occurrence.
 	historyKernelIssues = 6_000
 	// historyKernelConsumers is how many consumers pull the kernel in, each
 	// its own occurrence identity.
@@ -66,9 +62,8 @@ const findingColumns = `"build_id", "kind", "visibility", "vulnerability_id", "c
 
 // The findings list of one build under the decision filters, the count beside
 // it, and the same lists across the product and across products, with one
-// decision standing at every kernel occurrence of one build, which is the
-// shape of the one production deployment measured, and the kernel excluded,
-// which is what a person reading what is left beside a kernel asks.
+// decision standing at every kernel occurrence of one build, and the kernel
+// excluded, which is what a person reading what is left beside a kernel asks.
 func TestMeasureDecisionsBesideAKernelHistory(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, db *database.DB) {
 		ctx := t.Context()
@@ -133,31 +128,48 @@ func TestMeasureDecisionsBesideAKernelHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		copied := strings.Replace(findingColumns, `"build_id"`, `?`, 1)
-		for _, build := range builds[1:] {
-			if _, err := db.DB.NewRaw(`INSERT INTO "finding" (`+findingColumns+`) SELECT `+copied+
-				` FROM "finding" WHERE "build_id" = ?`, build.ID, first.ID).Exec(ctx); err != nil {
-				t.Fatal(err)
-			}
+		// Each build closes at its own moment, and each copy of the kernel's
+		// closed findings closes a week before the one after it, as nights of
+		// scans of several variants do. A copy closed at the moment it copies
+		// leaves the closing time four values in a table of two million, and
+		// MySQL's and MariaDB's sampled statistics then see nothing an index
+		// carrying it narrows.
+		var closings []time.Time
+		if err := db.DB.NewSelect().TableExpr(`"finding" AS "f"`).ColumnExpr(`DISTINCT "f"."closed_at"`).
+			Where(`"f"."build_id" = ?`, first.ID).Where(`"f"."closed_at" IS NOT NULL`).
+			Scan(ctx, &closings); err != nil {
+			t.Fatal(err)
 		}
-
 		var kernelID int64
 		if err := db.DB.NewSelect().TableExpr(`"component" AS "c"`).ColumnExpr(`"c"."id"`).
 			Where(`"c"."name" = ?`, "kernel").Scan(ctx, &kernelID); err != nil {
 			t.Fatal(err)
 		}
-		var closedIDs []int64
-		if err := db.DB.NewSelect().TableExpr(`"finding" AS "f"`).ColumnExpr(`"f"."id"`).
-			Where(`"f"."component_id" = ?`, kernelID).Where(`"f"."closed_at" IS NOT NULL`).
-			Scan(ctx, &closedIDs); err != nil {
-			t.Fatal(err)
-		}
-		for range historyCopies {
-			for start := 0; start < len(closedIDs); start += 5_000 {
-				chunk := closedIDs[start:min(start+5_000, len(closedIDs))]
-				if _, err := db.DB.NewRaw(`INSERT INTO "finding" (`+findingColumns+`) SELECT `+findingColumns+
-					` FROM "finding" WHERE "id" IN (?)`, bun.List(chunk)).Exec(ctx); err != nil {
+		copied := strings.Replace(findingColumns, `"build_id"`, `?`, 1)
+		closedAs := strings.NewReplacer(`"build_id"`, `?`, `"opened_at"`, `?`, `"closed_at"`, `?`).Replace(findingColumns)
+		for b, build := range builds {
+			if b > 0 {
+				if _, err := db.DB.NewRaw(`INSERT INTO "finding" (`+findingColumns+`) SELECT `+copied+
+					` FROM "finding" WHERE "build_id" = ? AND "closed_at" IS NULL`, build.ID, first.ID).Exec(ctx); err != nil {
 					t.Fatal(err)
+				}
+			}
+			for _, closing := range closings {
+				for copy := 0; copy <= historyCopies; copy++ {
+					if b == 0 && copy == 0 {
+						continue
+					}
+					at := closing.Add(time.Duration(b)*time.Minute).AddDate(0, 0, -7*copy)
+					source := `"build_id" = ? AND "closed_at" = ?`
+					args := []any{build.ID, at.Add(-24 * time.Hour), at, first.ID, closing}
+					if copy > 0 {
+						source += ` AND "component_id" = ?`
+						args = append(args, kernelID)
+					}
+					if _, err := db.DB.NewRaw(`INSERT INTO "finding" (`+findingColumns+`) SELECT `+closedAs+
+						` FROM "finding" WHERE `+source, args...).Exec(ctx); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 		}

@@ -23,12 +23,12 @@ import (
 // read of a build.
 //
 // It also makes an index on the occurrence identity, the issue and when the
-// finding closed. A read from a decision's occurrences reaches the open
-// findings at each by the three together: a kernel's occurrence identity holds
-// every issue in every build, open and closed, and through the occurrence
-// index each open finding is read beside every closed one of its issue and
-// identity. 4.7 s against 0.89 s for the builds a decision of 4,500 occurrences
-// covers, with 2,009,480 findings and 308 at each of its occurrences, on
+// finding closed. On PostgreSQL and SQLite a read from a decision's
+// occurrences reaches the open findings at each by the three together: a
+// kernel's occurrence identity holds every issue in every build, open and
+// closed, and through the occurrence index each open finding is read beside
+// every closed one of its issue and identity. 2.28 s against 0.78 s for the
+// builds a decision of 4,500 occurrences covers, with 2,009,480 findings, on
 // PostgreSQL (design-docs/findings-measurements.md § A kernel's history).
 //
 // Made beside the occurrence index rather than by widening it, because a
