@@ -1,7 +1,7 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { act } from "react";
+import { Fragment, act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { Shell } from "./Shell";
@@ -536,6 +536,69 @@ describe("the rail by workflow", () => {
     expect(entry("Builds and releases")?.getAttribute("href")).toBe(
       "/products/sonic/branches-and-tags/v1.2",
     );
+  });
+});
+
+describe("the scope across the rail", () => {
+  // Every entry is drawn, enabled where the scope allows, for this reader.
+  const everything = [
+    {
+      product: "sonic",
+      may_see: true,
+      reads_public: true,
+      reads_private: true,
+      reads_security_testing: true,
+      may_hide: true,
+    },
+  ];
+
+  // The shell at an address, drawn afresh with every rail group unfolded.
+  async function shellAt(at: string, round: number) {
+    window.localStorage.setItem("openpsirt.rail", "[]");
+    window.sessionStorage.clear();
+    serve(() => ({ data: { items: [], total: 0 } }));
+    mount.render(
+      <Fragment key={round}>
+        {screen(
+          <Shell who={{ ...who, admin: true, reach: everything as unknown as Who["reach"] }}>
+            {null}
+          </Shell>,
+          at,
+        )}
+      </Fragment>,
+    );
+    await settle();
+    window.localStorage.removeItem("openpsirt.rail");
+  }
+
+  // Every link the rail and the phone tab bar draw, in order.
+  const links = () => [...mount.host().querySelectorAll<HTMLAnchorElement>(".rail a, .tabbar a")];
+
+  // The three levels the bar shows.
+  const bar = () =>
+    [...mount.host().querySelectorAll(".scopebar > button")].map((each) => each.textContent);
+
+  it.each([
+    ["a whole build", "/products/sonic/branches-and-tags/main/variants/x86/findings"],
+    ["a product and a branch", "/products/sonic/findings?branch_or_tag=main"],
+    ["a product and a variant", "/products/sonic/findings?variant=x86"],
+    ["a product", "/products/sonic/findings"],
+  ])("keeps %s picked through every entry", async (_, at) => {
+    // An entry scrolls to the top on arrival, and jsdom has no scroll.
+    vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    await shellAt(at, 0);
+    const picked = bar();
+    expect(picked[0]).toContain("sonic");
+    const count = links().length;
+    expect(count, "the rail drew no link, so this checked nothing").toBeGreaterThan(0);
+    for (let each = 0; each < count; each++) {
+      await shellAt(at, each + 1);
+      const link = links()[each];
+      const label = link?.textContent?.trim() || link?.getAttribute("href");
+      await act(async () => link?.click());
+      await settle();
+      expect(bar(), `${label} opened ${location()}`).toEqual(picked);
+    }
   });
 });
 
