@@ -135,6 +135,15 @@ const (
 	fieldHeld        = "held"
 )
 
+// The measure names, spelled once: the catalog and the text syntax's
+// aggregates both read them.
+const (
+	measureFindings           = "findings"
+	measureIssuesAtComponents = "issues_at_components"
+	measureIssues             = "issues"
+	measureComponents         = "components"
+)
+
 // Each table a field reads beyond the first level, joined on the first
 // level's columns.
 var (
@@ -241,22 +250,22 @@ func Current() Catalog {
 	}
 	measures := []Measure{
 		{
-			Name: "findings", Label: "Findings",
+			Name: measureFindings, Label: "Findings",
 			Description: "Open findings: one component at one occurrence in one build",
 			counted:     `COALESCE(SUM("grouped"."occurrences"), 0)`,
 		},
 		{
-			Name: "issues_at_components", Label: "Issues at components",
+			Name: measureIssuesAtComponents, Label: "Issues at components",
 			Description: "Open issues at components, each counted once however many occurrences it has, and once in each product",
 			counted:     `COUNT(*)`,
 		},
 		{
-			Name: "issues", Label: "Issues",
+			Name: measureIssues, Label: "Issues",
 			Description: "Distinct issues with an open finding",
 			counted:     `COUNT(DISTINCT "grouped"."vulnerability_id")`,
 		},
 		{
-			Name: "components", Label: "Components",
+			Name: measureComponents, Label: "Components",
 			Description: "Distinct components with an open finding",
 			counted:     `COUNT(DISTINCT "grouped"."component_id")`,
 		},

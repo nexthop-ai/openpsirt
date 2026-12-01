@@ -2,11 +2,11 @@
 
 A chart query counts what is open now among the findings you may read, grouped
 the way you ask. It is a JSON object naming measures, breakdowns, filters, a
-sort and a limit, every name from the catalog the server publishes.
-The server checks it, adds your visibility and answers a table. Nobody writes
-SQL.
-
-The JSON object is the only form a query takes; there is no text syntax.
+sort and a limit, every name from the catalog the server publishes, or the same
+query written as text in a small part of SQL.
+The server checks it, adds your visibility and answers a table. No SQL reaches
+the database from a caller: the text is read into the JSON object, and checked
+as that object is.
 
 ## Credentials
 
@@ -74,6 +74,56 @@ curl -H "Authorization: Bearer $OPENPSIRT_TOKEN" "$OPENPSIRT/v1/query/catalog"
 A text value is a string and a boolean value is `true` or `false`. Text values
 are compared trimmed and in lower case.
 
+## The query as text
+
+The same query, written as SQL over one table, `open_findings`: one row per
+open finding you may read.
+
+```sql
+SELECT ecosystem, fix_state, COUNT(DISTINCT issue)
+FROM open_findings
+WHERE severity IN ('critical', 'high') AND product = 'sonic'
+  AND branch_or_tag = 'main' AND variant = 'broadcom'
+GROUP BY ecosystem, fix_state
+ORDER BY COUNT(DISTINCT issue) DESC
+LIMIT 10
+```
+
+Every keyword does what it does in SQL. Anything else SQL offers is refused,
+naming the character it starts at.
+
+| Text | Does | JSON |
+|---|---|---|
+| `SELECT` columns, then aggregates | The answer's columns, in that order | `by`, then `measures` |
+| `COUNT(*)` | Counts findings | `findings` |
+| `COUNT(DISTINCT issue)` | Counts distinct issues | `issues` |
+| `COUNT(DISTINCT component)` | Counts distinct components | `components` |
+| `COUNT(DISTINCT product, issue, component)` | Counts issues at components, once in each product | `issues_at_components` |
+| `FROM open_findings` | The one table | |
+| `WHERE` conditions joined by `AND` | Keeps rows every condition holds for | `where` |
+| `column = 'value'`, `column IN ('a', 'b')` | Keeps rows holding the value, or one of them | One condition's `values` |
+| `TRUE`, `FALSE` | A boolean value | `true`, `false` |
+| `GROUP BY` | One group per combination of the columns; the same columns as `SELECT` | `by` |
+| `ORDER BY` one column or aggregate, `ASC` or `DESC` | Orders the groups; `ASC` where neither is written | `sort` |
+| `LIMIT n` | At most n groups | `limit` |
+
+| Rule | Detail |
+|---|---|
+| Capitals | Keywords and column names match regardless of capitals |
+| Text values | In single quotes; a quote inside one is written twice: `'it''s'`. No space at either end |
+| `GROUP BY` | Names exactly the columns `SELECT` names before its aggregates |
+| `branch_or_tag`, `variant` | Need `product = '…'` naming one product in `WHERE` |
+| No `ORDER BY` | Largest first by the first aggregate |
+| No `LIMIT` | Every group; a query matching more groups than the deployment's bound is refused, asking for a `LIMIT` |
+| One statement | One closing `;` at most |
+| Length | 4,096 characters at most |
+
+Not offered, each refused by name: `OR`, `NOT`, comparisons other than `=` and
+`IN` (`<>`, `<`, `LIKE`, `BETWEEN`, `IS NULL`), `JOIN` and other tables,
+subqueries, `WITH`, `UNION`, `HAVING`, `OFFSET`, `SELECT *`, `AS`, functions
+other than `COUNT`, a second `ORDER BY` key, double-quoted identifiers,
+comments, and a second statement.
+
 ## The answer
 
 ```json
@@ -103,13 +153,24 @@ curl -X POST "$OPENPSIRT/v1/query" \
   -d '{"measures": ["findings"], "by": ["severity"]}'
 ```
 
+As text, alone in `text`:
+
+```bash
+curl -X POST "$OPENPSIRT/v1/query" \
+  -H "Authorization: Bearer $OPENPSIRT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"text": "SELECT severity, COUNT(*) FROM open_findings GROUP BY severity"}'
+```
+
 ## A file of the answer
 
 `GET /v1/query.csv` and `GET /v1/query.json` answer the same query as a file.
 The `query` parameter holds the query's JSON, URL-encoded, so a plain link
-fetches it. A query past 4,096 characters is refused; send fewer filter values,
-or run it with `POST /v1/query`. The file states the query it answers and
-whether the limit cut it.
+fetches it; the `text` parameter holds its text instead. A link carries one of
+the two. A query past 4,096 characters is refused: send fewer filter values,
+or run its JSON with `POST /v1/query`; text is held to 4,096 characters
+wherever it is sent. The file states the query it answers, as JSON
+and as the text sent, and whether the limit cut it.
 
 ```bash
 curl -G "$OPENPSIRT/v1/query.csv" \
@@ -124,15 +185,29 @@ The link that request follows:
 /v1/query.csv?query=%7B%22measures%22%3A%20%5B%22findings%22%5D%2C%20%22by%22%3A%20%5B%22severity%22%5D%7D
 ```
 
+As text:
+
+```bash
+curl -G "$OPENPSIRT/v1/query.csv" \
+  -H "Authorization: Bearer $OPENPSIRT_TOKEN" \
+  --data-urlencode 'text=SELECT severity, COUNT(*) FROM open_findings GROUP BY severity' \
+  -o findings-by-severity.csv
+```
+
 ## Worked examples
 
 Each answer is from a small estate of two products, `mine` and `theirs`, read
-by somebody who reads every finding in `mine`.
+by somebody who reads every finding in `mine`. Each query is shown as JSON and
+as text; both answer the same.
 
 Open findings by severity, unfiltered:
 
 ```json
 {"measures": ["findings"], "by": ["severity"]}
+```
+
+```sql
+SELECT severity, COUNT(*) FROM open_findings GROUP BY severity
 ```
 
 ```json
@@ -161,6 +236,15 @@ only, most first, ten groups at most:
 }
 ```
 
+```sql
+SELECT ecosystem, fix_state, COUNT(DISTINCT issue)
+FROM open_findings
+WHERE severity IN ('critical', 'high') AND product = 'mine' AND branch_or_tag = 'master'
+GROUP BY ecosystem, fix_state
+ORDER BY COUNT(DISTINCT issue) DESC
+LIMIT 10
+```
+
 ```json
 {
   "columns": [
@@ -180,6 +264,10 @@ Components with an exploited issue, by product:
 {"measures": ["components"], "by": ["product"], "where": [{"field": "exploited", "values": [true]}]}
 ```
 
+```sql
+SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product
+```
+
 ```json
 {
   "columns": [{"name": "product", "kind": "text"}, {"name": "components", "kind": "count"}],
@@ -191,8 +279,11 @@ Components with an exploited issue, by product:
 
 ## Refusals
 
-A query the server cannot answer is refused with 422 before anything is read,
-naming the first thing wrong and what to send instead.
+A query the server cannot answer is refused with 422, naming the first thing
+wrong and what to send instead. Every refusal comes before anything is read,
+except text without `LIMIT` matching too many groups. A query sent as text is
+refused for the same mistakes as the JSON it writes, and for the rules of the
+syntax.
 
 | Refused | Send instead |
 |---|---|
@@ -211,8 +302,14 @@ naming the first thing wrong and what to send instead.
 | An ecosystem not spelled as a package type | A letter, then letters, digits, dots, pluses or dashes, or `none` |
 | A sort key that is none of the query's breakdowns or measures | One of them |
 | A limit below 1 or above the deployment's bound | A limit in that range, or none |
-| A file link with no `query`, malformed JSON, an unknown key, or two JSON values | One JSON object, URL-encoded, in `query` |
+| A file link with no `query` or `text`, malformed JSON, an unknown key, or two JSON values | One JSON object, URL-encoded, in `query`, or the text in `text` |
+| A file link carrying both `query` and `text` | One of them |
 | A file link whose query is longer than 4,096 characters | Fewer filter values, or `POST /v1/query` |
+| Text the syntax does not offer, a string left open, or a token out of place | What the refusal names at its character, counted from one |
+| Text with a column selected and not grouped by, or grouped by and not selected | The same columns in `SELECT` and `GROUP BY` |
+| Text without `LIMIT` matching more groups than the deployment's bound | A `LIMIT`, or narrower conditions |
+| Text longer than 4,096 characters | Fewer filter values |
+| `text` beside `measures` or another key of the object | The text alone, or the object without it |
 
 A product you cannot read holds nothing for you: naming it answers exactly as
 naming one never declared: zero, or no groups. A pipeline's key is refused with 403.

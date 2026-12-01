@@ -25,8 +25,8 @@ reader's visibility, and no caller writes SQL.
 
 ## The query tree
 
-A query is a JSON object. It is the only form a query takes; the text syntax
-in § The text syntax is not built.
+A query is a JSON object, or text in the syntax § The text syntax describes,
+which writes the same object.
 
 ```json
 {
@@ -135,10 +135,9 @@ it.
 
 ## The text syntax
 
-Not built: a query is accepted as JSON alone. The syntax below is the text form
-a query takes. It is a strict subset of SQL: every keyword it uses does what it
-does in SQL, anything else SQL offers is a parse error, and it writes nothing
-the tree cannot hold.
+The text form a query takes is a strict subset of SQL: every keyword it uses
+does what it does in SQL, anything else SQL offers is a parse error, and it
+writes nothing the tree cannot hold.
 
 ```ebnf
 query     = "SELECT" , columns , "FROM" , "open_findings" ,
@@ -267,10 +266,30 @@ never accepted with another meaning or ignored. The query cannot name what
 | A token the grammar does not expect, or input ending early | 422 naming the character position, counted from one, and the tokens expected there |
 | A construct not offered | 422 naming the position and the construct |
 | A string left open | 422 naming the position of its opening quote |
+| A character outside the grammar, or bytes that are not UTF-8 | 422 naming the position, and the construct where SQL gives the character one |
+| Text past 4,096 characters | 422 naming the length and the bound, before any of it is read |
 
 A text query is parsed whole, and refused on any rule above, before the
 checker reads the tree it writes; a parse error is refused before any name is
 looked up.
+
+| Rule | Reason |
+|---|---|
+| A construct the grammar refuses is answered first, the first in reading order; the columns SELECT, GROUP BY and ORDER BY name are matched once the text is read whole. A character outside the grammar is refused only where reading reaches it | A position names the first thing to fix |
+| A name is folded to lower case and written into the tree unchecked; the checker refuses a name the catalog does not hold, in its own words | One checker; the text and the tree are refused alike |
+| Every SQL word the grammar refuses is never a name | A word SQL gives a meaning is never read as a column |
+| Reading is one pass over the tokens, and nothing nests | Time is linear in the text, and parentheses cannot be deepened |
+| A NUL character is refused as in every input, before the text is read | |
+
+### Text in a request
+
+| Where | Carries | Refused |
+|---|---|---|
+| `POST /v1/query` | The text alone, as the body's `text` | `text` beside any tree key, naming both |
+| A file link | The text in the `text` parameter, URL-encoded | A link carrying both `query` and `text`, or neither |
+
+The tree and the text answer byte for byte alike. A test runs each worked
+example in both forms, as a query and as a file, and fails on any difference.
 
 ## The catalog
 
@@ -413,12 +432,12 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | Rule | Reason |
 |---|---|
 | A file is a read, fetched by a link | A plain download link fetches it |
-| The link carries the query's JSON, URL-encoded, in one parameter | One query, one answer, whatever the format |
+| The link carries the query's JSON, URL-encoded, in one parameter, or its text in another; never both | One query, one answer, whatever the format |
 | The parameter is read as strictly as a body: an unknown member, a second value or a malformed one is refused | A link and a body accept the same trees |
-| A query past 4,096 characters in a link is refused, naming fewer filter values or the query form | Percent-encoding can triple JSON, and a load balancer commonly refuses a request line past 16 KiB |
+| A query past 4,096 characters in a link is refused, naming fewer filter values or the query form; text past 4,096 characters is refused wherever it is sent | Percent-encoding can triple JSON, and a load balancer commonly refuses a request line past 16 KiB |
 | An empty or absent parameter is refused | A file answers a stated query |
 | The operation's declaration refuses a caller before the parameter is read | Authorization comes before any name is resolved (REQ-42) |
-| A file states its query, as JSON, and whether the limit cut it | What narrowed a file is stated in it |
+| A file states its query, as JSON, the text where it was sent as text, and whether the limit cut it | What narrowed a file is stated in it |
 | The answer is read whole before the first byte | It is bounded by the groups setting |
 
 ## Limits
@@ -428,7 +447,7 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | Current state only | The catalog holds no measure over time: what was open on a past day, added, done, returned, time to fix |
 | No decision state | Whether a group is undecided, waiting, agreed or lapsed is defined over every occurrence of an issue at a component (`design-docs/findings-queries.md` § Decision state filters), and no field reads it |
 | No builder screen | The catalog endpoint offers what one reads |
-| JSON alone | The JSON tree is the only form a query takes; the text syntax (§ The text syntax) is not built |
+| No conversion | No operation turns a text into a tree without running it, or a tree into a text; a file states the tree its text wrote, beside the answer |
 | Unmeasured at full size | The statement has not been timed against the full-size fixture; the analytics measurements cover the trend and burndown shapes, not this one |
 | Retired catalog entries count | As in every count over findings, a retired product's open findings are in the answer |
 | The ecosystem is read per group from the component | A component's type is cut from its identifier on every query; nothing stores it |
