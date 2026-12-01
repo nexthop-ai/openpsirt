@@ -371,5 +371,5 @@ distinct table with the open-occurrence index (`design-docs/database-schema.md`
 | MariaDB reads a decision's page by the issue | Through the issue's open rows, 22 findings per decision occurrence: the reach in 0.33 s with the open-occurrence index in place and unused |
 | A closing time shared by every copy | With every copied finding closed at the moment it copies, MySQL's and MariaDB's sampled statistics see four closing times in two million rows: MariaDB then reads each open finding beside every closed one at its occurrence and issue, the decision's page 2.63 s against 1.90 s |
 | SQLite's decision page | The distinct table costs SQLite more than the probes it saves: 489 ms against 425 ms warm, in eight alternated runs, 40 ms of it the distinct step |
-| MySQL tests conditions in written order | With the versions first, each closed finding at a kernel's identity is looked up twice in the component table: 8.0 s against 3.7 s for the undecided list across products |
+| MySQL tests conditions in written order | With the versions first, each closed finding at a kernel's identity is looked up twice in the component table: 8.0 s against 3.7 s for the undecided list across products, measured with one closing time shared by every copy |
 | MySQL's remediation | The time-to-fix statement, which reads no decision occurrence, takes most of it |

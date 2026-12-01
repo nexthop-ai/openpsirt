@@ -182,7 +182,8 @@ func decisionsOutward(q, keyed *bun.SelectQuery) *bun.SelectQuery {
 // build, open and closed, and with the versions compared first each of those
 // rows is looked up twice in the component table to be discarded, 8.0 s
 // against 3.7 s for the undecided list across products with 4,500 decision
-// occurrences and 308 findings at each.
+// occurrences and 308 findings at each, measured with one closing time shared
+// by every copied finding.
 func decisionsOver(q, keyed *bun.SelectQuery, source string, open bool, args ...any) *bun.SelectQuery {
 	over := q.NewSelect().
 		TableExpr(`(?) AS "de"`, keyed).
