@@ -4,9 +4,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { api, type Body } from "../../api/client";
-import { unwrap } from "../../api/queries";
-import { fileAt } from "../../api/links";
+import type { Body } from "../../api/client";
+import { queryFile, runQuery } from "../../api/chartQuery";
 import { useScope } from "../../app/scope";
 import { useWho } from "../../app/session";
 import { counted, heldLine, holding } from "../../app/families";
@@ -18,8 +17,9 @@ import { notACredential } from "../../ui/noautofill";
 import { BANDS, FLOORS } from "../../ui/severities";
 import {
   burnLabel,
+  burndownOf,
+  burndownQueries,
   burndownOption,
-  burndownResult,
   LAYOUT,
   leftNow,
   paceWords,
@@ -39,7 +39,7 @@ import { NeedsOneBuild } from "../../ui/NeedsOneBuild";
 // left.
 
 type Band = (typeof BANDS)[number];
-type Chosen = Body<"ChosenBody">;
+type Chosen = Body<"QueryChosenBody">;
 
 // The words a severity floor is offered in, least narrow first.
 const FLOOR_WORDS: Record<Band | "", string> = {
@@ -85,29 +85,35 @@ export function Burndown() {
     beneath_namespace: params.get("beneath_namespace") ?? undefined,
     beneath_purl: params.get("beneath_purl") ?? undefined,
   };
-  const asked = {
-    ...(at.product ? { product: at.product } : {}),
-    ...(branchOrTag ? { branch_or_tag: branchOrTag } : {}),
-    ...(variant ? { variant } : {}),
-    ...(sinceAsked ? { since: sinceAsked } : {}),
-    ...(floor ? { severity: floor } : {}),
-    ...(toNoFix ? {} : { no_fix_floor: "false" }),
-    ...Object.fromEntries(Object.entries(narrowed).filter((entry) => !!entry[1])),
-  } as Record<string, string>;
+  // The backlog and its moves, over one selection from one day 0.
+  const where = [
+    ...Object.entries({
+      product: at.product,
+      branch_or_tag: branchOrTag,
+      variant,
+      ...narrowed,
+    })
+      .filter((entry): entry is [string, string] => !!entry[1])
+      .map(([field, value]) => ({ field, values: [value] })),
+    ...(floor
+      ? [{ field: "severity", values: BANDS.slice(0, BANDS.indexOf(floor) + 1) as string[] }]
+      : []),
+  ];
+  const { backlog, moves } = burndownQueries(where, sinceAsked);
   const needsBuild =
     !!(narrowed.beneath || narrowed.beneath_purl) && !(at.product && branchOrTag && variant);
 
   const dependencies = holding(useWho().data, "dependency", at.product);
   const figures = counted(dependencies);
   const burndown = useQuery({
-    queryKey: ["burndown", asked],
+    queryKey: ["query", backlog, moves],
     enabled: figures && !needsBuild,
     retry: false,
-    queryFn: async () => unwrap(await api.GET("/v1/burndown", { params: { query: asked } })),
+    queryFn: () => Promise.all([runQuery(backlog), runQuery(moves)]),
   });
 
-  const query = new URLSearchParams(asked).toString();
-  const file = (format: "csv" | "json") => fileAt("/v1/burndown.{format}", format, { query });
+  const file = (format: "csv" | "json") => queryFile(backlog, format);
+  const movesFile = (format: "csv" | "json") => queryFile(moves, format);
   const change = (set: Record<string, string>, drop: readonly string[] = []) => {
     const next = new URLSearchParams(params);
     for (const name of drop) next.delete(name);
@@ -131,8 +137,11 @@ export function Burndown() {
   ]
     .filter(Boolean)
     .join(" · ");
-  const data = burndown.data;
-  const answered = useMemo(() => (data ? burndownResult(data) : undefined), [data]);
+  // Both targets come in the notes, so switching the floor asks nothing again.
+  const answered = useMemo(
+    () => (burndown.data ? burndownOf(burndown.data[0], burndown.data[1], toNoFix) : undefined),
+    [burndown.data, toNoFix],
+  );
   const rows = answered?.rows ?? [];
   const build = useCallback(
     (paint: Paint, paper: boolean) => (answered ? burndownOption(answered, paint, paper) : {}),
@@ -146,7 +155,11 @@ export function Burndown() {
       answers="how much is left from a day 0, and when only what has no fix is left at this pace."
       of={of}
       asked={[
-        data ? `from ${data.since}` : sinceAsked ? `from ${sinceAsked}` : "from the first scan",
+        answered
+          ? `from ${answered.notes.since}`
+          : sinceAsked
+            ? `from ${sinceAsked}`
+            : "from the first scan",
         floor && FLOOR_WORDS[floor],
         !toNoFix && "to zero",
       ]
@@ -158,7 +171,7 @@ export function Burndown() {
           <span>Day 0</span>
           <input
             type="date"
-            value={sinceAsked || data?.since || ""}
+            value={sinceAsked || answered?.notes.since || ""}
             onChange={(event) => change({ since: event.target.value })}
           />
         </label>
@@ -243,7 +256,10 @@ export function Burndown() {
                   {answered.notes.start > 0 &&
                     `${answered.notes.start.toLocaleString()} at the start of day 0, ${answered.notes.start_no_fix.toLocaleString()} with no fix. `}
                   Pace: the last {answered.notes.projection.days} days. Once per issue in each
-                  package.
+                  package.{" "}
+                  <span className="noprint">
+                    Moves: <Downloads href={movesFile} inline />
+                  </span>
                 </p>
               </section>
             )

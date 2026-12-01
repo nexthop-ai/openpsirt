@@ -1,8 +1,9 @@
 # Security testing statistics
 
 How code findings are counted over time: the Security testing statistics
-consumer, the trend of code findings, its markers, the count of code findings
-no longer detected, who reads them, the file, and the page drawing them.
+consumer, the two chart query tables of code findings, their analyzer markers,
+the count of code findings no longer detected, who reads them, their files, and
+the page drawing them.
 
 Satisfies REQ-17, REQ-42, REQ-43, REQ-50, REQ-54, REQ-74, REQ-87.
 
@@ -14,7 +15,7 @@ Satisfies REQ-17, REQ-42, REQ-43, REQ-50, REQ-54, REQ-74, REQ-87.
 - [No longer detected](#no-longer-detected)
 - [Narrowing](#narrowing)
 - [Access](#access)
-- [The trend file](#the-trend-file)
+- [Files](#files)
 - [The page](#the-page)
 - [Limits](#limits)
 
@@ -34,32 +35,42 @@ and another testing method's kinds join it by inclusion.
 
 ## Code findings over time
 
+Two chart query tables (`design-docs/analytics-queries.md` § Code findings)
+read the one computation this section describes.
+
 ```
-GET /v1/products/{product}/code-finding-trend?days=30
+SELECT tier, COUNT(*) FROM code_findings WHERE product = 'sonic'
+  EVERY as_of DAY LAST 30 DAYS GROUP BY tier
+SELECT move, COUNT(*) FROM code_moves WHERE product = 'sonic'
+  EVERY moved_at DAY LAST 30 DAYS GROUP BY move
 ```
 
-| Part | Holds |
-|---|---|
-| A point per step, a day or a week | Its last day; the code findings not fixed at its end; those opened and fixed in the step |
-| Not fixed by tier | Memory safety, input, resource, other: the tier of the rule's weaknesses (`design-docs/analysis-queue.md` § Weakness families), every tier named, zero included |
-| Not fixed by series | Each series with a code finding counted anywhere in the window, zero in the steps it has none |
-| Not fixed by method | Every testing method, zero included |
-| Markers | § Analyzer markers |
-| No longer detected | § No longer detected |
+| Table | Part | Holds |
+|---|---|---|
+| `code_findings` | A row per period, a day or a week, and part of the split | Its last day; the code findings not fixed at its end |
+| `code_findings` | By `tier` | Memory safety, input, resource, other: the tier of the rule's weaknesses (`design-docs/analysis-queue.md` § Weakness families), every tier named, zero included |
+| `code_findings` | By `series` | Each series with a code finding counted anywhere in the window, zero in the periods it has none |
+| `code_findings` | By `method` | Every testing method, zero included |
+| `code_moves` | A row per period and move | `opened` and `fixed`, summed over the period's days |
+| Both | Notes | Markers (§ Analyzer markers) and no longer detected (§ No longer detected) |
 
 | Rule | Reason |
 |---|---|
 | Not fixed runs from a code finding's opening until a person closes it as fixed | A decision answers a code finding and closes nothing; absence closes nothing |
-| Opened and fixed are the difference between one step's set and the one before, so the three numbers agree; the first step has no difference | |
+| A day's opened and fixed are the difference between its set and the day before's, so the three numbers agree; the first day has no difference | |
+| A week's moves are its days' moves summed | `code_moves` is an event table, as `moves` is |
+| `code_moves` breaks down by move alone | The computation splits what is not fixed, never what moved |
 | Counted by occurrence, once however many builds in the scope hold it, and not fixed while any of them holds it unfixed (REQ-17) | A code finding carried to the next build is one piece of work |
 | Plotted on when a run was applied, the time a code finding opened, as the dependency trend is | A built-time axis would differ from every other chart |
-| Steps end at midnight UTC, the last at the coming one; a step holds its start and not its end | A marker is dated by its UTC day, so it falls in the step its runs moved the line |
+| Days end at midnight UTC, the last at the coming one; a day holds its start and not its end | A marker is dated by its UTC day, so it falls in the period its runs moved the line |
 | A code finding open only in releases past their end of life counts, as the backlog trend counts a vulnerability | End of life is a state of today; applied to past steps it rewrites them |
 | On the calendar, an axis REQ-54 gives a branch; release over release for tags is Code findings by release (`design-docs/analysis-figures.md` § Code findings by release) | |
 | The tier is the rule's as rated now | No rating history is stored, as for the vulnerability trend |
 | No table of presence spans; every step is worked out from opening and closing times (REQ-74) | A return after absence is mostly analyzer nondeterminism, and absence closes nothing |
-| Each occurrence's steps are one bit each, read in one statement and counted in the application | A statement per step is hundreds of round trips; one statement takes 46 ms on PostgreSQL and 257 ms on MySQL 8.4 for 104 weeks of 4,000 code findings on a 16,000-component build (`design-docs/analysis-measurements.md` § Trend of code findings) |
-| A window is 1 to 730 days or 1 to 104 weeks, twelve weeks unless named; both in one request is refused; a window past the bound is refused, as the dependency trend's is | Two years is the backlog's widest window, in the steps the dependency trend takes (`design-docs/analytics-program.md` § Steps and windows) |
+| Each occurrence's steps are spans from its findings' openings and closings, read in one statement and counted in the application | A statement per step is hundreds of round trips; one statement takes 46 ms on PostgreSQL and 257 ms on MySQL 8.4 for 104 weeks of 4,000 code findings on a 16,000-component build (`design-docs/analysis-measurements.md` § Trend of code findings) |
+| Each count is kept as its change at each step and summed once | Visiting every occurrence at every step read 104 weeks as 728 days in 597 to 744 ms a table on PostgreSQL, against 202 to 325 ms in weekly steps; summed, the work follows the findings and the steps apart, unmeasured |
+| Worked out daily from day 0 whatever the unit, a week read from its days | One answer per day keeps a weekly and a daily chart in agreement |
+| A window is `since` or `last`, up to 730 days or 104 weeks; neither is refused; a `since` further back reads the last 730 days | Two years is the backlog's widest window (`design-docs/analytics-queries.md` § Every); with neither, day 0 would be the oldest code finding's opening |
 
 ## Analyzer markers
 
@@ -79,9 +90,10 @@ nothing. A move in the line beside one comes from the analyzer.
 | The run before is the series' newest applied run on the build built before it | It is the run it was compared with |
 | A tool change and a rule change on one run are two markers; a failed run on a new version is two | A run records its first reason alone |
 | One marker per day, series, change and the values it names, with how many builds it was made on; a series run twice on one build counts it once | A nightly series over forty builds is one change |
-| A marker names its product | A series is one product's; the trend across products marks every product's (`design-docs/analysis-figures.md` § Figures across products) |
+| A marker names its product | A series is one product's; a read across products marks every product's (`design-docs/analysis-figures.md` § Figures across products) |
 | A first run has no run before it and marks nothing unless it is not comparable for its own reason | |
 | A tool, version or rule count a run did not state is left out of the answer, and the page and the file say "not stated" | A blank reads as a value lost |
+| Markers come in the notes of both tables, beside the rows | A marker is no row of either table |
 
 ## No longer detected
 
@@ -90,45 +102,46 @@ queue's count of that state, so the figure is the length of the list it opens.
 
 | Rule | Reason |
 |---|---|
-| Today only, with no weekly line | A return clears an absence, and 5 of 28 hand-checked absences returned within two builds |
+| Today only, in the notes of both tables, with no weekly line | A return clears an absence, and 5 of 28 hand-checked absences returned within two builds |
 | Counted inside not fixed | Absence is no proof of a fix |
 
 ## Narrowing
 
-The trend takes the queue's narrowing through the same statement fragment, so
-a figure narrowed alike counts the list it opens
-(`design-docs/analysis-queue.md` § Code finding queue).
+Both tables take the queue's narrowing, as conditions on the fields of the
+same names, through the same statement fragment, so a figure narrowed alike
+counts the list it opens (`design-docs/analysis-queue.md` § Code finding
+queue).
 
 | Narrowing | Detail |
 |---|---|
+| Product | One product; left out, every product in use whose security testing material the reader reads, a series of one name in two products one split |
 | Branch, variant | Builds of that branch or variant; markers too |
 | Series | One series, its name matched ignoring capitals; markers too |
 | Method | One testing method; markers too |
-| Component, version | Code findings on the source package or binary named |
+| Component, version | Code findings on the source package or binary named; `component_version` needs `component` |
 | Beneath | At or under a component on one build, which takes branch and variant; a replaced component counts at the build's live one of its name, as in the queue; markers narrow to that build by its branch and variant |
 
 ## Access
 
 | Rule | Reason |
 |---|---|
-| Only `security-testing-read` on the product reads the trend or its file; anybody else reading the product is refused 403, naming no count or series | Every figure is at security testing visibility |
-| A product the reader cannot see is 404 | |
+| Only `security-testing-read` on a product named reads either table or its file; anybody else reading the product is refused 403, saying so and naming no count or series | Every figure is at security testing visibility; a refusal tells the reader why nothing is drawn |
+| A product the reader cannot see, or nobody declared, answers no rows, as every chart query does | A query is no directory either way (REQ-42) |
+| With no product named, the products counted are the ones in use whose security testing material the reader reads; a reader of none is answered zeros | The read across products counts as the other figures across products do (`design-docs/analysis-figures.md` § Figures across products) |
+| A subtree with no product named is refused 422 | A subtree is a walk over one build's edges |
 | The check runs before any name in the scope is resolved, so an unknown component is refused as a known one is | A refusal differing by name is a directory (REQ-42) |
 | The check is in the data layer, and the counts carry the subject: a code finding counts where its visibility is read or its flaw's reach includes the reader (REQ-43) | A disclosed code finding counts for a reader of disclosed work beside security testing material, and not for a reader of security testing material alone |
-| A role, visibility and endpoint matrix holds the trend and its file | |
+| A role, visibility and table matrix holds both tables and their files, a product named and none | |
 
-## The trend file
+## Files
 
-```
-GET /v1/products/{product}/code-finding-trend.csv
-GET /v1/products/{product}/code-finding-trend.json
-```
+Each table's file is the chart query's own (`design-docs/analytics-queries.md`
+§ Files).
 
 | Rule | Reason |
 |---|---|
-| The page's own read, narrowing and access, as a file (REQ-50) | A list and its file are one read |
-| CSV is long-format: the step's last day, split, part, not fixed, opened, fixed, and the step's changes in words; a row for the whole, then one per tier, method and series | A spreadsheet pivots one table |
-| JSON is the trend's own answer | |
+| The page's own queries, narrowing and access, as files (REQ-50) | A chart and its file are one read |
+| The preamble states how many are no longer detected now and each analyzer change in words, naming its product | The notes are no row |
 
 ## The page
 
@@ -141,15 +154,15 @@ component, `design-docs/interface-shell.md` § Security testing figures).
 
 | Part | Holds |
 |---|---|
-| Controls | The step, daily unless weekly is picked; the window (14, 30, 90, 365 or 730 days, thirty unless picked; or 4, 13, 26, 52 or 104 weeks, thirteen unless picked); and the split (tier, series, method), all in the address; CSV and JSON with the narrowing on screen |
+| Controls | The step, daily unless weekly is picked; the window (14, 30, 90, 365 or 730 days, thirty unless picked; or 4, 13, 26, 52 or 104 weeks, thirteen unless picked); and the split (tier, series, method), all in the address; CSV and JSON of each table with the narrowing on screen |
 | Pace chart | Not fixed, new and fixed per step, with a dashed mark at each step holding a marker, said on hover |
 | Split chart | Not fixed, stacked by the split picked |
 | Today's count | No longer detected, opening the queue in that state with the same narrowing |
-| Step by step | Headed Day by day or Week by week, as the step drawn; each step's three numbers, its split, and its markers in words |
+| Step by step | Headed Day by day or Week by week, as the step drawn; each step's three numbers, its split, and its markers in words; the first day's moves a dash |
 
 | Rule | Reason |
 |---|---|
-| Needs a product | A series is one product's |
+| Needs a product; home's figures and a component's panel read the same two tables | A series is one product's |
 | A branch and variant in the address stand over the picker's; one named empty is every one | A link from a queue opens on the builds it lists |
 | Beneath with no build picked says it needs one and offers the picker, asking nothing | At or under a component is read on one build |
 | A reader not reading security testing material in the product is shown "Nothing to list." and the code family's line, and nothing is asked (`design-docs/interface.md` § Families a reader holds) | A chart of zeros reads as clean code |

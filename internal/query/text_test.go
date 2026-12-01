@@ -41,6 +41,48 @@ LIMIT 10`,
 	{"SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product",
 		Tree{Measures: []string{"components"}, By: []string{"product"},
 			Where: []Condition{{Field: "exploited", Values: []any{true}}}}},
+	{`SELECT as_of, severity, fix_released, COUNT(*)
+FROM backlog
+WHERE product = 'mine' AND severity IN ('critical', 'high') AND dismissed = FALSE
+EVERY as_of DAY SINCE DATE '2026-01-05'
+GROUP BY severity, fix_released`,
+		Tree{
+			From: Backlog, Measures: []string{"issues_at_components"}, By: []string{"severity", "fix_released"},
+			Where: []Condition{
+				{Field: "product", Values: []any{"mine"}},
+				{Field: "severity", Values: []any{"critical", "high"}},
+				{Field: "dismissed", Values: []any{false}},
+			},
+			Every: &Every{Column: "as_of", Unit: "day", Since: "2026-01-05"},
+		}},
+	{"SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'mine' EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move",
+		Tree{
+			From: Moves, Measures: []string{"moves"}, By: []string{"move"},
+			Where: []Condition{{Field: "product", Values: []any{"mine"}}},
+			Every: &Every{Column: "moved_at", Unit: "week", Last: twelve()},
+		}},
+	{"SELECT built_at, severity, COUNT(*) FROM backlog WHERE product = 'mine' EVERY built_at WEEK GROUP BY severity",
+		Tree{
+			From: Backlog, Measures: []string{"issues_at_components"}, By: []string{"severity"},
+			Where: []Condition{{Field: "product", Values: []any{"mine"}}},
+			Every: &Every{Column: "built_at", Unit: "week"},
+		}},
+	{"SELECT release, COUNT(*) FROM open_findings WHERE product = 'mine' GROUP BY release ORDER BY release DESC LIMIT 12",
+		Tree{
+			Measures: []string{"findings"}, By: []string{"release"},
+			Where: []Condition{{Field: "product", Values: []any{"mine"}}},
+			Sort:  &Sort{By: "release", Descending: true}, Limit: twelve(),
+		}},
+	{"SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at WEEK LAST 12 WEEKS GROUP BY severity",
+		Tree{
+			Measures: []string{"findings"}, By: []string{"severity"},
+			Every: &Every{Column: "opened_at", Unit: "week", Last: twelve()},
+		}},
+}
+
+func twelve() *int {
+	n := 12
+	return &n
 }
 
 func ten() *int {
@@ -58,7 +100,7 @@ func TestTheDocumentedTextWritesTheDocumentedTree(t *testing.T) {
 		if !reflect.DeepEqual(got, c.tree) {
 			t.Errorf("%s wrote %+v, want %+v", c.text, got, c.tree)
 		}
-		if _, err := Check(Current(), got, Limits{Groups: 500, FilterValues: 50, Breakdowns: 3}); err != nil {
+		if _, err := Check(Shipped(), got, Limits{Groups: 500, FilterValues: 50, Breakdowns: 3}); err != nil {
 			t.Errorf("%s does not check: %v", c.text, err)
 		}
 	}
@@ -66,7 +108,7 @@ func TestTheDocumentedTextWritesTheDocumentedTree(t *testing.T) {
 
 // Every rule of the grammar, each with the tree it writes.
 func TestEachGrammarRuleWritesItsTree(t *testing.T) {
-	one := 1
+	one, twelve := 1, 12
 	for text, want := range map[string]Tree{
 		// Aggregates, each mapped to its measure, in the order written.
 		"SELECT COUNT(*) FROM open_findings": {Measures: []string{"findings"}},
@@ -115,6 +157,22 @@ func TestEachGrammarRuleWritesItsTree(t *testing.T) {
 		// A duplicated GROUP BY column groups as one, as in SQL.
 		"SELECT severity, COUNT(*) FROM open_findings GROUP BY severity, severity": {
 			Measures: []string{"findings"}, By: []string{"severity"}},
+		// EVERY's column is grouped on without GROUP BY, selected or not, and
+		// COUNT(*) counts the table's own rows.
+		"SELECT COUNT(*) FROM backlog EVERY as_of DAY": {
+			From: Backlog, Measures: []string{"issues_at_components"}, Every: &Every{Column: "as_of", Unit: "day"}},
+		"SELECT as_of, COUNT(*) FROM backlog EVERY as_of week last 1 week GROUP BY as_of": {
+			From: Backlog, Measures: []string{"issues_at_components"},
+			Every: &Every{Column: "as_of", Unit: "week", Last: &one}},
+		"SELECT move, COUNT(*) FROM moves EVERY moved_at DAY LAST 1 DAYS GROUP BY move ORDER BY COUNT(*)": {
+			From: Moves, Measures: []string{"moves"}, By: []string{"move"}, Sort: &Sort{By: "moves"},
+			Every: &Every{Column: "moved_at", Unit: "day", Last: &one}},
+		"SELECT as_of, tier, COUNT(*) FROM code_findings EVERY as_of WEEK LAST 1 WEEK GROUP BY tier": {
+			From: CodeFindings, Measures: []string{"code_findings"}, By: []string{"tier"},
+			Every: &Every{Column: "as_of", Unit: "week", Last: &one}},
+		"SELECT moved_at, move, COUNT(*) FROM code_moves EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move": {
+			From: CodeMoves, Measures: []string{"code_moves"}, By: []string{"move"},
+			Every: &Every{Column: "moved_at", Unit: "week", Last: &twelve}},
 		// Names the catalog does not hold are written into the tree, for the
 		// checker to refuse.
 		"SELECT colour, COUNT(*) FROM open_findings WHERE shape = 'x' GROUP BY colour": {
@@ -172,7 +230,7 @@ func TestEverySQLConstructNotOfferedIsRefusedByName(t *testing.T) {
 		{s + "JOIN other_table ON TRUE", 36, "JOIN is not offered"},
 		{s + "LEFT JOIN other_table ON TRUE", 36, "LEFT is not offered"},
 		{"SELECT COUNT(*) FROM open_findings, other_table", 35, "a second table is not offered"},
-		{"SELECT COUNT(*) FROM other_table", 22, "expected open_findings, found other_table"},
+		{"SELECT COUNT(*) FROM other_table", 22, "expected open_findings, backlog, moves, code_findings or code_moves, found other_table"},
 		{"SELECT COUNT(*) FROM (SELECT COUNT(*) FROM open_findings)", 22, "a subquery is not offered"},
 		{s + "WHERE product IN (SELECT product FROM open_findings)", 54, "a subquery is not offered"},
 		{"WITH x AS (SELECT 1) " + s, 1, "WITH is not offered"},
@@ -249,7 +307,7 @@ func TestATokenNotExpectedIsRefusedWithWhatWasExpected(t *testing.T) {
 		{"   ", 4, "expected SELECT, found the end of the query"},
 		{"SELECT", 7, "expected a column name or COUNT, found the end of the query"},
 		{"SELECT COUNT(*)", 16, `expected "," or FROM, found the end of the query`},
-		{"SELECT COUNT(*) FROM", 21, "expected open_findings, found the end of the query"},
+		{"SELECT COUNT(*) FROM", 21, "expected open_findings, backlog, moves, code_findings or code_moves, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE", 41, "expected a column name, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held", 46, "expected = or IN, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held =", 48, "expected a string in single quotes, TRUE or FALSE"},
@@ -259,7 +317,17 @@ func TestATokenNotExpectedIsRefusedWithWhatWasExpected(t *testing.T) {
 		{"SELECT COUNT(*) FROM open_findings WHERE held IN ()", 51, "expected a string in single quotes, TRUE or FALSE"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held IN (TRUE", 55, `expected "," or ")", found the end of the query`},
 		{"SELECT COUNT(*) FROM open_findings WHERE held = TRUE AND", 57, "expected a column name"},
-		{"SELECT COUNT(*) FROM open_findings WHERE held = TRUE held", 54, "expected AND, GROUP BY, ORDER BY, LIMIT"},
+		{"SELECT COUNT(*) FROM open_findings WHERE held = TRUE held", 54, "expected AND, EVERY, GROUP BY, ORDER BY, LIMIT"},
+		{"SELECT COUNT(*) FROM backlog EVERY", 35, "expected a time column, found the end of the query"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of HOUR", 42, "expected DAY or WEEK, found HOUR"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY LAST 3 WEEKS", 53, "expected DAYS, the unit EVERY divides by, found WEEKS"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY LAST DAYS", 51, "expected a whole number of periods, found DAYS"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY SINCE '2026-01-05'", 52, "expected DATE and a date in single quotes"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY SINCE DATE 20260105", 57, "expected a date in single quotes"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY SINCE DATE '2026-13-05'", 57, "a date is written as '2026-03-31'"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY LAST 3 DAYS SINCE DATE '2026-01-05'", 58, "expected GROUP BY, ORDER BY, LIMIT"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY held", 46, "expected SINCE, LAST, GROUP BY"},
+		{"SELECT COUNT(DISTINCT issue) FROM backlog EVERY as_of DAY", 14, "COUNT(DISTINCT …) is not offered on backlog"},
 		{"SELECT COUNT(*) FROM open_findings GROUP severity", 42, "expected BY, found severity"},
 		{"SELECT COUNT(*) FROM open_findings ORDER COUNT(*)", 42, "expected BY"},
 		{"SELECT COUNT(*) FROM open_findings ORDER BY COUNT(*) LIMIT", 59, "expected a whole number, found the end of the query"},
@@ -364,6 +432,11 @@ func render(t Tree) string {
 		"findings": "COUNT(*)", "issues": "COUNT(DISTINCT issue)", "components": "COUNT(DISTINCT component)",
 		"issues_at_components": "COUNT(DISTINCT product, issue, component)",
 	}
+	from := OpenFindings
+	if t.From != "" {
+		from = t.From
+		aggregates = map[string]string{measureIssuesAtComponents: "COUNT(*)", measureMoves: "COUNT(*)"}
+	}
 	literal := func(v any) string {
 		switch v := v.(type) {
 		case bool:
@@ -383,7 +456,7 @@ func render(t Tree) string {
 	for _, m := range t.Measures {
 		columns = append(columns, aggregates[m])
 	}
-	b.WriteString(strings.Join(columns, ", ") + " FROM open_findings")
+	b.WriteString(strings.Join(columns, ", ") + " FROM " + from)
 	for i, c := range t.Where {
 		if i == 0 {
 			b.WriteString(" WHERE ")
@@ -395,6 +468,15 @@ func render(t Tree) string {
 			values = append(values, literal(v))
 		}
 		b.WriteString(c.Field + " IN (" + strings.Join(values, ", ") + ")")
+	}
+	if e := t.Every; e != nil {
+		b.WriteString(" EVERY " + e.Column + " " + strings.ToUpper(e.Unit))
+		switch {
+		case e.Since != "":
+			b.WriteString(" SINCE DATE '" + e.Since + "'")
+		case e.Last != nil:
+			b.WriteString(" LAST " + strconv.Itoa(*e.Last) + " " + strings.ToUpper(e.Unit) + "S")
+		}
 	}
 	if len(t.By) > 0 {
 		b.WriteString(" GROUP BY " + strings.Join(t.By, ", "))

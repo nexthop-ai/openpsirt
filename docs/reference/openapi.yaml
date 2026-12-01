@@ -1949,79 +1949,6 @@ components:
         - variant
         - open
       type: object
-    BuiltPointBody:
-      additionalProperties: false
-      properties:
-        at:
-          description: The last day of the step holding the build times, which ends at midnight UTC after it
-          format: date
-          type: string
-        baseline:
-          description: "Issues at components open for the first time at this point, held only by builds whose first upload this point is. Not new: a first upload is an inventory arriving"
-          format: int64
-          type: integer
-        by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: Open, split by severity
-          type: object
-        corrected:
-          description: Issues at components open at the point before and not at this one, where every finding that closed in between closed by a fix
-          format: int64
-          type: integer
-        corrected_by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: Corrected, split by the severity each held at the point before
-          type: object
-        first_scans:
-          description: Builds whose first upload this point is
-          format: int64
-          type: integer
-        new:
-          description: Issues at components open at this point and at no earlier point, held by a build counted at an earlier point
-          format: int64
-          type: integer
-        new_by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: New, split by severity
-          type: object
-        open:
-          description: Issues at components open at this point, each build counted as its newest upload built by then
-          format: int64
-          type: integer
-        restored:
-          description: "Issues at components back after an upload that moved a sharp share of its build's inventory removed them: a broken inventory put right. Not in returned"
-          format: int64
-          type: integer
-        returned:
-          description: Issues at components open at this point, not at the point before, and open at an earlier one, other than those counted in restored
-          format: int64
-          type: integer
-        returned_by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: Returned, split by severity
-          type: object
-      required:
-        - at
-        - open
-        - new
-        - corrected
-        - returned
-        - restored
-        - baseline
-        - first_scans
-        - by_severity
-        - new_by_severity
-        - corrected_by_severity
-        - returned_by_severity
-      type: object
     BulkApprovalBody:
       additionalProperties: false
       properties:
@@ -2043,124 +1970,6 @@ components:
         - approved_at
         - decisions
         - rows
-      type: object
-    BurnPointBody:
-      additionalProperties: false
-      properties:
-        at:
-          description: The day, which ends at midnight UTC after it
-          format: date
-          type: string
-        baseline:
-          description: Issues at components a build's first scan brought. A mark, in no other count
-          format: int64
-          type: integer
-        dismissed:
-          description: Issues at components a dismissal in force answered, or a publisher stated are not affected, and that have not been left since
-          format: int64
-          type: integer
-        first_scans:
-          description: Builds whose first scan was on the day
-          format: int64
-          type: integer
-        fixed:
-          description: Issues at components that left by a fix and have not been left since
-          format: int64
-          type: integer
-        left:
-          description: Issues at components open at the end of the day and not answered by a dismissal in force
-          format: int64
-          type: integer
-        left_by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: Left, split by the severity each held
-          type: object
-        new:
-          description: Issues at components left for the first time, other than through a build's first scan
-          format: int64
-          type: integer
-        no_fix:
-          description: "The no-fix floor: issues at components left at the end of the day where no open finding of the issue at the component had a fixed version then. A finding with a fixed version and no date it became available counts as fixed throughout, as does one whose fix state the scanner did not give"
-          format: int64
-          type: integer
-        no_fix_by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: The no-fix floor, split by the severity each held
-          type: object
-        restored:
-          description: Issues at components back after an upload removed them that moved a sharp share of its build's inventory. A mark, in no other count
-          format: int64
-          type: integer
-        returned:
-          description: Issues at components back after having been in the selection before, a dismissal that lapsed or was withdrawn included
-          format: int64
-          type: integer
-      required:
-        - at
-        - left
-        - left_by_severity
-        - no_fix
-        - no_fix_by_severity
-        - new
-        - returned
-        - fixed
-        - dismissed
-        - restored
-        - baseline
-        - first_scans
-      type: object
-    BurndownBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/BurndownBody.json
-          format: uri
-          readOnly: true
-          type: string
-        chosen:
-          description: The packages a component name or a purl prefix chose, with the ecosystem each is in, at most 20. Empty where neither was sent
-          items:
-            $ref: "#/components/schemas/ChosenBody"
-          type:
-            - array
-            - "null"
-        more_chosen:
-          description: Whether the name or prefix chose more packages than chosen lists
-          type: boolean
-        points:
-          items:
-            $ref: "#/components/schemas/BurnPointBody"
-          type:
-            - array
-            - "null"
-        projection:
-          $ref: "#/components/schemas/ProjectionBody"
-        since:
-          description: Day 0, as used
-          format: date
-          type: string
-        start:
-          description: Left at the start of day 0
-          format: int64
-          type: integer
-        start_no_fix:
-          description: The no-fix floor at the start of day 0
-          format: int64
-          type: integer
-      required:
-        - since
-        - start
-        - start_no_fix
-        - points
-        - projection
-        - chosen
-        - more_chosen
       type: object
     CVSSv3:
       additionalProperties: false
@@ -2585,22 +2394,6 @@ components:
       required:
         - run_id
         - at
-      type: object
-    ChosenBody:
-      additionalProperties: false
-      properties:
-        ecosystem:
-          description: The package identifier's type
-          type: string
-        name:
-          description: The component's name, folded for capitals
-          type: string
-        package:
-          description: The package identifier with version and qualifiers cut, or the name where the component has none
-          type: string
-      required:
-        - package
-        - name
       type: object
     Clear-incidentRequest:
       additionalProperties: false
@@ -3040,55 +2833,6 @@ components:
         - path
         - same
       type: object
-    CodeFindingMarkerBody:
-      additionalProperties: false
-      properties:
-        at:
-          description: The day the runs were applied
-          format: date
-          type: string
-        builds:
-          description: How many builds the change was made on that day
-          format: int64
-          type: integer
-        change:
-          description: "What changed from the run applied before on the same build: the tool, its version or its rules; or not-comparable, a run whose absences are no evidence for another reason"
-          enum:
-            - not-comparable
-            - rules
-            - tool
-            - tool-version
-          type: string
-        from:
-          description: The tool, the version or the number of rules before. Left out on a tool, version or rules change where the run before stated none
-          type: string
-        product:
-          description: The product the series is in, by the name that addresses it
-          type: string
-        reason:
-          description: Why the runs were not comparable. Only on not-comparable
-          enum:
-            - exit-status
-            - incomplete
-            - failure-signal
-            - no-coverage
-            - units-short
-            - tool-changed
-            - rules-changed
-          type: string
-        series:
-          description: The analyzer series whose runs made the change, by name
-          type: string
-        to:
-          description: The tool, the version or the number of rules after. Left out on a tool, version or rules change where the run stated none
-          type: string
-      required:
-        - at
-        - product
-        - series
-        - change
-        - builds
-      type: object
     CodeFindingOccurrence:
       additionalProperties: false
       properties:
@@ -3145,52 +2889,6 @@ components:
         within:
           description: The place's path inside that repository
           type: string
-      type: object
-    CodeFindingPointBody:
-      additionalProperties: false
-      properties:
-        at:
-          description: The last day of the step, which ends at midnight UTC after it
-          format: date
-          type: string
-        by_method:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: not_fixed by testing method, each named
-          type: object
-        by_series:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: not_fixed by analyzer series, naming every series with a code finding counted in any step
-          type: object
-        by_tier:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: "not_fixed by the tier of the rule's weaknesses as rated now: memory-safety, input, resource and other, each named"
-          type: object
-        fixed:
-          description: Code findings closed as fixed in the step. Zero on the first step
-          format: int64
-          type: integer
-        not_fixed:
-          description: Code findings opened and not closed as fixed by the end of the step, whatever was decided about them
-          format: int64
-          type: integer
-        opened:
-          description: Code findings not fixed at the end of the step that were not at the end of the one before. Zero on the first step
-          format: int64
-          type: integer
-      required:
-        - at
-        - not_fixed
-        - opened
-        - fixed
-        - by_tier
-        - by_series
-        - by_method
       type: object
     CodeFindingPrecisionBody:
       additionalProperties: false
@@ -3456,39 +3154,6 @@ components:
         - state
         - proposed_at
         - covering
-      type: object
-    CodeFindingTrendBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/CodeFindingTrendBody.json
-          format: uri
-          readOnly: true
-          type: string
-        markers:
-          description: Runs applied in the steps that changed what the trend compares, oldest first, one per day, series and change
-          items:
-            $ref: "#/components/schemas/CodeFindingMarkerBody"
-          type:
-            - array
-            - "null"
-        no_longer_detected:
-          description: "Code findings a comparable run did not see, now: the code finding list's no-longer-detected count for the same narrowing. Absence closes nothing, so these are counted in not_fixed too"
-          format: int64
-          type: integer
-        points:
-          description: One per step, oldest first
-          items:
-            $ref: "#/components/schemas/CodeFindingPointBody"
-          type:
-            - array
-            - "null"
-      required:
-        - points
-        - markers
-        - no_longer_detected
       type: object
     CodeFindingWaitBody:
       additionalProperties: false
@@ -6623,25 +6288,6 @@ components:
         - items
         - total
       type: object
-    Get-release-trendResponse:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/Get-release-trendResponse.json
-          format: uri
-          readOnly: true
-          type: string
-        items:
-          items:
-            $ref: "#/components/schemas/ReleasePointBody"
-          type:
-            - array
-            - "null"
-      required:
-        - items
-      type: object
     GrantBody:
       additionalProperties: false
       properties:
@@ -7920,28 +7566,6 @@ components:
       required:
         - items
       type: object
-    ListBodyBuiltPointBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/ListBodyBuiltPointBody.json
-          format: uri
-          readOnly: true
-          type: string
-        items:
-          items:
-            $ref: "#/components/schemas/BuiltPointBody"
-          type:
-            - array
-            - "null"
-        total:
-          format: int64
-          type: integer
-      required:
-        - items
-      type: object
     ListBodyCollaboratorBody:
       additionalProperties: false
       properties:
@@ -8417,28 +8041,6 @@ components:
         items:
           items:
             $ref: "#/components/schemas/PlannedBody"
-          type:
-            - array
-            - "null"
-        total:
-          format: int64
-          type: integer
-      required:
-        - items
-      type: object
-    ListBodyPointBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/ListBodyPointBody.json
-          format: uri
-          readOnly: true
-          type: string
-        items:
-          items:
-            $ref: "#/components/schemas/PointBody"
           type:
             - array
             - "null"
@@ -10949,79 +10551,6 @@ components:
       required:
         - elsewhere
       type: object
-    PointBody:
-      additionalProperties: false
-      properties:
-        at:
-          description: The last day of the step, which ends at midnight UTC after it
-          format: date
-          type: string
-        baseline:
-          description: "Issues at components a build's first scan brought into the open set. Not new: a first scan is an inventory arriving"
-          format: int64
-          type: integer
-        by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: Open, split by severity
-          type: object
-        corrected:
-          description: Issues at components that left the open set in the step by a fix and have not been open since. A later return takes one out of this count
-          format: int64
-          type: integer
-        corrected_by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: Corrected, split by the severity each held while it was open
-          type: object
-        first_scans:
-          description: Builds whose first scan was in the step
-          format: int64
-          type: integer
-        new:
-          description: Issues at components open for the first time ever in the selection, other than through a build's first scan
-          format: int64
-          type: integer
-        new_by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: New, split by severity
-          type: object
-        open:
-          description: Issues at components open at the end of the step
-          format: int64
-          type: integer
-        restored:
-          description: "Issues at components back in the open set after an upload that moved a sharp share of its build's inventory removed them: a broken inventory put right. Not in returned"
-          format: int64
-          type: integer
-        returned:
-          description: Issues at components back in the open set after having been in it before, other than those counted in restored
-          format: int64
-          type: integer
-        returned_by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          description: Returned, split by severity
-          type: object
-      required:
-        - at
-        - open
-        - new
-        - corrected
-        - returned
-        - restored
-        - baseline
-        - first_scans
-        - by_severity
-        - new_by_severity
-        - corrected_by_severity
-        - returned_by_severity
-      type: object
     PreparedBody:
       additionalProperties: false
       properties:
@@ -11144,48 +10673,6 @@ components:
           type:
             - array
             - "null"
-      type: object
-    ProjectionBody:
-      additionalProperties: false
-      properties:
-        added:
-          description: New and returned over those days
-          format: int64
-          type: integer
-        converging:
-          description: Whether done outran added over those days
-          type: boolean
-        days:
-          description: "The latest days the pace is read over: 14, or every day where fewer are drawn"
-          format: int64
-          type: integer
-        done:
-          description: Fixed and dismissed over those days
-          format: int64
-          type: integer
-        per_day:
-          description: Done less added, a day. Zero or below is a backlog not converging
-          format: double
-          type: number
-        reached_on:
-          description: The day what is left reaches the target at that pace. Absent where it does not converge, where what is left is at the target already, or where it would take more than ten years
-          format: date
-          type: string
-        target:
-          description: "What the projection aims at: today's no-fix floor, or zero where to_floor is false"
-          format: int64
-          type: integer
-        to_floor:
-          description: Whether the projection aims at today's no-fix floor; false is aimed at zero
-          type: boolean
-      required:
-        - to_floor
-        - target
-        - days
-        - done
-        - added
-        - per_day
-        - converging
       type: object
     Propose-suppression-ruleRequest:
       additionalProperties: false
@@ -11315,6 +10802,55 @@ components:
       required:
         - items
       type: object
+    QueryAnalyzerChangeBody:
+      additionalProperties: false
+      properties:
+        at:
+          description: The day the runs were applied
+          format: date
+          type: string
+        builds:
+          description: How many builds the change was made on that day
+          format: int64
+          type: integer
+        change:
+          description: "What changed from the run applied before on the same build: the tool, its version or its rules; or not-comparable, a run whose absences are no evidence for another reason"
+          enum:
+            - not-comparable
+            - rules
+            - tool
+            - tool-version
+          type: string
+        from:
+          description: The tool, the version or the number of rules before. Left out on a tool, version or rules change where the run before stated none
+          type: string
+        product:
+          description: The product the series is in, by the name that addresses it
+          type: string
+        reason:
+          description: Why the runs were not comparable. Only on not-comparable
+          enum:
+            - exit-status
+            - incomplete
+            - failure-signal
+            - no-coverage
+            - units-short
+            - tool-changed
+            - rules-changed
+          type: string
+        series:
+          description: The analyzer series whose runs made the change, by name
+          type: string
+        to:
+          description: The tool, the version or the number of rules after. Left out on a tool, version or rules change where the run stated none
+          type: string
+      required:
+        - at
+        - product
+        - series
+        - change
+        - builds
+      type: object
     QueryAnswerBody:
       additionalProperties: false
       properties:
@@ -11326,7 +10862,7 @@ components:
           readOnly: true
           type: string
         columns:
-          description: The breakdowns, then the measures, in the order each row holds them
+          description: Over time, the time column first; then the breakdowns, then the measures, in the order each row holds them
           items:
             $ref: "#/components/schemas/QueryColumnBody"
           type:
@@ -11336,7 +10872,7 @@ components:
           $ref: "#/components/schemas/QueryNotesBody"
           description: What the answer says about itself
         rows:
-          description: One row per group, each value in its column's kind
+          description: One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind
           items:
             items: {}
             type:
@@ -11371,6 +10907,12 @@ components:
           type:
             - array
             - "null"
+        every:
+          $ref: "#/components/schemas/QueryEvery"
+          description: The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves, code_findings and code_moves; on open_findings, it divides opened_at alone
+        from:
+          description: "The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; or code_moves, each code finding opened or fixed. Absent, open_findings"
+          type: string
         limit:
           description: The most groups answered, from 1 to the deployment's cap. Absent, the cap
           format: int64
@@ -11384,9 +10926,9 @@ components:
             - "null"
         sort:
           $ref: "#/components/schemas/QuerySort"
-          description: The order of the groups. Absent, the first measure, most first
+          description: The order of the groups. Absent, the order of a breakdown that has one, such as release, and otherwise the first measure, most first
         text:
-          description: "The query written as text, a subset of SQL over the one table open_findings, up to 4096 characters. Sent alone, in place of measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE"
+          description: "The query written as text, a subset of SQL over one table with an EVERY clause of its own, up to 4096 characters. Sent alone, in place of from, every, measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE"
           type: string
         where:
           description: The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared
@@ -11407,7 +10949,7 @@ components:
           readOnly: true
           type: string
         fields:
-          description: Every field a query breaks down by or filters on
+          description: Every field a query of open_findings breaks down by or filters on
           items:
             $ref: "#/components/schemas/QueryFieldBody"
           type:
@@ -11417,29 +10959,62 @@ components:
           $ref: "#/components/schemas/QueryLimitsBody"
           description: How large a query may be
         measures:
-          description: Every measure
+          description: Every measure of open_findings, what is open now
           items:
             $ref: "#/components/schemas/QueryMeasureBody"
+          type:
+            - array
+            - "null"
+        tables:
+          description: Every table read over time, each with its own time columns, measures and fields
+          items:
+            $ref: "#/components/schemas/QueryTableBody"
+          type:
+            - array
+            - "null"
+        time:
+          description: The time columns of open_findings, one of which EVERY may divide
+          items:
+            $ref: "#/components/schemas/QueryTimeBody"
           type:
             - array
             - "null"
       required:
         - measures
         - fields
+        - time
+        - tables
         - limits
+      type: object
+    QueryChosenBody:
+      additionalProperties: false
+      properties:
+        ecosystem:
+          description: The package identifier's type
+          type: string
+        name:
+          description: The component's name, folded for capitals
+          type: string
+        package:
+          description: The package identifier with version and qualifiers cut, or the name where the component has none
+          type: string
+      required:
+        - package
+        - name
       type: object
     QueryColumnBody:
       additionalProperties: false
       properties:
         kind:
-          description: "What the column's values are: text, true or false, or a count"
+          description: "What the column's values are: text, true or false, a count, or a date"
           enum:
             - text
             - boolean
             - count
+            - date
           type: string
         name:
-          description: The breakdown or measure, by its catalog name
+          description: The time column, breakdown or measure, by its catalog name
           type: string
       required:
         - name
@@ -11461,9 +11036,32 @@ components:
         - field
         - values
       type: object
+    QueryEvery:
+      additionalProperties: false
+      properties:
+        column:
+          description: "The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, moved_at on code_moves, opened_at on open_findings"
+          type: string
+        last:
+          description: "How many periods, the last ending today: up to 730 days or 104 weeks. Sent instead of since"
+          format: int64
+          type: integer
+        since:
+          description: The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened, or by built_at the day of the earliest build
+          type: string
+        unit:
+          description: "The period: day or week. A week ends on the day it is dated by, the last one today"
+          type: string
+      required:
+        - column
+        - unit
+      type: object
     QueryFieldBody:
       additionalProperties: false
       properties:
+        and_worse:
+          description: Whether a filter on it keeps a band and every worse one, its values the bands from critical down to the least kept
+          type: boolean
         breakdown:
           description: Whether a query may break down by it
           type: boolean
@@ -11479,6 +11077,7 @@ components:
             - text
             - boolean
             - count
+            - date
           type: string
         label:
           description: The name a screen shows
@@ -11486,8 +11085,14 @@ components:
         name:
           description: The name a query uses
           type: string
+        needs:
+          description: The field a filter on it refines, which the query also filters on
+          type: string
         needs_product:
           description: Whether breaking down by it or filtering on it needs a filter on product naming exactly one, since two products may use one name
+          type: boolean
+        one:
+          description: Whether a filter on it names exactly one value
           type: boolean
         values:
           description: Every value it takes, in the order a chart draws them. Absent where the values are open, such as names
@@ -11552,12 +11157,82 @@ components:
     QueryNotesBody:
       additionalProperties: false
       properties:
+        analyzer_changes:
+          description: On code_findings and code_moves, the runs applied in the periods that changed what the table compares, oldest first, one per day, product, series and change
+          items:
+            $ref: "#/components/schemas/QueryAnalyzerChangeBody"
+          type:
+            - array
+            - "null"
+        chosen:
+          description: The packages a component name or a purl prefix chose, with the ecosystem each is in, at most 20
+          items:
+            $ref: "#/components/schemas/QueryChosenBody"
+          type:
+            - array
+            - "null"
+        day_0:
+          description: Over time, the day the first period starts, as used
+          format: date
+          type: string
         limit:
-          description: "The most groups this answer could hold: the limit asked for, or the deployment's cap"
+          description: "The most groups this answer could hold: the limit asked for, or the deployment's cap. Absent on an answer over time, which holds every period"
           format: int64
           type: integer
+        more_chosen:
+          description: Whether the name or prefix chose more packages than chosen lists
+          type: boolean
+        no_longer_detected:
+          description: On code_findings and code_moves, how many code findings in the selection a comparable run did not see, now. Absence closes nothing, so these are counted as not fixed; a return clears an absence, so the count has no history
+          format: int64
+          type: integer
+        rate:
+          $ref: "#/components/schemas/QueryRateBody"
+          description: On the same count, the latest pace of moves out against moves in
+        start:
+          description: On a daily count of the backlog kept to dismissed false, the issues at components in the backlog at the start of day 0
+          format: int64
+          type: integer
+        start_no_fix:
+          description: On the same count, how many of those had no fix released
+          format: int64
+          type: integer
+        toward:
+          description: "On the same count, where that pace takes the backlog: the no-fix floor, then zero"
+          items:
+            $ref: "#/components/schemas/QueryTowardBody"
+          type:
+            - array
+            - "null"
+      type: object
+    QueryRateBody:
+      additionalProperties: false
+      properties:
+        added:
+          description: New and returned moves over those days
+          format: int64
+          type: integer
+        converging:
+          description: Whether done outran added over those days
+          type: boolean
+        days:
+          description: "The latest days the pace is read over: 14, or every day where fewer are answered"
+          format: int64
+          type: integer
+        done:
+          description: Fixed and dismissed moves over those days
+          format: int64
+          type: integer
+        per_day:
+          description: Done less added, a day. Zero or below is a backlog not converging
+          format: double
+          type: number
       required:
-        - limit
+        - days
+        - done
+        - added
+        - per_day
+        - converging
       type: object
     QuerySort:
       additionalProperties: false
@@ -11570,6 +11245,97 @@ components:
           type: boolean
       required:
         - by
+      type: object
+    QueryTableBody:
+      additionalProperties: false
+      properties:
+        description:
+          description: What one row is
+          type: string
+        fields:
+          description: Every column it breaks down by or filters on
+          items:
+            $ref: "#/components/schemas/QueryFieldBody"
+          type:
+            - array
+            - "null"
+        label:
+          description: The name a screen shows
+          type: string
+        measures:
+          description: "Its measures: COUNT(*) of its rows"
+          items:
+            $ref: "#/components/schemas/QueryMeasureBody"
+          type:
+            - array
+            - "null"
+        name:
+          description: The name a query reads FROM
+          type: string
+        time:
+          description: Its time columns, one of which EVERY divides
+          items:
+            $ref: "#/components/schemas/QueryTimeBody"
+          type:
+            - array
+            - "null"
+      required:
+        - name
+        - label
+        - description
+        - time
+        - measures
+        - fields
+      type: object
+    QueryTimeBody:
+      additionalProperties: false
+      properties:
+        description:
+          description: What moment it holds
+          type: string
+        kind:
+          description: "event: a period holds every row whose moment falls in it. snapshot: a period holds its last snapshot, so a week is not counted seven times"
+          enum:
+            - event
+            - snapshot
+          type: string
+        label:
+          description: The name a screen shows
+          type: string
+        name:
+          description: The name EVERY divides
+          type: string
+        units:
+          description: The units it is divided by
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - name
+        - label
+        - description
+        - kind
+        - units
+      type: object
+    QueryTowardBody:
+      additionalProperties: false
+      properties:
+        count:
+          description: The count the target stands for today
+          format: int64
+          type: integer
+        reached_on:
+          description: The day the backlog reaches the target at that pace. Absent where it does not converge, where it is at the target already, or where it would take more than ten years
+          format: date
+          type: string
+        target:
+          description: "What the projection aims at: no_fix_floor, today's issues at components with no fix released, or zero"
+          type: string
+      required:
+        - target
+        - count
       type: object
     QueueOutputBody:
       additionalProperties: false
@@ -12474,31 +12240,6 @@ components:
         - decision_occurrence
         - outcome
         - made_on
-      type: object
-    ReleasePointBody:
-      additionalProperties: false
-      properties:
-        branch_or_tag:
-          type: string
-        branch_or_tag_name:
-          description: The branch or tag as it was spelled, or its name where no spelling was recorded
-          type: string
-        by_severity:
-          additionalProperties:
-            format: int64
-            type: integer
-          type: object
-        cut:
-          description: The date the release was declared. It orders and labels them; the axis is the sequence
-          type: string
-        open:
-          description: Issues at components open against it now, each issue counted once per component name, against today's vulnerability data rather than the day it was cut
-          format: int64
-          type: integer
-      required:
-        - branch_or_tag
-        - cut
-        - open
       type: object
     ReleasedOutputBody:
       additionalProperties: false
@@ -18085,270 +17826,6 @@ paths:
       x-openpsirt-requires:
         scope: person
         note: Answers only what you may see.
-  /v1/burndown:
-    get:
-      description: |-
-        Returns, for each day from day 0 through today, the issues left at its end and the issues that moved in it, with what was left at day 0's start and where the latest 14 days' pace takes the line: toward today's no-fix floor, or toward zero where `no_fix_floor` is false.
-
-        Each count is of an issue at a component, as the trend counts. `left` is open and not answered by a dismissal in force: not applicable, wrong match, will not fix or already fixed, agreed by a second person or needing none. `fixed` and `dismissed` pull it down, a statement by a supplier or an upstream that it is not affected counting as dismissed; `new` and `returned` push it up, and a dismissal that lapses or is withdrawn is returned. A deferral, a planned upgrade and a waiting proposal answer nothing. `restored` and `baseline` are marks in no other count. `no_fix` is the part of `left` with no fixed version at the day's end, read from the fix state each finding holds and the day its fixed version became available.
-
-        Narrowable as the trend is, and also by `purl`, a package identifier prefix, and by `severity`. `chosen` names the packages a name or a prefix matched, so a name two ecosystems share can be told apart.
-
-        Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
-      operationId: get-burndown
-      parameters:
-        - description: Limit to one product, by name. Empty means every product you can see
-          explode: false
-          in: query
-          name: product
-          schema:
-            description: Limit to one product, by name. Empty means every product you can see
-            type: string
-        - description: Limit to one branch or tag. Only meaningful with a product
-          explode: false
-          in: query
-          name: branch_or_tag
-          schema:
-            description: Limit to one branch or tag. Only meaningful with a product
-            type: string
-        - description: Limit to one variant. Only meaningful with a product, and independent of the branch
-          explode: false
-          in: query
-          name: variant
-          schema:
-            description: Limit to one variant. Only meaningful with a product, and independent of the branch
-            type: string
-        - description: Day 0, as a date. Absent, the day the earliest finding in the selection opened. A day 0 more than 729 days back is moved to 729 days back, so at most 730 days are drawn, today included. A day after today is refused
-          explode: false
-          in: query
-          name: since
-          schema:
-            description: Day 0, as a date. Absent, the day the earliest finding in the selection opened. A day 0 more than 729 days back is moved to 729 days back, so at most 730 days are drawn, today included. A day after today is refused
-            format: date
-            type: string
-        - description: "The least severe band kept: high keeps critical and high. An unrated issue reads as medium"
-          explode: false
-          in: query
-          name: severity
-          schema:
-            description: "The least severe band kept: high keeps critical and high. An unrated issue reads as medium"
-            enum:
-              - low
-              - medium
-              - high
-              - critical
-            type: string
-        - description: Keep only what is open against components of this name, whatever version
-          explode: false
-          in: query
-          name: component
-          schema:
-            description: Keep only what is open against components of this name, whatever version
-            type: string
-        - description: "Keep only what is open against components whose package identifier this prefix chooses, whatever version and qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending in a slash such as pkg:github/sonic-net/. Without the slash it is that package alone. Matched without regard to capitals. A prefix that does not start with pkg: and a type is refused"
-          explode: false
-          in: query
-          name: purl
-          schema:
-            description: "Keep only what is open against components whose package identifier this prefix chooses, whatever version and qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending in a slash such as pkg:github/sonic-net/. Without the slash it is that package alone. Matched without regard to capitals. A prefix that does not start with pkg: and a type is refused"
-            type: string
-        - description: Whether the projection aims at today's no-fix floor, what is left with no fixed version. False aims it at zero
-          explode: false
-          in: query
-          name: no_fix_floor
-          schema:
-            default: true
-            description: Whether the projection aims at today's no-fix floor, what is left with no fixed version. False aims it at zero
-            type: boolean
-        - description: Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-          explode: false
-          in: query
-          name: beneath
-          schema:
-            description: Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-            type: string
-        - description: The version, where the build holds that name at several
-          explode: false
-          in: query
-          name: beneath_version
-          schema:
-            description: The version, where the build holds that name at several
-            type: string
-        - description: The ecosystem, for the few names a build holds at one version as two components
-          explode: false
-          in: query
-          name: beneath_ecosystem
-          schema:
-            description: The ecosystem, for the few names a build holds at one version as two components
-            type: string
-        - description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-          explode: false
-          in: query
-          name: beneath_namespace
-          schema:
-            description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-            type: string
-        - description: "Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused"
-          explode: false
-          in: query
-          name: beneath_purl
-          schema:
-            description: "Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused"
-            maxLength: 512
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BurndownBody"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Show the findings burndown
-      tags:
-        - Findings
-      x-openpsirt-requires:
-        scope: person
-        note: Answers only what you may see.
-  /v1/burndown.{format}:
-    get:
-      description: |-
-        One row per day from day 0, with what was left at its end, split by severity, what moved in it, and the running totals of added and done since day 0. The counts are the burndown's.
-
-        Each count is of an issue at a component, as the trend counts. `left` is open and not answered by a dismissal in force: not applicable, wrong match, will not fix or already fixed, agreed by a second person or needing none. `fixed` and `dismissed` pull it down, a statement by a supplier or an upstream that it is not affected counting as dismissed; `new` and `returned` push it up, and a dismissal that lapses or is withdrawn is returned. A deferral, a planned upgrade and a waiting proposal answer nothing. `restored` and `baseline` are marks in no other count. `no_fix` is the part of `left` with no fixed version at the day's end, read from the fix state each finding holds and the day its fixed version became available.
-
-        Takes the burndown's parameters. Read with your own visibility, like the chart it comes from.
-
-        Requires: any signed-in person, and not a pipeline key. Exports only what you may see.
-      operationId: export-burndown
-      parameters:
-        - in: path
-          name: format
-          required: true
-          schema:
-            enum:
-              - csv
-              - json
-            type: string
-        - description: Limit to one product, by name. Empty means every product you can see
-          explode: false
-          in: query
-          name: product
-          schema:
-            description: Limit to one product, by name. Empty means every product you can see
-            type: string
-        - description: Limit to one branch or tag. Only meaningful with a product
-          explode: false
-          in: query
-          name: branch_or_tag
-          schema:
-            description: Limit to one branch or tag. Only meaningful with a product
-            type: string
-        - description: Limit to one variant. Only meaningful with a product, and independent of the branch
-          explode: false
-          in: query
-          name: variant
-          schema:
-            description: Limit to one variant. Only meaningful with a product, and independent of the branch
-            type: string
-        - description: Day 0, as a date. Absent, the day the earliest finding in the selection opened. A day 0 more than 729 days back is moved to 729 days back, so at most 730 days are drawn, today included. A day after today is refused
-          explode: false
-          in: query
-          name: since
-          schema:
-            description: Day 0, as a date. Absent, the day the earliest finding in the selection opened. A day 0 more than 729 days back is moved to 729 days back, so at most 730 days are drawn, today included. A day after today is refused
-            format: date
-            type: string
-        - description: "The least severe band kept: high keeps critical and high. An unrated issue reads as medium"
-          explode: false
-          in: query
-          name: severity
-          schema:
-            description: "The least severe band kept: high keeps critical and high. An unrated issue reads as medium"
-            enum:
-              - low
-              - medium
-              - high
-              - critical
-            type: string
-        - description: Keep only what is open against components of this name, whatever version
-          explode: false
-          in: query
-          name: component
-          schema:
-            description: Keep only what is open against components of this name, whatever version
-            type: string
-        - description: "Keep only what is open against components whose package identifier this prefix chooses, whatever version and qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending in a slash such as pkg:github/sonic-net/. Without the slash it is that package alone. Matched without regard to capitals. A prefix that does not start with pkg: and a type is refused"
-          explode: false
-          in: query
-          name: purl
-          schema:
-            description: "Keep only what is open against components whose package identifier this prefix chooses, whatever version and qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending in a slash such as pkg:github/sonic-net/. Without the slash it is that package alone. Matched without regard to capitals. A prefix that does not start with pkg: and a type is refused"
-            type: string
-        - description: Whether the projection aims at today's no-fix floor, what is left with no fixed version. False aims it at zero
-          explode: false
-          in: query
-          name: no_fix_floor
-          schema:
-            default: true
-            description: Whether the projection aims at today's no-fix floor, what is left with no fixed version. False aims it at zero
-            type: boolean
-        - description: Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-          explode: false
-          in: query
-          name: beneath
-          schema:
-            description: Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-            type: string
-        - description: The version, where the build holds that name at several
-          explode: false
-          in: query
-          name: beneath_version
-          schema:
-            description: The version, where the build holds that name at several
-            type: string
-        - description: The ecosystem, for the few names a build holds at one version as two components
-          explode: false
-          in: query
-          name: beneath_ecosystem
-          schema:
-            description: The ecosystem, for the few names a build holds at one version as two components
-            type: string
-        - description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-          explode: false
-          in: query
-          name: beneath_namespace
-          schema:
-            description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-            type: string
-        - description: "Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused"
-          explode: false
-          in: query
-          name: beneath_purl
-          schema:
-            description: "Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused"
-            maxLength: 512
-            type: string
-      responses:
-        "200":
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Export the findings burndown
-      tags:
-        - Analytics
-      x-openpsirt-requires:
-        scope: person
-        note: Exports only what you may see.
   /v1/code-finding-counts:
     get:
       description: |-
@@ -18554,140 +18031,6 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Export the time to judge code findings across products
-      tags:
-        - Analytics
-      x-openpsirt-requires:
-        scope: person
-        note: Answers only the products in use where you read security testing material.
-  /v1/code-finding-trend:
-    get:
-      description: |-
-        Returns, per week or per day, the code findings not fixed at the end of the step summed over products, split by the tier of the rule's weaknesses, by analyzer series and by testing method, and how many were opened and fixed in it, as one product's trend counts them. A series of the same name in two products is one split. Each marker names its product.
-
-        Counts every product in use where you read security testing material, each at the visibilities you read in it: a retired product, a product you read at another visibility and a product you cannot see contribute nothing, and a reader of security testing material in no product is answered with nothing counted. Refused to a pipeline key.
-
-        Requires: any signed-in person, and not a pipeline key. Answers only the products in use where you read security testing material.
-      operationId: trend-code-findings-across-products
-      parameters:
-        - description: Limit to the analyzer series of this name in each product, without regard to capitals. A name no product holds a series under counts nothing
-          explode: false
-          in: query
-          name: series
-          schema:
-            description: Limit to the analyzer series of this name in each product, without regard to capitals. A name no product holds a series under counts nothing
-            maxLength: 200
-            type: string
-        - description: Limit to the code findings one testing method reported. Left out, every method. sast is static analysis
-          explode: false
-          in: query
-          name: method
-          schema:
-            description: Limit to the code findings one testing method reported. Left out, every method. sast is static analysis
-            enum:
-              - sast
-            type: string
-        - description: The number of weekly steps. Twelve where neither this nor days is sent
-          explode: false
-          in: query
-          name: weeks
-          schema:
-            description: The number of weekly steps. Twelve where neither this nor days is sent
-            format: int64
-            maximum: 104
-            minimum: 1
-            type: integer
-        - description: The number of daily steps, in place of weeks. Sending both is refused
-          explode: false
-          in: query
-          name: days
-          schema:
-            description: The number of daily steps, in place of weeks. Sending both is refused
-            format: int64
-            maximum: 730
-            minimum: 1
-            type: integer
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CodeFindingTrendBody"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Trend code findings across products
-      tags:
-        - Analytics
-      x-openpsirt-requires:
-        scope: person
-        note: Answers only the products in use where you read security testing material.
-  /v1/code-finding-trend.{format}:
-    get:
-      description: |-
-        The code finding trend across products as a file, in the columns of one product's, each marker naming its product. Takes what the trend takes, and is refused as it is.
-
-        Requires: any signed-in person, and not a pipeline key. Answers only the products in use where you read security testing material.
-      operationId: export-code-finding-trend-across-products
-      parameters:
-        - description: Limit to the analyzer series of this name in each product, without regard to capitals. A name no product holds a series under counts nothing
-          explode: false
-          in: query
-          name: series
-          schema:
-            description: Limit to the analyzer series of this name in each product, without regard to capitals. A name no product holds a series under counts nothing
-            maxLength: 200
-            type: string
-        - description: Limit to the code findings one testing method reported. Left out, every method. sast is static analysis
-          explode: false
-          in: query
-          name: method
-          schema:
-            description: Limit to the code findings one testing method reported. Left out, every method. sast is static analysis
-            enum:
-              - sast
-            type: string
-        - description: The number of weekly steps. Twelve where neither this nor days is sent
-          explode: false
-          in: query
-          name: weeks
-          schema:
-            description: The number of weekly steps. Twelve where neither this nor days is sent
-            format: int64
-            maximum: 104
-            minimum: 1
-            type: integer
-        - description: The number of daily steps, in place of weeks. Sending both is refused
-          explode: false
-          in: query
-          name: days
-          schema:
-            description: The number of daily steps, in place of weeks. Sending both is refused
-            format: int64
-            maximum: 730
-            minimum: 1
-            type: integer
-        - in: path
-          name: format
-          required: true
-          schema:
-            enum:
-              - csv
-              - json
-            type: string
-      responses:
-        "200":
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Export the code finding trend across products
       tags:
         - Analytics
       x-openpsirt-requires:
@@ -28091,278 +27434,6 @@ paths:
       x-openpsirt-requires:
         scope: person
         note: Requires security-testing-read on the product.
-  /v1/products/{product}/code-finding-trend:
-    get:
-      description: |-
-        Returns, per week or per day, the code findings of a product that are not fixed at the end of the step, split by the tier of the rule's weaknesses, by analyzer series and by testing method, and how many were opened and fixed in it. Steps end at the coming midnight UTC and every step before, each point dated by its last day; a code finding is dated by when the run that opened it was applied, and counted once however many builds hold it.
-
-        A code finding stays counted until somebody closes it as fixed: a decision answers it without closing it, and a run missing it closes nothing. `no_longer_detected` is how many a comparable run did not see, now, and has no history.
-
-        `markers` are the runs that changed what the trend compares: another tool, version or rule set than the run before on the same build, and runs whose absences are no evidence.
-
-        Takes the code finding list's narrowings but the state and the holder. Refused, with no count, to anybody who does not read security testing material in the product, before a component name is looked up.
-
-        Requires: any signed-in person, and not a pipeline key. Requires security-testing-read on the product.
-      operationId: trend-code-findings
-      parameters:
-        - in: path
-          name: product
-          required: true
-          schema:
-            type: string
-        - description: Limit to one branch or tag. Left out, every one under the product
-          explode: false
-          in: query
-          name: branch_or_tag
-          schema:
-            description: Limit to one branch or tag. Left out, every one under the product
-            type: string
-        - description: Limit to one variant. Left out, every one under the product, and independent of the branch
-          explode: false
-          in: query
-          name: variant
-          schema:
-            description: Limit to one variant. Left out, every one under the product, and independent of the branch
-            type: string
-        - description: Limit to one analyzer series, by name, without regard to capitals. A name the product holds no series under matches nothing
-          explode: false
-          in: query
-          name: series
-          schema:
-            description: Limit to one analyzer series, by name, without regard to capitals. A name the product holds no series under matches nothing
-            maxLength: 200
-            type: string
-        - description: Limit to the code findings one testing method reported. Left out, every method. sast is static analysis
-          explode: false
-          in: query
-          name: method
-          schema:
-            description: Limit to the code findings one testing method reported. Left out, every method. sast is static analysis
-            enum:
-              - sast
-            type: string
-        - description: "Limit to the code findings placed on one source package the selected builds ship: a source of this name, or the source a binary of this name was built from, without regard to capitals, as the component page reads a name. A build's root names the build itself, every root it has had included"
-          explode: false
-          in: query
-          name: component
-          schema:
-            description: "Limit to the code findings placed on one source package the selected builds ship: a source of this name, or the source a binary of this name was built from, without regard to capitals, as the component page reads a name. A build's root names the build itself, every root it has had included"
-            maxLength: 200
-            type: string
-        - description: Limit component to the source package at this version. Ignored without component
-          explode: false
-          in: query
-          name: component_version
-          schema:
-            description: Limit component to the source package at this version. Ignored without component
-            maxLength: 200
-            type: string
-        - description: Limit to the code findings placed at this component or anywhere under it, by the walk the dependency tree counts with; beneath the build's root, every code finding of the build. A subtree is a walk over one build's edges, so this needs a branch or tag and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-          explode: false
-          in: query
-          name: beneath
-          schema:
-            description: Limit to the code findings placed at this component or anywhere under it, by the walk the dependency tree counts with; beneath the build's root, every code finding of the build. A subtree is a walk over one build's edges, so this needs a branch or tag and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-            maxLength: 200
-            type: string
-        - description: The version, where the build holds that name at several
-          explode: false
-          in: query
-          name: beneath_version
-          schema:
-            description: The version, where the build holds that name at several
-            maxLength: 200
-            type: string
-        - description: The ecosystem, for the few names a build holds at one version as two components
-          explode: false
-          in: query
-          name: beneath_ecosystem
-          schema:
-            description: The ecosystem, for the few names a build holds at one version as two components
-            maxLength: 200
-            type: string
-        - description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-          explode: false
-          in: query
-          name: beneath_namespace
-          schema:
-            description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-            maxLength: 200
-            type: string
-        - description: The number of weekly steps. Twelve where neither this nor days is sent
-          explode: false
-          in: query
-          name: weeks
-          schema:
-            description: The number of weekly steps. Twelve where neither this nor days is sent
-            format: int64
-            maximum: 104
-            minimum: 1
-            type: integer
-        - description: The number of daily steps, in place of weeks. Sending both is refused
-          explode: false
-          in: query
-          name: days
-          schema:
-            description: The number of daily steps, in place of weeks. Sending both is refused
-            format: int64
-            maximum: 730
-            minimum: 1
-            type: integer
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CodeFindingTrendBody"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Trend code findings
-      tags:
-        - Analytics
-      x-openpsirt-requires:
-        scope: person
-        note: Requires security-testing-read on the product.
-  /v1/products/{product}/code-finding-trend.{format}:
-    get:
-      description: |-
-        The code finding trend as a file: per step, a row with what was not fixed, opened and fixed and the markers of that step, then a row per tier, method and series with what of it was not fixed. The columns are the same whatever the data holds. Takes what the trend takes, and is refused as it is.
-
-        Requires: any signed-in person, and not a pipeline key. Requires security-testing-read on the product.
-      operationId: export-code-finding-trend
-      parameters:
-        - in: path
-          name: product
-          required: true
-          schema:
-            type: string
-        - description: Limit to one branch or tag. Left out, every one under the product
-          explode: false
-          in: query
-          name: branch_or_tag
-          schema:
-            description: Limit to one branch or tag. Left out, every one under the product
-            type: string
-        - description: Limit to one variant. Left out, every one under the product, and independent of the branch
-          explode: false
-          in: query
-          name: variant
-          schema:
-            description: Limit to one variant. Left out, every one under the product, and independent of the branch
-            type: string
-        - description: Limit to one analyzer series, by name, without regard to capitals. A name the product holds no series under matches nothing
-          explode: false
-          in: query
-          name: series
-          schema:
-            description: Limit to one analyzer series, by name, without regard to capitals. A name the product holds no series under matches nothing
-            maxLength: 200
-            type: string
-        - description: Limit to the code findings one testing method reported. Left out, every method. sast is static analysis
-          explode: false
-          in: query
-          name: method
-          schema:
-            description: Limit to the code findings one testing method reported. Left out, every method. sast is static analysis
-            enum:
-              - sast
-            type: string
-        - description: "Limit to the code findings placed on one source package the selected builds ship: a source of this name, or the source a binary of this name was built from, without regard to capitals, as the component page reads a name. A build's root names the build itself, every root it has had included"
-          explode: false
-          in: query
-          name: component
-          schema:
-            description: "Limit to the code findings placed on one source package the selected builds ship: a source of this name, or the source a binary of this name was built from, without regard to capitals, as the component page reads a name. A build's root names the build itself, every root it has had included"
-            maxLength: 200
-            type: string
-        - description: Limit component to the source package at this version. Ignored without component
-          explode: false
-          in: query
-          name: component_version
-          schema:
-            description: Limit component to the source package at this version. Ignored without component
-            maxLength: 200
-            type: string
-        - description: Limit to the code findings placed at this component or anywhere under it, by the walk the dependency tree counts with; beneath the build's root, every code finding of the build. A subtree is a walk over one build's edges, so this needs a branch or tag and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-          explode: false
-          in: query
-          name: beneath
-          schema:
-            description: Limit to the code findings placed at this component or anywhere under it, by the walk the dependency tree counts with; beneath the build's root, every code finding of the build. A subtree is a walk over one build's edges, so this needs a branch or tag and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-            maxLength: 200
-            type: string
-        - description: The version, where the build holds that name at several
-          explode: false
-          in: query
-          name: beneath_version
-          schema:
-            description: The version, where the build holds that name at several
-            maxLength: 200
-            type: string
-        - description: The ecosystem, for the few names a build holds at one version as two components
-          explode: false
-          in: query
-          name: beneath_ecosystem
-          schema:
-            description: The ecosystem, for the few names a build holds at one version as two components
-            maxLength: 200
-            type: string
-        - description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-          explode: false
-          in: query
-          name: beneath_namespace
-          schema:
-            description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-            maxLength: 200
-            type: string
-        - description: The number of weekly steps. Twelve where neither this nor days is sent
-          explode: false
-          in: query
-          name: weeks
-          schema:
-            description: The number of weekly steps. Twelve where neither this nor days is sent
-            format: int64
-            maximum: 104
-            minimum: 1
-            type: integer
-        - description: The number of daily steps, in place of weeks. Sending both is refused
-          explode: false
-          in: query
-          name: days
-          schema:
-            description: The number of daily steps, in place of weeks. Sending both is refused
-            format: int64
-            maximum: 730
-            minimum: 1
-            type: integer
-        - in: path
-          name: format
-          required: true
-          schema:
-            enum:
-              - csv
-              - json
-            type: string
-      responses:
-        "200":
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Export the code finding trend
-      tags:
-        - Analytics
-      x-openpsirt-requires:
-        scope: person
-        note: Requires security-testing-read on the product.
   /v1/products/{product}/code-findings:
     get:
       description: |-
@@ -36188,13 +35259,17 @@ paths:
       description: |-
         Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters, and answers a table: the breakdown columns, then the measure columns, then a row per group.
 
+        `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot, a dismissed one included and marked `dismissed`; `moves`, each move into or out of the backlog; `code_findings`, each code finding not fixed at a snapshot; or `code_moves`, each code finding opened or fixed. These four are read only with `every`, which divides a time column into days or weeks and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A period of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by `built_at`, the backlog of the newest build by build date in it. A period of `moves` is every move in it. On `open_findings`, `every` divides `opened_at`: an issue at a component, by its identifying name, is in the period its earliest open finding opened in, with every later finding of it, and in none where that is before the first period.
+
+        `code_findings` and `code_moves` are read by a reader of security testing material, with `since` or `last`: in the product named, where anybody else reading that product is refused with 403, or with no product named, in every product whose security testing material you read. Their `notes` carry the analyzer changes in the periods and how many code findings are no longer detected now. A breakdown by `release` counts each tag of one product, in the order the tags went out. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and on a daily count of the backlog kept to `dismissed` false, what was in it then, the latest pace and the day it reaches the no-fix floor and zero.
+
         Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown or filter on branch or tag, or on variant, needs a filter on product naming exactly one.
 
         A product is a filter, one or several by name. A product you may not read holds nothing, the same as one never declared, so naming it answers zero, or no groups, rather than a refusal.
 
         An answer holds at most the limit's groups; `truncated` says more matched. Findings you may not read are in no count, so two people asking may get different answers.
 
-        A query may be sent as text instead, alone in `text`: `SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset of SQL over the one table `open_findings`, and every keyword in it does what it does in SQL. Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character it starts at and what to write there instead. Text past 4096 characters is refused: send fewer filter values. Text without `LIMIT` asks for every group, and is refused where more groups match than the deployment's cap: add a `LIMIT`, or narrow it with `WHERE`.
+        A query may be sent as text instead, alone in `text`: `SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset of SQL over one table, and every SQL keyword in it does what it does in SQL. `EVERY` is this product's own: `SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 30 DAYS`. Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character it starts at and what to write there instead. Text past 4096 characters is refused: send fewer filter values. Text without `LIMIT` asks for every group, and is refused where more groups match than the deployment's cap: add a `LIMIT`, or narrow it with `WHERE`.
 
         Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
       operationId: run-query
@@ -36300,7 +35375,7 @@ paths:
   /v1/query/catalog:
     get:
       description: |-
-        Every measure, breakdown and filter a chart query may name, with the values a closed field takes, and the deployment's bounds on one query.
+        Every measure, breakdown and filter a chart query may name, with the values a closed field takes, every table read over time with its own time columns, measures and fields, and the deployment's bounds on one query.
 
         Requires: any signed-in person, and not a pipeline key
       operationId: get-query-catalog
@@ -38170,427 +37245,6 @@ paths:
       x-openpsirt-requires:
         scope: self
         note: "Signed in, not through a token: a token cannot withdraw another."
-  /v1/trend:
-    get:
-      description: |-
-        Returns, per step, the issues open at its end and the issues that moved in it, each split by severity, across every product you can see. Steps are weeks or days, ending at the coming midnight UTC, each dated by its last day.
-
-        Each count is of an issue at a component: one CVE in three packages is three, and a package at a new version is the same package. Each is one identity however often it leaves and comes back. `new` is one never open before in the selection; `returned` is one open before; `restored` is one back after an upload removed it that moved as much of its build's inventory as the alert about a sharply moved inventory needs; `corrected` is one that left by a fix and has stayed out, so one that returns stops counting as corrected where it left. A build's first scan is no flow: what it brought is `baseline`, and `first_scans` says how many builds were first scanned in the step.
-
-        Narrowable to part of a tree. `component` keeps one package at any version; `beneath` keeps a component and everything under it, which needs a branch and a variant naming exactly one build.
-
-        Sending both `weeks` and `days` is refused.
-
-        Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
-      operationId: get-trend
-      parameters:
-        - description: Limit to one product, by name. Empty means every product you can see
-          explode: false
-          in: query
-          name: product
-          schema:
-            description: Limit to one product, by name. Empty means every product you can see
-            type: string
-        - description: Limit to one branch or tag. Only meaningful with a product
-          explode: false
-          in: query
-          name: branch_or_tag
-          schema:
-            description: Limit to one branch or tag. Only meaningful with a product
-            type: string
-        - description: Limit to one variant. Only meaningful with a product, and independent of the branch
-          explode: false
-          in: query
-          name: variant
-          schema:
-            description: Limit to one variant. Only meaningful with a product, and independent of the branch
-            type: string
-        - description: The number of weekly steps. Twelve where neither this nor days is sent
-          explode: false
-          in: query
-          name: weeks
-          schema:
-            description: The number of weekly steps. Twelve where neither this nor days is sent
-            format: int64
-            maximum: 104
-            minimum: 1
-            type: integer
-        - description: The number of daily steps, in place of weeks. Sending both is refused
-          explode: false
-          in: query
-          name: days
-          schema:
-            description: The number of daily steps, in place of weeks. Sending both is refused
-            format: int64
-            maximum: 730
-            minimum: 1
-            type: integer
-        - description: Keep only what is open against components of this name, whatever version
-          explode: false
-          in: query
-          name: component
-          schema:
-            description: Keep only what is open against components of this name, whatever version
-            type: string
-        - description: Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-          explode: false
-          in: query
-          name: beneath
-          schema:
-            description: Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-            type: string
-        - description: The version, where the build holds that name at several
-          explode: false
-          in: query
-          name: beneath_version
-          schema:
-            description: The version, where the build holds that name at several
-            type: string
-        - description: The ecosystem, for the few names a build holds at one version as two components
-          explode: false
-          in: query
-          name: beneath_ecosystem
-          schema:
-            description: The ecosystem, for the few names a build holds at one version as two components
-            type: string
-        - description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-          explode: false
-          in: query
-          name: beneath_namespace
-          schema:
-            description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-            type: string
-        - description: "Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused"
-          explode: false
-          in: query
-          name: beneath_purl
-          schema:
-            description: "Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused"
-            maxLength: 512
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ListBodyPointBody"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Show the findings trend
-      tags:
-        - Findings
-      x-openpsirt-requires:
-        scope: person
-        note: Answers only what you may see.
-  /v1/trend.{format}:
-    get:
-      description: |-
-        One row per step, with the issues at components new, corrected, returned, returned after a gap and brought by a first scan in it, and open at its end, the flows other than a return after a gap and open split by severity. The counts are the trend's.
-
-        Takes the window and the narrowings the trend takes. Read with your own visibility, like the chart it comes from.
-
-        Requires: any signed-in person, and not a pipeline key. Exports only what you may see.
-      operationId: export-trend
-      parameters:
-        - in: path
-          name: format
-          required: true
-          schema:
-            enum:
-              - csv
-              - json
-            type: string
-        - description: Limit to one product, by name. Empty means every product you can see
-          explode: false
-          in: query
-          name: product
-          schema:
-            description: Limit to one product, by name. Empty means every product you can see
-            type: string
-        - description: Limit to one branch or tag. Only meaningful with a product
-          explode: false
-          in: query
-          name: branch_or_tag
-          schema:
-            description: Limit to one branch or tag. Only meaningful with a product
-            type: string
-        - description: Limit to one variant. Only meaningful with a product, and independent of the branch
-          explode: false
-          in: query
-          name: variant
-          schema:
-            description: Limit to one variant. Only meaningful with a product, and independent of the branch
-            type: string
-        - description: The number of weekly steps. Twelve where neither this nor days is sent
-          explode: false
-          in: query
-          name: weeks
-          schema:
-            description: The number of weekly steps. Twelve where neither this nor days is sent
-            format: int64
-            maximum: 104
-            minimum: 1
-            type: integer
-        - description: The number of daily steps, in place of weeks. Sending both is refused
-          explode: false
-          in: query
-          name: days
-          schema:
-            description: The number of daily steps, in place of weeks. Sending both is refused
-            format: int64
-            maximum: 730
-            minimum: 1
-            type: integer
-        - description: Keep only what is open against components of this name, whatever version
-          explode: false
-          in: query
-          name: component
-          schema:
-            description: Keep only what is open against components of this name, whatever version
-            type: string
-        - description: Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-          explode: false
-          in: query
-          name: beneath
-          schema:
-            description: Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-            type: string
-        - description: The version, where the build holds that name at several
-          explode: false
-          in: query
-          name: beneath_version
-          schema:
-            description: The version, where the build holds that name at several
-            type: string
-        - description: The ecosystem, for the few names a build holds at one version as two components
-          explode: false
-          in: query
-          name: beneath_ecosystem
-          schema:
-            description: The ecosystem, for the few names a build holds at one version as two components
-            type: string
-        - description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-          explode: false
-          in: query
-          name: beneath_namespace
-          schema:
-            description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-            type: string
-        - description: "Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused"
-          explode: false
-          in: query
-          name: beneath_purl
-          schema:
-            description: "Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused"
-            maxLength: 512
-            type: string
-      responses:
-        "200":
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Export the findings trend
-      tags:
-        - Analytics
-      x-openpsirt-requires:
-        scope: person
-        note: Exports only what you may see.
-  /v1/trend/built:
-    get:
-      description: |-
-        Returns the findings trend with each point at a build date: one point per day or week holding the build time an upload in the selection states, oldest first, each dated by its step's last day. Steps end at midnight UTC, as on the findings trend.
-
-        At a point, each build counts as its newest upload built by then leaves it. The upload a build holds is counted now. A replaced one is counted as of the last scan of its build that started while it was current, never against today's vulnerability data. An upload no scan has reached, held or replaced, is passed over, and its build counts as the upload before it.
-
-        Counted as the findings trend counts: one issue in three packages is three, and a package at a new version is the same package. Flows compare a point with the one before, as each field describes. A return after an upload that removed a sharp share of its build's inventory is counted in `restored` alone. The first point has nothing before it, so only its baseline moves.
-
-        `component`, `purl` and `beneath` narrow as on the findings trend.
-
-        Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
-      operationId: get-built-trend
-      parameters:
-        - description: Limit to one product, by name. Empty means every product you can see
-          explode: false
-          in: query
-          name: product
-          schema:
-            description: Limit to one product, by name. Empty means every product you can see
-            type: string
-        - description: Limit to one branch or tag. Only meaningful with a product
-          explode: false
-          in: query
-          name: branch_or_tag
-          schema:
-            description: Limit to one branch or tag. Only meaningful with a product
-            type: string
-        - description: Limit to one variant. Only meaningful with a product, and independent of the branch
-          explode: false
-          in: query
-          name: variant
-          schema:
-            description: Limit to one variant. Only meaningful with a product, and independent of the branch
-            type: string
-        - description: Whether build times are grouped by week rather than by day
-          explode: false
-          in: query
-          name: weekly
-          schema:
-            description: Whether build times are grouped by week rather than by day
-            type: boolean
-        - description: The number of points, most recent kept. Only steps holding a build time are points
-          explode: false
-          in: query
-          name: limit
-          schema:
-            default: 12
-            description: The number of points, most recent kept. Only steps holding a build time are points
-            format: int64
-            maximum: 50
-            minimum: 1
-            type: integer
-        - description: Keep only what is open against components of this name, whatever version
-          explode: false
-          in: query
-          name: component
-          schema:
-            description: Keep only what is open against components of this name, whatever version
-            type: string
-        - description: "Keep only what is open against components whose package identifier this prefix chooses, whatever version and qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending in a slash such as pkg:github/sonic-net/. Without the slash it is that package alone. Matched without regard to capitals. A prefix that does not start with pkg: and a type is refused"
-          explode: false
-          in: query
-          name: purl
-          schema:
-            description: "Keep only what is open against components whose package identifier this prefix chooses, whatever version and qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending in a slash such as pkg:github/sonic-net/. Without the slash it is that package alone. Matched without regard to capitals. A prefix that does not start with pkg: and a type is refused"
-            type: string
-        - description: Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-          explode: false
-          in: query
-          name: beneath
-          schema:
-            description: Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices
-            type: string
-        - description: The version, where the build holds that name at several
-          explode: false
-          in: query
-          name: beneath_version
-          schema:
-            description: The version, where the build holds that name at several
-            type: string
-        - description: The ecosystem, for the few names a build holds at one version as two components
-          explode: false
-          in: query
-          name: beneath_ecosystem
-          schema:
-            description: The ecosystem, for the few names a build holds at one version as two components
-            type: string
-        - description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-          explode: false
-          in: query
-          name: beneath_namespace
-          schema:
-            description: The namespace, for the few names a build holds at one version in one ecosystem as two components
-            type: string
-        - description: "Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused"
-          explode: false
-          in: query
-          name: beneath_purl
-          schema:
-            description: "Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused"
-            maxLength: 512
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ListBodyBuiltPointBody"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Show the findings trend by build date
-      tags:
-        - Findings
-      x-openpsirt-requires:
-        scope: person
-        note: Answers only what you may see.
-  /v1/trend/releases:
-    get:
-      description: |-
-        One point per tagged release of one product, oldest first, with what is open against it now.
-
-        The axis is the sequence of releases, not the calendar.
-
-        Answered against today's vulnerability data, not as of the day each was cut.
-
-        No rates here; the calendar trend has them. A product must be named.
-
-        Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
-      operationId: get-release-trend
-      parameters:
-        - description: Limit to one product, by name. Empty means every product you can see
-          explode: false
-          in: query
-          name: product
-          schema:
-            description: Limit to one product, by name. Empty means every product you can see
-            type: string
-        - description: Limit to one branch or tag. Only meaningful with a product
-          explode: false
-          in: query
-          name: branch_or_tag
-          schema:
-            description: Limit to one branch or tag. Only meaningful with a product
-            type: string
-        - description: Limit to one variant. Only meaningful with a product, and independent of the branch
-          explode: false
-          in: query
-          name: variant
-          schema:
-            description: Limit to one variant. Only meaningful with a product, and independent of the branch
-            type: string
-        - description: The number of releases, most recent kept
-          explode: false
-          in: query
-          name: limit
-          schema:
-            default: 12
-            description: The number of releases, most recent kept
-            format: int64
-            maximum: 50
-            minimum: 1
-            type: integer
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Get-release-trendResponse"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Show what each release shipped with
-      tags:
-        - Analytics
-      x-openpsirt-requires:
-        scope: person
-        note: Answers only what you may see.
   /v1/unassigned:
     get:
       description: |-

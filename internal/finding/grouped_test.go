@@ -148,7 +148,7 @@ func TestWhatNothingPullsInIsCountedBeneathTheRoot(t *testing.T) {
 		if listed != 3 {
 			t.Errorf("the list beneath the root holds %d, want all three", listed)
 		}
-		points, err := f.store.Trend(ctx, who, f.scope, ago(12), 24*time.Hour, 13, finding.Within{Beneath: []int64{under}})
+		points, err := backlogSteps(ctx, f.store, who, f.scope, ago(12), finding.Within{Beneath: []int64{under}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -186,7 +186,7 @@ func TestASubtreeFromSeveralStartsCountsWhatIsUnderBothOnce(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			points, err := f.store.Trend(ctx, who, f.scope, ago(12), 24*time.Hour, 13, finding.Within{Beneath: c.starts})
+			points, err := backlogSteps(ctx, f.store, who, f.scope, ago(12), finding.Within{Beneath: c.starts})
 			if err != nil {
 				t.Fatal(err)
 			}

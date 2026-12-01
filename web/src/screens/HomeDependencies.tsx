@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
+import { runQuery, type Answer } from "../api/chartQuery";
+import { useBranchesAndTagsResolving } from "../api/catalog";
 import { unwrap } from "../api/queries";
 import { counted, type Holding } from "../app/families";
 import { comparisonAt } from "../app/routes";
@@ -18,7 +20,7 @@ import {
   StepSwitch,
   type TrendAxis,
   type TrendStep,
-  stepQuery,
+  stepLast,
   stepSaid,
   stepUnit,
 } from "../ui/Charts";
@@ -30,6 +32,14 @@ import { Reading } from "../ui/Reading";
 import { Severity } from "../ui/Severity";
 import { BANDS } from "../ui/severities";
 import { mixReading, paceReading, settled } from "../ui/trend";
+import {
+  openNowQuery,
+  releasesOf,
+  releasesQuery,
+  stepsOf,
+  trendQueries,
+  whereOf,
+} from "../ui/trendSteps";
 import { Wide } from "../ui/Wide";
 import { SOON_DAYS } from "./FindingsFilters";
 
@@ -42,6 +52,16 @@ import { SOON_DAYS } from "./FindingsFilters";
 // whole-answer count beside it, so the figures say when they are a floor
 // rather than leaving a page to pass for the answer.
 const OVERDUE_LIMIT = 200;
+
+// The most releases release over release draws.
+const RELEASES_DRAWN = 12;
+
+// The weeks the trend by build date reads: a period each week reads every
+// build, so the cost of a longer window grows with the history.
+const BUILT_WEEKS = 12;
+
+// An answer holding no moves, for a read of what is open alone.
+const noMoves: Answer = { columns: [], rows: [], notes: {} } as unknown as Answer;
 
 // The findings list, narrowed to what a deadline tile counts: undecided, and
 // running out inside the window. Built here so the figure and the screen it
@@ -83,30 +103,31 @@ export function DependencyFigures({
   const [axis, setAxis] = useState<TrendAxis>("built");
   // Daily by default: a team fixing dozens a day sees it day by day.
   const [step, setStep] = useState<TrendStep>("day");
-  // By build date only the latest step is read, for the open figure and the
-  // ring: one day is the least window whose last step is open now.
-  const calendar = axis === "built" ? { days: 1 } : stepQuery(step);
+  const where = whereOf(scope);
+  // What is open now, split by severity, for the open figure and the ring:
+  // the backlog's last day.
   const trend = useQuery({
-    queryKey: ["home", "trend", scope, axis === "built" ? "now" : step],
+    queryKey: ["home", "open-now", scope],
     enabled: figures,
-    queryFn: async () =>
-      unwrap(await api.GET("/v1/trend", { params: { query: { ...calendar, ...scope } } })),
+    queryFn: async () => stepsOf(await runQuery(openNowQuery(where)), noMoves),
   });
-  const points = trend.data?.items ?? [];
-  // Daily points by build date, drawn to scale in time, so the gaps between
-  // builds read as the time they took and a weekly step adds nothing.
-  const built = useQuery({
-    queryKey: ["home", "built-trend", scope],
-    enabled: figures && axis === "built",
-    queryFn: async () =>
-      unwrap(
-        await api.GET("/v1/trend/built", {
-          params: { query: { ...scope } },
-        }),
-      ),
+  const points = trend.data ?? [];
+  // The backlog and its moves at the axis picked: by build date in weeks, each
+  // period the newest build's exposure in it, or by scan date in the step
+  // picked.
+  const plotted = useQuery({
+    queryKey: ["home", "trend", scope, axis, step],
+    enabled: figures,
+    queryFn: async () => {
+      const asked =
+        axis === "built"
+          ? trendQueries(where, "built_at", "week", BUILT_WEEKS)
+          : trendQueries(where, "as_of", step, stepLast(step));
+      const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
+      return stepsOf(backlog, moves);
+    },
   });
-  const plotted = axis === "built" ? built : trend;
-  const shown = plotted.data?.items ?? [];
+  const shown = plotted.data ?? [];
   // The other axis. Asked for whenever a product is picked, and drawn instead
   // of the calendar where the product has releases to plot: a tag never moves
   // again, and releases months apart read on a calendar as slow drift rather
@@ -114,17 +135,22 @@ export function DependencyFigures({
   const releases = useQuery({
     queryKey: ["home", "release-trend", scope],
     enabled: figures && !!at.product,
-    queryFn: async () =>
-      unwrap(await api.GET("/v1/trend/releases", { params: { query: { limit: 12, ...scope } } })),
+    queryFn: async () => releasesOf(await runQuery(releasesQuery(where)), RELEASES_DRAWN),
   });
   // Two releases is the fewest that is a shape. One bar reads as broken
   // rather than as sparse, so the calendar stays until there are two.
-  const byRelease = (releases.data?.items ?? []).length >= 2;
+  const byRelease = (releases.data ?? []).length >= 2;
+  // The query answers each tag by name; a tag is labeled as shown, retired
+  // ones included, because an old release stays on the axis.
+  const tags = useBranchesAndTagsResolving(byRelease ? (at.product ?? "") : "");
+  const shownAs = new Map(
+    // silent-read: an unread list labels each tag by its name, which is a true label.
+    (tags.data?.items ?? []).map((each) => [each.name, each.display_name || each.name]),
+  );
   // The releases as points of the severity split, each named by its tag and
   // evenly spaced, because the axis is the sequence.
-  const releaseMix = (releases.data?.items ?? []).map((r) => ({
-    at: r.cut,
-    label: r.branch_or_tag_name ?? r.branch_or_tag,
+  const releaseMix = (releases.data ?? []).map((r) => ({
+    label: shownAs.get(r.branch_or_tag) ?? r.branch_or_tag,
     open: r.open,
     by_severity: r.by_severity,
   }));
@@ -162,9 +188,9 @@ export function DependencyFigures({
   const widely = !!at.product;
   // One day is the least window whose last step is open now.
   const allOpen = useQuery({
-    queryKey: ["home", "trend", "all"],
+    queryKey: ["home", "open-now", "all"],
     enabled: figures && widely,
-    queryFn: async () => unwrap(await api.GET("/v1/trend", { params: { query: { days: 1 } } })),
+    queryFn: async () => stepsOf(await runQuery(openNowQuery([])), noMoves),
   });
   const allLate = useQuery({
     queryKey: ["home", "running-out", "all"],
@@ -202,7 +228,7 @@ export function DependencyFigures({
   const allRunning = allLate.data?.items ?? [];
   const allOverdue = allRunning.filter((row) => (row.days_left ?? 0) < 0).length;
   const allSoon = allRunning.length - allOverdue;
-  const allPoints = allOpen.data?.items ?? [];
+  const allPoints = allOpen.data ?? [];
   // Whether the page in hand is the whole list. The two tiles below split one
   // read into overdue and due-soon, so neither half can be compared against
   // the cap on its own. The server says how many rows the question has; that
@@ -329,7 +355,7 @@ export function DependencyFigures({
             <Loading />
           ) : byRelease ? (
             <>
-              <Releases points={releases.data?.items ?? []} />
+              <Releases points={releases.data ?? []} />
               <p className="hint">Each release against today&rsquo;s vulnerability data.</p>
             </>
           ) : plotted.isError ? (
@@ -349,9 +375,9 @@ export function DependencyFigures({
               {axis === "built" && (
                 <p
                   className="hint"
-                  title="Each build counts as its newest upload by that date left it. A replaced upload is counted as of its last scan, not against today's data."
+                  title="Each week counts what the newest build by build date in it holds; a replaced upload as of its last scan."
                 >
-                  Older uploads as of their last scan.
+                  Each week at its newest build.
                 </p>
               )}
             </>
@@ -409,21 +435,21 @@ export function DependencyFigures({
   );
 }
 
-// The window a trend heading names: the calendar's, or the build dates the
-// points sit at.
+// The window a trend heading names: the calendar's, or twelve weeks by build
+// date.
 function axisSaid(axis: TrendAxis, step: TrendStep): string {
-  return axis === "scanned" ? stepSaid(step) : "by build date";
+  return axis === "scanned" ? stepSaid(step) : `${BUILT_WEEKS} weeks by build date`;
 }
 
-// The fewest points a reading speaks over: two build dates compare two
-// inventories, while a calendar's first days are a backlog arriving.
+// The fewest points a reading speaks over: two weeks by build date compare two
+// builds, while a calendar's first days are a backlog arriving.
 function axisLeast(axis: TrendAxis): number | undefined {
   return axis === "built" ? 2 : undefined;
 }
 
-// The points' plural, as a reading counts them.
+// The periods' plural, as a reading counts them.
 function axisUnit(axis: TrendAxis, step: TrendStep): string {
-  return axis === "scanned" ? stepUnit(step) : "build dates";
+  return axis === "scanned" ? stepUnit(step) : "weeks";
 }
 
 // A branch beside the last release cut from it: is what we are about to ship

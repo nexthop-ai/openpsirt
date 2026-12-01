@@ -29,8 +29,6 @@ func Register(api huma.API, in core.Deps) {
 	registerAudit(api, in)
 	registerRemediation(api, in)
 	registerNotes(api, in)
-	registerReleaseTrend(api, in)
-	registerBuiltTrend(api, in)
 	registerCarrying(api, in)
 	registerDue(api, in)
 	registerExport(api, in)
@@ -40,7 +38,6 @@ func Register(api huma.API, in core.Deps) {
 	registerRegister(api, in)
 	registerCompliance(api, in)
 	registerAnalytics(api, in)
-	registerBurndown(api, in)
 	registerMeasures(api, in)
 	// Charts drawn from checked queries, their files and the catalog.
 	registerQuery(api, in)

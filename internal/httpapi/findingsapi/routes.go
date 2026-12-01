@@ -25,7 +25,6 @@ func Register(api huma.API, in core.Deps) {
 	registerFindingDetail(api, in)
 	registerCodeFindings(api, in)
 	registerCodeFindingQueue(api, in)
-	registerCodeFindingTrend(api, in)
 	registerCodeFindingTiming(api, in)
 	registerSecurityTestingFigures(api, in)
 	registerSecurityTestingAcross(api, in)

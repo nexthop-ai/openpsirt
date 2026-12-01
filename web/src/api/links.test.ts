@@ -39,8 +39,8 @@ describe("an address a browser fetches directly", () => {
 describe("a report file's address", () => {
   it("fills the format as the extension, beside the route's own placeholders", () => {
     expect(
-      fileAt("/v1/trend.{format}", "csv", { query: new URLSearchParams({ weeks: "12" }) }),
-    ).toBe("/v1/trend.csv?weeks=12");
+      fileAt("/v1/query.{format}", "csv", { query: new URLSearchParams({ query: "{}" }) }),
+    ).toBe("/v1/query.csv?query=%7B%7D");
     expect(
       fileAt("/v1/products/{product}/comparison.{format}", "json", { path: { product: "son ic" } }),
     ).toBe("/v1/products/son%20ic/comparison.json");

@@ -126,7 +126,7 @@ func measureSmallBuilds(t *testing.T, db *database.DB, builds int) {
 		t.Logf("%s: median of %d reads %v", name, reads, took[reads/2].Round(time.Millisecond))
 	}
 	median("trend over 30 days", func() error {
-		_, err := store.Trend(ctx, who, everywhere, now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		_, err := backlogSteps(ctx, store, who, everywhere, now.Add(-30*24*time.Hour), finding.Within{})
 		return err
 	})
 	median("burndown", func() error {

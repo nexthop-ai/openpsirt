@@ -8,7 +8,15 @@ import { Burndown } from "./Burndown";
 import { Compliance } from "./Compliance";
 import { Register } from "./Register";
 import { Support } from "./Support";
-import { location, mounted, screen, serve, settle, type Answer } from "../../test/mount";
+import {
+  answer as posts,
+  location,
+  mounted,
+  screen,
+  serve,
+  settle,
+  type Answer,
+} from "../../test/mount";
 import { BANDS } from "../../ui/severities";
 import { change } from "../../test/controls";
 import { getInstanceByDom } from "echarts/core";
@@ -236,48 +244,101 @@ describe("deadline compliance", () => {
 });
 
 describe("the backlog over time", () => {
-  const point = (at: string, open: number) => ({
-    at,
-    open,
-    new: 2,
-    corrected: 1,
-    returned: 0,
-    by_severity: { critical: open },
-    new_by_severity: { critical: 2 },
-    corrected_by_severity: { low: 1 },
-  });
-  const empty = (at: string) => ({ at, open: 0, new: 0, corrected: 0, returned: 0 });
+  // The backlog a period by band, and the moves a period by move and band.
+  const backlogAt = (at: string, open: number) => [[at, "critical", open]];
+  const movesAt = (at: string, flowing: boolean) =>
+    flowing
+      ? [
+          [at, "new", "critical", 2],
+          [at, "fixed", "low", 1],
+        ]
+      : [];
+  type Query = {
+    from?: string;
+    by?: string[];
+    where?: { field: string; values: unknown[] }[];
+    every?: object;
+  };
+  const answered =
+    (days: { at: string; open: number; flowing: boolean }[]) => (path: string, init: unknown) => {
+      if (path !== "/v1/query") return undefined;
+      const query = (init as { body: Query }).body;
+      if (query.from === "moves") {
+        return {
+          data: {
+            columns: [
+              { name: "moved_at", kind: "date" },
+              { name: "move", kind: "text" },
+              { name: "severity", kind: "text" },
+              { name: "moves", kind: "count" },
+            ],
+            rows: days.flatMap((day) => movesAt(day.at, day.flowing)),
+            truncated: false,
+            notes: {},
+          },
+        };
+      }
+      return {
+        data: {
+          columns: [
+            { name: "as_of", kind: "date" },
+            { name: "severity", kind: "text" },
+            { name: "issues_at_components", kind: "count" },
+          ],
+          rows: days.flatMap((day) => backlogAt(day.at, day.open)),
+          truncated: false,
+          notes: {},
+        },
+      };
+    };
+  const queriesAsked = (sent: () => [string, unknown][], from: string) =>
+    sent()
+      .map(([, init]) => (init as { body: Query }).body)
+      .filter((query) => query.from === from);
 
   it("asks for days by default, weeks once picked, and lists the steps from the first scan", async () => {
     scoped({ product: "sonic" });
-    const spy = serve((path) =>
-      path === "/v1/trend"
-        ? {
-            data: {
-              items: [empty("2026-01-03"), point("2026-01-04", 5), point("2026-01-05", 6)],
-            },
-          }
-        : undefined,
+    const sent = posts(
+      "POST",
+      answered([
+        { at: "2026-01-03", open: 0, flowing: false },
+        { at: "2026-01-04", open: 5, flowing: true },
+        { at: "2026-01-05", open: 6, flowing: true },
+      ]),
     );
     mount.render(screen(<Backlog />, "/analytics/backlog"));
     await settle();
-    expect(askedOf(spy, "/v1/trend")[0]).toEqual({ product: "sonic", days: 30 });
+    // Dismissed issues are open, so the backlog drawn keeps them.
+    expect(queriesAsked(sent, "backlog")[0]).toEqual({
+      from: "backlog",
+      measures: ["issues_at_components"],
+      by: ["severity"],
+      where: [{ field: "product", values: ["sonic"] }],
+      every: { column: "as_of", unit: "day", last: 30 },
+    });
+    expect(queriesAsked(sent, "moves")[0]?.by).toEqual(["move", "severity"]);
     expect(mount.host().querySelectorAll("tbody tr")).toHaveLength(2);
     expect(text()).not.toContain("2026-01-03");
     await press("Weekly");
     await settle();
-    expect(askedOf(spy, "/v1/trend").at(-1)).toEqual({ product: "sonic", weeks: 13 });
+    expect(queriesAsked(sent, "backlog").at(-1)?.every).toEqual({
+      column: "as_of",
+      unit: "week",
+      last: 13,
+    });
     await press("a year");
     await settle();
-    expect(askedOf(spy, "/v1/trend").at(-1)).toEqual({ product: "sonic", weeks: 52 });
-    expect(links("CSV")[0]).toContain("weeks=52");
+    expect(queriesAsked(sent, "moves").at(-1)?.every).toEqual({
+      column: "moved_at",
+      unit: "week",
+      last: 52,
+    });
+    expect(decodeURIComponent(links("CSV")[0] ?? "")).toContain('"last":52');
   });
 
   it("prints the window by the name its control gives it", async () => {
     scoped({ product: "sonic" });
-    serve((path) =>
-      path === "/v1/trend" ? { data: { items: [point("2026-01-04", 5)] } } : undefined,
-    );
+    posts("POST", answered([{ at: "2026-01-04", open: 5, flowing: true }]));
     mount.render(screen(<Backlog />, "/analytics/backlog?days=730"));
     await settle();
     expect(mount.host().querySelector(".printhead p")?.textContent).toContain("two years");
@@ -285,9 +346,7 @@ describe("the backlog over time", () => {
   });
 
   it("says nothing is open or moving, with no panels, where every step is empty", async () => {
-    serve((path) =>
-      path === "/v1/trend" ? { data: { items: [empty("2026-01-04")] } } : undefined,
-    );
+    posts("POST", answered([{ at: "2026-01-04", open: 0, flowing: false }]));
     mount.render(screen(<Backlog />, "/analytics/backlog"));
     await settle();
     expect(text()).toContain("Nothing open or moving.");
@@ -296,62 +355,117 @@ describe("the backlog over time", () => {
 });
 
 describe("the findings burndown", () => {
-  const point = (at: string, left: number) => ({
-    at,
-    left,
-    left_by_severity: { high: left },
-    no_fix: 3,
-    no_fix_by_severity: { high: 3 },
-    new: 1,
-    returned: 0,
-    fixed: 2,
-    dismissed: 1,
-    restored: 0,
-    baseline: 0,
-    first_scans: 0,
-  });
-  const answer = (projection: Record<string, unknown>, chosen: object[] = [], more = false) => ({
-    data: {
-      since: "2026-10-01",
+  // The backlog a day by band and fix, and the moves a day.
+  const backlogDay = (at: string, left: number) => [
+    [at, "high", true, left - 3],
+    [at, "low", false, 3],
+  ];
+  const movesDay = (at: string) => [
+    [at, "new", 1],
+    [at, "fixed", 2],
+    [at, "dismissed", 1],
+  ];
+  type Pace = {
+    per_day?: number;
+    converging?: boolean;
+    floor?: number;
+    floorOn?: string;
+    zeroOn?: string;
+  };
+  const backlog = (pace: Pace, chosen: object[], more: boolean) => ({
+    columns: [
+      { name: "as_of", kind: "date" },
+      { name: "severity", kind: "text" },
+      { name: "fix_released", kind: "boolean" },
+      { name: "issues_at_components", kind: "count" },
+    ],
+    rows: [...backlogDay("2026-10-01", 10), ...backlogDay("2026-10-02", 8)],
+    truncated: false,
+    notes: {
+      day_0: "2026-10-01",
       start: 12,
       start_no_fix: 3,
-      points: [point("2026-10-01", 10), point("2026-10-02", 8)],
-      projection: {
-        to_floor: false,
-        target: 0,
+      rate: {
         days: 2,
         done: 6,
         added: 2,
-        per_day: 2,
-        converging: true,
-        ...projection,
+        per_day: pace.per_day ?? 2,
+        converging: pace.converging ?? true,
       },
+      toward: [
+        {
+          target: "no_fix_floor",
+          count: pace.floor ?? 3,
+          ...(pace.floorOn ? { reached_on: pace.floorOn } : {}),
+        },
+        { target: "zero", count: 0, ...(pace.zeroOn ? { reached_on: pace.zeroOn } : {}) },
+      ],
       chosen,
       more_chosen: more,
     },
   });
+  const moves = {
+    columns: [
+      { name: "moved_at", kind: "date" },
+      { name: "move", kind: "text" },
+      { name: "moves", kind: "count" },
+    ],
+    rows: [...movesDay("2026-10-01"), ...movesDay("2026-10-02")],
+    truncated: false,
+    notes: {},
+  };
+  type Query = {
+    from?: string;
+    where?: { field: string; values: (string | boolean)[] }[];
+    every?: object;
+  };
+  const answered =
+    (pace: Pace, chosen: object[] = [], more = false) =>
+    (path: string, init: unknown) => {
+      if (path !== "/v1/query") return undefined;
+      const query = (init as { body: Query }).body;
+      return { data: query.from === "moves" ? moves : backlog(pace, chosen, more) };
+    };
+  // The backlog queries the screen asked for, in order: its selection and
+  // period, beside the dismissed issues every one leaves out.
+  const burnsAsked = (sent: () => [string, unknown][]) =>
+    sent()
+      .map(([, init]) => (init as { body: Query }).body)
+      .filter((query) => query.from === "backlog")
+      .map((query) => {
+        const where = query.where ?? [];
+        expect(where).toContainEqual({ field: "dismissed", values: [false] });
+        return {
+          where: Object.fromEntries(
+            where
+              .filter((each) => each.field !== "dismissed")
+              .map((each) => [each.field, each.values]),
+          ),
+          every: query.every,
+        };
+      });
 
-  it("names the day it reaches zero, and asks with the day 0 and floor the address names", async () => {
+  it("names the day it reaches the floor, and asks with the day 0 and band the address names", async () => {
     scoped({ product: "sonic" });
-    const spy = serve((path) =>
-      path === "/v1/burndown" ? answer({ reached_on: "2026-11-10" }) : undefined,
-    );
+    const sent = posts("POST", answered({ floorOn: "2026-11-10" }));
     mount.render(
       screen(<Burndown />, "/analytics/findings-burndown?since=2026-10-01&severity=high"),
     );
     await settle();
-    expect(askedOf(spy, "/v1/burndown")[0]).toEqual({
-      product: "sonic",
-      since: "2026-10-01",
-      severity: "high",
+    expect(burnsAsked(sent)[0]).toEqual({
+      where: { product: ["sonic"], severity: BANDS.slice(0, 2) },
+      every: { column: "as_of", unit: "day", since: "2026-10-01" },
     });
-    expect(text()).toContain("Zero by 2026-11-10 at this pace.");
+    expect(sent().map(([path]) => path)).toEqual(["/v1/query", "/v1/query"]);
+    expect(text()).toContain("Only the 3 with no fix left by 2026-11-10 at this pace.");
     expect(text()).toContain("Added and done since day 0");
-    expect(links("CSV")[0]).toContain("severity=high");
+    const file = decodeURIComponent(links("CSV")[0] ?? "");
+    expect(file).toContain("/v1/query.csv?query=");
+    expect(file.replace(/\+/g, " ")).toContain(`"values":${JSON.stringify(BANDS.slice(0, 2))}`);
   });
 
   it("prints its chart with no controls", async () => {
-    serve((path) => (path === "/v1/burndown" ? answer({ reached_on: "2026-11-10" }) : undefined));
+    posts("POST", answered({ floorOn: "2026-11-10" }));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
     await settle();
     const host = mount.host().querySelector<HTMLElement>(".echart");
@@ -366,37 +480,32 @@ describe("the findings burndown", () => {
 
   it("aims at the no-fix floor unless the address turns it off, and keeps the choice", async () => {
     scoped({ product: "sonic" });
-    const spy = serve((path) =>
-      path === "/v1/burndown"
-        ? answer({ to_floor: true, target: 3, reached_on: "2026-10-05" })
-        : undefined,
-    );
+    const sent = posts("POST", answered({ floorOn: "2026-10-05", zeroOn: "2026-10-09" }));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
     await settle();
-    expect(askedOf(spy, "/v1/burndown")[0]).toEqual({ product: "sonic" });
+    expect(burnsAsked(sent)[0]).toEqual({
+      where: { product: ["sonic"] },
+      every: { column: "as_of", unit: "day" },
+    });
     expect(text()).toContain("Only the 3 with no fix left by 2026-10-05 at this pace.");
     const box = mount.host().querySelector<HTMLInputElement>('input[type="checkbox"]');
     expect(box?.checked).toBe(true);
     await act(async () => box?.click());
     await settle();
-    expect(askedOf(spy, "/v1/burndown").at(-1)).toEqual({
-      product: "sonic",
-      no_fix_floor: "false",
-    });
-    expect(links("CSV").at(-1)).toContain("no_fix_floor=false");
+    // The answer holds both targets, so turning the floor off asks nothing
+    // again.
+    expect(sent()).toHaveLength(2);
+    expect(text()).toContain("Zero by 2026-10-09 at this pace.");
     expect(location()).toContain("no_fix_floor=false");
     expect(text()).toContain("to zero");
     await act(async () => box?.click());
     await settle();
-    expect(askedOf(spy, "/v1/burndown").at(-1)).toEqual({ product: "sonic" });
     expect(location()).not.toContain("no_fix_floor");
     expect(text()).not.toContain("to zero");
   });
 
   it("says it is not converging, and by about how much a day", async () => {
-    serve((path) =>
-      path === "/v1/burndown" ? answer({ per_day: -3, converging: false }) : undefined,
-    );
+    posts("POST", answered({ per_day: -3, converging: false }));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
     await settle();
     expect(text()).toContain("Not converging: backlog growing about 3 a day.");
@@ -413,17 +522,17 @@ describe("the findings burndown", () => {
   };
 
   it("chooses by purl where the typed text is one, and by name otherwise", async () => {
-    const spy = serve((path) => (path === "/v1/burndown" ? answer({}) : undefined));
+    const sent = posts("POST", answered({}));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
     await settle();
     await typed("pkg:github/sonic-net/");
-    expect(askedOf(spy, "/v1/burndown").at(-1)).toEqual({ purl: "pkg:github/sonic-net/" });
+    expect(burnsAsked(sent).at(-1)?.where).toEqual({ purl: ["pkg:github/sonic-net/"] });
     await typed("swss");
-    expect(askedOf(spy, "/v1/burndown").at(-1)).toEqual({ component: "swss" });
+    expect(burnsAsked(sent).at(-1)?.where).toEqual({ component: ["swss"] });
   });
 
   it("empties the box when Everything clears the choice", async () => {
-    serve((path) => (path === "/v1/burndown" ? answer({}) : undefined));
+    posts("POST", answered({}));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
     await settle();
     await typed("openssl");
@@ -434,22 +543,21 @@ describe("the findings burndown", () => {
   });
 
   it("shows the component an address names beside an empty purl", async () => {
-    const spy = serve((path) => (path === "/v1/burndown" ? answer({}) : undefined));
+    const sent = posts("POST", answered({}));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown?purl=&component=libnl"));
     await settle();
-    expect(askedOf(spy, "/v1/burndown")[0]).toEqual({ component: "libnl" });
+    expect(burnsAsked(sent)[0]?.where).toEqual({ component: ["libnl"] });
     expect(chooser()?.value).toBe("libnl");
   });
 
   it("names the ecosystem of a chosen package only where two share a name", async () => {
-    serve((path) =>
-      path === "/v1/burndown"
-        ? answer({}, [
-            { package: "pkg:deb/debian/swss", name: "swss", ecosystem: "deb" },
-            { package: "pkg:github/sonic-net/sonic-swss", name: "swss", ecosystem: "github" },
-            { package: "pkg:cargo/addr2line", name: "addr2line", ecosystem: "cargo" },
-          ])
-        : undefined,
+    posts(
+      "POST",
+      answered({}, [
+        { package: "pkg:deb/debian/swss", name: "swss", ecosystem: "deb" },
+        { package: "pkg:github/sonic-net/sonic-swss", name: "swss", ecosystem: "github" },
+        { package: "pkg:cargo/addr2line", name: "addr2line", ecosystem: "cargo" },
+      ]),
     );
     mount.render(screen(<Burndown />, "/analytics/findings-burndown?component=swss"));
     await settle();
@@ -464,7 +572,7 @@ describe("the findings burndown", () => {
       name: `p${i}`,
       ecosystem: "deb",
     }));
-    serve((path) => (path === "/v1/burndown" ? answer({}, twenty, more) : undefined));
+    posts("POST", answered({}, twenty, more));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown?purl=pkg:deb/"));
     await settle();
     expect(text()).toContain("pkg:deb/debian/p19");
@@ -472,7 +580,7 @@ describe("the findings burndown", () => {
   });
 
   it("says a choice matching nothing is open since day 0", async () => {
-    serve((path) => (path === "/v1/burndown" ? answer({}) : undefined));
+    posts("POST", answered({}));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown?component=nothing"));
     await settle();
     expect(text()).toContain("Nothing it matches is open since day 0.");
@@ -480,10 +588,10 @@ describe("the findings burndown", () => {
 
   it("asks nothing at or under a component until one build is picked", async () => {
     scoped({ product: "sonic" });
-    const spy = serve(() => undefined);
+    const sent = posts("POST", () => undefined);
     mount.render(screen(<Burndown />, "/analytics/findings-burndown?beneath=swss"));
     await settle();
-    expect(askedOf(spy, "/v1/burndown")).toHaveLength(0);
+    expect(sent()).toHaveLength(0);
     expect(text()).toContain("This needs one build.");
   });
 });

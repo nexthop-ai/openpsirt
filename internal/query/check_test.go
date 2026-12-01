@@ -10,7 +10,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/refusal"
 )
 
-var roomy = Limits{Groups: 10, FilterValues: 3, Breakdowns: 2}
+var roomy = Limits{Groups: 10, FilterValues: 3, Breakdowns: 3}
 
 func TestAMeasureIsBrokenDownOnlyByWhatItSupports(t *testing.T) {
 	// No measure of the current catalog refuses a breakdown, so the rule is

@@ -48,6 +48,12 @@ type BurnPoint struct {
 	// NoFixBySeverity the same split by the severity each held.
 	NoFix           int
 	NoFixBySeverity map[string]int
+	// AnsweredBySeverity is what is open and answered by a dismissal in
+	// force on every finding, off the backlog and still open, split by the
+	// severity each held; AnsweredNoFixBySeverity is the part of that split
+	// with no fixed version, as NoFix is of what was left.
+	AnsweredBySeverity      map[string]int
+	AnsweredNoFixBySeverity map[string]int
 	// New and Returned push the line up: in the backlog for the first time,
 	// and back in it after having been in the selection before, a dismissal
 	// lapsing or being withdrawn included.
@@ -65,6 +71,29 @@ type BurnPoint struct {
 	Restored   int
 	Baseline   int
 	FirstScans int
+	// Moved splits each move by the severity its issue held: a move in at
+	// the day's end, a move out at the day before's. It is keyed by the
+	// move's own field name, New, Returned, Fixed, Dismissed, Restored and
+	// Baseline, then by severity.
+	Moved map[string]map[string]int
+}
+
+// The moves Moved splits, by the name of the field counting each.
+const (
+	MovedNew       = "New"
+	MovedReturned  = "Returned"
+	MovedFixed     = "Fixed"
+	MovedDismissed = "Dismissed"
+	MovedRestored  = "Restored"
+	MovedBaseline  = "Baseline"
+)
+
+// move counts one move on a day at the severity its issue held.
+func (p *BurnPoint) move(name, severity string) {
+	if p.Moved[name] == nil {
+		p.Moved[name] = map[string]int{}
+	}
+	p.Moved[name][severity]++
 }
 
 // Projection is where the recent pace takes what is left, toward the floor
@@ -106,6 +135,9 @@ type Burndown struct {
 	StartNoFix int
 	Points     []BurnPoint
 	Ahead      Projection
+	// Zero is the projection toward zero at the same pace, whichever target
+	// Ahead aims at, so a reader can turn the floor off without asking again.
+	Zero Projection
 	// Chosen is the packages the narrowing chose by name or identifier, at
 	// most mostMatched of them, and MoreChosen whether it chose more.
 	Chosen     []ChosenPackage
@@ -227,7 +259,9 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 	}
 	points := make([]BurnPoint, days)
 	for k := range points {
-		points[k] = BurnPoint{At: bound(k + 1), BySeverity: map[string]int{}, NoFixBySeverity: map[string]int{}}
+		points[k] = BurnPoint{At: bound(k + 1), BySeverity: map[string]int{}, NoFixBySeverity: map[string]int{},
+			AnsweredBySeverity: map[string]int{}, AnsweredNoFixBySeverity: map[string]int{},
+			Moved: map[string]map[string]int{}}
 	}
 	for _, started := range first {
 		if k := stepOf(started); k >= 0 && k < days {
@@ -238,8 +272,9 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 	// A return back from absent is judged after every identity is read, so
 	// the uploads deciding them are worked out in one pass.
 	type comeBack struct {
-		day     int
-		closure *trendRow
+		day      int
+		severity string
+		closure  *trendRow
 	}
 	var absent []comeBack
 	present := make([]bool, days+1)
@@ -248,12 +283,18 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 	left := make([]bool, days+1)
 	held := make([]string, days+1)
 	ranked := make([]int, days+1)
+	// heldOpen and rankedOpen are the severity an open issue held, answered
+	// or not: an issue open in two products takes the strictest band.
+	heldOpen := make([]string, days+1)
+	rankedOpen := make([]int, days+1)
 	for _, one := range identities {
 		clear(present)
 		clear(fixed)
 		clear(left)
 		clear(held)
 		clear(ranked)
+		clear(heldOpen)
+		clear(rankedOpen)
 		group := rows[one.from:one.to]
 		// The latest moment the issue was left in the backlog, which says
 		// whether a leaving has held through now.
@@ -270,6 +311,9 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 			}
 			for j := max(lo, 0); j <= hi; j++ {
 				at := bound(j)
+				if rank := Ranks(row.Severity); !present[j] || rank > rankedOpen[j] {
+					heldOpen[j], rankedOpen[j] = row.Severity, rank
+				}
 				present[j] = true
 				if !fixed[j] && row.fixedAt(at) {
 					fixed[j] = true
@@ -311,6 +355,11 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 					points[k].NoFix++
 					points[k].NoFixBySeverity[held[k+1]]++
 				}
+			} else if present[k+1] {
+				points[k].AnsweredBySeverity[heldOpen[k+1]]++
+				if !fixed[k+1] {
+					points[k].AnsweredNoFixBySeverity[heldOpen[k+1]]++
+				}
 			}
 			switch {
 			case is && !was:
@@ -320,14 +369,17 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 					// put right; anything else back is returned, a dismissal
 					// that stopped standing included.
 					if !present[k] {
-						absent = append(absent, comeBack{k, lastClosure(group, before[one.id], bound(k))})
+						absent = append(absent, comeBack{k, held[k+1], lastClosure(group, before[one.id], bound(k))})
 					} else {
 						points[k].Returned++
+						points[k].move(MovedReturned, held[k+1])
 					}
 				case baseline[k]:
 					points[k].Baseline++
+					points[k].move(MovedBaseline, held[k+1])
 				default:
 					points[k].New++
+					points[k].move(MovedNew, held[k+1])
 				}
 			case was && !is:
 				// Done only where it has stayed done through now.
@@ -336,13 +388,16 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 				}
 				if present[k+1] {
 					points[k].Dismissed++
+					points[k].move(MovedDismissed, held[k])
 					continue
 				}
 				switch leftBy(group, bound(k), bound(k+1)) {
 				case byFix:
 					points[k].Fixed++
+					points[k].move(MovedFixed, held[k])
 				case byStatement:
 					points[k].Dismissed++
+					points[k].move(MovedDismissed, held[k])
 				}
 			}
 		}
@@ -358,12 +413,15 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 	for _, r := range absent {
 		if sharp[r.closure] {
 			points[r.day].Restored++
+			points[r.day].move(MovedRestored, r.severity)
 		} else {
 			points[r.day].Returned++
+			points[r.day].move(MovedReturned, r.severity)
 		}
 	}
 	out.Points = points
 	out.Ahead = projected(points, now, toFloor)
+	out.Zero = projected(points, now, false)
 	return out, nil
 }
 

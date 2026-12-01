@@ -197,8 +197,8 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | Rule | Reason |
 |---|---|
 | Every trend panel on calendar steps offers Daily and Weekly, daily first | |
-| Home's trend panel offers Build date and Scan date, build date first; Daily and Weekly appear by scan date alone | Each says on hover what a point is; a point by build date is a day, placed to scale |
-| A dated chart's x axis is a time axis; by build date its days fall to scale, and a date is written where it clears the date after it on a chart 560 pixels wide, the library hiding one that still overlaps | Two images months apart and two a day apart read as the time between them |
+| Home's trend panel offers Build date and Scan date, build date first; Daily and Weekly appear by scan date alone | Each says on hover what a point is; a point by build date is a week, placed to scale |
+| A dated chart's x axis is a time axis; by build date its weeks fall to scale, and a date is written where it clears the date after it on a chart 560 pixels wide, the library hiding one that still overlaps | Two years of weeks read as the time between them |
 | On a day axis carrying bars, the trend's and the burndown's, a bar is as wide as the closest two days leave room for, and the axis runs half that gap past the first and last steps; the burndown's dotted line may run it further. Areas run from the first step to the last, and a lone step across a day | A bar centered on an end step stays whole however few steps there are |
 | The trend starts at the first step holding anything, so the open scale starts where scanning began | Before the first scan nothing is open, and drawn, the line spans zero to the whole inventory |
 | The open scale is fitted to what open spans, its grid at round values | A flat backlog reads as flat rather than as a line pinned to the floor |
@@ -230,7 +230,8 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 
 | Rule | Reason |
 |---|---|
-| A chart draws from one result: breakdown columns, then measure columns, a row per combination of breakdown values, and notes for what belongs to the whole answer | One shape whatever produced it; an adapter turns an endpoint's own answer into it |
+| A chart draws from one result: breakdown columns, then measure columns, a row per combination of breakdown values, and notes for what belongs to the whole answer | One shape whatever produced it: a chart query's answer, or an adapter over an analytics endpoint |
+| The findings burndown reads its result from chart queries over `backlog` and `moves` (`design-docs/analytics-queries.md` § Tables over time), summed into a column per series and per band | A line per band is a column per band |
 | The option is built by a pure function of the result and the page's token values | Tested without drawing |
 | Every color and font is written as its token and read from the page before drawing; a fill laid over a mark takes its token's value at an opacity | The library draws with values and cannot read a custom property |
 | A change of look, the operating system's included, and the move to paper redraw with the tokens then in force | Paper takes the light tokens |

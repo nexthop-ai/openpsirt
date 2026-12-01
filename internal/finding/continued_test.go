@@ -287,10 +287,10 @@ func TestABurndownCountsADismissalOverTheConsumerVersionItWasKeyedOn(t *testing.
 		}
 
 		b := f.burndown(t, "", finding.Within{})
-		if p := pointOn(b, ago(10)); p.Left != 0 {
+		if p := pointOn(t, b, ago(10)); p.Left != 0 {
 			t.Errorf("while the dismissal stood %d were left, want none", p.Left)
 		}
-		if p := pointOn(b, lapsed); p.Returned != 1 {
+		if p := pointOn(t, b, lapsed); p.Returned != 1 {
 			t.Errorf("the day it lapsed says %d returned, want one", p.Returned)
 		}
 		if got := burnedOver(b); got.left != 1 || got.dismissed != 0 {
@@ -314,7 +314,7 @@ func TestABurndownCountsNoDismissalOnAConsumerVersionTheFindingNeverSatUnder(t *
 		})
 
 		b := f.burndown(t, "", finding.Within{})
-		if p := pointOn(b, ago(10)); p.Left != 1 {
+		if p := pointOn(t, b, ago(10)); p.Left != 1 {
 			t.Errorf("%d left, want the finding no dismissal covers", p.Left)
 		}
 	})
@@ -338,7 +338,7 @@ func TestADismissalStillStandingElsewhereStopsAnsweringAFindingWhoseConsumerMove
 		f.scannedAt(t, pulling(kernel, opennslNew), moved, found(kernelIssue, kernel))
 
 		b := f.burndown(t, "", finding.Within{})
-		if p := pointOn(b, ago(10)); p.Left != 0 {
+		if p := pointOn(t, b, ago(10)); p.Left != 0 {
 			t.Errorf("while it sat under the version decided about %d were left, want none", p.Left)
 		}
 		if got := burnedOver(b); got.left != 1 {
@@ -491,7 +491,7 @@ func TestADismissalOnAConsumerVersionAnswersTheFindingOnlyOnceItSitsUnderIt(t *t
 		f.scannedAt(t, pulling(kernel, opennslNew), ago(5), found(kernelIssue, kernel))
 
 		b := f.burndown(t, "", finding.Within{})
-		if p := pointOn(b, ago(10)); p.Left != 1 {
+		if p := pointOn(t, b, ago(10)); p.Left != 1 {
 			t.Errorf("under the version decided against, %d left, want the finding", p.Left)
 		}
 		if got := burnedOver(b); got.left != 0 || got.dismissed != 1 {

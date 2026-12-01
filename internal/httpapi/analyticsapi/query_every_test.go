@@ -1,0 +1,479 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package analyticsapi_test
+
+import (
+	"encoding/csv"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
+)
+
+// overAnswer is an answer over time as the API sends it.
+type overAnswer struct {
+	Columns []struct {
+		Name string `json:"name"`
+		Kind string `json:"kind"`
+	} `json:"columns"`
+	Rows  [][]any `json:"rows"`
+	Notes struct {
+		Limit      *int   `json:"limit"`
+		DayZero    string `json:"day_0"`
+		Start      *int   `json:"start"`
+		StartNoFix *int   `json:"start_no_fix"`
+		Rate       *struct {
+			Days int `json:"days"`
+		} `json:"rate"`
+		Toward []struct {
+			Target string `json:"target"`
+			Count  int    `json:"count"`
+		} `json:"toward"`
+		Chosen []struct {
+			Package   string `json:"package"`
+			Ecosystem string `json:"ecosystem"`
+		} `json:"chosen"`
+	} `json:"notes"`
+}
+
+// askOver runs a query over time as somebody and decodes the answer,
+// failing on anything but a 200.
+func askOver(t *testing.T, r *httpapitest.Reach, who, body string) overAnswer {
+	t.Helper()
+	got := httpapitest.AsPerson(t, r, who, http.MethodPost, "/v1/query", body)
+	if got.Code != http.StatusOK {
+		t.Fatalf("%s asked %s and got %d: %s", who, body, got.Code, got.Body.String())
+	}
+	var out overAnswer
+	if err := json.Unmarshal(got.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// lastOf is a column's value in an answer's last row, -1 where there is no
+// row.
+func (a overAnswer) lastOf(t *testing.T, column string) int {
+	t.Helper()
+	at := slices.IndexFunc(a.Columns, func(c struct {
+		Name string `json:"name"`
+		Kind string `json:"kind"`
+	}) bool {
+		return c.Name == column
+	})
+	if at < 0 {
+		t.Fatalf("the answer has no column %s: %+v", column, a.Columns)
+	}
+	if len(a.Rows) == 0 {
+		return -1
+	}
+	n, ok := a.Rows[len(a.Rows)-1][at].(float64)
+	if !ok {
+		t.Fatalf("%s is no count: %v", column, a.Rows[len(a.Rows)-1])
+	}
+	return int(n)
+}
+
+// lastInFile is a column's value in a file's last row, -1 where there is no
+// row.
+func lastInFile(t *testing.T, body, column string) int {
+	t.Helper()
+	read := csv.NewReader(strings.NewReader(body))
+	read.FieldsPerRecord = -1
+	records, err := read.ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var header, last []string
+	for _, record := range records {
+		switch {
+		case header == nil && slices.Contains(record, column):
+			header = record
+		case header != nil && len(record) == len(header):
+			last = record
+		}
+	}
+	if header == nil {
+		t.Fatalf("the file has no column %s:\n%s", column, body)
+	}
+	if last == nil {
+		return -1
+	}
+	var n int
+	if _, err := fmt.Sscan(last[slices.Index(header, column)], &n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// openedTenDaysBack moves every finding's opening ten days back, so a day 0
+// three days back starts with them left.
+func openedTenDaysBack(t *testing.T, r *httpapitest.Reach) {
+	t.Helper()
+	if _, err := r.DB.DB.NewUpdate().Table("finding").
+		Set(`"opened_at" = ?`, time.Now().UTC().AddDate(0, 0, -10)).
+		Where("1 = 1").Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// undisclosed makes one issue's findings undisclosed.
+func undisclosed(t *testing.T, r *httpapitest.Reach, identifier string) {
+	t.Helper()
+	if _, err := r.DB.DB.NewUpdate().Table("finding").
+		Set(`"visibility" = ?`, "private").
+		Where(`"vulnerability_id" IN (SELECT "id" FROM "vulnerability" WHERE "identifier" = ?)`, identifier).
+		Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// everyQueries is a query of each table over time, each read over the last
+// three days with the column holding today's count.
+var everyQueries = []struct {
+	table, query string
+}{
+	{"backlog", `{"from":"backlog","measures":["issues_at_components"],"every":{"column":"as_of","unit":"day","last":3}%s}`},
+	{"backlog by week", `{"from":"backlog","measures":["issues_at_components"],"every":{"column":"as_of","unit":"week","last":2}%s}`},
+	{"moves", `{"from":"moves","measures":["moves"],"every":{"column":"moved_at","unit":"day","last":3}%s}`},
+}
+
+// whereProduct is a query's filter on one product, or nothing.
+func whereProduct(product string) string {
+	if product == "" {
+		return ""
+	}
+	return `,"where":[{"field":"product","values":["` + product + `"]}]`
+}
+
+func TestAQueryOverTimeCountsOnlyWhatTheReaderMaySee(t *testing.T) {
+	// One issue of two undisclosed: a count over time is a disclosure with the
+	// details removed, in an answer and its file alike, across products and
+	// within one. A product the reader cannot read contributes no rows, as
+	// one never declared, and no refusal. Both issues are new today, so the
+	// backlog holds them and moves holds their arrival.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		undisclosed(t, r, "CVE-2026-1000")
+		for _, each := range everyQueries {
+			for _, c := range []struct {
+				who, product string
+				count        int
+			}{
+				{"private", "mine", 2},
+				{"private", "", 2},
+				{"reader", "mine", 1},
+				{"reader", "", 1},
+				{"embargo-reader", "mine", 1},
+				{"triager", "", 1},
+				// Reading another product is no reading of this one: the
+				// periods are there, holding nothing.
+				{"outsider", "", 0},
+				{"outsider", "mine", -1},
+				{"approver", "mine", -1},
+				{"private", "never-declared", -1},
+			} {
+				body := fmt.Sprintf(each.query, whereProduct(c.product))
+				measure := "issues_at_components"
+				if each.table == "moves" {
+					measure = "moves"
+				}
+				if got := askOver(t, r, c.who, body).lastOf(t, measure); got != c.count {
+					t.Errorf("%s as %q over %q answered %d, want %d", each.table, c.who, c.product, got, c.count)
+				}
+				file := exported(t, r, c.who, "csv", body)
+				if file.Code != http.StatusOK {
+					t.Fatalf("the file of %s as %q answered %d: %s", body, c.who, file.Code, file.Body.String())
+				}
+				if got := lastInFile(t, file.Body.String(), measure); got != c.count {
+					t.Errorf("the file of %s as %q over %q holds %d, want %d", each.table, c.who, c.product, got, c.count)
+				}
+			}
+			unseen := httpapitest.AsPerson(t, r, "outsider", http.MethodPost, "/v1/query",
+				fmt.Sprintf(each.query, whereProduct("mine")))
+			never := httpapitest.AsPerson(t, r, "outsider", http.MethodPost, "/v1/query",
+				fmt.Sprintf(each.query, whereProduct("never-declared")))
+			if unseen.Body.String() != never.Body.String() {
+				t.Errorf("%s answered an unseen product and an undeclared one differently:\n%s\n%s",
+					each.table, unseen.Body.String(), never.Body.String())
+			}
+		}
+		got := httpapitest.AsPerson(t, r, "", http.MethodPost, "/v1/query", fmt.Sprintf(everyQueries[0].query, ""))
+		if got.Code != http.StatusUnauthorized {
+			t.Errorf("nobody signed in was answered %d", got.Code)
+		}
+	})
+}
+
+// cells is an answer's rows, each written as one string.
+func (a overAnswer) cells() []string {
+	out := make([]string, 0, len(a.Rows))
+	for _, row := range a.Rows {
+		words := make([]string, 0, len(row))
+		for _, v := range row {
+			words = append(words, fmt.Sprint(v))
+		}
+		out = append(out, strings.Join(words, " "))
+	}
+	return out
+}
+
+func TestAQueryOverTimeAnswersAPeriodARowAndAValueARow(t *testing.T) {
+	// CVE-2026-9999 is high with a fixed version; CVE-2026-1000 is low with
+	// none, both opened ten days back.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		openedTenDaysBack(t, r)
+		today := time.Now().UTC().Format(time.DateOnly)
+		since := time.Now().UTC().AddDate(0, 0, -3).Format(time.DateOnly)
+
+		daily := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
+			`"by":["severity","fix_released"],"where":[{"field":"product","values":["mine"]},`+
+			`{"field":"dismissed","values":[false]}],`+
+			`"every":{"column":"as_of","unit":"day","since":"`+since+`"}}`)
+		rows := daily.cells()
+		if len(rows) != 4*4*2 || daily.Columns[0].Name != "as_of" || daily.Columns[0].Kind != "date" ||
+			rows[24] != today+" critical true 0" || rows[26] != today+" high true 1" || rows[31] != today+" low false 1" {
+			t.Errorf("the backlog by severity and fix over four days answered %v under %+v", rows, daily.Columns)
+		}
+		n := daily.Notes
+		if n.Limit != nil || n.DayZero != since || n.Start == nil || *n.Start != 2 || n.StartNoFix == nil ||
+			*n.StartNoFix != 1 || n.Rate == nil || len(n.Toward) != 2 || n.Toward[0].Target != "no_fix_floor" ||
+			n.Toward[0].Count != 1 || n.Toward[1].Target != "zero" || n.Toward[1].Count != 0 {
+			t.Errorf("a daily backlog's notes are %+v, want day 0 as asked, two in and one with no fix at its "+
+				"start, and the pace toward one and toward zero", n)
+		}
+
+		weekly := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
+			`"every":{"column":"as_of","unit":"week","last":2}}`)
+		// The first week starts before the issues opened and ends after: its
+		// last snapshot holds both, never a week's sum and never its first day.
+		if len(weekly.Rows) != 2 || weekly.Rows[1][0] != today || weekly.Rows[0][1] != float64(2) ||
+			weekly.lastOf(t, "issues_at_components") != 2 ||
+			weekly.Notes.Rate != nil || weekly.Notes.Start != nil {
+			t.Errorf("a weekly backlog answered %v with %+v, want two weeks ending today and no pace", weekly.Rows, weekly.Notes)
+		}
+
+		noFix := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
+			`"where":[{"field":"fix_released","values":[false]}],"every":{"column":"as_of","unit":"day","last":1}}`)
+		if noFix.lastOf(t, "issues_at_components") != 1 || noFix.Notes.Rate != nil {
+			t.Errorf("the backlog with no fix released answered %v with %+v", noFix.Rows, noFix.Notes)
+		}
+
+		high := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
+			`"where":[{"field":"severity","values":["critical","high"]}],"every":{"column":"as_of","unit":"day"}}`)
+		if high.lastOf(t, "issues_at_components") != 1 {
+			t.Errorf("high and worse answered %v", high.Rows)
+		}
+
+		moves := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+
+			`"every":{"column":"moved_at","unit":"week","last":2}}`)
+		arrived := 0
+		for _, row := range moves.Rows {
+			if row[1] == "new" || row[1] == "baseline" {
+				arrived += int(row[2].(float64))
+			}
+		}
+		if len(moves.Rows) != 2*6 || moves.Columns[0].Name != "moved_at" || arrived != 2 {
+			t.Errorf("two weeks of moves by move answered %v, want both issues arriving in them", moves.Rows)
+		}
+
+		chose := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
+			`"where":[{"field":"product","values":["mine"]},{"field":"purl","values":["pkg:deb/debian/"]}],`+
+			`"every":{"column":"as_of","unit":"day"}}`)
+		if len(chose.Notes.Chosen) != 1 || chose.Notes.Chosen[0].Package != "pkg:deb/debian/linux-image" ||
+			chose.Notes.Chosen[0].Ecosystem != "deb" {
+			t.Errorf("chose %+v, want the kernel's package in deb", chose.Notes.Chosen)
+		}
+		ecosystem := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
+			`"where":[{"field":"ecosystem","values":["deb"]}],"every":{"column":"as_of","unit":"day","last":1}}`)
+		other := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
+			`"where":[{"field":"ecosystem","values":["pypi"]}],"every":{"column":"as_of","unit":"day","last":1}}`)
+		if ecosystem.lastOf(t, "issues_at_components") != 2 || other.lastOf(t, "issues_at_components") > 0 {
+			t.Errorf("deb answered %v and pypi %v, want both issues in deb", ecosystem.Rows, other.Rows)
+		}
+		segment := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
+			`"where":[{"field":"product","values":["mine"]},{"field":"purl","values":["pkg:deb/debian/linux"]}],`+
+			`"every":{"column":"as_of","unit":"day"}}`)
+		if left := segment.lastOf(t, "issues_at_components"); left > 0 {
+			t.Errorf("a prefix ending inside a name chose %d, want none: it matches whole segments", left)
+		}
+	})
+}
+
+func TestAQueryOverTimeWrittenAsTextAnswersAsItsJSON(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		openedTenDaysBack(t, r)
+		for text, body := range map[string]string{
+			"SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'mine' EVERY as_of DAY LAST 3 DAYS GROUP BY severity": `{"from":"backlog","measures":["issues_at_components"],"by":["severity"],` +
+				`"where":[{"field":"product","values":["mine"]}],"every":{"column":"as_of","unit":"day","last":3}}`,
+			"SELECT COUNT(*) FROM moves WHERE move IN ('new', 'baseline') EVERY moved_at WEEK LAST 2 WEEKS": `{"from":"moves","measures":["moves"],` +
+				`"where":[{"field":"move","values":["new","baseline"]}],"every":{"column":"moved_at","unit":"week","last":2}}`,
+		} {
+			asText := askOver(t, r, "private", `{"text":`+strconv.Quote(text)+`}`)
+			asJSON := askOver(t, r, "private", body)
+			if !slices.Equal(asText.cells(), asJSON.cells()) || len(asJSON.Rows) == 0 {
+				t.Errorf("%s answered %v, and its JSON %v", text, asText.cells(), asJSON.cells())
+			}
+			file := exportedText(t, r, "private", "csv", text)
+			if file.Code != http.StatusOK || !strings.Contains(file.Body.String(), `""every"":{""column"":`) {
+				t.Errorf("the file of %s does not state its every:\n%s", text, file.Body.String())
+			}
+		}
+	})
+}
+
+func TestAQueryOverTimeFileStatesWhatItsNotesSay(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		openedTenDaysBack(t, r)
+		const burn = `{"from":"backlog","measures":["issues_at_components"],"where":[{"field":"product","values":["mine"]},` +
+			`{"field":"dismissed","values":[false]}],` +
+			`"every":{"column":"as_of","unit":"day"%s}}`
+		for _, c := range []struct {
+			every string
+			says  []string
+		}{
+			{"", []string{", the day the earliest finding opened", `projection to the no-fix floor,"1,`, `projection to zero,"0,`}},
+			{`,"since":"2020-01-01"`, []string{", moved from 2020-01-01"}},
+			{`,"since":"` + time.Now().UTC().AddDate(0, 0, -3).Format(time.DateOnly) + `"`,
+				[]string{"in the backlog at day 0's start,2", "no fix released at day 0's start,1"}},
+		} {
+			got := exported(t, r, "private", "csv", fmt.Sprintf(burn, c.every))
+			for _, says := range c.says {
+				if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), says) {
+					t.Errorf("the file of %s does not say %q:\n%s", c.every, says, got.Body.String())
+				}
+			}
+		}
+		undisclosed(t, r, "CVE-2026-1000")
+		got := exported(t, r, "reader", "csv", fmt.Sprintf(burn, ""))
+		if !strings.Contains(got.Body.String(), `projection to the no-fix floor,"0,`) {
+			t.Errorf("the floor counts what the reader cannot see:\n%s", got.Body.String())
+		}
+	})
+}
+
+func TestAQueryOverTimeIsRefusedWhatItsTableCannotCompute(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		const day = `"every":{"column":"as_of","unit":"day"}`
+		const backlog = `{"from":"backlog","measures":["issues_at_components"],`
+		mine := `{"field":"product","values":["mine"]}`
+		for body, says := range map[string]string{
+			`{"from":"weather","measures":["open"]}`:                                                                   "no table is called",
+			`{"from":"backlog","measures":["issues_at_components"]}`:                                                   "backlog is read only over time",
+			`{"measures":["findings"],` + day + `}`:                                                                    `"as_of\" is none: send opened_at`,
+			backlog + `"every":{"column":"moved_at","unit":"day"}}`:                                                    "is none: send as_of",
+			backlog + `"every":{"column":"as_of","unit":"release"}}`:                                                   "as_of is divided by day or week",
+			backlog + `"every":{"column":"as_of","unit":"month"}}`:                                                     "as_of is divided by day or week",
+			backlog + `"every":{"column":"as_of","unit":"day","last":731}}`:                                            "from 1 to 730 periods of a day",
+			backlog + `"every":{"column":"as_of","unit":"week","last":0}}`:                                             "from 1 to 104 periods of a week",
+			backlog + `"every":{"column":"as_of","unit":"day","last":3,"since":"2026-01-01"}}`:                         "SINCE and LAST both bound",
+			backlog + `"every":{"column":"as_of","unit":"day","since":"2999-01-01"}}`:                                  "today or earlier",
+			backlog + `"every":{"column":"as_of","unit":"day","since":"2026-02-30"}}`:                                  "SINCE takes a date",
+			`{"from":"backlog","measures":["moves"],` + day + `}`:                                                      "backlog has no measure called",
+			`{"from":"backlog","measures":[],` + day + `}`:                                                             "names no measure",
+			backlog + `"by":["product"],` + day + `}`:                                                                  "breaks down by severity, fix_released, dismissed alone",
+			backlog + `"by":["as_of"],` + day + `}`:                                                                    "as_of is a time column",
+			`{"from":"moves","measures":["moves"],"by":["product"],"every":{"column":"moved_at","unit":"day"}}`:        "moves breaks down by move, severity alone",
+			backlog + `"by":["dismissed"],"every":{"column":"built_at","unit":"day"}}`:                                 "dismissed over built_at is not offered",
+			backlog + `"where":[{"field":"fix_released","values":[true]}],"every":{"column":"built_at","unit":"day"}}`: "fix_released over built_at is not offered",
+			`{"from":"moves","measures":["moves"],"by":["severity"],"every":{"column":"built_at","unit":"week"}}`:      "severity over built_at is not offered",
+			`{"measures":["findings"],"every":{"column":"opened_at","unit":"day"},"limit":3}`:                          "leave the limit out",
+			`{"measures":["findings"],"every":{"column":"opened_at","unit":"day"},"sort":{"by":"findings"}}`:           "leave the sort out",
+			`{"measures":["findings"],"by":["opened_at"],"every":{"column":"opened_at","unit":"day"}}`:                 "opened_at is a time column",
+			`{"measures":["findings"],"where":[{"field":"opened_at","values":["2026-01-01"]}]}`:                        "opened_at is bounded by EVERY's SINCE or LAST",
+			backlog + `"where":[{"field":"product","values":["a","b"]}],` + day + `}`:                                  "exactly one value",
+			backlog + `"where":[{"field":"variant","values":["x"]}],` + day + `}`:                                      "needs exactly one product",
+			backlog + `"where":[` + mine + `,{"field":"beneath_version","values":["1"]}],` + day + `}`:                 "add a condition on beneath",
+			backlog + `"where":[{"field":"severity","values":["high"]}],` + day + `}`:                                  "critical, high",
+			backlog + `"where":[{"field":"severity","values":["urgent"]}],` + day + `}`:                                "is not a value of severity",
+			backlog + `"where":[{"field":"purl","values":["sonic-swss"]}],` + day + `}`:                                "package identifier prefix",
+			backlog + `"where":[{"field":"fix_released","values":["no"]}],` + day + `}`:                                "takes true or false",
+			backlog + `"where":[{"field":"as_of","values":["2026-01-01"]}],` + day + `}`:                               "bounded by EVERY's SINCE or LAST",
+			backlog + `"where":[{"field":"exploited","values":[true]}],` + day + `}`:                                   "backlog takes no filter called",
+			backlog + `"sort":{"by":"issues_at_components"},` + day + `}`:                                              "leave the sort out",
+			backlog + `"limit":3,` + day + `}`:                                                                         "leave the limit out",
+		} {
+			asked := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/query", body)
+			file := exported(t, r, "triager", "csv", body)
+			for how, got := range map[string]*httptest.ResponseRecorder{"asked": asked, "as a file": file} {
+				if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), says) {
+					t.Errorf("%s %s answered %d, want 422 saying %q: %s", body, how, got.Code, says, got.Body.String())
+				}
+			}
+		}
+		for text, says := range map[string]string{
+			"SELECT COUNT(DISTINCT issue) FROM backlog EVERY as_of DAY": "COUNT(DISTINCT …) is not offered on backlog",
+			"SELECT COUNT(*) FROM backlog EVERY as_of RELEASE":          "expected DAY or WEEK, found RELEASE",
+			"SELECT COUNT(*) FROM open_findings EVERY as_of DAY":        `is none: send opened_at`,
+			"SELECT COUNT(*) FROM backlog":                              "backlog is read only over time: add EVERY as_of DAY",
+		} {
+			got := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/query", `{"text":`+strconv.Quote(text)+`}`)
+			if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), says) {
+				t.Errorf("%s answered %d, want 422 saying %q: %s", text, got.Code, says, got.Body.String())
+			}
+		}
+		// A subtree is one build's walk, refused after the scope is read.
+		got := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/query",
+			backlog+`"where":[{"field":"beneath","values":["libswsscommon"]}],`+day+`}`)
+		if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "needs a product") {
+			t.Errorf("a subtree across products answered %d: %s", got.Code, got.Body.String())
+		}
+	})
+}
+
+func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		var body struct {
+			Time []struct {
+				Name  string   `json:"name"`
+				Kind  string   `json:"kind"`
+				Units []string `json:"units"`
+			} `json:"time"`
+			Tables []struct {
+				Name string `json:"name"`
+				Time []struct {
+					Name  string   `json:"name"`
+					Kind  string   `json:"kind"`
+					Units []string `json:"units"`
+				} `json:"time"`
+				Measures []struct {
+					Name       string   `json:"name"`
+					Breakdowns []string `json:"breakdowns"`
+				} `json:"measures"`
+			} `json:"tables"`
+		}
+		httpapitest.Read(t, r, "reader", "/v1/query/catalog", &body)
+		var listed []string
+		for _, table := range body.Tables {
+			for _, c := range table.Time {
+				listed = append(listed, table.Name+"."+c.Name+" "+c.Kind+" "+strings.Join(c.Units, ","))
+			}
+		}
+		for _, c := range body.Time {
+			listed = append(listed, "open_findings."+c.Name+" "+c.Kind+" "+strings.Join(c.Units, ","))
+		}
+		if !slices.Equal(listed, []string{
+			"backlog.as_of snapshot day,week", "backlog.built_at snapshot day,week",
+			"moves.moved_at event day,week", "moves.built_at event day,week", "code_findings.as_of snapshot day,week",
+			"code_moves.moved_at event day,week",
+			"open_findings.opened_at event day,week",
+		}) {
+			t.Errorf("the catalog lists the time columns %v", listed)
+		}
+		if m := body.Tables[0].Measures; len(m) != 1 || m[0].Name != "issues_at_components" ||
+			!slices.Equal(m[0].Breakdowns, []string{"severity", "fix_released", "dismissed"}) {
+			t.Errorf("the backlog's measures are listed as %+v", m)
+		}
+	})
+}

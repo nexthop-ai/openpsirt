@@ -10,13 +10,9 @@ import {
   codeFindingCountsRead,
   codeFindingJudgingAcrossRead,
   codeFindingJudgingRead,
-  codeFindingTrendAcrossRead,
-  codeFindingTrendRead,
   type AnalysisCoverage,
-  type CodeFindingMarker,
   type CodeFindingMethod,
   type CodeFindingState,
-  type CodeFindingTrend,
 } from "../api/codeFindings";
 import { statusOf } from "../api/queries";
 import { counted, holding, refusedAt, type Holding } from "../app/families";
@@ -28,7 +24,7 @@ import {
   Stack,
   StepSwitch,
   type TrendStep,
-  stepQuery,
+  stepLast,
   stepSaid,
   stepUnit,
 } from "../ui/Charts";
@@ -40,7 +36,15 @@ import { Loading } from "../ui/Loading";
 import type { StackPart } from "../ui/stack";
 import { daysSince } from "../ui/when";
 import { CODE_FINDING_METHODS } from "./codeFindings";
-import { CODE_WORDS, TIERS, codeTrendAt, marksOf, tiersIn } from "./codeTrend";
+import {
+  CODE_WORDS,
+  TIERS,
+  codeTrendAt,
+  marksOf,
+  tiersIn,
+  useCodeTrend,
+  type CodeTrend,
+} from "./codeTrend";
 
 // Home's Security testing figures: the code findings to judge and waiting for
 // a judgment, the last step's new and fixed, what is no longer detected, the
@@ -130,12 +134,15 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
   });
   // Daily by default, as the dependency trend is.
   const [step, setStep] = useState<TrendStep>("day");
-  const trends = useQuery({
-    ...(one
-      ? codeFindingTrendRead(one, { ...asked, ...stepQuery(step) })
-      : codeFindingTrendAcrossRead(stepQuery(step))),
-    enabled: reads,
-  });
+  // With no product picked, every product the reader reads security testing
+  // material in, which the server adds together.
+  const trends = useCodeTrend(
+    one ? { product: one, ...asked } : {},
+    step,
+    stepLast(step),
+    "tier",
+    reads,
+  );
   // The queue's oldest code finding, which the time to judge answers beside
   // its ages. Its window is the shortest, since only the queue is read here.
   const judging = useQuery({
@@ -152,8 +159,8 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
   const counting = one
     ? [one, at.branch_or_tag, at.variant].filter(Boolean).join(" · ")
     : `${products.length.toLocaleString()} ${products.length === 1 ? "product" : "products"}`;
-  const trend = trends.data && named(trends.data, !one);
-  const tiers = tierParts((trend?.points ?? []).map((point) => point.by_tier));
+  const trend = trends.data;
+  const tiers = tierParts((trend?.points ?? []).map((point) => point.split));
   const series = coverages.flatMap((each) => each.data?.items ?? []);
   const quiet = series.filter((item) => item.quiet);
   const oldest = judging.data?.oldest;
@@ -294,7 +301,7 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
                       corrected: point.fixed,
                     }))}
                     words={CODE_WORDS}
-                    marks={marksOf(trend)}
+                    marks={marksOf(trend, !one)}
                     unit={stepUnit(step)}
                   />
                   <p className="hint">Only fixing takes a code finding off the line.</p>
@@ -315,7 +322,7 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
               trend && (
                 <>
                   <Stack
-                    rows={trend.points.map((point) => ({ at: point.at, ...point.by_tier }))}
+                    rows={trend.points.map((point) => ({ at: point.at, ...point.split }))}
                     parts={tiers}
                   />
                 </>
@@ -342,27 +349,13 @@ function Drawn({
   trends,
   children,
 }: {
-  trends: UseQueryResult<CodeFindingTrend>;
+  trends: UseQueryResult<CodeTrend>;
   children: () => React.ReactNode;
 }) {
   if (trends.isError)
     return <Failed error={trends.error} what="The code findings over time could not be read." />;
   if (trends.isPending) return <Loading />;
   return <>{children()}</>;
-}
-
-// A trend as the charts draw it, each marker naming its product where the
-// trend is across products, because a series is one product's.
-type Point = NonNullable<CodeFindingTrend["points"]>[number];
-type Drawable = { points: Point[]; markers: CodeFindingMarker[]; no_longer_detected: number };
-
-function named(trend: CodeFindingTrend, across: boolean): Drawable {
-  const markers = trend.markers ?? [];
-  return {
-    points: trend.points ?? [],
-    no_longer_detected: trend.no_longer_detected,
-    markers: across ? markers.map((m) => ({ ...m, series: `${m.product} ${m.series}` })) : markers,
-  };
 }
 
 // How long ago a day was, in days.

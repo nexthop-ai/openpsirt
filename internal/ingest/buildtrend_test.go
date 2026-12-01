@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/uptrace/bun"
+
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	world "github.com/nexthop-ai/openpsirt/internal/dbtest/fixture"
@@ -99,23 +101,67 @@ func reader(w *world.World) access.Subject {
 // day is a step of the trend by build date.
 const day = 24 * time.Hour
 
-// builtTrend reads the trend by build date over a scope, daily.
+// builtTrend reads the trend by build date over a scope, daily from the
+// earliest build time, keeping the days that hold a build time: a day holding
+// none reads what the day before read.
 func builtTrend(t *testing.T, w *world.World, who access.Subject, scope finding.Scope,
 	within finding.Within) []finding.Point {
 	t.Helper()
-	return builtTrendOf(t, w, who, scope, within, 12)
+	return builtTrendSince(t, w, who, scope, within, time.Time{})
 }
 
-// builtTrendOf reads the trend by build date over a scope, daily, keeping the
-// latest limit points.
-func builtTrendOf(t *testing.T, w *world.World, who access.Subject, scope finding.Scope,
-	within finding.Within, limit int) []finding.Point {
+// builtTrendSince reads the trend by build date over a scope, daily from
+// day 0, keeping the days that hold a build time.
+func builtTrendSince(t *testing.T, w *world.World, who access.Subject, scope finding.Scope,
+	within finding.Within, since time.Time) []finding.Point {
 	t.Helper()
-	points, err := ingest.NewStore(w.DB.DB).BuiltTrend(t.Context(), who, scope, within, day, limit)
+	trended, err := ingest.NewStore(w.DB.DB).BuiltTrend(t.Context(), who, scope, within, day, since)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return points
+	return heldDays(t, w.DB.DB, trended.Points)
+}
+
+// heldDays is the daily points whose day holds the build time of an upload a
+// scan reached: a scan of its build, other than a check, started after it
+// arrived and before the next upload of the build did.
+func heldDays(t testing.TB, db bun.IDB, points []finding.Point) []finding.Point {
+	t.Helper()
+	var uploads []struct {
+		BuildID    int64     `bun:"build_id"`
+		BuiltAt    time.Time `bun:"built_at"`
+		ReceivedAt time.Time `bun:"received_at"`
+	}
+	if err := db.NewSelect().TableExpr(`"scan"`).ColumnExpr(`"build_id", "built_at", "received_at"`).
+		OrderExpr(`"build_id", "id"`).Scan(t.Context(), &uploads); err != nil {
+		t.Fatal(err)
+	}
+	var runs []finding.Run
+	if err := finding.Judging(db.NewSelect().Model(&runs).Column("build_id", "started_at")).
+		Scan(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var built []time.Time
+	for i, u := range uploads {
+		next := i+1 < len(uploads) && uploads[i+1].BuildID == u.BuildID
+		for _, run := range runs {
+			if run.BuildID == u.BuildID && !run.StartedAt.Before(u.ReceivedAt) &&
+				(!next || run.StartedAt.Before(uploads[i+1].ReceivedAt)) {
+				built = append(built, u.BuiltAt)
+				break
+			}
+		}
+	}
+	var held []finding.Point
+	for _, p := range points {
+		for _, at := range built {
+			if at.Before(p.At) && !at.Before(p.At.Add(-day)) {
+				held = append(held, p)
+				break
+			}
+		}
+	}
+	return held
 }
 
 func TestATrendByBuildDateCountsEachUploadAsOfItsLastScanAtItsBuildDate(t *testing.T) {
@@ -144,7 +190,7 @@ func TestATrendByBuildDateCountsEachUploadAsOfItsLastScanAtItsBuildDate(t *testi
 				len(points), points)
 		}
 		sep, nov := points[0], points[1]
-		// A point is its step's end, as on the calendar trend, which names it
+		// A point is its step's end, as on the burndown, which names it
 		// by the day before.
 		if want := now.Add(-60 * day).Truncate(day).Add(day); !sep.At.Equal(want) {
 			t.Errorf("September ends at %v, want %v, the end of the day its inventory states it was built",
@@ -401,9 +447,9 @@ func TestABuildWhoseFirstDayHoldsTwoUploadsBringsBaselineNotNewWork(t *testing.T
 	})
 }
 
-func TestABuildWhoseFirstUploadIsCutOffBringsNoBaseline(t *testing.T) {
-	// Baseline is an inventory arriving. A point whose earlier points the limit
-	// cut off is not where any build arrived.
+func TestABuildWhoseFirstUploadIsBeforeDayZeroBringsNoBaseline(t *testing.T) {
+	// Baseline is an inventory arriving. The first point after day 0 is not
+	// where a build uploaded before it arrived.
 	world.Each(t, func(t *testing.T, w *world.World) {
 		now := time.Now().UTC().Truncate(time.Second)
 		a := &uploads{t: t, w: w, build: w.Build.ID, now: now}
@@ -417,7 +463,8 @@ func TestABuildWhoseFirstUploadIsCutOffBringsNoBaseline(t *testing.T) {
 		a.upload(now.Add(-day), now.Add(-2*day), curl)
 		a.scan(now.Add(-2*day+time.Minute), issue("CVE-2026-0003", "high", curl))
 
-		points := builtTrendOf(t, w, reader(w), finding.Scope{ProductID: &w.Product.ID}, finding.Within{}, 2)
+		points := builtTrendSince(t, w, reader(w), finding.Scope{ProductID: &w.Product.ID}, finding.Within{},
+			now.Add(-30*day))
 		if len(points) != 2 {
 			t.Fatalf("got %d points, want 2: %+v", len(points), points)
 		}

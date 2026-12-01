@@ -15,7 +15,7 @@ import { Decide } from "../ui/Decide";
 import { PUBLISHED } from "../test/outcomes";
 import { DECIDING_AT } from "../test/deciding";
 import { Notices } from "../ui/Notices";
-import { screen, serve, settle, mounted } from "../test/mount";
+import { answer, screen, serve, settle, mounted } from "../test/mount";
 import { readingDependencies } from "../test/reach";
 
 // A secondary read that fails is said, on the screens that read one beside
@@ -43,6 +43,20 @@ function failing(path: string) {
       };
     }
     return { data: { items: [], total: 0 } };
+  });
+}
+
+type Queried = { from?: string; by?: string[]; every?: { column?: string; last?: number } };
+
+// Every read answered, and each chart query refused where fails says so,
+// answered with nothing otherwise.
+function failingQuery(fails: (query: Queried) => boolean) {
+  failing("none");
+  answer("POST", (path, init) => {
+    if (path !== "/v1/query") return undefined;
+    const query = (init as { body: Queried }).body;
+    if (fails(query)) return { status: 503 };
+    return { data: { columns: [], rows: [], truncated: false, notes: {} } };
   });
 }
 
@@ -113,7 +127,7 @@ describe("a secondary read that fails", () => {
   });
 
   it("says the release trend could not be read rather than drawing the calendar", async () => {
-    failing("/v1/trend/releases");
+    failingQuery((query) => !!query.by?.includes("release"));
     mount.render(
       screen(<Home who={ANA} />, "/products/sonic/branches-and-tags/master/variants/x", BUILD),
     );
@@ -181,7 +195,7 @@ describe("a secondary read that fails", () => {
   });
 
   it("draws no severity ring over a trend that could not be read", async () => {
-    failing("/v1/trend");
+    failingQuery((query) => query.every?.column === "as_of");
     mount.render(
       screen(
         <Home
@@ -210,7 +224,7 @@ describe("a secondary read that fails", () => {
   });
 
   it("draws no trend by build date that could not be read", async () => {
-    failing("/v1/trend/built");
+    failingQuery((query) => query.every?.column === "built_at");
     mount.render(
       screen(
         <Home

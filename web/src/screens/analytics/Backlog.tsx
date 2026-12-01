@@ -3,14 +3,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { api } from "../../api/client";
-import { unwrap } from "../../api/queries";
-import { fileAt } from "../../api/links";
+import { queryFile, runQuery } from "../../api/chartQuery";
 import { scopeQuery, useScope } from "../../app/scope";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
 import { Mix, Pace } from "../../ui/Charts";
 import { settled } from "../../ui/trend";
+import { stepsOf, trendQueries, whereOf } from "../../ui/trendSteps";
 import { Empty } from "../../ui/Empty";
 import { Sheet } from "./Sheet";
 import {
@@ -52,27 +51,34 @@ export function Backlog() {
   const daily = params.get("step") !== "week";
   const weeks = boundedAsked(params.get("weeks"), MOST_WEEKS, FIRST_WEEKS);
   const days = boundedAsked(params.get("days"), MOST_DAYS, FIRST_DAYS);
-  const window = daily ? { days } : { weeks };
 
   // The backlog is dependency findings, asked and drawn only where the reader
   // reads them at the scope.
   const dependencies = holding(useWho().data, "dependency", at.product);
   const figures = counted(dependencies);
+  // The backlog by severity, dismissed issues included, and its moves by
+  // severity, over one selection.
+  const asked = trendQueries(
+    whereOf(scope),
+    "as_of",
+    daily ? "day" : "week",
+    daily ? days : weeks,
+    true,
+  );
   const trend = useQuery({
-    queryKey: ["backlog", scope, window],
+    queryKey: ["backlog", asked],
     enabled: figures,
-    queryFn: async () =>
-      unwrap(await api.GET("/v1/trend", { params: { query: { ...scope, ...window } } })),
+    queryFn: async () => {
+      const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
+      return stepsOf(backlog, moves);
+    },
   });
 
-  const points = trend.data?.items ?? [];
+  const points = trend.data ?? [];
   // From where scanning began: a leading empty step is the absence of us.
   const flows = settled(points);
-  const asked = new URLSearchParams({
-    ...scope,
-    ...(daily ? { days: String(days) } : { weeks: String(weeks) }),
-  }).toString();
-  const file = (format: "csv" | "json") => fileAt("/v1/trend.{format}", format, { query: asked });
+  const file = (format: "csv" | "json") => queryFile(asked.backlog, format);
+  const movesFile = (format: "csv" | "json") => queryFile(asked.moves, format);
 
   return (
     <Sheet
@@ -86,6 +92,11 @@ export function Backlog() {
         {figures && (
           <span style={{ marginLeft: "auto" }} className="noprint">
             <Downloads href={file} />
+          </span>
+        )}
+        {figures && (
+          <span className="hint noprint">
+            Moves: <Downloads href={movesFile} inline />
           </span>
         )}
       </div>

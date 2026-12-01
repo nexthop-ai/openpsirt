@@ -157,21 +157,22 @@ func TestMeasureABuildTrendOverNightlyUploads(t *testing.T) {
 		who := access.NewPerson(1, "a reader", false,
 			map[int64][]access.Role{w.Product.ID: {access.PublicRead, access.PrivateRead}}, 0)
 		scope := finding.Scope{ProductID: &w.Product.ID}
-		for _, limit := range []int{2, 12, trendNights} {
+		for _, days := range []int{2, 12, trendNights} {
 			const reads = 5
 			var took []time.Duration
-			var points []finding.Point
+			var trended *ingest.BuiltTrended
 			for range reads + 1 {
 				start := time.Now()
 				var err error
-				if points, err = uploads.BuiltTrend(ctx, who, scope, finding.Within{}, 24*time.Hour, limit); err != nil {
+				if trended, err = uploads.BuiltTrend(ctx, who, scope, finding.Within{}, 24*time.Hour,
+					time.Now().AddDate(0, 0, -days)); err != nil {
 					t.Fatal(err)
 				}
 				took = append(took, time.Since(start))
 			}
 			took = took[1:]
 			slices.Sort(took)
-			t.Logf("trend by build date of %d uploads: %d points, median of %d reads %v", limit, len(points), reads,
+			t.Logf("trend by build date over %d days: %d points, median of %d reads %v", days, len(trended.Points), reads,
 				took[reads/2].Round(time.Millisecond))
 		}
 	})
@@ -268,11 +269,12 @@ func TestMeasureATrendByBuildDateOverManySmallBuilds(t *testing.T) {
 		var points []finding.Point
 		for range reads + 1 {
 			start := time.Now()
-			var err error
-			if points, err = uploads.BuiltTrend(ctx, who, finding.Scope{}, finding.Within{}, 24*time.Hour, 12); err != nil {
+			trended, err := uploads.BuiltTrend(ctx, who, finding.Scope{}, finding.Within{}, 24*time.Hour, time.Time{})
+			if err != nil {
 				t.Fatal(err)
 			}
 			took = append(took, time.Since(start))
+			points = heldDays(t, db.DB, trended.Points)
 		}
 		took = took[1:]
 		slices.Sort(took)

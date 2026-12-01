@@ -195,10 +195,26 @@ func (r *Reach) ScannedTag(t *testing.T, tag, version string) {
 		r.productID(t), tag, catalog.Tag, nil); err != nil {
 		t.Fatal(err)
 	}
+	r.scannedTagIn(t, tag, "broadcom", version)
+}
+
+// ScannedTagAlso is a second variant of a tag ScannedTag declared, holding the
+// same issue with the library at the given version.
+func (r *Reach) ScannedTagAlso(t *testing.T, tag, variant, version string) {
+	t.Helper()
+	if _, err := catalog.NewStore(r.DB.DB).DeclareVariant(t.Context(),
+		r.productID(t), variant, true); err != nil {
+		t.Fatal(err)
+	}
+	r.scannedTagIn(t, tag, variant, version)
+}
+
+func (r *Reach) scannedTagIn(t *testing.T, tag, variant, version string) {
+	t.Helper()
 	lib := graph.Described{
 		Purl: "pkg:deb/debian/libnl-3-200@" + version, Name: "libnl-3-200", Version: version,
 	}
-	r.ScanAt(t, Build{"mine", tag, "broadcom"}, "tag-"+tag, graph.Snapshot{
+	r.ScanAt(t, Build{"mine", tag, variant}, "tag-"+tag+"-"+variant, graph.Snapshot{
 		Root: SeededRoot, Components: []graph.Described{lib},
 		Dependencies: []graph.Dependency{{Parent: SeededRoot, Child: lib}},
 	}, []finding.Reported{{

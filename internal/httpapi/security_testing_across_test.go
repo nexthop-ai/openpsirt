@@ -24,7 +24,6 @@ import (
 
 const (
 	countsAcross   = "/v1/code-finding-counts"
-	trendAcross    = "/v1/code-finding-trend"
 	judgeAcross    = "/v1/code-finding-time-to-judge"
 	coverageAcross = "/v1/analysis-coverage"
 )
@@ -116,10 +115,10 @@ func TestEveryFigureAcrossProductsIsEachProductsOwnAddedTogether(t *testing.T) {
 
 		// The trend: each week's counts add, a series of one name in two
 		// products is one split, and each marker is its product's.
-		across := readTrendAt(t, r, who, trendAcross+"?weeks=2")
+		across := httpapitest.ReadCodeTrend(t, r, who, "", "?weeks=2")
 		var each []codeTrend
 		for _, product := range products {
-			each = append(each, readTrendAt(t, r, who, "/v1/products/"+product+"/code-finding-trend?weeks=2"))
+			each = append(each, httpapitest.ReadCodeTrend(t, r, who, product, "?weeks=2"))
 		}
 		for i, point := range across.Points {
 			notFixed, opened, fixed := 0, 0, 0
@@ -264,14 +263,6 @@ func sameCounts(a, b map[string]int) bool {
 	return true
 }
 
-// readTrendAt reads a trend at a path.
-func readTrendAt(t *testing.T, r *httpapitest.Reach, who, path string) codeTrend {
-	t.Helper()
-	var out codeTrend
-	httpapitest.Read(t, r, who, path, &out)
-	return out
-}
-
 // acrossFigures is what each figure across products counts, as one number
 // these tests compare: the queue, not fixed this week, the queue by age, and
 // the series and builds analyzed.
@@ -279,7 +270,7 @@ func acrossFigures(t *testing.T, r *httpapitest.Reach, who string) [4]int {
 	t.Helper()
 	var counted countsRead
 	httpapitest.Read(t, r, who, countsAcross, &counted)
-	trend := readTrendAt(t, r, who, trendAcross+"?weeks=1")
+	trend := httpapitest.ReadCodeTrend(t, r, who, "", "?weeks=1")
 	var judged judgingRead
 	httpapitest.Read(t, r, who, judgeAcross+"?weeks=1", &judged)
 	waiting := 0
@@ -335,14 +326,15 @@ func TestFiguresAcrossProductsLeaveOutARetiredProduct(t *testing.T) {
 		}
 		var covered coverageRead
 		httpapitest.Read(t, r, who, "/v1/products/mine/analysis-coverage?weeks=1", &covered)
-		want := [4]int{one.Total + one.States["open"], readTrendAt(t, r, who, trendOf+"?weeks=1").Points[0].NotFixed,
+		want := [4]int{one.Total + one.States["open"], httpapitest.ReadCodeTrend(t, r, who, "mine", "?weeks=1").Points[0].NotFixed,
 			waiting, len(covered.Items)}
 		if mine != want || mine == both {
 			t.Errorf("with theirs retired the figures across products are %v; want mine's own %v, short of %v",
 				mine, want, both)
 		}
-		if got := httpapitest.AsPerson(t, r, who, http.MethodGet, "/v1/products/theirs/code-finding-trend", ""); got.Code != http.StatusOK {
-			t.Errorf("the retired product's own trend answered %d: %s", got.Code, got.Body.String())
+		if got := httpapitest.AsPerson(t, r, who, http.MethodPost, "/v1/query",
+			httpapitest.CodeTrendQuery(t, "code_findings", "theirs", "", "?weeks=1")); got.Code != http.StatusOK {
+			t.Errorf("the retired product's own code findings over time answered %d: %s", got.Code, got.Body.String())
 		}
 	})
 }
@@ -353,7 +345,7 @@ func TestWhoMayReadTheSecurityTestingFiguresAcrossProducts(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		trendSeeded(t, r)
 		theirsAnalyzed(t, r)
-		paths := []string{countsAcross, trendAcross + "?weeks=1", judgeAcross + "?weeks=1", coverageAcross + "?weeks=1"}
+		paths := []string{countsAcross, judgeAcross + "?weeks=1", coverageAcross + "?weeks=1"}
 		for _, path := range paths {
 			files := []string{
 				strings.Replace(path, "?", ".csv?", 1), strings.Replace(path, "?", ".json?", 1),

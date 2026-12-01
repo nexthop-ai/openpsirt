@@ -163,45 +163,6 @@ export function useComponentCodeCounts(
   });
 }
 
-export type CodeFindingTrend = Body<"CodeFindingTrendBody">;
-export type CodeFindingMarker = Body<"CodeFindingMarkerBody">;
-
-// What narrows a trend of code findings: the queue's narrowing but the state
-// and the holder, which a line of what is not fixed does not read.
-type CodeFindingTrendAsked = Omit<CodeFindingsAsked, "state" | "assigned"> &
-  ({ weeks: number; days?: never } | { days: number; weeks?: never });
-
-// Code findings of a product week by week: not fixed, split by tier, series
-// and method, what opened and was fixed, and the runs that changed what is
-// compared. Asked only where the reader reads security testing material in
-// the product, because a count not drawn is not asked for.
-export function useCodeFindingTrend(
-  product: string,
-  asked: CodeFindingTrendAsked,
-  enabled: boolean,
-): UseQueryResult<CodeFindingTrend> {
-  return useQuery({ ...codeFindingTrendRead(product, asked), enabled });
-}
-
-// The trend's read, for a screen asking it of several products at once. One
-// builder for every caller, because a key shared by two copies of a request
-// serves either's answer to both.
-export function codeFindingTrendRead(product: string, asked: CodeFindingTrendAsked) {
-  return queryOptions({
-    queryKey: ["code-findings", product, "trend", asked],
-    queryFn: async (): Promise<CodeFindingTrend> =>
-      unwrap(
-        await api.GET("/v1/products/{product}/code-finding-trend", {
-          params: {
-            path: { product },
-            query: codeFindingsQuery(asked),
-          },
-        }),
-      ),
-    retry: false,
-  });
-}
-
 export function useCodeFinding(build: Build, occurrence: string): UseQueryResult<Evidence> {
   return useQuery({
     queryKey: ["code-finding", build.product, build.branch_or_tag, build.variant, occurrence],
@@ -569,23 +530,6 @@ export function codeFindingCountsRead(
               params: { query: codeFindingsQuery({ series: asked.series, method: asked.method }) },
             }),
           ),
-    retry: false,
-  });
-}
-
-// The trend of code findings across products, each marker naming its product.
-export function codeFindingTrendAcrossRead(
-  asked: Omit<CodeFindingAcrossAsked, "weeks"> &
-    ({ weeks: number; days?: never } | { days: number; weeks?: never }),
-) {
-  return queryOptions({
-    queryKey: ["code-findings", "", "trend", asked],
-    queryFn: async (): Promise<CodeFindingTrend> =>
-      unwrap(
-        await api.GET("/v1/code-finding-trend", {
-          params: { query: codeFindingsQuery(asked) },
-        }),
-      ),
     retry: false,
   });
 }

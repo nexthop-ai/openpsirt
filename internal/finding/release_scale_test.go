@@ -3,8 +3,8 @@
 
 //go:build measure
 
-// What the release chart costs over a product's line of tagged releases of a
-// real image, its kernel renamed by its own upgrades.
+// What the release chart's query costs over a product's line of tagged
+// releases of a real image, its kernel renamed by its own upgrades.
 //
 // Behind a build tag because it is a measurement and not a gate. `make
 // measure` runs it.
@@ -24,6 +24,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/ingest"
+	"github.com/nexthop-ai/openpsirt/internal/query"
 	"github.com/nexthop-ai/openpsirt/internal/sbom/sbomtest"
 )
 
@@ -147,25 +148,33 @@ func TestMeasureTheReleaseChartOverAReleaseLine(t *testing.T) {
 
 		who := access.NewPerson(1, "a reader", false,
 			map[int64][]access.Role{w.Product.ID: {access.PublicRead, access.PrivateRead}}, 0)
-		scope := finding.Scope{ProductID: &w.Product.ID}
+		// As Home asks it: every tag by severity, newest first.
+		checked, err := query.Check(query.Shipped(), query.Tree{
+			Measures: []string{"issues_at_components"},
+			By:       []string{"release", "severity"},
+			Where:    []query.Condition{{Field: "product", Values: []any{w.Product.Name}}},
+			Sort:     &query.Sort{By: "release", Descending: true},
+		}, query.Limits{Groups: 500, FilterValues: 1, Breakdowns: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
 		const reads = 5
 		var took []time.Duration
-		var points []finding.ReleasePoint
+		var answer query.Table
 		for n := range reads + 1 {
 			start := time.Now()
-			var err error
-			if points, err = store.ReleaseTrend(ctx, who, scope, releaseTags); err != nil {
+			if answer, err = query.NewStore(db.DB).Run(ctx, who, checked); err != nil {
 				t.Fatal(err)
 			}
 			if n > 0 {
 				took = append(took, time.Since(start))
 			}
 		}
-		plotted := 0
-		for _, p := range points {
-			plotted += p.Open
+		plotted := int64(0)
+		for _, row := range answer.Rows {
+			plotted += row[2].(int64)
 		}
-		t.Logf("release chart: %d points, %d issues at components plotted; read in %v",
-			len(points), plotted, took)
+		t.Logf("release chart: %d groups, %d issues at components plotted; read in %v",
+			len(answer.Rows), plotted, took)
 	})
 }

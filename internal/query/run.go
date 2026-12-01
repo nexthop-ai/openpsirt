@@ -12,7 +12,9 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
 
 // Column is one column of an answer: a breakdown or a measure, by its
@@ -31,7 +33,16 @@ type Table struct {
 	Rows [][]any
 	// Truncated is that more groups matched than the limit let through.
 	Truncated bool
+	// Notes is what an answer over time says beside its rows.
+	Notes Notes
 }
+
+// errNotEvery and errEvery are a checked query handed to the runner of the
+// other kind.
+var (
+	errNotEvery = fmt.Errorf("answer a query over open_findings as one over time")
+	errEvery    = fmt.Errorf("answer a query over time as one over open_findings")
+)
 
 // Store answers checked queries.
 type Store struct{ db bun.IDB }
@@ -53,7 +64,13 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 	if len(q.measures) == 0 {
 		return Table{}, fmt.Errorf("answer a query that was never checked")
 	}
+	if q.every != nil {
+		return Table{}, errEvery
+	}
 	out := Table{Columns: columnsOf(q)}
+	if q.opened != nil {
+		return s.runOpened(ctx, subject, q)
+	}
 	first, ok := finding.NewStore(s.db).OpenReadable(subject)
 	if !ok {
 		if len(q.by) == 0 {
@@ -61,51 +78,7 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 		}
 		return out, nil
 	}
-	for _, f := range q.by {
-		if f.carried != "" {
-			first = first.ColumnExpr(f.carried + ` AS "k_` + f.Name + `"`).GroupExpr(f.carried)
-		}
-	}
-	for _, c := range q.where {
-		switch {
-		case c.field.named != nil:
-			first = first.Where(c.field.named.filter(), bun.List(c.values))
-		case c.field.carried != "":
-			first = first.Where(c.field.carried+` IN (?)`, bun.List(c.values))
-		}
-	}
-	first = first.
-		ColumnExpr(`"st"."product_id" AS "product_id"`).
-		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
-		ColumnExpr(`"f"."component_id" AS "component_id"`).
-		ColumnExpr(`COUNT(*) AS "occurrences"`).
-		GroupExpr(`"st"."product_id", "f"."vulnerability_id", "f"."component_id"`)
-
-	second := s.db.NewSelect().TableExpr(`(?) AS "grouped"`, first)
-	joined := map[string]bool{}
-	joinFor := func(f *Field) {
-		for _, j := range f.joins {
-			if !joined[j.alias] {
-				joined[j.alias] = true
-				second = second.Join(j.sql)
-			}
-		}
-	}
-	for _, f := range q.by {
-		joinFor(f)
-		value := f.value(s.db)
-		second = second.ColumnExpr(value + ` AS "` + breakdownColumn(f) + `"`).GroupExpr(value)
-	}
-	for _, c := range q.where {
-		if c.field.carried == "" && c.field.named == nil {
-			joinFor(c.field)
-			second = second.Where(c.field.value(s.db)+` IN (?)`, bun.List(c.values))
-		}
-	}
-	for _, m := range q.measures {
-		second = second.ColumnExpr(m.counted + ` AS "` + measureColumn(m) + `"`)
-	}
-
+	second := s.levels(q, first, nil)
 	third := s.db.NewSelect().TableExpr(`(?) AS "answer"`, second)
 	for _, f := range q.by {
 		third = third.ColumnExpr(`"answer"."` + breakdownColumn(f) + `"`)
@@ -142,6 +115,126 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 	return out, nil
 }
 
+// levels is the first two levels of a query's statement over the open
+// findings first selects: the first grouped to an issue at a component in a
+// product, carrying each breakdown a finding row holds and filtered on each
+// filter it holds; the second joining what the rest read, grouped by the
+// breakdowns and counting each measure. Over time, both also group by the
+// period each finding opened in, and carry the earliest day one opened on.
+//
+// A trend (Checked.byIdentity) groups the first level by each component's
+// identifying name in place of its row, so one package at two versions in
+// one release is one issue at a component (REQ-54 and REQ-89). A field read
+// from the component row is then carried from the first level, because no
+// one row stands for the name.
+func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *bun.SelectQuery {
+	identity := q.byIdentity()
+	// fromRow is a field the first level carries in a trend: one whose value
+	// reads the component row.
+	fromRow := func(f *Field) bool {
+		if !identity {
+			return false
+		}
+		for _, j := range f.joins {
+			if j.alias == joinComponent.alias {
+				return true
+			}
+		}
+		return false
+	}
+	carriedOf := func(f *Field) string {
+		if fromRow(f) {
+			return f.value(s.db)
+		}
+		return f.carried
+	}
+	for _, f := range q.by {
+		if c := carriedOf(f); c != "" {
+			first = first.ColumnExpr(c + ` AS "k_` + f.Name + `"`).GroupExpr(c)
+		}
+	}
+	for _, c := range q.where {
+		switch {
+		case c.field.named != nil:
+			first = first.Where(c.field.named.filter(), bun.List(c.values))
+		case carriedOf(c.field) != "":
+			first = first.Where(carriedOf(c.field)+` IN (?)`, bun.List(c.values))
+		}
+	}
+	first = first.
+		ColumnExpr(`"st"."product_id" AS "product_id"`).
+		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
+		ColumnExpr(`COUNT(*) AS "occurrences"`).
+		GroupExpr(`"st"."product_id", "f"."vulnerability_id"`)
+	if identity {
+		key := graph.IdentifyingExpr(joinComponent.alias)
+		first = first.
+			Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
+			ColumnExpr(key + ` AS "component_key"`).GroupExpr(key)
+	} else {
+		first = first.
+			ColumnExpr(`"f"."component_id" AS "component_id"`).GroupExpr(`"f"."component_id"`)
+	}
+
+	// A release holds tags alone, so a breakdown by it reads no finding on a
+	// branch; dropped here, a branch's findings are never grouped by name.
+	for _, f := range q.by {
+		if f.Name == fieldRelease {
+			first = first.Where(`"st"."kind" = ?`, catalog.Tag)
+		}
+	}
+	// Over time, an issue at a component is placed at the day its earliest
+	// open finding opened, its later findings with it, so a version bump is
+	// no new opening (REQ-54). One opened before the window is in none.
+	if over != nil {
+		first = first.
+			ColumnExpr(`MIN(`+over.day+`) AS "first_day"`).
+			Having(`MIN(`+over.day+`) >= ?`, over.from)
+	}
+	second := s.db.NewSelect().TableExpr(`(?) AS "grouped"`, first)
+	if over != nil {
+		period := over.period(`"grouped"."first_day"`)
+		second = second.
+			ColumnExpr(period + ` AS "period"`).GroupExpr(period).
+			ColumnExpr(`MIN("grouped"."first_day") AS "first_day"`)
+	}
+	joined := map[string]bool{}
+	joinFor := func(f *Field) {
+		for _, j := range f.joins {
+			if !joined[j.alias] {
+				joined[j.alias] = true
+				second = second.Join(j.sql)
+			}
+		}
+	}
+	for _, f := range q.by {
+		value := carriedValue(f.Name)(s.db)
+		if !fromRow(f) {
+			joinFor(f)
+			value = f.value(s.db)
+		}
+		second = second.ColumnExpr(value + ` AS "` + breakdownColumn(f) + `"`).GroupExpr(value)
+		if f.order != "" {
+			second = second.ColumnExpr(f.order + ` AS "` + orderColumn(f) + `"`).GroupExpr(f.order)
+		}
+	}
+	for _, c := range q.where {
+		if c.field.carried == "" && c.field.named == nil && !fromRow(c.field) {
+			joinFor(c.field)
+			second = second.Where(c.field.value(s.db)+` IN (?)`, bun.List(c.values))
+		}
+	}
+	for _, m := range q.measures {
+		counted := m.counted
+		if identity && m.identified != "" {
+			counted = m.identified
+		}
+		second = second.ColumnExpr(counted + ` AS "` + measureColumn(m) + `"`)
+	}
+
+	return second
+}
+
 // columnsOf is the columns of a query's answer: each breakdown, then each
 // measure.
 func columnsOf(q Checked) []Column {
@@ -170,11 +263,23 @@ func zeros(q Checked) []any {
 func breakdownColumn(f *Field) string { return "by_" + f.Name }
 func measureColumn(m *Measure) string { return "m_" + m.Name }
 
-// ordered is one ordering over a column of the answer. A closed field orders
-// by its catalog order, which is the order a chart draws it in; anything else
-// by its value.
+// orderColumn is the name a statement gives the column a breakdown is
+// ordered by, where the field names one.
+func orderColumn(f *Field) string { return "o_" + f.Name }
+
+// ordered is one ordering over a column of the answer. A field naming its
+// own order, such as a release's day, orders by it, then by its value; a
+// closed field by its catalog order, which is the order a chart draws it in;
+// anything else by its value.
 func ordered(column string, f *Field, descending bool) string {
 	expr := `"answer"."` + column + `"`
+	if f != nil && f.order != "" {
+		direction := " ASC"
+		if descending {
+			direction = " DESC"
+		}
+		return `"answer"."` + orderColumn(f) + `"` + direction + ", " + expr + direction
+	}
 	if f != nil && len(f.Values) > 0 {
 		var b strings.Builder
 		b.WriteString("CASE " + expr)
@@ -195,7 +300,7 @@ func scanRow(rows *sql.Rows, columns []Column) ([]any, error) {
 	held := make([]any, len(columns))
 	for i, c := range columns {
 		switch c.Kind {
-		case Text:
+		case Text, Date:
 			held[i] = new(string)
 		default:
 			held[i] = new(int64)
@@ -207,7 +312,7 @@ func scanRow(rows *sql.Rows, columns []Column) ([]any, error) {
 	row := make([]any, len(columns))
 	for i, c := range columns {
 		switch c.Kind {
-		case Text:
+		case Text, Date:
 			row[i] = *held[i].(*string)
 		case Boolean:
 			row[i] = *held[i].(*int64) != 0

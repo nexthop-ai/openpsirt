@@ -80,11 +80,11 @@ func TestMeasureTheSecurityTestingFiguresAcrossProducts(t *testing.T) {
 		}
 		timed(t, r, fmt.Sprintf("%d components", figuresN), []string{
 			"/v1/code-finding-counts",
-			"/v1/code-finding-trend?weeks=12",
+			httpapitest.CodeTrendFile(t, "", "weeks=12"),
 			"/v1/code-finding-time-to-judge?weeks=1",
 			"/v1/analysis-coverage?weeks=1",
 			"/v1/products/mine/code-findings?limit=1",
-			"/v1/products/mine/code-finding-trend?weeks=12",
+			httpapitest.CodeTrendFile(t, "mine", "weeks=12"),
 			"/v1/products/mine/code-finding-time-to-judge?weeks=1",
 			"/v1/products/mine/analysis-coverage?weeks=1",
 		})

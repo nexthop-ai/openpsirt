@@ -6,6 +6,7 @@ package ingest
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -16,9 +17,18 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 )
 
+// BuiltTrended is a trend by build date: day 0, and one point for each step
+// from the step holding it through the one ending at the coming midnight UTC.
+type BuiltTrended struct {
+	Since  time.Time
+	Points []finding.Point
+}
+
 // BuiltTrend is the trend over a scope by build date, oldest first: one point
-// for each of the latest limit steps, a day or a week, that holds the build
-// time an upload in the scope states.
+// for each step, a day or a week, from the step holding since through the
+// one ending at the coming midnight UTC. A zero since is the day the earliest
+// build time an upload in the scope states falls on. Either is moved to
+// finding.MostBurndownDays back where it is earlier.
 //
 // At a step's end each build is read as its newest upload built by then
 // leaves it. An inventory is current from its arrival until the next applied
@@ -27,18 +37,21 @@ import (
 // check, that started while it was current: what was known of it then, never
 // rescanned against today's data. The inventory a build holds is read now. An
 // inventory no scan reached is passed over, so its build is read as the upload
-// before it left it.
+// before it left it. A step holding no build time reads what the step before
+// it read, so nothing moves in it.
 //
-// Steps end at midnight UTC, the last at the coming one, as the calendar
-// trend's do, and a point is dated by its step's last day.
+// Steps end at midnight UTC, the last at the coming one, as the backlog's
+// days do, and a point is dated by its step's end.
 func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope finding.Scope,
-	within finding.Within, step time.Duration, limit int) ([]finding.Point, error) {
+	within finding.Within, step time.Duration, since time.Time) (*BuiltTrended, error) {
 
-	limit = database.APlot.Of(limit)
+	now := s.now().UTC()
+	end := now.Truncate(24 * time.Hour).Add(24 * time.Hour)
+	out := &BuiltTrended{Since: end.Add(-24 * time.Hour)}
 	findings := finding.NewStore(s.db)
 	builds, err := findings.TrendBuilds(ctx, subject, scope)
 	if err != nil || len(builds) == 0 {
-		return nil, err
+		return out, err
 	}
 
 	type upload struct {
@@ -64,7 +77,7 @@ func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope fi
 		uploads = append(uploads, part...)
 	}
 	if len(uploads) == 0 {
-		return nil, nil
+		return out, nil
 	}
 
 	// The scans of those builds since the earliest upload arrived.
@@ -91,7 +104,6 @@ func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope fi
 	}
 
 	// Each upload's moment, keeping only those a scan reached.
-	now := s.now().UTC()
 	byBuild := map[int64][]upload{}
 	for i, u := range uploads {
 		current := i+1 == len(uploads) || uploads[i+1].BuildID != u.BuildID
@@ -115,26 +127,37 @@ func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope fi
 		byBuild[u.BuildID] = append(byBuild[u.BuildID], u)
 	}
 
-	// The steps holding a build time, the latest limit of them.
-	end := now.Truncate(24 * time.Hour).Add(24 * time.Hour)
+	// Every step from the one holding day 0, and the end of the step a
+	// moment falls in.
 	stepEnd := func(at time.Time) time.Time {
 		back := end.Sub(at) / step
 		return end.Add(-back * step)
 	}
-	held := map[time.Time]bool{}
+	var firstBuilt *time.Time
 	for _, ups := range byBuild {
 		for _, u := range ups {
-			held[stepEnd(u.BuiltAt)] = true
+			if firstBuilt == nil || u.BuiltAt.Before(*firstBuilt) {
+				built := u.BuiltAt
+				firstBuilt = &built
+			}
 		}
 	}
+	if since.IsZero() {
+		if firstBuilt == nil {
+			return out, nil
+		}
+		since = *firstBuilt
+	}
+	since = since.UTC().Truncate(24 * time.Hour)
+	if first := end.Add(-finding.MostBurndownDays * 24 * time.Hour); since.Before(first) {
+		since = first
+	}
+	out.Since = since
 	var ends []time.Time
-	for at := range held {
+	for at := end; at.After(since); at = at.Add(-step) {
 		ends = append(ends, at)
 	}
-	sort.Slice(ends, func(i, j int) bool { return ends[i].Before(ends[j]) })
-	if len(ends) > limit {
-		ends = ends[len(ends)-limit:]
-	}
+	slices.Reverse(ends)
 
 	readings := make([]finding.Reading, len(ends))
 	for k, at := range ends {
@@ -155,5 +178,8 @@ func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope fi
 		}
 		readings[k] = r
 	}
-	return findings.TrendAtReadings(ctx, subject, scope, within, readings)
+	if out.Points, err = findings.TrendAtReadings(ctx, subject, scope, within, readings); err != nil {
+		return nil, err
+	}
+	return out, nil
 }

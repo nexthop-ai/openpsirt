@@ -13,6 +13,7 @@ package query
 import (
 	"github.com/uptrace/bun"
 
+	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/rating"
@@ -28,10 +29,12 @@ const (
 	Boolean Kind = "boolean"
 	// Count is a whole number of things counted.
 	Count Kind = "count"
+	// Date is a day, written as 2026-03-31.
+	Date Kind = "date"
 )
 
 // Kinds is every kind a column may hold, in the order a client reads them.
-func Kinds() []Kind { return []Kind{Text, Boolean, Count} }
+func Kinds() []Kind { return []Kind{Text, Boolean, Count, Date} }
 
 // Measure is a number a query asks for over every group.
 type Measure struct {
@@ -43,6 +46,9 @@ type Measure struct {
 	// counted is the aggregate over the first level's rows, read as
 	// "grouped".
 	counted string
+	// identified is the aggregate where the first level groups components
+	// by identifying name, empty where it is counted's.
+	identified string
 }
 
 // Field is a fact about a finding a query may break down by, filter on, or
@@ -62,6 +68,19 @@ type Field struct {
 	// products may each hold a branch called main. A query breaking down by
 	// it or filtering on it names exactly one product in a product filter.
 	NeedsProduct bool
+	// One is a filter naming exactly one value, as a selection over time
+	// takes it.
+	One bool
+	// Typed is a filter value kept as typed, trimmed, where the name it is
+	// resolved by is matched exactly.
+	Typed bool
+	// Needs is a filter only meaningful beside a filter on another field,
+	// which it refines.
+	Needs string
+	// AndWorse is a severity filter keeping a band and every worse one, as
+	// a burndown narrows: its values are the worst bands down to the least
+	// kept.
+	AndWorse bool
 	// carried is the expression over "f", "b" and "st" the first level
 	// groups by and filters on, empty for a field read after the first
 	// level.
@@ -73,6 +92,10 @@ type Field struct {
 	// "grouped", with the joins it needs.
 	value func(db bun.IDB) string
 	joins []join
+	// order is the expression a breakdown by the field is ordered by where
+	// its order is neither its catalog values' nor its value's own, empty
+	// otherwise.
+	order string
 }
 
 // named is a catalog entry a filter names: the first level's column holding
@@ -80,13 +103,19 @@ type Field struct {
 type named struct {
 	key   string
 	table string
+	// only is a further condition on the entry, over "n", empty for none.
+	only string
 }
 
 // filter is the first level's condition keeping rows whose entry carries one
 // of the bound names. A name nothing holds, and one held only in a product
 // the reader cannot read, keep nothing alike.
 func (n named) filter() string {
-	return n.key + ` IN (SELECT "n"."id" FROM "` + n.table + `" AS "n" WHERE "n"."name" IN (?))`
+	only := ""
+	if n.only != "" {
+		only = " AND " + n.only
+	}
+	return n.key + ` IN (SELECT "n"."id" FROM "` + n.table + `" AS "n" WHERE "n"."name" IN (?)` + only + `)`
 }
 
 // join is a table joined to the first level's rows, named by its alias so
@@ -96,10 +125,32 @@ type join struct {
 	sql   string
 }
 
-// Catalog is every measure and field a query may name.
+// Catalog is every table a query may read FROM: the measures and fields of
+// open_findings, and the tables read over time.
 type Catalog struct {
 	Measures []Measure
 	Fields   []Field
+	// Time is the time columns of open_findings.
+	Time   []TimeColumn
+	Tables []VirtualTable
+}
+
+// table is the table over time of this name, or nil.
+func (c Catalog) table(name string) *VirtualTable {
+	for i := range c.Tables {
+		if c.Tables[i].Name == name {
+			return &c.Tables[i]
+		}
+	}
+	return nil
+}
+
+// Shipped is the whole catalog: what is open now, and the tables read over
+// time.
+func Shipped() Catalog {
+	cat := Current()
+	cat.Tables = Tables()
+	return cat
 }
 
 // measure is the measure of this name, or nil.
@@ -133,6 +184,8 @@ const (
 	fieldFixState    = "fix_state"
 	fieldExploited   = "exploited"
 	fieldHeld        = "held"
+	fieldRelease     = "release"
+	fieldOpenedAt    = "opened_at"
 )
 
 // The measure names, spelled once: the catalog and the text syntax's
@@ -155,6 +208,10 @@ var (
 	joinProduct     = join{"p", `JOIN "product" AS "p" ON "p"."id" = "grouped"."product_id"`}
 	joinBranchOrTag = join{"bt", `JOIN "branch_or_tag" AS "bt" ON "bt"."id" = "grouped"."k_branch_or_tag"`}
 	joinVariant     = join{"va", `JOIN "variant" AS "va" ON "va"."id" = "grouped"."k_variant"`}
+	// joinRelease keeps the rows on a tag, so a breakdown by release counts
+	// tagged releases alone.
+	joinRelease = join{"rl", `JOIN "branch_or_tag" AS "rl" ON "rl"."id" = "grouped"."k_release" AND "rl"."kind" = '` +
+		string(catalog.Tag) + `'`}
 )
 
 // fixStates is the fix states one finding is counted under, in the domain's
@@ -215,6 +272,19 @@ func Current() Catalog {
 			value:   fixedValue(`"va"."name"`), joins: []join{joinVariant},
 		},
 		{
+			Name: fieldRelease, Label: "Release", Kind: Text,
+			Description: "The tagged release the finding's build belongs to, by name. A finding on a branch has none, so a breakdown " +
+				"by release or a filter on it keeps the findings on tags alone. Releases are ordered by the day each went out, " +
+				"where somebody said, and the day it was declared otherwise. Broken down or filtered on only beside a filter " +
+				"naming one product",
+			Breakdown: true, Filter: true, NeedsProduct: true,
+			carried: `"b"."branch_or_tag_id"`,
+			named: &named{key: `"b"."branch_or_tag_id"`, table: "branch_or_tag",
+				only: `"n"."kind" = '` + string(catalog.Tag) + `'`},
+			value: fixedValue(`"rl"."name"`), joins: []join{joinRelease},
+			order: `COALESCE("rl"."released_on", "rl"."created_at")`,
+		},
+		{
 			Name: fieldEcosystem, Label: "Ecosystem", Kind: Text,
 			Description: "The type the component's package identifier names, such as deb, golang or pypi, in lower case. A component with no package identifier is none",
 			Breakdown:   true, Filter: true,
@@ -256,8 +326,9 @@ func Current() Catalog {
 		},
 		{
 			Name: measureIssuesAtComponents, Label: "Issues at components",
-			Description: "Open issues at components, each counted once however many occurrences it has, and once in each product",
-			counted:     `COUNT(*)`,
+			Description: "Open issues at components, each counted once however many occurrences it has, and once in each product. " +
+				"Broken down by release or divided by opened_at, a component is its identifying name at any version",
+			counted: `COUNT(*)`,
 		},
 		{
 			Name: measureIssues, Label: "Issues",
@@ -268,10 +339,17 @@ func Current() Catalog {
 			Name: measureComponents, Label: "Components",
 			Description: "Distinct components with an open finding",
 			counted:     `COUNT(DISTINCT "grouped"."component_id")`,
+			identified:  `COUNT(DISTINCT "grouped"."component_key")`,
 		},
 	}
 	for i := range measures {
 		measures[i].Supports = every
 	}
-	return Catalog{Measures: measures, Fields: fields}
+	opened := TimeColumn{
+		Name: fieldOpenedAt, Label: "Opened at", Kind: Event, Units: []string{UnitDay, UnitWeek},
+		Description: "The day the finding opened, midnight UTC to midnight UTC. An issue at a component, by its " +
+			"identifying name, is in the period its earliest open finding opened in, with every later finding of it, " +
+			"and in none where that is before the first period",
+	}
+	return Catalog{Measures: measures, Fields: fields, Time: []TimeColumn{opened}}
 }

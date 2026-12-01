@@ -20,8 +20,6 @@ func TestWhoMayCountCodeFindingsAtAComponent(t *testing.T) {
 		const (
 			counts       = "/v1/products/mine/components/mine-src/code-finding-counts"
 			theirCounts  = "/v1/products/theirs/components/mine-src/code-finding-counts"
-			trend        = hubTrendOf + "&beneath=libmine1"
-			absentTrend  = hubTrendOf + "&beneath=nosuch"
 			tree         = hubBuild + "/components?code_findings=true"
 			plainTree    = hubBuild + "/components"
 			around       = hubBuild + "/components/libmine1/around?code_findings=true"
@@ -30,6 +28,8 @@ func TestWhoMayCountCodeFindingsAtAComponent(t *testing.T) {
 			beneath      = hubQueue + "?beneath=libmine1&branch_or_tag=master&variant=broadcom"
 			chooser      = "/v1/components?q=mine"
 		)
+		trend := httpapitest.CodeTrendFile(t, "mine", hubTrendOf+"&beneath=libmine1")
+		absentTrend := httpapitest.CodeTrendFile(t, "mine", hubTrendOf+"&beneath=nosuch")
 		for _, c := range []struct {
 			who  string
 			path string
@@ -49,8 +49,9 @@ func TestWhoMayCountCodeFindingsAtAComponent(t *testing.T) {
 			{"security-testing-reader", trend, http.StatusOK},
 			{"reader", trend, http.StatusForbidden},
 			{"private", trend, http.StatusForbidden},
-			{"approver", trend, http.StatusNotFound},
-			{"outsider", trend, http.StatusNotFound},
+			// A product the asker cannot read answers as one nobody declared.
+			{"approver", trend, http.StatusOK},
+			{"outsider", trend, http.StatusOK},
 			// Authorized before the name is resolved: a name held and a name
 			// not held are refused alike.
 			{"reader", absentTrend, http.StatusForbidden},

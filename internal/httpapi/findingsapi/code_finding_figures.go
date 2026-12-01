@@ -45,14 +45,14 @@ func figuresScoped(ctx context.Context, in core.Deps, product string, n CodeFind
 }
 
 // weeksEnding is the window of whole weeks ending at the coming midnight UTC,
-// the trend's own window, so a figure and a trend over the same weeks agree.
+// where the code finding tables' periods end, so a figure and a trend over the
+// same weeks agree.
 func weeksEnding(weeks int) (since, until time.Time) {
-	since, step, steps, _ := core.Steps{Weeks: weeks}.Window(time.Now())
-	return since, since.Add(time.Duration(steps) * step)
+	until = time.Now().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
+	return until.AddDate(0, 0, -7*weeks), until
 }
 
-// weeksStated is the window a figure's file covers, as the trend's file
-// states it.
+// weeksStated is the window a figure's file covers.
 func weeksStated(weeks int) []core.Stated {
 	return []core.Stated{{Label: "weeks", Value: strconv.Itoa(weeks)}}
 }

@@ -88,7 +88,8 @@ describe("scheduling an upgrade of a component", () => {
     change(mount.host().querySelector("textarea"), "The packaged fix.");
     await press(mount.host(), "Schedule for 1");
     await settle();
-    const [path, init] = sent()[0] as Sent;
+    // The history's chart queries are posts too.
+    const [path, init] = sent().filter(([each]) => each !== "/v1/query")[0] as Sent;
     expect(path).toBe("/v1/products/{product}/components/{component}/upgrade");
     expect(init).toEqual({
       params: { path: { product: "sonic", component: "libnl" } },

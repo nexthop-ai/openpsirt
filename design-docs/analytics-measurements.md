@@ -128,7 +128,7 @@ form. The form in force unites them with the walk's answer in a derived table.
 ## Daily trend
 
 Justifies `design-docs/analytics.md` § The period a report covers.
-`design-docs/analytics-program.md` § Steps and windows holds the steps. A trend's cost is the
+`design-docs/analytics-program.md` § Steps and windows holds the steps. The backlog's cost is the
 rows it reads, open at the window's start or moving in it, and the identity
 reads beside them: which builds' first scans opened them and which issues were
 present before the window. The number of steps is arithmetic over rows already
@@ -375,17 +375,21 @@ The slowest engine reads the file in under a tenth of the ten-minute ceiling.
 Justifies the stored identifying name in `design-docs/data-model-components.md`
 § The identifying name. Five reads after a warm one, PostgreSQL 16 and MySQL 8.4
 on throwaway servers on the shared development machine, one engine at a time.
-`TestMeasureTheReleaseChartOverAReleaseLine` and
-`TestMeasureAPageOfTheDecisionRecord` run them.
+Each column times one way of counting: by the folded name in the statement,
+with every pair sent to be folded in Go, and by the stored identifying name.
+`TestMeasureAPageOfTheDecisionRecord` reads the decision record all three ways.
 
 | Read | Data | Counted by the folded name | Pairs folded in Go | Counted by the stored identifying name |
 |---|---|---|---|---|
 | Release chart | 24 tags of the full-size image, every package under the root once with one issue and the kernel 4,942, a twenty-fourth of the packages moved each tag and the kernel renamed every fourth: 282,000 open findings, each one pair | 0.32 to 0.38 s on PostgreSQL, 1.23 to 1.26 s on MySQL | 1.25 to 1.30 s and 3.75 to 4.00 s | 0.25 to 0.27 s and 1.28 to 1.45 s |
 | Decision record, a page of 200 | 200 promises, each on one package at a new version on each of 24 release lines, three issues under four containers: 57,600 findings, 43,800 decision occurrences | 0.53 to 1.53 s on PostgreSQL, 2.75 to 3.03 s on MySQL, over three runs | 1.25 to 1.30 s and 2.73 to 2.88 s, one run | 0.76 to 0.93 s and 1.60 to 3.24 s, over three runs |
 
-The release chart sends every issue at a component to be folded, so folding in
-Go scales with the open findings of every tag. The decision record's spread
-between runs of the same code exceeds any difference between the three.
+| Reading | Detail |
+|---|---|
+| Folding in Go scales with every tag's open findings | Each issue at a component is sent to be folded |
+| The release chart row times the release trend's own statement, which the chart query replaced | That statement grouped by release, issue and stored identifying name, as the query does |
+| The chart query reads the same fixture in 0.34 to 0.40 s on PostgreSQL and 0.78 to 0.82 s on SQLite | `TestMeasureTheReleaseChartOverAReleaseLine` reads it by release and severity, newest first, grouped first by product, issue and stored identifying name (`design-docs/analytics-queries.md` § The catalog) |
+| The decision record's spread between runs of the same code exceeds any difference between the three | |
 
 ## Many builds
 
