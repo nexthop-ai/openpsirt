@@ -31,7 +31,8 @@ import { scopeWords } from "./catalog";
 import { Downloads } from "../../ui/Downloads";
 import { NeedsOneBuild } from "../../ui/NeedsOneBuild";
 
-// What is left from a day 0, and whether the pace reaches zero.
+// What is left from a day 0, and whether the pace reaches what has no fix,
+// or zero with that turned off.
 //
 // Counted once per issue in each package, the trend's unit. Done is a fix, or
 // a dismissal while it stands; a proposal waiting for its approver is still
@@ -142,7 +143,7 @@ export function Burndown() {
     <Sheet
       settled={!figures || needsBuild || burndown.isSuccess}
       name="Findings burndown"
-      answers="how much is left from a day 0, and when it reaches zero at this pace."
+      answers="how much is left from a day 0, and when only what has no fix is left at this pace."
       of={of}
       asked={[
         data ? `from ${data.since}` : sinceAsked ? `from ${sinceAsked}` : "from the first scan",
@@ -240,7 +241,7 @@ export function Burndown() {
                 <EChart build={build} label={burnLabel(answered)} height={LAYOUT.height} />
                 <p className="hint">
                   {answered.notes.start > 0 &&
-                    `${answered.notes.start.toLocaleString()} at the start of day 0. `}
+                    `${answered.notes.start.toLocaleString()} at the start of day 0, ${answered.notes.start_no_fix.toLocaleString()} with no fix. `}
                   Pace: the last {answered.notes.projection.days} days. Once per issue in each
                   package.
                 </p>

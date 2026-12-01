@@ -287,7 +287,7 @@ describe("the burndown chart", () => {
         more_chosen: false,
       }),
     );
-    expect(said).toContain("8 of them with no fix");
+    expect(said).toContain("over 2 days, 8 of them with no fix;");
     expect(said).toContain("only the 8 with no fix left by 2026-10-10");
   });
 

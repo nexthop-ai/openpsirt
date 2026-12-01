@@ -533,7 +533,8 @@ median of five reads after a warm one.
 | Reading | Detail |
 |---|---|
 | The fix columns cost the burndown a read of each finding from the table | Neither column is in the group index, so the moments are no longer read from the index alone: 610 ms against 785 for the product |
-| A walk hides the cost | Beneath the root, the walk dominates: 1,971 ms against 1,945, within noise |
+| Beneath the root the walk hides the cost | The walk dominates: 1,971 ms against 1,945, within noise |
+| Beneath a leaf package PostgreSQL loses the index-only plan | The moments statement turns to a sequential scan, 71 ms against 181, and the burndown about 245 ms against 297, on a loaded host |
 | The trend keeps the index-only read | It reads no fix column |
 
 | Caveat | Detail |

@@ -28,7 +28,7 @@ const ProjectionDays = 14
 // widest window any trend covers.
 const MostBurndownDays = 730
 
-// mostProjectionDays is the furthest ahead a projected zero date is given: ten
+// mostProjectionDays is the furthest ahead a projected date is given: ten
 // years. A date further out says nothing anybody plans by.
 const mostProjectionDays = 10 * 365
 

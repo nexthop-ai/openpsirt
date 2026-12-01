@@ -384,6 +384,13 @@ describe("the findings burndown", () => {
       no_fix_floor: "false",
     });
     expect(links("CSV").at(-1)).toContain("no_fix_floor=false");
+    expect(location()).toContain("no_fix_floor=false");
+    expect(text()).toContain("to zero");
+    await act(async () => box?.click());
+    await settle();
+    expect(askedOf(spy, "/v1/burndown").at(-1)).toEqual({ product: "sonic" });
+    expect(location()).not.toContain("no_fix_floor");
+    expect(text()).not.toContain("to zero");
   });
 
   it("says it is not converging, and by about how much a day", async () => {
