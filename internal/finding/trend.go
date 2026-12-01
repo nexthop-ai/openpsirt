@@ -128,6 +128,19 @@ type trendRow struct {
 	// issue opened at, at one moment, by one run. A dismissal answers one
 	// occurrence, so the burndown asks whether every one is answered.
 	Findings int `bun:"findings"`
+	// FixUnplaced and FixedFrom are read for the burndown alone. FixUnplaced
+	// is how many of the moment's findings had a fixed version at every
+	// moment, as far as the row says: one fixed with no date the fix became
+	// available, and one whose fix state the scanner did not give. FixedFrom
+	// is the earliest day a fixed version of one of them became available.
+	FixUnplaced int        `bun:"fix_unplaced"`
+	FixedFrom   *time.Time `bun:"fixed_from"`
+}
+
+// fixedAt is whether one of the moment's findings had a fixed version at a
+// moment. A fix dated to a day is available from that day's end.
+func (r trendRow) fixedAt(at time.Time) bool {
+	return r.FixUnplaced > 0 || r.FixedFrom != nil && r.FixedFrom.Before(at)
 }
 
 // Trend reports open, new, corrected, returned and baseline over time, split by
@@ -445,21 +458,22 @@ func (s *Store) trendNarrowing(ctx context.Context, subject access.Subject, prod
 // are read.
 func (s *Store) trendMoments(ctx context.Context, narrow trendNarrowing, within Within, builds []int64,
 	since time.Time) ([]trendRow, error) {
-	return s.momentsOf(ctx, narrow, within, builds, since, false)
+	return s.momentsOf(ctx, narrow, within, builds, since, false, false)
 }
 
 // momentsOf is trendMoments, with each build's moments kept apart where
 // byBuild is set: a trend by build date reads every build at its own moment,
-// so one build's row must never stand for another's.
+// so one build's row must never stand for another's. With fixes, each moment
+// also carries when its findings had a fixed version.
 func (s *Store) momentsOf(ctx context.Context, narrow trendNarrowing, within Within, builds []int64,
-	since time.Time, byBuild bool) ([]trendRow, error) {
+	since time.Time, byBuild, fixes bool) ([]trendRow, error) {
 	chunks, err := s.chunks(ctx, builds, `("f"."closed_at" IS NULL OR "f"."closed_at" > ?)`, since)
 	if err != nil {
 		return nil, err
 	}
 	narrowed := make([]*bun.SelectQuery, 0, len(chunks))
 	for _, chunk := range chunks {
-		one, err := narrow(ctx, s.buildMoments(chunk, byBuild),
+		one, err := narrow(ctx, s.buildMoments(chunk, byBuild, fixes),
 			`("f"."closed_at" IS NULL OR "f"."closed_at" > ?)`, since)
 		if err != nil {
 			return nil, err
@@ -478,7 +492,12 @@ func (s *Store) momentsOf(ctx context.Context, narrow trendNarrowing, within Wit
 		return nil, nil
 	}
 	var rows []trendRow
-	if err := s.db.NewSelect().
+	outer := s.db.NewSelect()
+	if fixes {
+		outer = outer.ColumnExpr(`"grouped"."fix_unplaced" AS "fix_unplaced"`).
+			ColumnExpr(`"grouped"."fixed_from" AS "fixed_from"`)
+	}
+	if err := outer.
 		TableExpr(`(?) AS "grouped"`, moments).
 		Join(`JOIN "vulnerability" AS "v" ON "v"."id" = "grouped"."vulnerability_id"`).
 		// This product's rating where it has stated one, folded to the words
@@ -509,15 +528,19 @@ func (s *Store) momentsOf(ctx context.Context, narrow trendNarrowing, within Wit
 // buildMoments is these builds' findings reduced to moments, before the
 // narrowing applies: an issue at a component in one product, opened and
 // closed at one moment each, by one run. With byBuild, each build's moments
-// are its own.
-func (s *Store) buildMoments(builds []int64, byBuild bool) *bun.SelectQuery {
+// are its own. With fixes, each moment counts its findings that had a fixed
+// version throughout and reads the earliest day one of the rest had one.
+//
+// The fix columns are outside the group index, so with fixes each finding is
+// read from the table (design-docs/analytics-measurements.md § No-fix floor).
+func (s *Store) buildMoments(builds []int64, byBuild, fixes bool) *bun.SelectQuery {
 	group := `"f"."vulnerability_id", "f"."component_id", "f"."opened_at", "f"."opened_run_id", "f"."closed_at", "f"."closed_because", "st"."product_id"`
 	build := `MIN("f"."build_id") AS "build_id"`
 	if byBuild {
 		group += `, "f"."build_id"`
 		build = `"f"."build_id" AS "build_id"`
 	}
-	return s.db.NewSelect().
+	q := s.db.NewSelect().
 		TableExpr(`"finding" AS "f"`).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
@@ -543,6 +566,16 @@ func (s *Store) buildMoments(builds []int64, byBuild bool) *bun.SelectQuery {
 		ColumnExpr(`COUNT(*) AS "findings"`).
 		Where(`"f"."build_id" IN (?)`, bun.List(builds)).
 		GroupExpr(group)
+	if fixes {
+		// A fixed version with no date it became available, and a fix state
+		// the scanner did not give, are placed at no moment, so read as fixed
+		// at every one.
+		q = q.ColumnExpr(`SUM(CASE WHEN "f"."fix_state" IN (?, ?) THEN 0`+
+			` WHEN "f"."fix_state" = ? AND "f"."fixed_at" IS NOT NULL THEN 0 ELSE 1 END) AS "fix_unplaced"`,
+			NoFix, Unscheduled, FixedUpstream).
+			ColumnExpr(`MIN(CASE WHEN "f"."fix_state" = ? THEN "f"."fixed_at" END) AS "fixed_from"`, FixedUpstream)
+	}
+	return q
 }
 
 // mergedMoments is rows with one row per moment, where reductions of several
@@ -574,6 +607,10 @@ func mergedMoments(rows []trendRow, byBuild bool) []trendRow {
 		if i, seen := at[key]; seen {
 			out[i].Findings += row.Findings
 			out[i].BuildID = min(out[i].BuildID, row.BuildID)
+			out[i].FixUnplaced += row.FixUnplaced
+			if row.FixedFrom != nil && (out[i].FixedFrom == nil || row.FixedFrom.Before(*out[i].FixedFrom)) {
+				out[i].FixedFrom = row.FixedFrom
+			}
 			continue
 		}
 		at[key] = len(out)

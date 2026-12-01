@@ -160,18 +160,22 @@ it as revised (`design-docs/findings-closure.md` § Build-declared claims).
 ## Burndown
 
 The backlog of one selection from a day 0, in daily steps, and where the recent
-pace takes it. Counted in the trend's unit, an issue at a component, with the
-trend's identity rules (§ Counts by identity).
+pace takes it: down to what has no fixed version, or to zero (REQ-54). Counted
+in the trend's unit, an issue at a component, with the trend's identity rules
+(§ Counts by identity).
 
 | Term | Meaning |
 |---|---|
 | **Left** | Open at a moment, with some finding of it in the selection open and not answered by a dismissal in force |
 | **Done** | Left the backlog by a fix, a dismissal in force, or a publisher's statement that it is not affected, and not left since through now |
 | **Added** | New or returned |
+| **No fix** | Left at a moment, with no open finding of it in the selection holding a fixed version then |
+| **No-fix floor** | What has no fix at the end of a day; the projection's target unless the reader turns it off |
 
 | Series | An issue at a component counted in the day |
 |---|---|
 | Left | Left at the day's end, split by the severity it held |
+| No fix | Left at the day's end with no fix, split by the severity it held |
 | New | Left at the day's end for the first time, open at no moment before in the selection, not brought by a build's first scan |
 | Returned | Left at the day's end, not at the end of the day before, and open at some moment before; a dismissal that lapsed or was withdrawn is one |
 | Fixed | Left at the end of the day before, closed at this one's end, every closure in the day a resolution or a statement and one a resolution, and done |
@@ -197,21 +201,44 @@ trend's identity rules (§ Counts by identity).
 
 | Rule | Reason |
 |---|---|
-| Day 0 is a picked day, or the day the earliest finding in the selection opened at any severity | Every severity of one selection is drawn from one day, so switching the floor never moves the axis |
+| Day 0 is a picked day, or the day the earliest finding in the selection opened at any severity | Every severity of one selection is drawn from one day, so switching the severity never moves the axis |
 | Steps are days ending at midnight UTC, from day 0's start through the coming midnight | The trend's steps |
 | A day 0 more than 729 days back is moved to 729 days back, so at most 730 days are drawn, today included, and the answer and the file name the day used | Two years is the widest window (`design-docs/analytics.md` § The period a report covers) |
-| What was left at day 0's start is stated beside the first day | The line starts from it |
+| What was left at day 0's start, and what had no fix then, is stated beside the first day | The lines start from it |
+
+### No fix
+
+What upstream had done about each finding at the end of a day, read from the
+finding's row.
+
+| Fix state the row holds | No fix at a moment |
+|---|---|
+| No fix released, or no fix scheduled | At every moment |
+| A fixed version, with the day it became available | Until that day's end |
+| A fixed version with no date | At no moment |
+| Not given by the scanner | At no moment |
+
+| Rule | Reason |
+|---|---|
+| An issue at a component has no fix where no open finding of it in the selection has one, whether a dismissal answers that finding or not | A fixed version anywhere in the selection is work this team can do |
+| A fix state the scanner did not give is no claim that nothing is fixed | The floor is the part of the backlog nobody can finish, and a gap in a report proves nothing |
+| The floor reads each finding through the same narrowing as left, visibility included (REQ-43) | An undisclosed finding moves no count for a reader who cannot see it |
 
 ### The projection
 
-The pace of the latest 14 days, a fixed span, and the day the line reaches zero
-at it (REQ-54).
+The pace of the latest 14 days, a fixed span, and the day the line reaches its
+target at it (REQ-54). The target is today's no-fix floor, or zero where the
+reader turns the floor off.
 
 | Rule | Reason |
 |---|---|
 | The rate is done less added over the latest 14 days, or every day where fewer are drawn, a day | Two weeks: a quiet weekend does not swing it, and a change of pace shows within a sprint |
-| Where the rate is above zero, the zero date is today plus left over the rate; past ten years no date is given | A date nobody plans by is noise |
-| Where the rate is zero or below, there is no zero date; the screen says it is not converging and how many a day the backlog grows by | A line drawn to a date that never comes reads as a plan |
+| The target is the no-fix floor at the end of today, with the floor on; on is the default | An issue nobody has fixed is not work this team can finish |
+| With the floor off, the target is zero | A reader who wants everything gone asks for it |
+| Where the rate is above zero, the date is today plus what is left above the target over the rate; past ten years no date is given | A date nobody plans by is noise |
+| Where what is left is at the target, no date is given; with the floor on the screen says nothing with a fix is left | The floor is never above what is left, so at it everything with a fix is done |
+| Where the rate is zero or below, there is no date; the screen says it is not converging and how many a day the backlog grows by | A line drawn to a date that never comes reads as a plan |
+| An issue moving onto or off the floor is no move of the rate | A fix published upstream is not work done here |
 | Marks are out of the rate | A first scan or a restored inventory is not work |
 
 ### Narrowing
@@ -244,23 +271,27 @@ The catalog's findings burndown page draws its three panels for the scope picked
 | The left panel is the line from day 0's start, with the marks as dashed rules whose counts hover reads | The trend's chart shape |
 | The flows panel beneath it draws the day's added above a zero rule and its fixed and dismissed below, in two colors | Done split, so the mix stays visible |
 | Beside the total, the left panel draws a line for each severity band holding anything; an unrated issue is among the medium | A total falling while critical holds steady reads as progress |
+| The left panel draws the no-fix floor as a dashed line, where it held anything on a day drawn | The gap between it and the total is the work this team can finish |
 | The day's flows take one scale on both sides of the zero rule | A day's in and out compare |
-| Hover on a day reads left, each band, each flow, both running totals and the dotted line where it reaches the day, and a mark's counts | |
+| Hover on a day reads left, each band, the no-fix floor, each flow, both running totals and the dotted line where it reaches the day, and a mark's counts | |
 | The three panels are one chart on one time axis, zoomed and hovered together, the zoom reset by a control | |
-| The day the dotted line reaches zero is written under the axis where it falls inside the chart | |
+| The day the dotted line reaches its target is written under the axis where it falls inside the chart | |
 | A legend entry switches a line, a flow, the dotted line or the marks off and on | |
-| A dotted line runs from today's count toward zero at the rate; the chart widens by as much again as is drawn at most, and past that the line ends at the edge at the count it would reach there | Two years of history and a ten-year date on one axis flatten the history |
+| A dotted line runs from today's count toward the target at the rate and ends there; the chart widens by as much again as is drawn at most, and past that the line ends at the edge at the count it would reach there | Two years of history and a ten-year date on one axis flatten the history |
 | The added and done panel spans the left panel's days, the dotted line's included | A day sits at one place in both, so the two are read against each other |
 | Every panel runs half the closest gap between days past day 0 and past the last day, or to the dotted line's end where that is further | The bars at either end stay whole (`design-docs/interface-look.md` § Charts) |
-| One sentence above the chart, and the chart's label to a screen reader, say nothing is left where nothing is; otherwise they name the zero date, more than ten years, or that it is not converging and about how many a day the backlog grows | The two are one statement |
+| One sentence above the chart, and the chart's label to a screen reader, say nothing is left where nothing is, and nothing with a fix is left where what is left is at the no-fix floor; otherwise they name the date the target is reached, more than ten years, or that it is not converging and about how many a day the backlog grows | The two are one statement |
+| The screen-reader label also says how much of what is left has no fix | |
 | Day 0 is a date field, empty for the first scan | |
 | A severity switch keeps a band and worse | |
+| A box beside it, "Stop at no fix", turns the no-fix floor off and on; it is on by default and kept in the address only where off | A link carries the choice. The severity switch picks a band, and this one a target, so the two carry different words |
 | One field takes a name or a purl prefix: text starting `pkg:` is a prefix, anything else a name | Nobody types a prefix not starting with its scheme |
 | The field holds the address's choice, emptied where Everything or a step back clears it | A box still reading a name says the chart is narrowed |
 | The packages a choice matched are listed beneath the controls, each with its ecosystem where two share a name, and "and more" where the answer says it chose more | |
 | A choice matching nothing open since day 0 says so in those words | "Matches nothing" reads as a typo |
 | At or under a component arrives in a link from the dependency tree, a repository row or the component screen, and needs one build; without one the sheet asks for a build and reads nothing | The walk is one build's |
 | The export links carry the same query | |
+| The file holds the no-fix floor beside left, in total and by band, and names the projection's target and whether the floor was on | A file read later says what its line aimed at |
 
 ## Deadlines
 
@@ -408,3 +439,5 @@ deferral counts for the part that ran, and overlapping stretches count once.
 | A dismissal needing nobody that was sent back is read as never in force, and one sent back after an agreement keeps the agreement's span | The record keeps whether it is sent back, not when |
 | A build's own suppression or a statement applied to an open finding is no answer on the burndown | Neither records when it took effect |
 | A lapsed or withdrawn dismissal later revised reads as in force across the gap, to the revision where it needs agreement | Revising clears when it stopped applying |
+| The no-fix floor reads a finding's fix state as it stands now at every moment, the day a fixed version became available excepted | A finding's row holds no history of its fix state, so a fix withdrawn upstream moves no past day |
+| A fixed version with no date it became available counts as fixed from the finding's opening | Nothing held says when it became available |

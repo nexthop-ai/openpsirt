@@ -4,7 +4,7 @@
 // The one shape a chart draws from: a table whose breakdown columns come
 // before its measure columns, a row per combination of breakdown values, and
 // notes for what belongs to the answer as a whole rather than to a row, such
-// as the day a projection reaches zero or the packages a filter matched.
+// as the day a projection reaches its target or the packages a filter matched.
 //
 // Written as the answer an API would return, so a screen drawing it does not
 // care whether a query or an adapter over another endpoint produced it.

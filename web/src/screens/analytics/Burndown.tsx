@@ -31,7 +31,8 @@ import { scopeWords } from "./catalog";
 import { Downloads } from "../../ui/Downloads";
 import { NeedsOneBuild } from "../../ui/NeedsOneBuild";
 
-// What is left from a day 0, and whether the pace reaches zero.
+// What is left from a day 0, and whether the pace reaches what has no fix,
+// or zero with that turned off.
 //
 // Counted once per issue in each package, the trend's unit. Done is a fix, or
 // a dismissal while it stands; a proposal waiting for its approver is still
@@ -72,6 +73,9 @@ export function Burndown() {
   const floor = (BANDS as readonly string[]).includes(params.get("severity") ?? "")
     ? (params.get("severity") as Band)
     : "";
+  // The projection aims at what has no fixed version unless the address
+  // turns that off.
+  const toNoFix = params.get("no_fix_floor") !== "false";
   const narrowed = {
     component: params.get("component") ?? undefined,
     purl: params.get("purl") ?? undefined,
@@ -87,6 +91,7 @@ export function Burndown() {
     ...(variant ? { variant } : {}),
     ...(sinceAsked ? { since: sinceAsked } : {}),
     ...(floor ? { severity: floor } : {}),
+    ...(toNoFix ? {} : { no_fix_floor: "false" }),
     ...Object.fromEntries(Object.entries(narrowed).filter((entry) => !!entry[1])),
   } as Record<string, string>;
   const needsBuild =
@@ -138,11 +143,12 @@ export function Burndown() {
     <Sheet
       settled={!figures || needsBuild || burndown.isSuccess}
       name="Findings burndown"
-      answers="how much is left from a day 0, and when it reaches zero at this pace."
+      answers="how much is left from a day 0, and when only what has no fix is left at this pace."
       of={of}
       asked={[
         data ? `from ${data.since}` : sinceAsked ? `from ${sinceAsked}` : "from the first scan",
         floor && FLOOR_WORDS[floor],
+        !toNoFix && "to zero",
       ]
         .filter(Boolean)
         .join(", ")}
@@ -173,6 +179,14 @@ export function Burndown() {
             </button>
           ))}
         </div>
+        <label title="Project down to what has no fixed version. Off projects to zero">
+          <input
+            type="checkbox"
+            checked={toNoFix}
+            onChange={(event) => change({ no_fix_floor: event.target.checked ? "" : "false" })}
+          />{" "}
+          Stop at no fix
+        </label>
         {/* Keyed on the address's choice, so the box empties when Everything
             or a step back clears it. */}
         <Chooser
@@ -227,7 +241,7 @@ export function Burndown() {
                 <EChart build={build} label={burnLabel(answered)} height={LAYOUT.height} />
                 <p className="hint">
                   {answered.notes.start > 0 &&
-                    `${answered.notes.start.toLocaleString()} at the start of day 0. `}
+                    `${answered.notes.start.toLocaleString()} at the start of day 0, ${answered.notes.start_no_fix.toLocaleString()} with no fix. `}
                   Pace: the last {answered.notes.projection.days} days. Once per issue in each
                   package.
                 </p>

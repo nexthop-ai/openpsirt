@@ -23,7 +23,9 @@ import { BANDS, BAND_WORDS, COLORS, folded } from "./severities";
 import { DAY_MS } from "./when";
 
 // The findings burndown as one chart of three panels on one time axis: what is
-// left, with a line per severity and a dotted line to zero at the recent pace;
+// left, with a line per severity, a line for what has no fixed version, and a
+// dotted line at the recent pace to that no-fix floor, or to zero with the
+// floor off;
 // the day's flows beneath on their own scale, new and returned up, fixed and
 // dismissed down; and the running totals of added and done since day 0.
 
@@ -34,8 +36,9 @@ type Band = (typeof BANDS)[number];
 type BurnNotes = {
   // Day 0, as used.
   since: string;
-  // Left at the start of day 0.
+  // Left at the start of day 0, and how much of it had no fix.
   start: number;
+  start_no_fix: number;
   projection: Projection;
   // The packages a name or a prefix chose, and whether it chose more.
   chosen: Chosen[];
@@ -54,12 +57,13 @@ export function burndownResult(body: Body<"BurndownBody">): Burndown {
   const count = (name: string) => ({ name, type: "count" as const });
   return result(
     [{ name: "day", type: "date" }],
-    [count("left"), ...BANDS.map(count), ...FLOWS.map(count), ...MARKS.map(count)],
+    [count("left"), count("no_fix"), ...BANDS.map(count), ...FLOWS.map(count), ...MARKS.map(count)],
     (body.points ?? []).map((p) => {
       const bands = folded(p.left_by_severity ?? {});
       return [
         p.at,
         p.left,
+        p.no_fix,
         ...BANDS.map((band) => bands[band] ?? 0),
         ...FLOWS.map((flow) => p[flow]),
         ...MARKS.map((mark) => p[mark]),
@@ -68,6 +72,7 @@ export function burndownResult(body: Body<"BurndownBody">): Burndown {
     {
       since: body.since,
       start: body.start,
+      start_no_fix: body.start_no_fix,
       projection: body.projection,
       chosen: body.chosen ?? [],
       more_chosen: body.more_chosen,
@@ -76,7 +81,7 @@ export function burndownResult(body: Body<"BurndownBody">): Burndown {
 }
 
 // One day of the burndown, read back from its row.
-type Day = { at: number; left: number; bands: Record<Band, number> } & Record<
+type Day = { at: number; left: number; noFix: number; bands: Record<Band, number> } & Record<
   (typeof FLOWS)[number] | (typeof MARKS)[number],
   number
 >;
@@ -84,6 +89,7 @@ type Day = { at: number; left: number; bands: Record<Band, number> } & Record<
 function daysOf(burndown: Burndown): Day[] {
   const at = values(burndown, "day");
   const left = counts(burndown, "left");
+  const noFix = counts(burndown, "no_fix");
   const column = Object.fromEntries(
     [...BANDS, ...FLOWS, ...MARKS].map((name) => [name, counts(burndown, name)]),
   );
@@ -92,6 +98,7 @@ function daysOf(burndown: Burndown): Day[] {
     return {
       at: dayOf(String(day)),
       left: left[i] ?? 0,
+      noFix: noFix[i] ?? 0,
       bands: Object.fromEntries(BANDS.map((band) => [band, of(band)])) as Record<Band, number>,
       ...(Object.fromEntries([...FLOWS, ...MARKS].map((name) => [name, of(name)])) as Record<
         (typeof FLOWS)[number] | (typeof MARKS)[number],
@@ -101,20 +108,21 @@ function daysOf(burndown: Burndown): Day[] {
   });
 }
 
-// Where the dotted line ends: at zero on the day it reaches it, or at the
-// chart's right edge where that day is past it, at the count it would show
-// there. Nothing where the backlog does not converge or nothing is left.
+// Where the dotted line ends: at its target, the no-fix floor or zero, on the
+// day it reaches it, or at the chart's right edge where that day is past it, at
+// the count it would show there. Nothing where the backlog does not converge
+// or what is left is at the target.
 export function projectionEnd(
   last: { at: number; left: number } | undefined,
   ahead: Projection,
   horizon: number,
 ): { at: number; left: number } | null {
-  if (!last || !ahead.converging || ahead.per_day <= 0 || last.left === 0) return null;
-  const zero = ahead.zero_on ? dayOf(ahead.zero_on) : Infinity;
-  if (zero <= horizon) return { at: zero, left: 0 };
+  if (!last || !ahead.converging || ahead.per_day <= 0 || last.left <= ahead.target) return null;
+  const reached = ahead.reached_on ? dayOf(ahead.reached_on) : Infinity;
+  if (reached <= horizon) return { at: reached, left: ahead.target };
   return {
     at: horizon,
-    left: Math.max(0, last.left - ((horizon - last.at) / DAY_MS) * ahead.per_day),
+    left: Math.max(ahead.target, last.left - ((horizon - last.at) / DAY_MS) * ahead.per_day),
   };
 }
 
@@ -135,13 +143,17 @@ function burnSpan(
   return { left: min, right: Math.max(max, end?.at ?? max), end };
 }
 
-// The projection in words: the day it reaches zero, or that it does not.
+// The projection in words: the day it reaches its target, or that it does
+// not. A target above zero is the no-fix floor.
 export function paceWords(ahead: Projection, left = 1): string {
   if (left === 0) return "nothing is left";
+  if (left <= ahead.target) return "nothing with a fix is left";
+  const target =
+    ahead.target > 0 ? `only the ${ahead.target.toLocaleString()} with no fix left` : "zero";
   if (ahead.converging) {
-    return ahead.zero_on
-      ? `zero by ${ahead.zero_on} at this pace`
-      : "more than ten years to zero at this pace";
+    return ahead.reached_on
+      ? `${target} by ${ahead.reached_on} at this pace`
+      : `more than ten years to ${ahead.target > 0 ? "the no-fix floor" : "zero"} at this pace`;
   }
   const growing = -ahead.per_day;
   if (growing <= 0) return "not converging: added keeps pace with done";
@@ -174,9 +186,11 @@ export function burnLabel(burndown: Burndown): string {
   const days = daysOf(burndown);
   const { start, since, projection } = burndown.notes;
   const now = leftNow(burndown);
+  const noFix = days.at(-1)?.noFix ?? 0;
   const totals = running(days).at(-1) ?? { added: 0, done: 0 };
   return (
-    `Left from ${start.toLocaleString()} to ${now.toLocaleString()} over ${days.length} days; ` +
+    `Left from ${start.toLocaleString()} to ${now.toLocaleString()} over ${days.length} days, ` +
+    `${noFix.toLocaleString()} of them with no fix; ` +
     `${paceWords(projection, now)}. Since ${since}: ${totals.added.toLocaleString()} added, ` +
     `${totals.done.toLocaleString()} done`
   );
@@ -199,13 +213,12 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
   const last = days.at(-1);
   const totals = running(days);
   const marks = new Map(days.map((day) => [day.at, scanMarks(day)]));
-  // The days drawn, and the day the dotted line reaches zero where it does so
-  // inside the chart.
+  // The days drawn, and the day the dotted line reaches its target where it
+  // does so inside the chart.
+  const reachedOn = burndown.notes.projection.reached_on;
   const dates = datesWritten(
     days.map((day) => day.at),
-    end && burndown.notes.projection.zero_on && dayOf(burndown.notes.projection.zero_on) === end.at
-      ? [end.at]
-      : [],
+    end && reachedOn && dayOf(reachedOn) === end.at ? [end.at] : [],
   );
   const line = (color: string, width: number) => ({
     type: "line" as const,
@@ -228,7 +241,7 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
   if (last && end) {
     const perDay = (last.left - end.left) / Math.max(1, (end.at - last.at) / DAY_MS);
     for (let at = last.at; at <= end.at; at += DAY_MS) {
-      ahead.push([at, Math.max(0, last.left - ((at - last.at) / DAY_MS) * perDay)]);
+      ahead.push([at, Math.max(end.left, last.left - ((at - last.at) / DAY_MS) * perDay)]);
     }
   }
 
@@ -257,6 +270,19 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
       yAxisIndex: 0,
       data: days.map((day) => [day.at, day.bands[band]]),
     })),
+    ...(days.some((day) => day.noFix > 0)
+      ? [
+          {
+            ...line("var(--muted)", 1.5),
+            name: "No fix",
+            xAxisIndex: 0,
+            yAxisIndex: 0,
+            lineStyle: { width: 1.5, type: "dashed" as const, color: paint("var(--muted)") },
+            data: days.map((day) => [day.at, day.noFix]),
+            endLabel: { ...tipLabel("var(--muted)", "no fix"), align: "right", offset: [-6, 12] },
+          } satisfies Series,
+        ]
+      : []),
     {
       ...line("var(--accent)", 1.5),
       name: "At this pace",

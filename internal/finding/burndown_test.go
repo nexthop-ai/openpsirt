@@ -152,8 +152,15 @@ func (f *fixture) burndown(t *testing.T, least string, within finding.Within) *f
 
 func (f *fixture) burndownSince(t *testing.T, since time.Time, least string, within finding.Within) *finding.Burndown {
 	t.Helper()
-	b, err := f.store.Burndown(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-		since, least, within)
+	return f.burndownBy(t, f.holding(t, access.PublicTriage), since, least, within, true)
+}
+
+// burndownBy is the burndown a subject reads, its projection aimed at the
+// no-fix floor where toFloor is set.
+func (f *fixture) burndownBy(t *testing.T, who access.Subject, since time.Time, least string, within finding.Within,
+	toFloor bool) *finding.Burndown {
+	t.Helper()
+	b, err := f.store.Burndown(t.Context(), who, finding.Scope{}, since, least, within, toFloor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +276,7 @@ func TestADeferralAndAPromiseAreNotDone(t *testing.T) {
 	}
 }
 
-func TestTheProjectionReachesZeroOnlyWhereDoneOutrunsAdded(t *testing.T) {
+func TestTheProjectionReachesItsTargetOnlyWhereDoneOutrunsAdded(t *testing.T) {
 	each(t, func(t *testing.T, f *fixture) {
 		f.fourIssues(t)
 		f.closeIt(t, "CVE-2026-1", finding.Upgraded, ago(10))
@@ -281,8 +288,8 @@ func TestTheProjectionReachesZeroOnlyWhereDoneOutrunsAdded(t *testing.T) {
 		}
 		// Two left at two in fourteen days is fourteen days.
 		want := time.Now().UTC().Truncate(24 * time.Hour).Add(14 * 24 * time.Hour)
-		if ahead.ZeroOn == nil || ahead.ZeroOn.Sub(want).Abs() > 24*time.Hour {
-			t.Errorf("reaches zero on %v, want about %s", ahead.ZeroOn, want)
+		if ahead.ReachedOn == nil || ahead.ReachedOn.Sub(want).Abs() > 24*time.Hour {
+			t.Errorf("reaches its target on %v, want about %s", ahead.ReachedOn, want)
 		}
 	})
 }
@@ -295,7 +302,7 @@ func TestTheProjectionDrawsNoZeroDateWhereAddedKeepsPace(t *testing.T) {
 			found("CVE-2026-4", libnl), found("CVE-2026-5", libnl), found("CVE-2026-6", teamd))
 
 		ahead := f.burndown(t, "", finding.Within{}).Ahead
-		if ahead.Converging || ahead.ZeroOn != nil || ahead.PerDay >= 0 {
+		if ahead.Converging || ahead.ReachedOn != nil || ahead.PerDay >= 0 {
 			t.Errorf("projected %+v, want no zero date where two arrived against one done", ahead)
 		}
 	})
@@ -477,4 +484,207 @@ func TestADismissalThatLapsedBeforeTheIssueClosedIsNotDone(t *testing.T) {
 			t.Errorf("the day it lapsed says %d returned, want one", p.Returned)
 		}
 	})
+}
+
+// fixHeld sets what upstream had done about one issue on every row of it: a
+// fix state, and the day a fixed version became available where one did.
+func (f *fixture) fixHeld(t *testing.T, issue string, state finding.FixState, availableOn *time.Time) {
+	t.Helper()
+	if _, err := f.db.DB.NewUpdate().Model((*finding.Finding)(nil)).
+		Set(`"fix_state" = ?`, state).
+		Set(`"fixed_at" = ?`, availableOn).
+		Where(`"vulnerability_id" = ?`, f.issueID(t, issue)).
+		Exec(t.Context()); err != nil {
+		t.Fatalf("set the fix of %s: %v", issue, err)
+	}
+}
+
+func TestTheNoFixFloorHoldsAnIssueUntilAFixedVersionOfItIsAvailable(t *testing.T) {
+	// CVE-2026-1 has a fixed version with no date, CVE-2026-2 none released,
+	// CVE-2026-3 one from five days back, CVE-2026-4 none scheduled.
+	each(t, func(t *testing.T, f *fixture) {
+		f.fourIssues(t)
+		available := ago(5).Truncate(24 * time.Hour)
+		f.fixHeld(t, "CVE-2026-2", finding.NoFix, nil)
+		f.fixHeld(t, "CVE-2026-3", finding.FixedUpstream, &available)
+		f.fixHeld(t, "CVE-2026-4", finding.Unscheduled, nil)
+
+		b := f.burndownSince(t, ago(12), "", finding.Within{})
+		if b.Start != 4 || b.StartNoFix != 3 {
+			t.Errorf("day 0 started with %d left and %d with no fix, want four and three", b.Start, b.StartNoFix)
+		}
+		if p := pointOn(b, ago(10)); p.Left != 4 || p.NoFix != 3 || p.NoFixBySeverity["high"] != 3 {
+			t.Errorf("before the fix, %d left and %d with no fix (%v), want four and three, all high",
+				p.Left, p.NoFix, p.NoFixBySeverity)
+		}
+		if p := pointOn(b, available); !p.At.Equal(available) || p.NoFix != 3 {
+			t.Errorf("at the end of the day before the fix, %d with no fix, want three", p.NoFix)
+		}
+		if p := pointOn(b, available.Add(time.Nanosecond)); p.NoFix != 2 {
+			t.Errorf("at the end of the fix's day, %d with no fix, want two", p.NoFix)
+		}
+		if p := pointOn(b, ago(3)); p.Left != 4 || p.NoFix != 2 {
+			t.Errorf("after the fix, %d left and %d with no fix, want four and two", p.Left, p.NoFix)
+		}
+	})
+}
+
+func TestAFixStateTheScannerDidNotGiveIsNotOnTheNoFixFloor(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.fourIssues(t)
+		f.fixHeld(t, "CVE-2026-2", finding.NoFix, nil)
+		f.fixHeld(t, "CVE-2026-3", finding.FixUnknown, nil)
+
+		if p := pointOn(f.burndown(t, "", finding.Within{}), ago(3)); p.NoFix != 1 {
+			t.Errorf("%d with no fix, want CVE-2026-2 alone", p.NoFix)
+		}
+	})
+}
+
+func TestTheProjectionAimsAtTheNoFixFloorOnlyWhereItIsOn(t *testing.T) {
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	for _, c := range []struct {
+		name    string
+		noFix   []string
+		toFloor bool
+		target  int
+		// after is the days to the target, or -1 for no date.
+		after int
+	}{
+		// Two done in fourteen days is one a week, and two are left.
+		{"on, one above the floor", []string{"CVE-2026-2"}, true, 1, 7},
+		{"off, two above zero", []string{"CVE-2026-2"}, false, 0, 14},
+		{"on, at the floor", []string{"CVE-2026-2", "CVE-2026-4"}, true, 2, -1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			each(t, func(t *testing.T, f *fixture) {
+				f.fourIssues(t)
+				f.closeIt(t, "CVE-2026-1", finding.Upgraded, ago(10))
+				f.closeIt(t, "CVE-2026-3", finding.Upgraded, ago(9))
+				for _, issue := range c.noFix {
+					f.fixHeld(t, issue, finding.NoFix, nil)
+				}
+
+				ahead := f.burndownBy(t, f.holding(t, access.PublicTriage), time.Time{}, "", finding.Within{},
+					c.toFloor).Ahead
+				if ahead.ToFloor != c.toFloor || ahead.Target != c.target || !ahead.Converging {
+					t.Fatalf("projected %+v, want a target of %d, converging", ahead, c.target)
+				}
+				switch {
+				case c.after < 0 && ahead.ReachedOn != nil:
+					t.Errorf("at the floor already, reached on %s, want no date", ahead.ReachedOn)
+				case c.after >= 0 && (ahead.ReachedOn == nil || !ahead.ReachedOn.Equal(today.AddDate(0, 0, c.after))):
+					t.Errorf("reached on %v, want %s", ahead.ReachedOn, today.AddDate(0, 0, c.after))
+				}
+			})
+		})
+	}
+}
+
+func TestAnUndisclosedFindingMovesNoNoFixCountForAReaderWhoCannotSeeIt(t *testing.T) {
+	// CVE-2026-1 sits on libnl under swss and under teamd. Under one it has
+	// no fix; under the other it has one, and that finding is undisclosed.
+	each(t, func(t *testing.T, f *fixture) {
+		f.fourIssues(t)
+		f.fixHeld(t, "CVE-2026-1", finding.NoFix, nil)
+		var hidden int64
+		for _, row := range f.open(t) {
+			if row.VulnerabilityID == f.issueID(t, "CVE-2026-1") {
+				hidden = row.ID
+				break
+			}
+		}
+		if _, err := f.db.DB.NewUpdate().Model((*finding.Finding)(nil)).
+			Set(`"fix_state" = ?`, finding.FixedUpstream).
+			Set(`"visibility" = ?`, access.Private).
+			Where(`"id" = ?`, hidden).Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, c := range []struct {
+			name  string
+			who   access.Subject
+			noFix int
+		}{
+			{"disclosed alone", f.holding(t, access.PublicTriage), 1},
+			{"undisclosed too", f.holding(t, access.PublicTriage, access.PrivateTriage), 0},
+		} {
+			b := f.burndownBy(t, c.who, time.Time{}, "", finding.Within{}, true)
+			if p := b.Points[len(b.Points)-1]; p.Left != 4 || p.NoFix != c.noFix || b.Ahead.Target != c.noFix {
+				t.Errorf("reading %s: %d left, %d with no fix and a target of %d, want four left and %d",
+					c.name, p.Left, p.NoFix, b.Ahead.Target, c.noFix)
+			}
+		}
+	})
+}
+
+func TestAMomentTwoBuildsShareHasAFixWhereEitherBuildsFindingsDo(t *testing.T) {
+	// CVE-2026-1 opens with no run at one moment in two builds, each its own
+	// chunk, so the two reductions are merged into one moment; one build's
+	// findings have no fix and the other's have one.
+	available := ago(5).Truncate(24 * time.Hour)
+	for _, c := range []struct {
+		name         string
+		first, other func(*testing.T, *fixture, int64)
+		// before and after are what has no fix ten and three days back.
+		before, after int
+	}{
+		{"no fix, then fixed with no date", noFixIn, fixedIn(nil), 0, 0},
+		{"fixed with no date, then no fix", fixedIn(nil), noFixIn, 0, 0},
+		{"no fix, then fixed five days back", noFixIn, fixedIn(&available), 1, 0},
+		{"fixed five days back, then no fix", fixedIn(&available), noFixIn, 1, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			each(t, func(t *testing.T, f *fixture) {
+				ctx := t.Context()
+				f.store.ChunkRows(1)
+				reported := []finding.Reported{found("CVE-2026-1", libnl)}
+				f.scannedAt(t, twoConsumers(), ago(20), reported...)
+				other := f.anotherVariant(t, "variant-01")
+				f.shippedTo(t, other, twoConsumers())
+				if _, err := f.store.Apply(ctx, other, f.runOn(t, other), reported); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := f.db.DB.NewUpdate().Model((*finding.Finding)(nil)).
+					Set(`"opened_run_id" = NULL`).Set(`"opened_at" = ?`, ago(20)).
+					Where(`"vulnerability_id" = ?`, f.issueID(t, "CVE-2026-1")).Exec(ctx); err != nil {
+					t.Fatal(err)
+				}
+				c.first(t, f, f.build)
+				c.other(t, f, other)
+
+				b := f.burndown(t, "", finding.Within{})
+				if p := pointOn(b, ago(10)); p.Left != 1 || p.NoFix != c.before {
+					t.Errorf("ten days back, %d left and %d with no fix, want one and %d", p.Left, p.NoFix, c.before)
+				}
+				if p := pointOn(b, ago(3)); p.Left != 1 || p.NoFix != c.after {
+					t.Errorf("three days back, %d left and %d with no fix, want one and %d", p.Left, p.NoFix, c.after)
+				}
+			})
+		})
+	}
+}
+
+// noFixIn says upstream has released no fix for any finding in a build.
+func noFixIn(t *testing.T, f *fixture, build int64) {
+	t.Helper()
+	fixIn(t, f, build, finding.NoFix, nil)
+}
+
+// fixedIn says a fixed version exists for every finding in a build, available
+// from a day or with no date.
+func fixedIn(availableOn *time.Time) func(*testing.T, *fixture, int64) {
+	return func(t *testing.T, f *fixture, build int64) {
+		t.Helper()
+		fixIn(t, f, build, finding.FixedUpstream, availableOn)
+	}
+}
+
+func fixIn(t *testing.T, f *fixture, build int64, state finding.FixState, availableOn *time.Time) {
+	t.Helper()
+	if _, err := f.db.DB.NewUpdate().Model((*finding.Finding)(nil)).
+		Set(`"fix_state" = ?`, state).Set(`"fixed_at" = ?`, availableOn).
+		Where(`"build_id" = ?`, build).Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 }

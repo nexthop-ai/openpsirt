@@ -87,7 +87,8 @@ export const GROUPS: Group[] = [
       {
         slug: "findings-burndown",
         name: "Findings burndown",
-        answers: "How much is left from a day 0, and when it reaches zero at this pace.",
+        answers:
+          "How much is left from a day 0, and when only what has no fix is left at this pace.",
       },
       {
         slug: "deadline-compliance",

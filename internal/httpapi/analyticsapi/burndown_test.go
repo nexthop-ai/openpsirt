@@ -4,6 +4,7 @@
 package analyticsapi_test
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -192,6 +193,94 @@ func TestABurndownFileStatesTheDayZeroItUsedAndWhatWasLeftThen(t *testing.T) {
 		got = httpapitest.AsPerson(t, r, "private", http.MethodGet, "/v1/burndown.csv?product=mine", "")
 		if !strings.Contains(got.Body.String(), ", the day the earliest finding opened") {
 			t.Errorf("a file with no day 0 asked names none:\n%s", got.Body.String())
+		}
+	})
+}
+
+// lastRowOf is a burndown file's header and its last day's row.
+func lastRowOf(t *testing.T, body string) (header, last []string) {
+	t.Helper()
+	read := csv.NewReader(strings.NewReader(body))
+	read.FieldsPerRecord = -1
+	records, err := read.ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, record := range records {
+		switch {
+		case len(record) > 1 && record[0] == "day":
+			header = record
+		case header != nil && len(record) == len(header):
+			last = record
+		}
+	}
+	if header == nil || last == nil {
+		t.Fatalf("the file has no header or no day:\n%s", body)
+	}
+	return header, last
+}
+
+func TestABurndownCarriesTheNoFixFloorFromWhatTheReaderMaySee(t *testing.T) {
+	// CVE-2026-9999 is high with a fixed version; CVE-2026-1000 is low with
+	// none, opened ten days back.
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		if _, err := r.DB.DB.NewUpdate().Table("finding").
+			Set(`"opened_at" = ?`, time.Now().UTC().AddDate(0, 0, -10)).
+			Where("1 = 1").Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		since := time.Now().UTC().AddDate(0, 0, -3).Format(time.DateOnly)
+
+		var body struct {
+			StartNoFix int `json:"start_no_fix"`
+			Points     []struct {
+				Left  int `json:"left"`
+				NoFix int `json:"no_fix"`
+			} `json:"points"`
+			Projection struct {
+				ToFloor bool `json:"to_floor"`
+				Target  int  `json:"target"`
+			} `json:"projection"`
+		}
+		httpapitest.Read(t, r, "private", "/v1/burndown?product=mine&since="+since, &body)
+		last := body.Points[len(body.Points)-1]
+		if body.StartNoFix != 1 || last.Left != 2 || last.NoFix != 1 || !body.Projection.ToFloor ||
+			body.Projection.Target != 1 {
+			t.Errorf("answered %+v, want two left, one with no fix at day 0 and today, aimed at it", body)
+		}
+
+		got := httpapitest.AsPerson(t, r, "private", http.MethodGet, "/v1/burndown.csv?product=mine&since="+since, "")
+		if !strings.Contains(got.Body.String(), "no fix at day 0's start,1") {
+			t.Errorf("the file does not say one had no fix at day 0's start:\n%s", got.Body.String())
+		}
+		header, row := lastRowOf(t, got.Body.String())
+		for column, want := range map[string]string{
+			"left": "2", "no fix": "1", "no fix low": "1", "no fix high": "0", "left high": "1",
+		} {
+			if at := httpapitest.IndexOf(header, column); at < 0 || row[at] != want {
+				t.Errorf("the last day's %q is not %s: %v under %v", column, want, row, header)
+			}
+		}
+
+		if _, err := r.DB.DB.NewUpdate().Table("finding").
+			Set(`"visibility" = ?`, "private").
+			Where(`"vulnerability_id" IN (SELECT "id" FROM "vulnerability" WHERE "identifier" = ?)`,
+				"CVE-2026-1000").
+			Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			who, query, says string
+		}{
+			{"private", "", "the no-fix floor of 1"},
+			{"reader", "", "the no-fix floor of 0"},
+			{"private", "&no_fix_floor=false", "zero, the no-fix floor off"},
+		} {
+			got := httpapitest.AsPerson(t, r, c.who, http.MethodGet, "/v1/burndown.csv?product=mine"+c.query, "")
+			if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), c.says) {
+				t.Errorf("the file as %q with %q does not say %q:\n%s", c.who, c.query, c.says, got.Body.String())
+			}
 		}
 	})
 }
