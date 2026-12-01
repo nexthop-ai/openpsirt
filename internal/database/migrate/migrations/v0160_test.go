@@ -8,11 +8,28 @@ import (
 	"testing"
 
 	"github.com/nexthop-ai/openpsirt/internal/database"
+	"github.com/nexthop-ai/openpsirt/internal/database/migrate/migrations"
 	"github.com/nexthop-ai/openpsirt/internal/dbtest"
 )
 
 // v0160 is the migration v0.16.0 carries v0.15.0's data across with.
 const v0160 = 50
+
+// The v0.16.0 upgrade builds what v0.16.0 declares, over a database v0.15.0
+// built and over one it has already run on.
+func TestTheV0160UpgradeBuildsItsDeclarations(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		ctx := t.Context()
+		dbtest.Empty(t, db)
+		dbtest.MigrateTo(t, db, v0150)
+		dbtest.MigrateTo(t, db, v0160)
+		declarationsAreBuilt(t, ctx, db, migrations.StatementsV0160(db.Server.Engine))
+		unrecordAt(t, db, v0160)
+		dbtest.MigrateTo(t, db, v0160)
+		declarationsAreBuilt(t, ctx, db, migrations.StatementsV0160(db.Server.Engine))
+		leaveAtLatest(t, ctx, db)
+	})
+}
 
 // A finding v0.15.0 stored with no fix state states unknown after the
 // upgrade, one that stated a fix state keeps it, and a code finding, which no

@@ -41,6 +41,11 @@ func StatementsV0150(engine database.Engine) map[string][]string {
 	return map[string][]string{"scan_run": scanRunV0150(typesFor(engine))}
 }
 
+// StatementsV0160 is v0.16.0's declaration of each table it changes.
+func StatementsV0160(engine database.Engine) map[string][]string {
+	return map[string][]string{"finding": findingV0160(typesFor(engine))}
+}
+
 // ShortLockWaits is ctx with a migration's attempts at a lock one second
 // long, and the pauses between them a tenth of a second, doubling to a fifth.
 func ShortLockWaits(ctx context.Context) context.Context {

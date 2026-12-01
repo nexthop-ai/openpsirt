@@ -267,17 +267,25 @@ type Late struct {
 // the caller; product is the SQL naming the finding's product, which a list
 // across products reads from the branch or tag and a list within one binds.
 func OffTheClock(product string, now time.Time) (string, []any) {
-	return offTheClock(product, now, "")
+	holds, args := takesOffTheClock(now, "")
+	return `EXISTS (SELECT 1 FROM ` + DecisionOccurrences + `
+		JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"
+		WHERE ` + DecisionOccurrenceAt(product) + `
+		  AND ` + holds + `)`, args
 }
 
-// StandingDeferral is OffTheClock narrowed to a deferral: the decision taking
-// the finding off the clock is one that moved its date. The same joins, the
-// same binding order.
-func StandingDeferral(product string, now time.Time) (string, []any) {
-	return offTheClock(product, now, OutcomeDeferred)
+// standingDeferral is the half of OffTheClock asked of a decision occurrence
+// already joined to a finding, narrowed to a deferral: the decision taking the
+// finding off the clock is one that moved its date. The decision occurrence is
+// `de`, its decision `cl`, and the finding's component `c` and consumer `uc`,
+// all joined by the caller with the product and the occurrence matched.
+func standingDeferral(now time.Time) (string, []any) {
+	return takesOffTheClock(now, OutcomeDeferred)
 }
 
-func offTheClock(product string, now time.Time, outcome string) (string, []any) {
+// takesOffTheClock is the one spelling of what a decision occurrence must be
+// to take a finding off the clock, narrowed to one outcome where one is named.
+func takesOffTheClock(now time.Time, outcome string) (string, []any) {
 	standing, held := InForce()
 	args := append(held, now.UTC())
 	narrowed := ""
@@ -286,13 +294,9 @@ func offTheClock(product string, now time.Time, outcome string) (string, []any) 
 		  AND "cl"."outcome" = ?`
 		args = append(args, outcome)
 	}
-	return `EXISTS (SELECT 1 FROM ` + DecisionOccurrences + `
-		JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"
-		WHERE ` + DecisionOccurrenceAt(product) + `
-		  AND ` + KeyMatches + `
+	return KeyMatches + `
 		  AND ` + standing + `
-		  AND ("cl"."deferred_until" IS NULL OR "cl"."deferred_until" > ?)` + narrowed + `)`,
-		args
+		  AND ("cl"."deferred_until" IS NULL OR "cl"."deferred_until" > ?)` + narrowed, args
 }
 
 // InForce is the test for a decision that is in force: agreed, or made by
