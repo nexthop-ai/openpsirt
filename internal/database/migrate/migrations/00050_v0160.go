@@ -23,11 +23,13 @@ func upV0160(ctx context.Context, sqldb *sql.DB) error {
 	return releaseUpgrade(ctx, sqldb, 50, upgradeV0160)
 }
 
-// upgradeV0160 changes what v0.15.0 stored into what v0.16.0 stores.
+// upgradeV0160 changes the schema and rows v0.15.0 stored into v0.16.0's.
 //
 //   - A finding whose fix state is absent states unknown, a code finding
 //     excepted.
 //   - The finding group index holds the deadline.
+//   - Findings are indexed on their occurrence identity, issue and closing
+//     time together.
 //
 // The v0160 files beside this one hold v0.16.0's declaration of every table
 // this changes.
@@ -35,6 +37,7 @@ func upgradeV0160(ctx context.Context, tx bun.Tx) error {
 	for _, step := range []func(context.Context, bun.Tx) error{
 		fixStateStatedV0160,
 		findingIndexesV0160,
+		findingOpenOccurrenceV0160,
 	} {
 		if err := step(ctx, tx); err != nil {
 			return err

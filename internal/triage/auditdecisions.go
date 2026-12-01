@@ -176,15 +176,15 @@ func (s *Store) AuditDecisions(ctx context.Context, subject access.Subject, f Fi
 	// Component names through the findings at the matching occurrences, narrowed to
 	// the findings the reader may read: a name read off a finding they may not
 	// is the disclosure, even as a count.
-	components := matching().
-		Join(finding.DecisionOccurrenceIssue).
-		Join(`JOIN "finding" AS "f" ON `+finding.DecisionOccurrenceOf("f")).
+	components := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		return narrow(de).Where(`"de"."decision_id" IN (?)`, bun.List(ids))
+	}).
+		Join(`JOIN "finding" AS "f" ON ` + finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id" AND "st"."product_id" = "de"."product_id"`).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 		ColumnExpr(`"de"."decision_id" AS "decision_id"`).
-		ColumnExpr(`COUNT(DISTINCT `+graph.IdentifyingExpr("c")+`) AS "components"`).
-		Where(`"de"."decision_id" IN (?)`, bun.List(ids)).
+		ColumnExpr(`COUNT(DISTINCT ` + graph.IdentifyingExpr("c") + `) AS "components"`).
 		Apply(ofKinds(kind.Decisions, "f")).
 		GroupExpr(`"de"."decision_id"`)
 	components = readableFindings(components, subject, "f", `"st"."product_id"`)

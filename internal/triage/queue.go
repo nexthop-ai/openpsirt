@@ -296,13 +296,13 @@ func (f QueueFilter) narrow(q *bun.SelectQuery, subject access.Subject) *bun.Sel
 // row's occurrence, at the versions the row was written against, in the row's
 // product. The match buildsCovered makes, asked as a condition.
 func openUnder(q *bun.SelectQuery) *bun.SelectQuery {
-	return q.NewSelect().TableExpr(`"finding" AS "f"`).ColumnExpr("1").
+	return q.NewSelect().TableExpr(finding.IssueFindings("f")).ColumnExpr("1").
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f"."consumer_id"`).
 		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
-		Where(finding.DecisionOccurrenceFiledAt("de", "f")).
+		Where(finding.FoundAt("de", "f")).
 		Where(`"f"."closed_at" IS NULL`).
 		Apply(ofKinds(kind.Decisions, "f")).
 		Where(`"st"."product_id" = "de"."product_id"`).
@@ -440,13 +440,14 @@ func (s *Store) buildsCovered(ctx context.Context, subject access.Subject, decis
 		BranchOrTag string `bun:"branch_or_tag"`
 		Variant     string `bun:"variant"`
 	}
-	query := s.db.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
+	query := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		// Live rows only, as a decision's reach is counted.
+		return de.Where(`"de"."decision_id" IN (?)`, bun.List(decisions)).Where(`"de"."live_key" IS NOT NULL`)
+	}).
 		// The decision occurrence on the outside of the join, for the reason Describe
 		// gives: SQLite otherwise starts from every open finding.
-		Join(finding.DecisionOccurrenceIssue).
 		Join(`CROSS JOIN "finding" AS "f"`).
-		Where(finding.DecisionOccurrenceOf("f")).
+		Where(finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f"."consumer_id"`).
 		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
@@ -457,11 +458,8 @@ func (s *Store) buildsCovered(ctx context.Context, subject access.Subject, decis
 		// Grouped on the names and shown in the spelling somebody declared:
 		// the list is text a person reads, and one build is one entry
 		// however it was spelled.
-		ColumnExpr(`MIN(`+catalog.ShownExpr("st")+`) AS "branch_or_tag"`).
-		ColumnExpr(`MIN(`+catalog.ShownExpr("va")+`) AS "variant"`).
-		Where(`"de"."decision_id" IN (?)`, bun.List(decisions)).
-		// Live rows only, as a decision's reach is counted.
-		Where(`"de"."live_key" IS NOT NULL`).
+		ColumnExpr(`MIN(` + catalog.ShownExpr("st") + `) AS "branch_or_tag"`).
+		ColumnExpr(`MIN(` + catalog.ShownExpr("va") + `) AS "variant"`).
 		Where(`"f"."closed_at" IS NULL`).
 		Apply(ofKinds(kind.Decisions, "f")).
 		Where(`"st"."product_id" = "de"."product_id"`).
@@ -583,12 +581,12 @@ func (s *Store) outliersFor(ctx context.Context, subject access.Subject, decisio
 		VulnerabilityID int64  `bun:"vulnerability_id"`
 		FixedIn         string `bun:"fixed_in"`
 	}
-	known := s.db.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
+	known := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		return de.Where(`"de"."decision_id" IN (?)`, bun.List(decisionIDs))
+	}).
 		// The decision occurrence on the outside, as buildsCovered has it.
-		Join(finding.DecisionOccurrenceIssue).
 		Join(`CROSS JOIN "finding" AS "f"`).
-		Where(finding.DecisionOccurrenceOf("f")).
+		Where(finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f"."consumer_id"`).
 		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
@@ -597,7 +595,6 @@ func (s *Store) outliersFor(ctx context.Context, subject access.Subject, decisio
 		ColumnExpr(`"de"."decision_id" AS "decision_id"`).
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
 		ColumnExpr(`MIN("f"."fixed_in") AS "fixed_in"`).
-		Where(`"de"."decision_id" IN (?)`, bun.List(decisionIDs)).
 		Where(`"f"."closed_at" IS NULL`).
 		Apply(ofKinds(kind.Decisions, "f")).
 		Where(`"st"."product_id" = "de"."product_id"`).

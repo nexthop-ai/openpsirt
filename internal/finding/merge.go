@@ -124,6 +124,26 @@ func IssueFindings(finding string) string {
 		`".vulnerability_id = "si"."issue_id"`
 }
 
+// FoundAt correlates IssueFindings with a decision occurrence: the issue it
+// was filed under and its occurrence identity. occurrence is `de` or `dc`, the
+// aliases code gives a decision occurrence.
+//
+// The issue is a column of the table the findings are joined to, so a finding
+// is reached on its occurrence identity and issue together.
+// DecisionOccurrenceFiledAt asks the issue of each finding at the identity in
+// turn, and a kernel's identity holds every issue in every build, open and
+// closed.
+func FoundAt(occurrence, finding string) string {
+	switch occurrence {
+	case "de", "dc":
+	default:
+		panic("finding.FoundAt: " + occurrence + " is not a decision occurrence the statement names")
+	}
+	findingAlias(finding)
+	return `"si"."id" = "` + occurrence + `"."vulnerability_id" AND "` + finding +
+		`"."occurrence_identity" = "` + occurrence + `"."occurrence_identity"`
+}
+
 // HeldAs is the condition that a finding's issue column holds the issue the
 // row bound in its one placeholder is read as. A record filed under an issue
 // that merged into another names the issue it was filed under, and its

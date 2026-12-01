@@ -192,11 +192,19 @@ func (f Filter) decidedBeside(db bun.IDB, rows *bun.SelectQuery, keys []partKey)
 	population := whole.narrowRows(rows).
 		ColumnExpr(`"f"."id" AS "id"`).
 		ColumnExpr(`"f"."occurrence_identity" AS "occurrence_identity"`).
-		ColumnExpr(`"f"."consumer_id" AS "consumer_id"`)
+		ColumnExpr(`"f"."consumer_id" AS "consumer_id"`).
+		ColumnExpr(`"f"."closed_at" AS "closed_at"`)
 	for _, key := range keys {
 		population = population.ColumnExpr(key.expr+` AS "`+key.name+`"`, key.args...)
 	}
-	occurrences := f.flagColumns(decisionsOver(db.NewSelect(), `(?) AS "f2"`, population))
+	keyed := keyedDecisions(db.NewSelect())
+	if !f.Across {
+		keyed = keyed.Where(`"dk"."product_id" = ?`, f.ProductID)
+	}
+	if f.decidedIssues != nil {
+		keyed = f.amongDecidedIssues(keyed, unindexed(`"dkv"."issue_id"`))
+	}
+	occurrences := f.flagColumns(decisionsOver(db.NewSelect(), keyed, `(?) AS "f2"`, f.OpenOn == nil, population))
 	// A condition comparing a count of decided occurrences with the occurrences
 	// a group holds needs each occurrence counted once, so the decision
 	// occurrences are folded to the occurrence before they are folded to the
@@ -210,9 +218,6 @@ func (f Filter) decidedBeside(db bun.IDB, rows *bun.SelectQuery, keys []partKey)
 	if perOccurrence {
 		occurrences = occurrences.GroupExpr(`"f2"."id"`)
 	}
-	if f.decidedIssues != nil {
-		occurrences = f.amongDecidedIssues(occurrences, unindexed(`"dv"."issue_id"`))
-	}
 	if f.Across {
 		// Across products each occurrence carries its own product, and the
 		// decision occurrence has to belong to the product the occurrence sits
@@ -225,8 +230,6 @@ func (f Filter) decidedBeside(db bun.IDB, rows *bun.SelectQuery, keys []partKey)
 			panic("finding: a first level across products is keyed on the product")
 		}
 		occurrences = occurrences.Where(`"de"."product_id" = "f2"."product_id"`)
-	} else {
-		occurrences = occurrences.Where(`"de"."product_id" = ?`, f.ProductID)
 	}
 	for _, key := range keys {
 		occurrences = occurrences.ColumnExpr(col("f2."+key.name) + ` AS "` + key.name + `"`).GroupExpr(col("f2." + key.name))

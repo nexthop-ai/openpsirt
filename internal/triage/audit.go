@@ -125,9 +125,9 @@ func aboutTheSameOccurrences(q *bun.SelectQuery, subject access.Subject, f Filte
 		// The component's row name or the name its build stated, which is
 		// the one each row shows.
 		folded := graph.Folded(f.Component)
-		q = q.Where(`EXISTS (SELECT 1 FROM "finding" AS "cf"`+
+		q = q.Where(`EXISTS (SELECT 1 FROM `+finding.IssueFindings("cf")+
 			` JOIN "component" AS "cc" ON "cc"."id" = "cf"."component_id"`+
-			` WHERE `+finding.DecisionOccurrenceFiledAt("de", "cf")+
+			` WHERE `+finding.FoundAt("de", "cf")+
 			` AND ("cc"."name_folded" = ? OR EXISTS (SELECT 1 FROM "graph_node" AS "cn"`+
 			` WHERE "cn"."build_id" = "cf"."build_id" AND "cn"."is_root" IN (FALSE, TRUE)`+
 			` AND "cn"."component_id" = "cf"."component_id" AND "cn"."name_folded" = ?))`+
@@ -143,10 +143,10 @@ func aboutTheSameOccurrences(q *bun.SelectQuery, subject access.Subject, f Filte
 	// matching through one is a decision matched by something not shown.
 	if f.BuildID != 0 {
 		mayRead, readArgs := readableFindingsOn(subject, "bf", `"de"."product_id"`)
-		clause := `EXISTS (SELECT 1 FROM "finding" AS "bf"
+		clause := `EXISTS (SELECT 1 FROM ` + finding.IssueFindings("bf") + `
 			JOIN "build" AS "bb" ON "bb"."id" = "bf"."build_id"
 			JOIN "branch_or_tag" AS "bs" ON "bs"."id" = "bb"."branch_or_tag_id"
-			WHERE ` + finding.DecisionOccurrenceFiledAt("de", "bf") + `
+			WHERE ` + finding.FoundAt("de", "bf") + `
 			  AND "bf"."build_id" = ? AND "bs"."product_id" = "de"."product_id"`
 		args := []any{f.BuildID}
 		kinds, kindArgs := kindsOf(kind.Decisions, "bf")
@@ -440,17 +440,16 @@ func (s *Store) aboutEach(ctx context.Context, occurrences []DecisionOccurrence)
 		Product              string `bun:"product"`
 		ProductName          string `bun:"product_name"`
 	}
-	earliest := s.db.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
-		Join(finding.DecisionOccurrenceIssue).
-		Join(`JOIN "finding" AS "f2" ON `+finding.DecisionOccurrenceOf("f2")).
+	earliest := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		return de.Where(`"de"."id" IN (?)`, bun.List(keys))
+	}).
+		Join(`JOIN "finding" AS "f2" ON ` + finding.DecidedOccurrenceOf("f2")).
 		Join(`JOIN "build" AS "b2" ON "b2"."id" = "f2"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st2" ON "st2"."id" = "b2"."branch_or_tag_id"`).
 		ColumnExpr(`"de"."id" AS "decision_occurrence_id"`).
 		ColumnExpr(`MIN("f2"."id") AS "finding_id"`).
 		Where(`"st2"."product_id" = "de"."product_id"`).
 		Apply(ofKinds(kind.Decisions, "f2")).
-		Where(`"de"."id" IN (?)`, bun.List(keys)).
 		GroupExpr(`"de"."id"`)
 	err := s.db.NewSelect().
 		TableExpr(`(?) AS "earliest"`, earliest).

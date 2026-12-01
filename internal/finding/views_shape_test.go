@@ -66,7 +66,7 @@ func TestTheComponentsPageBuildsTheDecisionGroupingTwice(t *testing.T) {
 		sent := viewStatements(t, db, componentsPage, finding.Filter{Planned: finding.NotPlanned})
 		built := 0
 		for _, statement := range sent {
-			if strings.Contains(statement, `"decision_occurrence" AS "de"`) && strings.Contains(statement, `AS "f2"`) {
+			if strings.Contains(statement, `"decision_occurrence" AS "dk"`) && strings.Contains(statement, `AS "f2"`) {
 				built++
 			}
 		}

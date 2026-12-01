@@ -11,6 +11,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/finding/kind"
+	"github.com/uptrace/bun"
 )
 
 // Whole is one decision and everything about it: what it says, what it covers
@@ -200,29 +201,27 @@ func (s *Store) reachOf(ctx context.Context, subject access.Subject, decisionID 
 		Direct    int `bun:"direct"`
 		Findings  int `bun:"findings"`
 	}
-	query := s.db.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
+	query := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		// Live rows only: a row withdrawn or lapsed covers nothing, however
+		// well its versions still match.
+		return de.Where(`"de"."decision_id" = ?`, decisionID).Where(`"de"."live_key" IS NOT NULL`)
+	}).
 		// The decision occurrence on the outside of the join, for the reason Describe
 		// gives: SQLite otherwise starts from every open finding.
-		Join(finding.DecisionOccurrenceIssue).
 		Join(`CROSS JOIN "finding" AS "f"`).
-		Where(finding.DecisionOccurrenceOf("f")).
+		Where(finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f"."consumer_id"`).
 		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
-		ColumnExpr("COUNT(DISTINCT "+finding.FoldedOn+`) AS "folds"`).
+		ColumnExpr("COUNT(DISTINCT " + finding.FoldedOn + `) AS "folds"`).
 		ColumnExpr(`COUNT(DISTINCT "f"."component_id") AS "packages"`).
 		ColumnExpr(`COUNT(DISTINCT "f"."consumer_id") AS "consumers"`).
 		// A component nothing pulls in has no consumer to count distinctly,
 		// so the build itself is the one thing pulling it in.
 		ColumnExpr(`COALESCE(SUM(CASE WHEN "f"."consumer_id" IS NULL THEN 1 ELSE 0 END), 0) AS "direct"`).
 		ColumnExpr(`COUNT(*) AS "findings"`).
-		Where(`"de"."decision_id" = ?`, decisionID).
-		// Live rows only: a row withdrawn or lapsed covers nothing, however
-		// well its versions still match.
-		Where(`"de"."live_key" IS NOT NULL`).
 		Where(`"f"."closed_at" IS NULL`).
 		Apply(ofKinds(kind.Decisions, "f")).
 		Where(`"st"."product_id" = "de"."product_id"`).
@@ -276,21 +275,21 @@ func (s *Store) endedParts(ctx context.Context, subject access.Subject, decision
 		BranchOrTag string `bun:"branch_or_tag"`
 		Variant     string `bun:"variant"`
 	}
-	query := s.db.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
+	query := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		return de.Where(`"de"."decision_id" = ?`, decisionID).
+			Where(`"de"."state" IN (?, ?)`, Withdrawn, LapsedState).
+			Where(`"de"."ended_at" IS NOT NULL`)
+	}).
 		// The decision occurrence on the outside of the join, for the reason Describe
 		// gives: SQLite otherwise starts from every finding.
 		Join(`CROSS JOIN "finding" AS "f"`).
-		Where(finding.DecisionOccurrenceFiledAt("de", "f")).
+		Where(finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
 		Join(`JOIN "variant" AS "va" ON "va"."id" = "b"."variant_id"`).
 		ColumnExpr(`"de"."state" AS "state"`).
 		ColumnExpr(`MIN("st"."display_name") AS "branch_or_tag"`).
 		ColumnExpr(`MIN("va"."display_name") AS "variant"`).
-		Where(`"de"."decision_id" = ?`, decisionID).
-		Where(`"de"."state" IN (?, ?)`, Withdrawn, LapsedState).
-		Where(`"de"."ended_at" IS NOT NULL`).
 		Where(`"st"."product_id" = "de"."product_id"`).
 		Where(`"f"."opened_at" <= "de"."ended_at"`).
 		Where(`("f"."closed_at" IS NULL OR "f"."closed_at" > "de"."ended_at")`).

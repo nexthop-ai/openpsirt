@@ -211,12 +211,12 @@ func (f Filter) byState(q *bun.SelectQuery) *bun.SelectQuery {
 	// product the view narrows inside. A list spanning products counts its
 	// decided occurrences beside its first level, so it never reaches this
 	// join.
-	decided := f.flagColumns(decisionsOutward(q))
+	keyed := keyedDecisions(q).Where(`"dk"."product_id" = ?`, f.ProductID)
 	if f.decidedIssues != nil {
 		// On the decision occurrences, for the reason decidedBeside gives.
-		decided = f.amongDecidedIssues(decided, `"dv"."issue_id"`)
+		keyed = f.amongDecidedIssues(keyed, `"dkv"."issue_id"`)
 	}
-	decided = decided.Where(`"de"."product_id" = ?`, f.ProductID)
+	decided := f.flagColumns(decisionsOutward(q, keyed))
 	return q.Join(`LEFT JOIN (?) AS "dd" ON "dd"."finding_id" = "f"."id"`, decided)
 }
 
@@ -280,7 +280,7 @@ func (f Filter) flagColumns(q *bun.SelectQuery) *bun.SelectQuery {
 		// again with nothing to clean up. That is the whole argument for
 		// deriving this rather than writing a label.
 		ColumnExpr(`MAX(CASE WHEN "de"."live_key" IS NOT NULL AND `+standingHere+
-			` AND "cl"."outcome" = ? THEN 1 ELSE 0 END) AS "planned"`,
+			` AND "de"."outcome" = ? THEN 1 ELSE 0 END) AS "planned"`,
 			append(append([]any{}, inForce...), OutcomeUpgradeNeeded)...).
 		// The kind of decision standing here, counted only for the decision
 		// that currently stands: a dismissal withdrawn eighteen months ago must
@@ -289,7 +289,7 @@ func (f Filter) flagColumns(q *bun.SelectQuery) *bun.SelectQuery {
 		// or asking what has been dismissed answers with what somebody has
 		// merely proposed dismissing.
 		ColumnExpr(`MAX(CASE WHEN "de"."live_key" IS NOT NULL AND `+standingHere+
-			` AND "cl"."outcome" IN (?) THEN 1 ELSE 0 END) AS "this_outcome"`,
+			` AND "de"."outcome" IN (?) THEN 1 ELSE 0 END) AS "this_outcome"`,
 			append(append([]any{}, inForce...), bun.List(outcomes))...)
 }
 

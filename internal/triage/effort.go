@@ -88,8 +88,9 @@ func (s *Store) Effort(ctx context.Context, subject access.Subject, only Measuri
 	kinds, onArgs := kindsOf(kind.Statistics, "pf")
 	onArgs = append(onArgs, readableArgs...)
 	grouped := func() *bun.SelectQuery {
-		q := s.db.NewSelect().
-			TableExpr(finding.DecisionOccurrences).
+		// Narrowed outside the table of decision occurrences, as the measures
+		// are, because the conditions are shared.
+		q := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery { return de }).
 			Join(`JOIN "product" AS "p" ON "p"."id" = "de"."product_id"`).
 			// The argument, which is where an outcome lives.
 			Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
@@ -108,7 +109,7 @@ func (s *Store) Effort(ctx context.Context, subject access.Subject, only Measuri
 			// rows. Every figure below counts distinct identifiers for that
 			// reason: what is being counted is acts, and an act is one row of the
 			// decision_occurrence table however many builds share the occurrence it names.
-			Join(`LEFT JOIN "finding" AS "pf" ON `+finding.DecisionOccurrenceOf("pf")+`
+			Join(`LEFT JOIN "finding" AS "pf" ON `+finding.DecidedOccurrenceOf("pf")+`
 			AND "pf"."build_id" IN (SELECT "et"."id" FROM "build" AS "et"
 				JOIN "branch_or_tag" AS "es" ON "es"."id" = "et"."branch_or_tag_id"
 				WHERE "es"."product_id" = "de"."product_id")
