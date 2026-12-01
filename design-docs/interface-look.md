@@ -230,7 +230,8 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 
 | Rule | Reason |
 |---|---|
-| A chart draws from one result: breakdown columns, then measure columns, a row per combination of breakdown values, and notes for what belongs to the whole answer | One shape whatever produced it; an adapter turns an endpoint's own answer into it |
+| A chart draws from one result: breakdown columns, then measure columns, a row per combination of breakdown values, and notes for what belongs to the whole answer | One shape whatever produced it: a chart query's answer, or an adapter over an analytics endpoint |
+| The findings burndown reads its result from chart queries over `backlog` and `moves` (`design-docs/analytics-queries.md` § Tables over time), summed into a column per series and per band | A line per band is a column per band |
 | The option is built by a pure function of the result and the page's token values | Tested without drawing |
 | Every color and font is written as its token and read from the page before drawing; a fill laid over a mark takes its token's value at an opacity | The library draws with values and cannot read a custom property |
 | A change of look, the operating system's included, and the move to paper redraw with the tokens then in force | Paper takes the light tokens |

@@ -162,7 +162,8 @@ it as revised (`design-docs/findings-closure.md` § Build-declared claims).
 The backlog of one selection from a day 0, in daily steps, and where the recent
 pace takes it: down to what has no fixed version, or to zero (REQ-54). Counted
 in the trend's unit, an issue at a component, with the trend's identity rules
-(§ Counts by identity).
+(§ Counts by identity). The query language reads it as two tables, `backlog`
+and `moves` (`design-docs/analytics-queries.md` § Tables over time).
 
 | Term | Meaning |
 |---|---|
@@ -290,8 +291,12 @@ The catalog's findings burndown page draws its three panels for the scope picked
 | The packages a choice matched are listed beneath the controls, each with its ecosystem where two share a name, and "and more" where the answer says it chose more | |
 | A choice matching nothing open since day 0 says so in those words | "Matches nothing" reads as a typo |
 | At or under a component arrives in a link from the dependency tree, a repository row or the component screen, and needs one build; without one the sheet asks for a build and reads nothing | The walk is one build's |
-| The export links carry the same query | |
-| The file holds the no-fix floor beside left, in total and by band, and names the projection's target and whether the floor was on | A file read later says what its line aimed at |
+| The sheet asks two queries through the reader's own visibility: the daily `backlog` by severity and by whether a fix was released, and the daily `moves` by move (`design-docs/analytics-queries.md` § Tables over time) | The backlog's split sums to what is left and to the no-fix floor, so no second backlog query asks for the total |
+| The sheet adds the running totals of added and done from the moves | They are running sums, which no table holds |
+| Turning the floor off asks nothing again | The backlog's notes carry the pace toward the floor and toward zero |
+| A first scan is marked on a day its baseline brought something | A count of builds first scanned is no row of `moves` |
+| The toolbar's file is the backlog query's file, and a link beside the pace line is the moves query's file | Each file is one query's answer (`design-docs/analytics-queries.md` § Files) |
+| The backlog file holds the backlog a day by band and fix, and names day 0, what was in it then and where the pace takes it toward each target; the moves file holds each move a day | A file read later says what its line aimed at |
 
 ## Deadlines
 

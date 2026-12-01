@@ -484,7 +484,7 @@ runs that computation, and refuses by name a combination it cannot compute.
 | Rule | Reason |
 |---|---|
 | Both tables call the burndown computation; the translator writes none of its SQL | Its shape was chosen by measurement (`design-docs/analytics-measurements.md`), and one function keeps one answer |
-| A `backlog` and a `moves` query each work the burndown out once over their selection | Unmeasured |
+| A `backlog` and a `moves` query each work the burndown out once over their selection | The burndown sheet asks both, so it works it out twice; unmeasured |
 | The selection is resolved after the asker is authorized and the query checked, through the scope every read resolves | `design-docs/access-enforcement.md` § Enforcement sites |
 | A product, branch or tag or variant nothing matches, and one in a product the asker cannot read, contribute no rows, with no refusal | REQ-42: a held and an unheld name answer alike |
 | A subtree's refusals are its own: across builds, a name the build does not hold, a name it holds as several components | They come after the build is authorized (`design-docs/analytics-program.md` § Subtree trends) |
@@ -629,6 +629,7 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | Tables over time | `backlog` and `moves` are the burndown's. The calendar trend, the trend by build date and release over release count dismissed issues as open, which `backlog` does not, so no table answers them; a `dismissed` column on `backlog` could. The code finding trend, time to fix and triage latency are their screens' own reads |
 | No build date | The build date axis would be a snapshot column of its own, `built_at`, divided by day or week; no table holds it |
 | No EVERY over `open_findings` | `open_findings` has no time column; an `opened_at` event column needs a per-engine day expression in the database package |
+| Charts reading endpoints | The findings burndown is the one built-in chart drawn from queries; every other chart reads its own analytics endpoint through an adapter into the result |
 | No decision state | Whether a group is undecided, waiting, agreed or lapsed is defined over every occurrence of an issue at a component (`design-docs/findings-queries.md` § Decision state filters), and no field reads it |
 | No builder screen | The catalog endpoint offers what one reads |
 | No conversion | No operation turns a text into a tree without running it, or a tree into a text; a file states the tree its text wrote, beside the answer |

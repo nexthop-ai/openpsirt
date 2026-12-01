@@ -18,8 +18,9 @@ import {
   markRules,
   zoom,
 } from "./chartbase";
+import type { Answer, ChartQuery } from "../api/chartQuery";
 import { type Result, counts, result, values } from "./result";
-import { BANDS, BAND_WORDS, COLORS, folded } from "./severities";
+import { BANDS, BAND_WORDS, COLORS } from "./severities";
 import { DAY_MS } from "./when";
 
 // The findings burndown as one chart of three panels on one time axis: what is
@@ -29,9 +30,21 @@ import { DAY_MS } from "./when";
 // the day's flows beneath on their own scale, new and returned up, fixed and
 // dismissed down; and the running totals of added and done since day 0.
 
-type Projection = Body<"ProjectionBody">;
-type Chosen = Body<"ChosenBody">;
+type Chosen = Body<"QueryChosenBody">;
 type Band = (typeof BANDS)[number];
+
+// Where the recent pace takes what is left: toward the no-fix floor, or toward
+// zero with the floor off.
+export type Projection = {
+  to_floor: boolean;
+  target: number;
+  days: number;
+  done: number;
+  added: number;
+  per_day: number;
+  converging: boolean;
+  reached_on?: string;
+};
 
 type BurnNotes = {
   // Day 0, as used.
@@ -48,34 +61,86 @@ type BurnNotes = {
 export type Burndown = Result<BurnNotes>;
 
 const FLOWS = ["new", "returned", "fixed", "dismissed"] as const;
-const MARKS = ["baseline", "restored", "first_scans"] as const;
+const MARKS = ["baseline", "returned_after_gap"] as const;
 
-// The burndown endpoint's answer as a result: a row a day, its left, left by
-// band, flows and marks, with day 0, the start and the projection as notes.
-// Severity is folded into the four bands the way the server ranks it.
-export function burndownResult(body: Body<"BurndownBody">): Burndown {
-  const count = (name: string) => ({ name, type: "count" as const });
+// The two queries the chart is drawn from, over one selection from one day 0:
+// the backlog each day, split by band and by whether a fix was released, which
+// holds what is left, the no-fix floor and a line a band; and each day's moves.
+export function burndownQueries(
+  where: ChartQuery["where"],
+  since: string,
+): { backlog: ChartQuery; moves: ChartQuery } {
+  const every = (column: string) => ({ column, unit: "day", ...(since ? { since } : {}) });
+  return {
+    backlog: {
+      from: "backlog",
+      measures: ["issues_at_components"],
+      by: ["severity", "fix_released"],
+      where,
+      every: every("as_of"),
+    },
+    moves: { from: "moves", measures: ["moves"], by: ["move"], where, every: every("moved_at") },
+  };
+}
+
+// An answer's rows, each as its cells by column name.
+function named(answer: Answer): Record<string, unknown>[] {
+  const names = (answer.columns ?? []).map((column) => column.name);
+  return (answer.rows ?? []).map((row) =>
+    Object.fromEntries(names.map((name, i) => [name, row?.[i]])),
+  );
+}
+
+// A cell as a count, zero where it holds none.
+function count(cell: unknown): number {
+  return typeof cell === "number" ? cell : 0;
+}
+
+// The burndown's two answers as one result: a row a day, what is left, the
+// no-fix floor and each band summed from the backlog, and each move from the
+// moves, with day 0, the start and the projection toward the target asked
+// as notes.
+export function burndownOf(backlog: Answer, moves: Answer, toNoFix: boolean): Burndown {
+  const day = new Map<string, Record<string, number>>();
+  const add = (at: unknown, name: string, n: number) => {
+    const key = String(at ?? "");
+    const row = day.get(key) ?? {};
+    row[name] = (row[name] ?? 0) + n;
+    day.set(key, row);
+  };
+  for (const row of named(backlog)) {
+    const n = count(row.issues_at_components);
+    add(row.as_of, "left", n);
+    add(row.as_of, String(row.severity ?? ""), n);
+    if (row.fix_released === false) add(row.as_of, "no_fix", n);
+  }
+  for (const row of named(moves)) add(row.moved_at, String(row.move ?? ""), count(row.moves));
+  const series = ["left", "no_fix", ...FLOWS, ...MARKS, ...BANDS];
+  const notes = backlog.notes;
+  const toward = (notes.toward ?? []).find(
+    (each) => each.target === (toNoFix ? "no_fix_floor" : "zero"),
+  );
+  const rate = notes.rate;
   return result(
     [{ name: "day", type: "date" }],
-    [count("left"), count("no_fix"), ...BANDS.map(count), ...FLOWS.map(count), ...MARKS.map(count)],
-    (body.points ?? []).map((p) => {
-      const bands = folded(p.left_by_severity ?? {});
-      return [
-        p.at,
-        p.left,
-        p.no_fix,
-        ...BANDS.map((band) => bands[band] ?? 0),
-        ...FLOWS.map((flow) => p[flow]),
-        ...MARKS.map((mark) => p[mark]),
-      ];
-    }),
+    series.map((name) => ({ name, type: "count" as const })),
+    [...day.keys()].sort().map((at) => [at, ...series.map((name) => day.get(at)?.[name] ?? 0)]),
     {
-      since: body.since,
-      start: body.start,
-      start_no_fix: body.start_no_fix,
-      projection: body.projection,
-      chosen: body.chosen ?? [],
-      more_chosen: body.more_chosen,
+      since: notes.day_0 ?? "",
+      start: notes.start ?? 0,
+      start_no_fix: notes.start_no_fix ?? 0,
+      projection: {
+        to_floor: toNoFix,
+        target: toward?.count ?? 0,
+        days: rate?.days ?? 0,
+        done: rate?.done ?? 0,
+        added: rate?.added ?? 0,
+        per_day: rate?.per_day ?? 0,
+        converging: rate?.converging ?? false,
+        ...(toward?.reached_on ? { reached_on: toward.reached_on } : {}),
+      },
+      chosen: notes.chosen ?? [],
+      more_chosen: notes.more_chosen ?? false,
     },
   );
 }
@@ -106,6 +171,12 @@ function daysOf(burndown: Burndown): Day[] {
       >),
     };
   });
+}
+
+// A day's marks, as the marks every chart draws read them. A first scan is
+// marked where it brought something.
+function scanned(day: Day): { baseline: number; restored: number } {
+  return { baseline: day.baseline, restored: day.returned_after_gap };
 }
 
 // Where the dotted line ends: at its target, the no-fix floor or zero, on the
@@ -212,7 +283,7 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
   const { left, right, end } = burnSpan(days, burndown.notes);
   const last = days.at(-1);
   const totals = running(days);
-  const marks = new Map(days.map((day) => [day.at, scanMarks(day)]));
+  const marks = new Map(days.map((day) => [day.at, scanMarks(scanned(day))]));
   // The days drawn, and the day the dotted line reaches its target where it
   // does so inside the chart.
   const reachedOn = burndown.notes.projection.reached_on;
@@ -295,7 +366,7 @@ export function burndownOption(burndown: Burndown, paint: Paint, paper = false):
     markRules(
       "First scan or gap",
       0,
-      days.filter((day) => scanMarks(day).length > 0).map((day) => day.at),
+      days.filter((day) => scanMarks(scanned(day)).length > 0).map((day) => day.at),
       paint,
     ),
     ...(

@@ -19,8 +19,8 @@ audit log, the review queue, what became of the reader's own decisions, the
 by-component view, what is running out of time, the last upload per build, what
 is out of support, a comparison of two builds, a comparison of two builds'
 inventories, the planned upgrades of a product and of one build, the code
-finding queue, the code finding trend and figures, what keeps being put off, the backlog over time, the findings
-burndown, administrative changes, what a build holds that the scanner cannot
+finding queue, the code finding trend and figures, what keeps being put off, the backlog over time,
+administrative changes, what a build holds that the scanner cannot
 match, the disposition register, and a chart query's answer.
 
 A file is the list's own query with the same subject, written as it is read; no
@@ -30,7 +30,7 @@ complete list exists to filter afterwards. A file is read one of three ways.
 |---|---|
 | Paged at the screen's page size, every page inside one read-only snapshot of the database | The findings list and its code findings, the cross-product findings list, the audit log, the review queue, the reader's own decisions, the by-component view, what is running out of time, the planned upgrades of a product, the code finding queue, administrative changes |
 | One cursor over the whole answer | The disposition register |
-| Read whole before the first byte | A chart query's answer, a comparison of two builds or their inventories, the backlog over time, the findings burndown, the code finding trend and figures, what keeps being put off, the last upload per build, what is out of support, one build's planned upgrades, what a build holds that the scanner cannot match |
+| Read whole before the first byte | A chart query's answer, the findings burndown's among them, a comparison of two builds or their inventories, the backlog over time, the code finding trend and figures, what keeps being put off, the last upload per build, what is out of support, one build's planned upgrades, what a build holds that the scanner cannot match |
 
 | Rule | Reason |
 |---|---|
@@ -69,7 +69,7 @@ complete list exists to filter afterwards. A file is read one of three ways.
 | The audit log's file carries who agrees now, standing agreements only, and the whole agreement record with dates, carried and withdrawn marks, in a column of its own | What was agreed and then withdrawn is what an audit looks for; one column mixing the two is the answer it must not be given |
 | The audit log's file includes decisions about code findings, under the same visibility (REQ-50) | |
 | The code finding queue's file is the queue, under its visibility, with no source text | `design-docs/analysis-queue.md` § Queue file |
-| The burndown's file is one row per day from day 0, with the running totals of added and done beside the day's counts, and states day 0, the severity and the prefix asked, and the projection's target with whether the no-fix floor was on | The totals are what the second panel draws, and the target is what the dotted line aimed at |
+| The burndown's files are its chart queries': the backlog a day by band and fix, stating the query, day 0, what was in it then and where the pace takes it toward the no-fix floor and toward zero, and the moves a day (`design-docs/analytics-queries.md` § Files) | Each target is one the dotted line may aim at |
 | The disposition register holds no code finding | It is the Register consumer's (`design-docs/kinds.md` § Consumers) |
 
 ### Code findings in a findings file

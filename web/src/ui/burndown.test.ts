@@ -3,35 +3,101 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  type Burndown,
+  type Projection,
   burnLabel,
+  burndownOf,
   burndownOption,
-  burndownResult,
+  burndownQueries,
   paceWords,
   projectionEnd,
   running,
 } from "./burndown";
-import type { Body } from "../api/client";
+import type { Answer } from "../api/chartQuery";
 import { type ChartOption, faded } from "./chartbase";
 import { BANDS } from "./severities";
 
-type BurnPoint = Body<"BurnPointBody">;
-type Projection = Body<"ProjectionBody">;
+const MOVES = ["new", "returned", "fixed", "dismissed", "returned_after_gap", "baseline"] as const;
+
+// One day as the chart reads it: what is left, the no-fix floor, each move,
+// and what was left in each band.
+type BurnPoint = {
+  at: string;
+  bands: Record<string, number>;
+  left: number;
+  no_fix: number;
+} & Record<(typeof MOVES)[number], number>;
 
 const point = (at: string, left: number, of: Partial<BurnPoint> = {}): BurnPoint => ({
   at,
   left,
-  left_by_severity: {},
+  bands: {},
   no_fix: 0,
-  no_fix_by_severity: {},
   new: 0,
   returned: 0,
   fixed: 0,
   dismissed: 0,
-  restored: 0,
+  returned_after_gap: 0,
   baseline: 0,
-  first_scans: 0,
   ...of,
 });
+
+// The two answers the screen asks for, as the server sends them: the backlog
+// a day by band and fix, and the moves a day. What is left beyond the bands
+// named is held under no band, so it is in the total and on no band's line.
+function burndown(
+  points: BurnPoint[],
+  projection: Projection,
+  notes: { since?: string; start?: number; start_no_fix?: number } = {},
+): Burndown {
+  const backlog: Answer = {
+    columns: [
+      { name: "as_of", kind: "date" },
+      { name: "severity", kind: "text" },
+      { name: "fix_released", kind: "boolean" },
+      { name: "issues_at_components", kind: "count" },
+    ],
+    rows: points.flatMap((p) => {
+      const banded = BANDS.reduce((sum, band) => sum + (p.bands[band] ?? 0), 0);
+      return [
+        ...BANDS.map((band) => [p.at, band, true, p.bands[band] ?? 0]),
+        [p.at, "", false, p.no_fix],
+        [p.at, "", true, p.left - banded - p.no_fix],
+      ];
+    }),
+    truncated: false,
+    notes: {
+      day_0: notes.since ?? points[0]?.at ?? "",
+      start: notes.start ?? 0,
+      start_no_fix: notes.start_no_fix ?? 0,
+      rate: {
+        days: projection.days,
+        done: projection.done,
+        added: projection.added,
+        per_day: projection.per_day,
+        converging: projection.converging,
+      },
+      toward: [
+        {
+          target: projection.to_floor ? "no_fix_floor" : "zero",
+          count: projection.target,
+          ...(projection.reached_on ? { reached_on: projection.reached_on } : {}),
+        },
+      ],
+    },
+  };
+  const moves: Answer = {
+    columns: [
+      { name: "moved_at", kind: "date" },
+      { name: "move", kind: "text" },
+      { name: "moves", kind: "count" },
+    ],
+    rows: points.flatMap((p) => MOVES.map((move) => [p.at, move, p[move]])),
+    truncated: false,
+    notes: {},
+  };
+  return burndownOf(backlog, moves, projection.to_floor);
+}
 
 const pace = (of: Partial<Projection>): Projection => ({
   to_floor: true,
@@ -48,18 +114,7 @@ const at = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
 // The option the screen draws, with every token left as written.
 function drawn(points: BurnPoint[], projection: Projection, start = 0): ChartOption {
-  return burndownOption(
-    burndownResult({
-      since: points[0]?.at ?? "",
-      start,
-      start_no_fix: 0,
-      points,
-      projection,
-      chosen: [],
-      more_chosen: false,
-    }),
-    (token) => token,
-  );
+  return burndownOption(burndown(points, projection, { start }), (token) => token);
 }
 
 type Drawn = {
@@ -173,7 +228,7 @@ describe("the running totals", () => {
     expect(
       running([
         point("2026-11-01", 5, { new: 2, returned: 1, fixed: 1 }),
-        point("2026-11-02", 4, { new: 1, dismissed: 2, restored: 9, baseline: 9 }),
+        point("2026-11-02", 4, { new: 1, dismissed: 2, returned_after_gap: 9, baseline: 9 }),
       ]),
     ).toEqual([
       { at: "2026-11-01", added: 3, done: 1 },
@@ -185,18 +240,15 @@ describe("the running totals", () => {
 describe("the burndown as a result", () => {
   it("puts the day before the measures and the projection in the notes", () => {
     const projection = pace({ converging: true, per_day: 1 });
-    const answer = burndownResult({
+    const answer = burndown([point("2026-11-01", 2, { bands: { high: 2 } })], projection, {
       since: "2026-11-01",
       start: 3,
       start_no_fix: 1,
-      points: [point("2026-11-01", 2, { left_by_severity: { high: 2 } })],
-      projection,
-      chosen: null,
-      more_chosen: false,
     });
     expect(answer.columns[0]).toEqual({ name: "day", role: "breakdown", type: "date" });
     expect(answer.columns.slice(1).every((column) => column.role === "measure")).toBe(true);
-    expect(answer.rows[0]?.slice(0, 7)).toEqual(["2026-11-01", 2, 0, 0, 2, 0, 0]);
+    expect(answer.rows[0]?.slice(0, 2)).toEqual(["2026-11-01", 2]);
+    expect(answer.rows[0]?.slice(-4)).toEqual([0, 2, 0, 0]);
     expect(answer.notes).toEqual({
       since: "2026-11-01",
       start: 3,
@@ -250,14 +302,10 @@ describe("the burndown chart", () => {
     const points = [point("2026-10-01", 4), point("2026-10-02", 0)];
     const ahead = pace({ converging: true, per_day: 2, done: 4, reached_on: "2026-10-02" });
     const said = burnLabel(
-      burndownResult({
+      burndown(points, ahead, {
         since: "2026-10-01",
         start: 4,
         start_no_fix: 0,
-        points,
-        projection: ahead,
-        chosen: [],
-        more_chosen: false,
       }),
     );
     expect(said).toContain("nothing is left");
@@ -277,15 +325,15 @@ describe("the burndown chart", () => {
     ]);
     expect(series(option, "At this pace")?.data?.at(-1)).toEqual([at("2026-10-10"), 8]);
     const said = burnLabel(
-      burndownResult({
-        since: "2026-09-25",
-        start: 20,
-        start_no_fix: 6,
+      burndown(
         points,
-        projection: pace({ converging: true, per_day: 2, target: 8, reached_on: "2026-10-10" }),
-        chosen: [],
-        more_chosen: false,
-      }),
+        pace({ converging: true, per_day: 2, target: 8, reached_on: "2026-10-10" }),
+        {
+          since: "2026-09-25",
+          start: 20,
+          start_no_fix: 6,
+        },
+      ),
     );
     expect(said).toContain("over 2 days, 8 of them with no fix;");
     expect(said).toContain("only the 8 with no fix left by 2026-10-10");
@@ -295,11 +343,11 @@ describe("the burndown chart", () => {
     expect(series(drawn([point("2026-10-01", 4)], pace({})), "No fix")).toBeUndefined();
   });
 
-  it("draws a line for each band present, an unrated issue among the medium", () => {
+  it("draws a line for each band holding anything", () => {
     const option = drawn(
       [
-        point("2026-10-01", 4, { left_by_severity: { critical: 1, unknown: 2, negligible: 1 } }),
-        point("2026-10-02", 3, { left_by_severity: { critical: 1, "": 2 } }),
+        point("2026-10-01", 4, { bands: { critical: 1, medium: 2, low: 1 } }),
+        point("2026-10-02", 3, { bands: { critical: 1, medium: 2 } }),
       ],
       pace({}),
     );
@@ -313,6 +361,40 @@ describe("the burndown chart", () => {
       [at("2026-10-01"), 2],
       [at("2026-10-02"), 2],
     ]);
+  });
+
+  it("asks the backlog by band and fix, and the moves by move, from one day 0", () => {
+    const where = [{ field: "product", values: ["sonic"] }];
+    expect(burndownQueries(where, "2026-10-01")).toEqual({
+      backlog: {
+        from: "backlog",
+        measures: ["issues_at_components"],
+        by: ["severity", "fix_released"],
+        where,
+        every: { column: "as_of", unit: "day", since: "2026-10-01" },
+      },
+      moves: {
+        from: "moves",
+        measures: ["moves"],
+        by: ["move"],
+        where,
+        every: { column: "moved_at", unit: "day", since: "2026-10-01" },
+      },
+    });
+    expect(burndownQueries(where, "").backlog.every).toEqual({ column: "as_of", unit: "day" });
+  });
+
+  it("sums what is left and the floor from the backlog, and reads the target asked", () => {
+    const b = burndown(
+      [point("2026-10-01", 5, { no_fix: 2, bands: { critical: 1, high: 2 } })],
+      pace({ to_floor: false, target: 0, reached_on: "2026-11-01", converging: true }),
+    );
+    expect(b.rows[0]?.slice(0, 3)).toEqual(["2026-10-01", 5, 2]);
+    expect(b.notes.projection).toMatchObject({
+      to_floor: false,
+      target: 0,
+      reached_on: "2026-11-01",
+    });
   });
 
   it("draws what left the backlog beneath the zero rule and what arrived above it", () => {
@@ -330,7 +412,7 @@ describe("the burndown chart", () => {
 
   it("marks a first scan with a rule, and says its count on hover", () => {
     const option = drawn(
-      [point("2026-10-01", 9, { baseline: 9, first_scans: 1 }), point("2026-10-02", 9)],
+      [point("2026-10-01", 9, { baseline: 9 }), point("2026-10-02", 9)],
       pace({}),
     );
     expect(series(option, "First scan or gap")?.markLine?.data).toEqual([
@@ -417,15 +499,7 @@ describe("the burndown chart", () => {
 
   it("prints with no controls and its legend whole", () => {
     const option = burndownOption(
-      burndownResult({
-        since: "2026-10-01",
-        start: 0,
-        start_no_fix: 0,
-        points: [point("2026-10-01", 9)],
-        projection: pace({}),
-        chosen: [],
-        more_chosen: false,
-      }),
+      burndown([point("2026-10-01", 9)], pace({})),
       (token) => token,
       true,
     );
