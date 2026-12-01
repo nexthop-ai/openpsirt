@@ -11,6 +11,7 @@ import (
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/analysis"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/weakness"
 )
 
@@ -172,8 +173,13 @@ func (s *Store) RunCodeFindings(ctx context.Context, subject access.Subject, q C
 	}
 	day := 24 * time.Hour
 	until := time.Now().UTC().Truncate(day).Add(day)
-	days := int(until.Sub(e.since) / day)
-	since := until.Add(-time.Duration(days) * day)
+	since := e.since
+	// As every table over time, at most the widest window back.
+	if earliest := until.AddDate(0, 0, -finding.MostBurndownDays); since.Before(earliest) {
+		since = earliest
+	}
+	days := int(until.Sub(since) / day)
+	since = until.Add(-time.Duration(days) * day)
 	trended, err := analysis.Trend(ctx, s.db, subject, scope, since, day, days)
 	if err != nil {
 		return Table{}, err

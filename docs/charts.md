@@ -80,9 +80,9 @@ with nothing in it as zero; the time column comes first.
 
 | Key of `every` | Holds | Left out |
 |---|---|---|
-| `column` | `as_of` or `built_at` on `backlog`, `moved_at` or `built_at` on `moves`, `as_of` on `code_findings`, `moved_at` on `code_moves` | Refused |
+| `column` | `as_of` or `built_at` on `backlog`, `moved_at` or `built_at` on `moves`, `opened_at` on `open_findings`, `as_of` on `code_findings`, `moved_at` on `code_moves` | Refused |
 | `unit` | `day` or `week`; a week is dated by its last day, the last one today | Refused |
-| `since` | The day the first period starts, today or earlier | The day the earliest finding opened, or by `built_at` the earliest build date |
+| `since` | The day the first period starts, today or earlier; one more than 730 days back reads the last 730 | The day the earliest finding opened, or by `built_at` the earliest build date; on `code_findings` and `code_moves`, one of `since` and `last` is required |
 | `last` | How many periods, the last ending today: up to 730 days or 104 weeks | |
 
 | Column | Holds | Use |

@@ -133,9 +133,9 @@ func Trend(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
 //
 // Each step is the set of occurrences not fixed at its end, and the flows are
 // the difference between one set and the last, so the three numbers agree. A
-// code finding closes only as fixed. The set is a bit per step on each
-// occurrence, read in one statement and counted here, because a statement per
-// step is a hundred round trips for one answer.
+// code finding closes only as fixed. Each occurrence's steps are spans, read
+// in one statement and counted here, because a statement per step is a
+// hundred round trips for one answer.
 func trendPoints(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
 	visible []access.Visibility, since time.Time, step time.Duration, steps int) ([]TrendPoint, error) {
 
@@ -164,10 +164,20 @@ func trendPoints(ctx context.Context, db bun.IDB, subject access.Subject, scope 
 		return nil, err
 	}
 
-	words := (steps + 63) / 64
 	type occurrence struct {
 		series, method, tier string
-		open                 []uint64
+		// spans is the steps the occurrence is not fixed in, each from
+		// inclusive to exclusive, one per finding row.
+		spans [][2]int
+	}
+	// stepOf is the first step ending after a moment, clamped to the window:
+	// a step holds its start and not its end.
+	stepOf := func(moment time.Time) int {
+		d := moment.Sub(since)
+		if d < 0 {
+			return 0
+		}
+		return min(int(d/step), steps)
 	}
 	at := map[string]*occurrence{}
 	for _, row := range rows {
@@ -175,62 +185,91 @@ func trendPoints(ctx context.Context, db bun.IDB, subject access.Subject, scope 
 		if one == nil {
 			one = &occurrence{
 				series: names[row.SeriesID], method: string(methodOf(row.Kind)),
-				tier: weakness.Tier(row.Tier).Name(), open: make([]uint64, words),
+				tier: weakness.Tier(row.Tier).Name(),
 			}
 			at[row.Occurrence] = one
 		}
-		for i := 0; i < steps; i++ {
-			to := since.Add(time.Duration(i+1) * step)
-			if !row.OpenedAt.Before(to) || (row.ClosedAt != nil && row.ClosedAt.Before(to)) {
+		from, to := stepOf(row.OpenedAt), steps
+		if row.ClosedAt != nil {
+			to = stepOf(*row.ClosedAt)
+		}
+		if from < to {
+			one.spans = append(one.spans, [2]int{from, to})
+		}
+	}
+
+	// Each count is kept as its change at each step and summed once, so the
+	// work follows the findings and the steps apart, never their product.
+	changes := func() []int { return make([]int, steps+1) }
+	notFixed, opened, fixed := changes(), changes(), changes()
+	byTier, bySeries, byMethod := map[string][]int{}, map[string][]int{}, map[string][]int{}
+	for _, tier := range weakness.Tiers() {
+		byTier[tier.Name()] = changes()
+	}
+	for method := range methodKinds {
+		byMethod[string(method)] = changes()
+	}
+	for _, o := range at {
+		if len(o.spans) == 0 {
+			continue
+		}
+		if bySeries[o.series] == nil {
+			bySeries[o.series] = changes()
+		}
+		if byTier[o.tier] == nil {
+			byTier[o.tier] = changes()
+		}
+		if byMethod[o.method] == nil {
+			byMethod[o.method] = changes()
+		}
+		// Overlapping and touching spans are one: the occurrence is not fixed
+		// throughout, so nothing opens or is fixed between them.
+		sort.Slice(o.spans, func(i, j int) bool { return o.spans[i][0] < o.spans[j][0] })
+		merged := [][2]int{o.spans[0]}
+		for _, s := range o.spans[1:] {
+			last := &merged[len(merged)-1]
+			if s[0] <= last[1] {
+				last[1] = max(last[1], s[1])
 				continue
 			}
-			one.open[i/64] |= 1 << (i % 64)
+			merged = append(merged, s)
 		}
-	}
-	isOpen := func(o *occurrence, i int) bool { return o.open[i/64]&(1<<(i%64)) != 0 }
-
-	counted := map[string]bool{}
-	for _, o := range at {
-		for _, word := range o.open {
-			if word != 0 {
-				counted[o.series] = true
-				break
+		for _, s := range merged {
+			for _, counts := range [][]int{notFixed, byTier[o.tier], bySeries[o.series], byMethod[o.method]} {
+				counts[s[0]]++
+				counts[s[1]]--
+			}
+			// The first step has no step before it to differ from.
+			if s[0] > 0 {
+				opened[s[0]]++
+			}
+			if s[1] < steps {
+				fixed[s[1]]++
 			}
 		}
 	}
+
 	points := make([]TrendPoint, steps)
+	running := func(counts []int, i int) int {
+		if i > 0 {
+			counts[i] += counts[i-1]
+		}
+		return counts[i]
+	}
 	for i := range points {
 		p := TrendPoint{
-			At:     since.Add(time.Duration(i+1) * step),
+			At:       since.Add(time.Duration(i+1) * step),
+			NotFixed: running(notFixed, i), Opened: opened[i], Fixed: fixed[i],
 			ByTier: map[string]int{}, BySeries: map[string]int{}, ByMethod: map[string]int{},
 		}
-		for _, tier := range weakness.Tiers() {
-			p.ByTier[tier.Name()] = 0
+		for name, counts := range byTier {
+			p.ByTier[name] = running(counts, i)
 		}
-		for method := range methodKinds {
-			p.ByMethod[string(method)] = 0
+		for name, counts := range bySeries {
+			p.BySeries[name] = running(counts, i)
 		}
-		for name := range counted {
-			p.BySeries[name] = 0
-		}
-		for _, o := range at {
-			now := isOpen(o, i)
-			if now {
-				p.NotFixed++
-				p.ByTier[o.tier]++
-				p.BySeries[o.series]++
-				p.ByMethod[o.method]++
-			}
-			if i == 0 {
-				continue
-			}
-			before := isOpen(o, i-1)
-			if now && !before {
-				p.Opened++
-			}
-			if before && !now {
-				p.Fixed++
-			}
+		for name, counts := range byMethod {
+			p.ByMethod[name] = running(counts, i)
 		}
 		points[i] = p
 	}

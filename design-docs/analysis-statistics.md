@@ -67,9 +67,10 @@ SELECT move, COUNT(*) FROM code_moves WHERE product = 'sonic'
 | On the calendar, an axis REQ-54 gives a branch; release over release for tags is Code findings by release (`design-docs/analysis-figures.md` § Code findings by release) | |
 | The tier is the rule's as rated now | No rating history is stored, as for the vulnerability trend |
 | No table of presence spans; every step is worked out from opening and closing times (REQ-74) | A return after absence is mostly analyzer nondeterminism, and absence closes nothing |
-| Each occurrence's steps are one bit each, read in one statement and counted in the application | A statement per step is hundreds of round trips; one statement takes 46 ms on PostgreSQL and 257 ms on MySQL 8.4 for 104 weeks of 4,000 code findings on a 16,000-component build (`design-docs/analysis-measurements.md` § Trend of code findings) |
-| Worked out daily from day 0 whatever the unit, a week read from its days | One answer per day keeps a weekly and a daily chart in agreement; 730 daily steps against 104 weekly ones is unmeasured |
-| A window is `since` or `last`, up to 730 days or 104 weeks; neither is refused | Two years is the backlog's widest window (`design-docs/analytics-queries.md` § Every); with neither, day 0 would be the oldest code finding's opening |
+| Each occurrence's steps are spans from its findings' openings and closings, read in one statement and counted in the application | A statement per step is hundreds of round trips; one statement takes 46 ms on PostgreSQL and 257 ms on MySQL 8.4 for 104 weeks of 4,000 code findings on a 16,000-component build (`design-docs/analysis-measurements.md` § Trend of code findings) |
+| Each count is kept as its change at each step and summed once | Visiting every occurrence at every step read 104 weeks as 728 days in 597 to 744 ms a table on PostgreSQL, against 202 to 325 ms in weekly steps; summed, the work follows the findings and the steps apart, unmeasured |
+| Worked out daily from day 0 whatever the unit, a week read from its days | One answer per day keeps a weekly and a daily chart in agreement |
+| A window is `since` or `last`, up to 730 days or 104 weeks; neither is refused; a `since` further back reads the last 730 days | Two years is the backlog's widest window (`design-docs/analytics-queries.md` § Every); with neither, day 0 would be the oldest code finding's opening |
 
 ## Analyzer markers
 

@@ -353,7 +353,8 @@ looked up.
 | A file link | The text in the `text` parameter, URL-encoded | A link carrying both `query` and `text`, or neither |
 
 The tree and the text answer byte for byte alike. A test runs each worked
-example in both forms, as a query and as a file, and fails on any difference.
+example, and each text example of § Tree mapping, in both forms, as a query
+and as a file, and fails on any difference.
 
 ## The catalog
 

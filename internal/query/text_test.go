@@ -43,7 +43,7 @@ LIMIT 10`,
 			Where: []Condition{{Field: "exploited", Values: []any{true}}}}},
 	{`SELECT as_of, severity, fix_released, COUNT(*)
 FROM backlog
-WHERE product = 'mine' AND severity IN ('critical', 'high')
+WHERE product = 'mine' AND severity IN ('critical', 'high') AND dismissed = FALSE
 EVERY as_of DAY SINCE DATE '2026-01-05'
 GROUP BY severity, fix_released`,
 		Tree{
@@ -51,6 +51,7 @@ GROUP BY severity, fix_released`,
 			Where: []Condition{
 				{Field: "product", Values: []any{"mine"}},
 				{Field: "severity", Values: []any{"critical", "high"}},
+				{Field: "dismissed", Values: []any{false}},
 			},
 			Every: &Every{Column: "as_of", Unit: "day", Since: "2026-01-05"},
 		}},
@@ -59,6 +60,23 @@ GROUP BY severity, fix_released`,
 			From: Moves, Measures: []string{"moves"}, By: []string{"move"},
 			Where: []Condition{{Field: "product", Values: []any{"mine"}}},
 			Every: &Every{Column: "moved_at", Unit: "week", Last: twelve()},
+		}},
+	{"SELECT built_at, severity, COUNT(*) FROM backlog WHERE product = 'mine' EVERY built_at WEEK GROUP BY severity",
+		Tree{
+			From: Backlog, Measures: []string{"issues_at_components"}, By: []string{"severity"},
+			Where: []Condition{{Field: "product", Values: []any{"mine"}}},
+			Every: &Every{Column: "built_at", Unit: "week"},
+		}},
+	{"SELECT release, COUNT(*) FROM open_findings WHERE product = 'mine' GROUP BY release ORDER BY release DESC LIMIT 12",
+		Tree{
+			Measures: []string{"findings"}, By: []string{"release"},
+			Where: []Condition{{Field: "product", Values: []any{"mine"}}},
+			Sort:  &Sort{By: "release", Descending: true}, Limit: twelve(),
+		}},
+	{"SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at WEEK LAST 12 WEEKS GROUP BY severity",
+		Tree{
+			Measures: []string{"findings"}, By: []string{"severity"},
+			Every: &Every{Column: "opened_at", Unit: "week", Last: twelve()},
 		}},
 }
 
@@ -90,7 +108,7 @@ func TestTheDocumentedTextWritesTheDocumentedTree(t *testing.T) {
 
 // Every rule of the grammar, each with the tree it writes.
 func TestEachGrammarRuleWritesItsTree(t *testing.T) {
-	one := 1
+	one, twelve := 1, 12
 	for text, want := range map[string]Tree{
 		// Aggregates, each mapped to its measure, in the order written.
 		"SELECT COUNT(*) FROM open_findings": {Measures: []string{"findings"}},
@@ -149,6 +167,12 @@ func TestEachGrammarRuleWritesItsTree(t *testing.T) {
 		"SELECT move, COUNT(*) FROM moves EVERY moved_at DAY LAST 1 DAYS GROUP BY move ORDER BY COUNT(*)": {
 			From: Moves, Measures: []string{"moves"}, By: []string{"move"}, Sort: &Sort{By: "moves"},
 			Every: &Every{Column: "moved_at", Unit: "day", Last: &one}},
+		"SELECT as_of, tier, COUNT(*) FROM code_findings EVERY as_of WEEK LAST 1 WEEK GROUP BY tier": {
+			From: CodeFindings, Measures: []string{"code_findings"}, By: []string{"tier"},
+			Every: &Every{Column: "as_of", Unit: "week", Last: &one}},
+		"SELECT moved_at, move, COUNT(*) FROM code_moves EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move": {
+			From: CodeMoves, Measures: []string{"code_moves"}, By: []string{"move"},
+			Every: &Every{Column: "moved_at", Unit: "week", Last: &twelve}},
 		// Names the catalog does not hold are written into the tree, for the
 		// checker to refuse.
 		"SELECT colour, COUNT(*) FROM open_findings WHERE shape = 'x' GROUP BY colour": {
@@ -206,7 +230,7 @@ func TestEverySQLConstructNotOfferedIsRefusedByName(t *testing.T) {
 		{s + "JOIN other_table ON TRUE", 36, "JOIN is not offered"},
 		{s + "LEFT JOIN other_table ON TRUE", 36, "LEFT is not offered"},
 		{"SELECT COUNT(*) FROM open_findings, other_table", 35, "a second table is not offered"},
-		{"SELECT COUNT(*) FROM other_table", 22, "expected open_findings, backlog, moves or code_findings, found other_table"},
+		{"SELECT COUNT(*) FROM other_table", 22, "expected open_findings, backlog, moves, code_findings or code_moves, found other_table"},
 		{"SELECT COUNT(*) FROM (SELECT COUNT(*) FROM open_findings)", 22, "a subquery is not offered"},
 		{s + "WHERE product IN (SELECT product FROM open_findings)", 54, "a subquery is not offered"},
 		{"WITH x AS (SELECT 1) " + s, 1, "WITH is not offered"},
@@ -283,7 +307,7 @@ func TestATokenNotExpectedIsRefusedWithWhatWasExpected(t *testing.T) {
 		{"   ", 4, "expected SELECT, found the end of the query"},
 		{"SELECT", 7, "expected a column name or COUNT, found the end of the query"},
 		{"SELECT COUNT(*)", 16, `expected "," or FROM, found the end of the query`},
-		{"SELECT COUNT(*) FROM", 21, "expected open_findings, backlog, moves or code_findings, found the end of the query"},
+		{"SELECT COUNT(*) FROM", 21, "expected open_findings, backlog, moves, code_findings or code_moves, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE", 41, "expected a column name, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held", 46, "expected = or IN, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held =", 48, "expected a string in single quotes, TRUE or FALSE"},

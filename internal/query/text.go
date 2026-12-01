@@ -233,6 +233,7 @@ var keywords = map[string]bool{
 // tables is every table a query reads FROM, in capitals, with its name.
 var tables = map[string]string{
 	"OPEN_FINDINGS": OpenFindings, "BACKLOG": Backlog, "MOVES": Moves, "CODE_FINDINGS": CodeFindings,
+	"CODE_MOVES": CodeMoves,
 }
 
 // units is every unit EVERY divides by, in capitals, and LAST's plural of it.
@@ -397,7 +398,7 @@ func (p *parser) query() (Tree, error) {
 	}
 	table := tables[p.peek().word]
 	if p.peek().kind != tokenWord || table == "" {
-		return t, p.fail("open_findings, backlog, moves or code_findings")
+		return t, p.fail("open_findings, backlog, moves, code_findings or code_moves")
 	}
 	if table != OpenFindings {
 		t.From = table
@@ -523,7 +524,7 @@ func (p *parser) query() (Tree, error) {
 
 // counted names the measure COUNT(*) counts on the table read: a finding on
 // open_findings, an issue at a component on backlog, a move on moves, a code
-// finding on code_findings. A row of a table read over time is already one of
+// finding on code_findings, a move of code findings on code_moves. A row of a table read over time is already one of
 // what it counts, so COUNT(DISTINCT …) counts nothing those tables hold.
 func counted(t *Tree, distinct *placed) error {
 	var row string
@@ -534,13 +535,20 @@ func counted(t *Tree, distinct *placed) error {
 		row = measureMoves
 	case CodeFindings:
 		row = measureCodeFindings
+	case CodeMoves:
+		row = measureCodeMoves
 	default:
 		return nil
 	}
 	if distinct != nil {
 		what := "one issue at a component"
-		if t.From == CodeFindings {
+		switch t.From {
+		case Moves:
+			what = "one move"
+		case CodeFindings:
 			what = "one code finding"
+		case CodeMoves:
+			what = "one move of code findings"
 		}
 		return &SyntaxError{distinct.pos, "COUNT(DISTINCT …) is not offered on " + t.From +
 			": a row is " + what + ", so count rows with COUNT(*)"}

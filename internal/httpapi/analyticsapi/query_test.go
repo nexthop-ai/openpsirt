@@ -732,5 +732,37 @@ LIMIT 10`,
 				t.Errorf("%s was filed as %v, and as JSON %v", c.text, got, want)
 			}
 		}
+
+		// The text examples over time and by release answer as their trees
+		// do, as a query and as a file.
+		for text, body := range map[string]string{
+			`SELECT as_of, severity, fix_released, COUNT(*)
+FROM backlog
+WHERE product = 'mine' AND severity IN ('critical', 'high') AND dismissed = FALSE
+EVERY as_of DAY SINCE DATE '2026-01-05'
+GROUP BY severity, fix_released`: `{"from": "backlog", "measures": ["issues_at_components"], "by": ["severity", "fix_released"],
+			  "where": [{"field": "product", "values": ["mine"]}, {"field": "severity", "values": ["critical", "high"]},
+			    {"field": "dismissed", "values": [false]}],
+			  "every": {"column": "as_of", "unit": "day", "since": "2026-01-05"}}`,
+			"SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'mine' EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move": `{"from": "moves", "measures": ["moves"], "by": ["move"],
+			  "where": [{"field": "product", "values": ["mine"]}], "every": {"column": "moved_at", "unit": "week", "last": 12}}`,
+			"SELECT built_at, severity, COUNT(*) FROM backlog WHERE product = 'mine' EVERY built_at WEEK GROUP BY severity": `{"from": "backlog", "measures": ["issues_at_components"], "by": ["severity"],
+			  "where": [{"field": "product", "values": ["mine"]}], "every": {"column": "built_at", "unit": "week"}}`,
+			"SELECT release, COUNT(*) FROM open_findings WHERE product = 'mine' GROUP BY release ORDER BY release DESC LIMIT 12": `{"measures": ["findings"], "by": ["release"],
+			  "where": [{"field": "product", "values": ["mine"]}], "sort": {"by": "release", "descending": true}, "limit": 12}`,
+			"SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at WEEK LAST 12 WEEKS GROUP BY severity": `{"measures": ["findings"], "by": ["severity"],
+			  "every": {"column": "opened_at", "unit": "week", "last": 12}}`,
+		} {
+			asJSON := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", body)
+			asText := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", textBody(text))
+			if asJSON.Code != http.StatusOK || asText.Code != http.StatusOK || asText.Body.String() != asJSON.Body.String() {
+				t.Errorf("%s answered %d\n%s\nand as JSON %d\n%s", text, asText.Code, asText.Body.String(),
+					asJSON.Code, asJSON.Body.String())
+			}
+			if got, want := fileRows(t, exportedText(t, r, "private", "csv", text)),
+				fileRows(t, exported(t, r, "private", "csv", body)); !slices.Equal(got, want) {
+				t.Errorf("%s was filed as %v, and as JSON %v", text, got, want)
+			}
+		}
 	})
 }

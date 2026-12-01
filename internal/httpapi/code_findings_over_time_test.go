@@ -4,6 +4,7 @@
 package httpapi_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/catalog"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/finding/kind"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
@@ -122,7 +124,8 @@ func TestATrendCountsWhatIsNotFixedBySplitAndMarksWhatChanged(t *testing.T) {
 }
 
 func TestATrendInDaysCountsEachDay(t *testing.T) {
-	// Two hundred days need more than two words of the per-step bits.
+	// Two hundred daily steps, each read from the spans its code findings
+	// are not fixed over.
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		// The server dates each step by its own clock. A run crossing UTC
 		// midnight between seeding and reading moves today's events across
@@ -152,6 +155,31 @@ func TestATrendInDaysCountsEachDay(t *testing.T) {
 		}
 		if arrived := got.Points[arrival]; arrived.Opened != 3 || got.Points[arrival-1].NotFixed != 0 {
 			t.Errorf("ten days ago is %+v after %+v; want the hub's three arriving that day", arrived, got.Points[arrival-1])
+		}
+	})
+}
+
+func TestACodeFindingTrendReachesBackAtMostTheWidestWindow(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		trendSeeded(t, r)
+		for _, table := range []string{"code_findings", "code_moves"} {
+			column := map[string]string{"code_findings": "as_of", "code_moves": "moved_at"}[table]
+			body := `{"from":"` + table + `","measures":["` + table + `"],` +
+				`"where":[{"field":"product","values":["mine"]}],` +
+				`"every":{"column":"` + column + `","unit":"day","since":"2020-01-01"}}`
+			got := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodPost, "/v1/query", body)
+			var answer struct {
+				Rows [][]any `json:"rows"`
+			}
+			if got.Code != http.StatusOK {
+				t.Fatalf("%s from 2020 answered %d: %s", table, got.Code, got.Body.String())
+			}
+			if err := json.Unmarshal(got.Body.Bytes(), &answer); err != nil {
+				t.Fatal(err)
+			}
+			if len(answer.Rows) != finding.MostBurndownDays {
+				t.Errorf("%s from 2020 is %d days, want %d", table, len(answer.Rows), finding.MostBurndownDays)
+			}
 		}
 	})
 }
