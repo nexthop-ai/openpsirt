@@ -343,6 +343,9 @@ one, at end of life or below the minimum severity.
 | Taking a population off the clock moves the rate upward, and the reader is told; a period spanning such a change is computed from two rules | The rows leaving are mostly late |
 | Only the whole figure opens a list | The findings list reads a severity as that band or worse |
 | Open in total is a column beside deferred and overdue | They are numerators |
+| Occurrences are grouped by issue and component on their own columns, then the issue and its rating are joined | A rating is one per issue in a product, so the band is the issue's; at production's shape, 941 ms against 17.9 s (`design-docs/analytics-measurements.md` § Deadline compliance) |
+| A closed occurrence is read only where it carried a deadline and closed in the period | Any other adds nothing to a figure, and a long history is mostly closed |
+| The open occurrences a standing deferral covers are counted apart, from the decision side, and joined to each group after | Asked of each open occurrence, it is 1.77 million lookups on production, about 5 s |
 
 ## Remediation metrics
 

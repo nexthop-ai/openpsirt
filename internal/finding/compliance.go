@@ -92,50 +92,79 @@ func (s *Store) Compliance(ctx context.Context, subject access.Subject,
 	if !until.IsZero() {
 		within, bounds = within+` AND "f"."closed_at" < ?`, append(bounds, until)
 	}
-	// A standing deferral at the occurrence, asked as a correlated existence
-	// test rather than a join, so an occurrence with two of them counts once.
-	// It is the test that takes a finding off the clock, narrowed to a
-	// deferral: one past its date, or keyed on versions the occurrence no
-	// longer holds, stands for nothing.
-	//
-	// Correlated by product as well as by occurrence, because an occurrence
-	// identity carries none — without it a deferral made in another product
-	// that ships the same component would answer here.
-	deferred, covering := StandingDeferral("?", now)
-	// The product, then whatever the standing test binds, in that order.
-	covers := append([]any{productID}, covering...)
 	kinds, kindArgs := kind.Statistics.Where(`"f"."kind"`)
+	// counted is the findings the rate is about, as conditions on finding AS
+	// f. A finding that was never present, or one a supplier stated is not
+	// affected, met or missed nothing: its deadline was set while it was
+	// believed to be work, and closing it says it never was.
+	counted := func(q *bun.SelectQuery) *bun.SelectQuery {
+		return q.
+			Where(kinds, kindArgs...).
+			Where(`"f"."visibility" IN (?)`, bun.List(visible)).
+			Where(`COALESCE("f"."closed_because", '') NOT IN (?)`, bun.List(MetNothing()))
+	}
 	// Grouped to the unit every other screen counts in — one issue at one
 	// component — rather than to the row. Counted per row, a kernel flaw at
 	// forty-five occurrences was forty-five late things and one late thing on the
 	// findings list beside it, and the two numbers carry the same name. The
 	// rate is a claim about how much work met its deadline, and the unit of
 	// work is what somebody decides about.
-	group := s.db.NewSelect().
-		TableExpr(`"finding" AS "f"`).
-		Join(`JOIN "vulnerability" AS "v" ON "v"."id" = "f"."vulnerability_id"`).
-		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
-		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f"."consumer_id"`).
-		Join(rating.Here, productID).
-		ColumnExpr(rating.BandExpr+` AS "band"`).
-		ColumnExpr(`SUM(CASE WHEN "f"."closed_at" IS NOT NULL AND "f"."due_at" IS NOT NULL `+
-			within+` THEN 1 ELSE 0 END) AS "judged"`, bounds...).
-		ColumnExpr(`SUM(CASE WHEN "f"."closed_at" IS NOT NULL AND "f"."due_at" IS NOT NULL `+
-			within+` AND "f"."closed_at" > "f"."due_at" THEN 1 ELSE 0 END) AS "late"`, bounds...).
+	//
+	// Grouped on the finding's own columns before the issue and its rating are
+	// joined, because a rating is one per issue in a product, so the band is
+	// the issue's and the groups are the same. Only rows a figure reads are
+	// read: every open one, and a closed one only where it carried a deadline
+	// and closed in the period. A closed row with no deadline or outside the
+	// period adds nothing to any figure, and is most of a long history.
+	occurrences := counted(s.db.NewSelect().TableExpr(`"finding" AS "f"`)).
+		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
+		ColumnExpr(`"f"."component_id" AS "component_id"`).
+		ColumnExpr(`MAX(CASE WHEN "f"."closed_at" IS NOT NULL THEN 1 ELSE 0 END) AS "judged"`).
+		ColumnExpr(`MAX(CASE WHEN "f"."closed_at" > "f"."due_at" THEN 1 ELSE 0 END) AS "late"`).
 		ColumnExpr(`SUM(CASE WHEN "f"."closed_at" IS NULL THEN 1 ELSE 0 END) AS "still_open"`).
-		ColumnExpr(`SUM(CASE WHEN "f"."closed_at" IS NULL AND `+deferred+
-			` THEN 1 ELSE 0 END) AS "covered"`, covers...).
-		ColumnExpr(`SUM(CASE WHEN "f"."closed_at" IS NULL AND "f"."due_at" IS NOT NULL `+
-			`AND "f"."due_at" < ? AND NOT `+deferred+` THEN 1 ELSE 0 END) AS "past_due"`,
-			append([]any{now}, covers...)...).
-		Where(kinds, kindArgs...).
+		ColumnExpr(`SUM(CASE WHEN "f"."closed_at" IS NULL AND "f"."due_at" < ? THEN 1 ELSE 0 END) AS "past_due"`, now).
 		Where(`"f"."build_id" IN (?)`, bun.List(buildIDs)).
-		Where(`"f"."visibility" IN (?)`, bun.List(visible)).
-		// A finding that was never present, or one a supplier stated is not
-		// affected, met or missed nothing: its deadline was set while it was
-		// believed to be work, and closing it says it never was.
-		Where(`COALESCE("f"."closed_because", '') NOT IN (?)`, bun.List(MetNothing())).
-		GroupExpr(rating.BandExpr + `, "f"."vulnerability_id", "f"."component_id"`)
+		Where(`("f"."closed_at" IS NULL OR ("f"."due_at" IS NOT NULL`+within+`))`, bounds...).
+		GroupExpr(`"f"."vulnerability_id", "f"."component_id"`)
+
+	// The open findings a standing deferral covers, once each however many
+	// cover one. It is the test that takes a finding off the clock, narrowed to
+	// a deferral: one past its date, or keyed on versions the occurrence no
+	// longer holds, stands for nothing.
+	//
+	// Built from the decision side and joined on the finding, so the question
+	// is asked of the deferrals once rather than of every open occurrence in
+	// turn: asked per occurrence it is 1.77 million lookups on a production
+	// deployment (design-docs/analytics-measurements.md § Deadline compliance). The
+	// decision occurrence is outermost through CROSS JOIN ... WHERE, because
+	// SQLite left to choose starts from every open finding.
+	//
+	// Correlated by product as well as by occurrence, because an occurrence
+	// identity carries none — without it a deferral made in another product
+	// that ships the same component would answer here.
+	deferral, deferralArgs := standingDeferral(now)
+	deferred := s.db.NewSelect().
+		TableExpr(`"decision_occurrence" AS "de"`).
+		Join(DecisionOccurrenceIssue).
+		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
+		Join(`CROSS JOIN "finding" AS "f2"`).
+		Where(DecisionOccurrenceOf("f2")).
+		Join(`JOIN "component" AS "c" ON "c"."id" = "f2"."component_id"`).
+		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f2"."consumer_id"`).
+		ColumnExpr(`"f2"."id" AS "finding_id"`).
+		Where(`"de"."product_id" = ?`, productID).
+		Where(deferral, deferralArgs...).
+		Where(`"f2"."closed_at" IS NULL`).
+		Where(`"f2"."build_id" IN (?)`, bun.List(buildIDs)).
+		GroupExpr(`"f2"."id"`)
+	covering := counted(s.db.NewSelect().
+		TableExpr(`(?) AS "deferrals"`, deferred).
+		Join(`JOIN "finding" AS "f" ON "f"."id" = "deferrals"."finding_id"`)).
+		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
+		ColumnExpr(`"f"."component_id" AS "component_id"`).
+		ColumnExpr(`COUNT(*) AS "covered"`).
+		ColumnExpr(`SUM(CASE WHEN "f"."due_at" < ? THEN 1 ELSE 0 END) AS "past_due"`, now).
+		GroupExpr(`"f"."vulnerability_id", "f"."component_id"`)
 
 	// Each of the four, read about a group rather than about a row.
 	// Closed when no occurrence is still open and at least one of them carried a
@@ -144,17 +173,22 @@ func (s *Store) Compliance(ctx context.Context, subject access.Subject,
 	// over some of a group leaves the rest running; overdue when anything
 	// open is past its date and not covered.
 	err = s.db.NewSelect().
-		TableExpr(`(?) AS "grouped"`, group).
-		ColumnExpr(`"grouped"."band" AS "band"`).
+		TableExpr(`(?) AS "grouped"`, occurrences).
+		Join(`JOIN "vulnerability" AS "v" ON "v"."id" = "grouped"."vulnerability_id"`).
+		Join(rating.Here, productID).
+		Join(`LEFT JOIN (?) AS "covering" ON "covering"."vulnerability_id" = "grouped"."vulnerability_id"`+
+			` AND "covering"."component_id" = "grouped"."component_id"`, covering).
+		ColumnExpr(rating.BandExpr+` AS "band"`).
 		ColumnExpr(`SUM(CASE WHEN "grouped"."still_open" = 0 AND "grouped"."judged" > 0 `+
 			`THEN 1 ELSE 0 END) AS "closed"`).
 		ColumnExpr(`SUM(CASE WHEN "grouped"."still_open" = 0 AND "grouped"."judged" > 0 `+
 			`AND "grouped"."late" = 0 THEN 1 ELSE 0 END) AS "met"`).
 		ColumnExpr(`SUM(CASE WHEN "grouped"."still_open" > 0 `+
-			`AND "grouped"."covered" = "grouped"."still_open" THEN 1 ELSE 0 END) AS "deferred"`).
-		ColumnExpr(`SUM(CASE WHEN "grouped"."past_due" > 0 THEN 1 ELSE 0 END) AS "overdue"`).
+			`AND COALESCE("covering"."covered", 0) = "grouped"."still_open" THEN 1 ELSE 0 END) AS "deferred"`).
+		ColumnExpr(`SUM(CASE WHEN "grouped"."past_due" > COALESCE("covering"."past_due", 0) `+
+			`THEN 1 ELSE 0 END) AS "overdue"`).
 		ColumnExpr(`SUM(CASE WHEN "grouped"."still_open" > 0 THEN 1 ELSE 0 END) AS "still_open"`).
-		GroupExpr(`"grouped"."band"`).
+		GroupExpr(rating.BandExpr).
 		Scan(ctx, &rows)
 	if err != nil {
 		return nil, fmt.Errorf("read how much met its deadline: %w", err)
