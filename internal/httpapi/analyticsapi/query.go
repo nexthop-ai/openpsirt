@@ -40,6 +40,26 @@ type QueryBody struct {
 	Where    []QueryCondition `json:"where,omitempty" doc:"The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared"`
 	Sort     *QuerySort       `json:"sort,omitempty" doc:"The order of the groups. Absent, the first measure, most first"`
 	Limit    *int             `json:"limit,omitempty" doc:"The most groups answered, from 1 to the deployment's cap. Absent, the cap"`
+
+	// Product, BranchOrTag and Variant are keys a query no longer takes,
+	// read only to refuse them by name with the condition to send instead.
+	Product     json.RawMessage `json:"product,omitempty" hidden:"true"`
+	BranchOrTag json.RawMessage `json:"branch_or_tag,omitempty" hidden:"true"`
+	Variant     json.RawMessage `json:"variant,omitempty" hidden:"true"`
+}
+
+// filterKeys refuses a key that names a filter, saying to send it in where.
+func (b QueryBody) filterKeys() error {
+	for _, key := range []struct {
+		name string
+		sent json.RawMessage
+	}{{"product", b.Product}, {"branch_or_tag", b.BranchOrTag}, {"variant", b.Variant}} {
+		if key.sent != nil {
+			return huma.Error422UnprocessableEntity(fmt.Sprintf(
+				`%s is a filter: send {"field":"%s","values":[…]} in where`, key.name, key.name))
+		}
+	}
+	return nil
 }
 
 // QueryColumnBody is one column of a query's answer.
@@ -159,6 +179,9 @@ func (b QueryBody) read(ctx context.Context, in core.Deps) (*queryAsked, error) 
 	if err != nil {
 		return nil, err
 	}
+	if err := b.filterKeys(); err != nil {
+		return nil, err
+	}
 	lim, err := queryLimits(ctx, in)
 	if err != nil {
 		return nil, err
@@ -189,8 +212,8 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 	return table, nil
 }
 
-// queryExample is the query the API document shows on a query and on a
-// file link: distinct issues by ecosystem and fix state in one branch,
+// queryExample is the query the API document shows on a query's body:
+// distinct issues by ecosystem and fix state in one branch,
 // critical and high only, most first.
 const queryExample = `{"measures":["issues"],"by":["ecosystem","fix_state"],` +
 	`"where":[{"field":"severity","values":["critical","high"]},` +
@@ -220,8 +243,8 @@ func registerQuery(api huma.API, in core.Deps) {
 			"saying what to send instead. A breakdown or filter on branch or tag, or on variant, " +
 			"needs a filter on product naming exactly one.\n\n" +
 			"A product is a filter, one or several by name. A product you may not read holds " +
-			"nothing, the same as one never declared, so naming it answers no rows rather than " +
-			"a refusal.\n\n" +
+			"nothing, the same as one never declared, so naming it answers zero, or no groups, " +
+			"rather than a refusal.\n\n" +
 			"An answer holds at most the limit's groups; `truncated` says more matched. Findings " +
 			"you may not read are in no count, so two people asking may get different answers.",
 		Tags:        []string{"Analytics"},

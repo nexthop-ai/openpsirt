@@ -215,4 +215,4 @@ naming the first thing wrong and what to send instead.
 | A file link whose query is longer than 4,096 characters | Fewer filter values, or `POST /v1/query` |
 
 A product you cannot read holds nothing for you: naming it answers exactly as
-naming one never declared, with no rows. A pipeline's key is refused with 403.
+naming one never declared: zero, or no groups. A pipeline's key is refused with 403.

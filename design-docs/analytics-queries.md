@@ -57,7 +57,7 @@ a whole number.
 ### Worked examples
 
 Each runs against the estate `TestTheDocumentedQueriesAnswerAsDocumented`
-builds, as a reader of every finding in it. Every response also carries a
+builds, as somebody who reads every finding in `mine`. Every response also carries a
 `$schema` link, left out here.
 
 Open findings by severity, unfiltered:
@@ -361,7 +361,7 @@ The translator adds visibility; a query cannot write it.
 |---|---|
 | The open findings come from the finding store, already narrowed to the products the asker holds anything on and the visibilities read in each, as one call | REQ-42 and REQ-43: a count is a disclosure with the details removed |
 | Every condition a query adds narrows further | No clause the translator writes can widen what the store returned |
-| A product the asker cannot read holds nothing: naming it answers exactly as naming one never declared, no rows and no refusal | REQ-42: a held and an unheld name answer alike, so a query is no directory |
+| A product the asker cannot read holds nothing: naming it answers exactly as naming one never declared, zero or no groups, and no refusal | REQ-42: a held and an unheld name answer alike, so a query is no directory |
 | A non-person is refused; a person reading nothing in any product is answered zero, or no groups | The rule every read follows (`design-docs/access-enforcement.md` § Enforcement sites) |
 | An administrator counts only what they were granted | Administering grants no reading |
 

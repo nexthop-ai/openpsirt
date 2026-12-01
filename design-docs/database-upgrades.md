@@ -97,11 +97,11 @@ Migration 50. No table changes; one column's rows do.
 
 | Table | Rows |
 |---|---|
-| `finding` | A fix state that is absent or empty is written as `unknown`. A flaw recorded here stored none, which no fix state filter matched (`design-docs/findings-flaws.md` § Recorded flaws) |
+| `finding` | A fix state that is absent or empty is written as `unknown`, except on a code finding, where what upstream did does not apply. A flaw recorded here stored none, which no fix state filter matched (`design-docs/findings-flaws.md` § Builds and occurrences) |
 
 | Check, on each engine | What it holds |
 |---|---|
-| A v0.15.0 database holding findings with no fix state, an empty one and `fixed` | The first two read `unknown`, the third `fixed` |
+| A v0.15.0 database holding findings with no fix state, an empty one and `fixed`, and a code finding with none | The first two read `unknown`, the third `fixed`, and the code finding still none |
 
 ## Limits
 

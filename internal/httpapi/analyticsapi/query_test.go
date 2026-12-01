@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -328,6 +329,43 @@ func TestAQueryCountsWhoHoldsAndWhatNobodySaid(t *testing.T) {
 		if !slices.Equal(charted, []string{"1"}) || page.Total != 1 {
 			t.Errorf("a recorded flaw is unknown %v times on a chart and %d in the list, want 1 and 1", charted, page.Total)
 		}
+
+		// Widened to a second build, every row the flaw holds is unknown,
+		// the ones it opened in the build added as much as the first.
+		var flaw struct {
+			Identifier string `json:"identifier"`
+		}
+		if err := json.Unmarshal(recorded.Body.Bytes(), &flaw); err != nil {
+			t.Fatal(err)
+		}
+		widened := httpapitest.AsPerson(t, r, "triager", http.MethodPut,
+			"/v1/products/mine/issues/"+flaw.Identifier+"/builds",
+			`{"builds":[{"branch_or_tag":"master","variant":"broadcom"},{"branch_or_tag":"master","variant":"second"}]}`)
+		if widened.Code != http.StatusOK || !strings.Contains(widened.Body.String(), `"added":1`) {
+			t.Fatalf("widening the flaw answered %d: %s", widened.Code, widened.Body.String())
+		}
+		var open int
+		if err := r.DB.DB.NewRaw(`SELECT COUNT(*) FROM "finding" WHERE "kind" = ? AND "closed_at" IS NULL`,
+			kind.Entered).Scan(ctx, &open); err != nil {
+			t.Fatal(err)
+		}
+		const rows = `{"measures":["findings"],"where":[{"field":"fix_state","values":["unknown"]},{"field":"product","values":["mine"]}]}`
+		if got := ask(t, r, "triager", rows).rowsAsText(); open < 2 || !slices.Equal(got, []string{strconv.Itoa(open)}) {
+			t.Errorf("a flaw in two builds holds %d open rows and %v of them are unknown", open, got)
+		}
+	})
+}
+
+// A branch filter stays inside the one product beside it, though another
+// product the asker reads holds a branch of the same name.
+func TestAQueryKeepsABranchInsideItsProduct(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		const body = `{"measures":["findings"],"where":[{"field":"product","values":["mine"]},` +
+			`{"field":"branch_or_tag","values":["master"]}]}`
+		if got := ask(t, r, "estate-reader", body).rowsAsText(); !slices.Equal(got, []string{"6"}) {
+			t.Errorf("a branch beside one product answered %v, want 6", got)
+		}
 	})
 }
 
@@ -535,7 +573,9 @@ func TestAQueryEveryShapeOfMistakeIsRefused(t *testing.T) {
 			`{"measures":["findings"],"by":["variant"],"where":[{"field":"product","values":["mine","theirs"]}]}`:                   "needs exactly one product",
 			`{"measures":["findings"],"where":[{"field":"branch_or_tag","values":["master"]}]}`:                                     "needs exactly one product",
 			`{"measures":["findings"],"where":[{"field":"product","values":["mine","theirs"]},{"field":"variant","values":["x"]}]}`: "needs exactly one product",
-			`{"measures":["findings"],"product":"mine"}`:                                                                            "product",
+			`{"measures":["findings"],"product":"mine"}`:                                                                            `product is a filter: send {\"field\":\"product\",\"values\":[…]} in where`,
+			`{"measures":["findings"],"branch_or_tag":"master"}`:                                                                    `branch_or_tag is a filter: send {\"field\":\"branch_or_tag\",\"values\":[…]} in where`,
+			`{"measures":["findings"],"variant":["x"]}`:                                                                             `variant is a filter: send {\"field\":\"variant\",\"values\":[…]} in where`,
 			`{"measures":["findings"],"where":[{"field":"visibility","values":["private"]}]}`:                                       "no filter is called",
 			`{"measures":["findings"],"where":[{"field":"1=1 OR \"f\".\"kind\"","values":["x"]}]}`:                                  "no filter is called",
 			`{"measures":["findings"],"where":[{"field":"severity","values":[]}]}`:                                                  "names no value",

@@ -25,7 +25,8 @@ func upV0160(ctx context.Context, sqldb *sql.DB) error {
 
 // upgradeV0160 changes what v0.15.0 stored into what v0.16.0 stores.
 //
-//   - A finding whose fix state is absent states unknown.
+//   - A finding whose fix state is absent states unknown, a code finding
+//     excepted.
 func upgradeV0160(ctx context.Context, tx bun.Tx) error {
 	for _, step := range []func(context.Context, bun.Tx) error{
 		fixStateStatedV0160,
@@ -38,11 +39,12 @@ func upgradeV0160(ctx context.Context, tx bun.Tx) error {
 }
 
 // fixStateStatedV0160 writes unknown where a finding holds no fix state. A
-// flaw recorded here stored none, which no filter of the fix state matches.
+// flaw recorded here stored none, which no filter of the fix state matches. A
+// code finding keeps none: what upstream did does not apply to it.
 func fixStateStatedV0160(ctx context.Context, tx bun.Tx) error {
 	if _, err := tx.NewUpdate().Table("finding").
 		Set(`"fix_state" = ?`, "unknown").
-		Where(`"fix_state" IS NULL OR "fix_state" = ?`, "").
+		Where(`("fix_state" IS NULL OR "fix_state" = ?) AND "kind" <> ?`, "", "analysis").
 		Exec(ctx); err != nil {
 		return fmt.Errorf("state an absent fix state as unknown: %w", err)
 	}
