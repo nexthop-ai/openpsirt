@@ -28,6 +28,8 @@ func upV0160(ctx context.Context, sqldb *sql.DB) error {
 //   - A finding whose fix state is absent states unknown, a code finding
 //     excepted.
 //   - The finding group index holds the deadline.
+//   - Findings are indexed on their occurrence identity, issue and closing
+//     time together.
 //
 // The v0160 files beside this one hold v0.16.0's declaration of every table
 // this changes.
@@ -35,6 +37,7 @@ func upgradeV0160(ctx context.Context, tx bun.Tx) error {
 	for _, step := range []func(context.Context, bun.Tx) error{
 		fixStateStatedV0160,
 		findingIndexesV0160,
+		findingOpenOccurrenceV0160,
 	} {
 		if err := step(ctx, tx); err != nil {
 			return err

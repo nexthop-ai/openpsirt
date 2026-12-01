@@ -93,15 +93,16 @@ adding it finishes.
 
 ## The v0.16.0 upgrade
 
-Migration 50. One index is made again, holding one more column, and one
-column's rows change.
+Migration 50. One index is made again, holding one more column, one index
+is made, and one column's rows change.
 
 | Table | Change |
 |---|---|
 | `finding` | A fix state that is absent or empty is written as `unknown`, except on a code finding, where what upstream did does not apply. A flaw recorded here stored none, which no fix state filter matched (`design-docs/findings-flaws.md` § Builds and occurrences) |
 | `finding` | The group index holds the deadline, last, so it holds every column deadline compliance groups a build's findings by (`design-docs/analytics.md` § Computed on demand) |
+| `finding` | An index on the occurrence identity, the issue and the closing time (`design-docs/database-schema.md` § Indexes) |
 
-The index is dropped and made again, so an upgrade stopped between the two
+Each index is dropped and made again, so an upgrade stopped between the two
 makes it, and a fix state already written is left as it is.
 
 | Check, on each engine | What it holds |
