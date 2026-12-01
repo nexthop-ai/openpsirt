@@ -525,8 +525,9 @@ func registerQuery(api huma.API, in core.Deps) {
 			"in it, zeros included: the time column first, then the breakdowns, then the measure. A period " +
 			"of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by " +
 			"`built_at`, the backlog of the newest build by build date in it. A period of `moves` is every " +
-			"move in it. On `open_findings`, `every` divides `opened_at`, and each period counts what is " +
-			"open now and opened in it.\n\n" +
+			"move in it. On `open_findings`, `every` divides `opened_at`: an issue at a component, by its " +
+			"identifying name, is in the period its earliest open finding opened in, with every later " +
+			"finding of it, and in none where that is before the first period.\n\n" +
 			"`code_findings` and `code_moves` are read by a reader of security testing material, with " +
 			"`since` or `last`: in the product named, where anybody else reading that product is refused " +
 			"with 403, or with no product named, in every product whose security testing material you read. " +
