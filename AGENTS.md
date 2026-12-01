@@ -88,7 +88,7 @@ behavior.
 | One fact in one place | Point at the owner; two copies disagree |
 | Cross-rule rationale goes in `Limits` | The block at the foot of every `design-docs/*.md` except a measurements one. A published page carries none |
 | Every `design-docs/*.md` opens with `Contents` | One entry per `##` heading, in order |
-| Measured numbers stay | "5,047 fixable rows are 271 distinct bumps". Cut the sentence introducing it, never the number |
+| Measured numbers stay | "5,047 fixable rows are 271 distinct bumps". Cut the sentence introducing it, never the number. Only a repeatable run's number: a real deployment's belongs to the pull request |
 | Component selection is design | Why this scanner, database or format belongs. Why a variable has its name does not |
 
 A defect that produced a rule is kept as its constraint, in the present tense:
@@ -223,13 +223,21 @@ was believed, what was measured, and which was wrong.
 A benchmark run (the model, the tables, the caveats) sits in
 `design-docs/<area>-measurements.md`, and the rule it justifies points at it.
 
+A measurement in a design document or a comment comes from a run anybody can
+repeat: `make measure`, a fixture in the repository, or a synthetic shape
+described by its own parameters. Other people install OpenPSIRT on their own
+hardware, so there is no production and no production shape. A document never
+names a deployment, an instance or an operator, and never describes a shape as
+one deployment's. What a real deployment showed goes in the pull request
+description and the commit message.
+
 ## Code conventions
 
 - No timeline language: "for now", "temporarily", "first cut", "later", "in this phase", "step N", or anything saying when in the build something happens. Describe a missing behavior as a limitation.
 - A comment describes the code that is there: would it still be true had the code always looked like this? Keep the constraint that forces the shape ("a float compares differently, and this has to sort in an index"), including that the obvious alternative fails, and its measurement. The story of the edit goes in the commit message.
 - Comments narrating history are fixed as their files are touched, not in a sweep.
 - No count of the tree's own contents in comments, documents or descriptions, such as "fifteen class names are styled by nothing"; it is false as soon as anybody edits what it counts. Say the shape; a gate prints the count.
-- A measurement of something outside the repository stays, such as "1,415 against 38".
+- A measurement of something outside the repository stays, such as "1,415 against 38", when anybody can make it again: a public data set, a published image, a `make measure` run. A figure from one deployment, a named instance or a debugging session is the pull request's evidence, never the tree's.
 - No ticket or tracker references in code, comments or documents. Keep linkage in the tracker and the pull request.
 - Comment density matches the surrounding code. Explain why, not what.
 - Interface copy is labels: cut first, then say what a thing is or does in a couple of words, with clarification on hover, in plain spoken English for a technical reader. Contractions are allowed there. `design-docs/interface.md` § Screen copy holds the rest.

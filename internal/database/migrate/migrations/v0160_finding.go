@@ -14,10 +14,9 @@ import (
 //
 // v0.14.0's, with the group index holding the deadline, last, so it holds
 // every column deadline compliance groups a build's findings by, and
-// PostgreSQL answers the rate from the index alone. On a production
-// deployment of 8 million findings in 22 builds the table is 8.5 GB beside a
-// 219 MB group index, and reading the table from disk is 28 s of the rate's
-// 49.4 s (design-docs/analytics-measurements.md § Deadline compliance).
+// PostgreSQL answers the rate from the index alone: for 7.9 million findings
+// in 22 builds, 66,445 buffers of the index against 263,188 of the table
+// (design-docs/analytics-measurements.md § Deadline compliance).
 //
 // Widened rather than made beside it, for the reason v0.14.0 widened it: a
 // second index leading with the build is one the planners weigh for every

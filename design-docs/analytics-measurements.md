@@ -552,30 +552,18 @@ median of five reads after a warm one.
 Justifies `design-docs/analytics-program.md` § Deadline compliance, the
 grouping before the rating, the closed rows read and the deferrals counted
 apart, and the deadline in the group index (`design-docs/analytics.md`
-§ Computed on demand). Each figure is the median of five reads after a warm
-one (`make measure`, `TestMeasureComplianceOverHistory`).
+§ Computed on demand). `make measure` runs `TestMeasureComplianceOverHistory`;
+§ Large shape is that test with its constants raised.
 
-### Production
+### Large shape
 
-The read on `sonic-psirt`, v0.15.1 on PostgreSQL 17.9, 2 GB of shared
-buffers, `work_mem` 4 MB, no JIT: 49.4 s for the product.
-
-| Step | Detail |
-|---|---|
-| Every finding read from the table | 8,087,313 findings in 22 builds, 1,751,590 open: an 8.5 GB table read from disk in 28 s |
-| Every row sorted before grouping | 8.06 million joined rows sorted on disk, about 1 GB, in 10 s, to 54,648 groups |
-| A deferral asked of every open row | 1,751,590 lookups and 20,896 more for the overdue, about 5 s |
-
-### Production shape
-
-The production deployment's shape on PostgreSQL 17, 1 GB of shared buffers,
-`work_mem` 4 MB, no JIT: 22 builds, 7,927,920 findings, 440,440 open, each
-piece of work at seven occurrences a build, 51,480 pieces of work. 715
-packages of the full-size image carry four open issues each and 34
-generations of two closed issues behind them: the measurement with its
-constants raised to those. The table is 1,914 MB; the
-group index is 212 MB, and 382 MB holding the deadline. Warm, the median of
-five reads after a warm one; the old read, of three.
+PostgreSQL 17 on a disk-backed volume, 1 GB of shared buffers, `work_mem`
+4 MB, no JIT. One product of 22 builds; 715 packages of the full-size image,
+each with four open issues and 34 generations of two closed issues behind
+them, every piece of work at seven occurrences a build. 7,927,920 findings,
+440,440 open, 51,480 pieces of work. The table is 1,914 MB; the group index is
+212 MB, and 382 MB holding the deadline. Each figure is the median of five
+reads after a warm one; before, of three.
 
 | Read | Time | Buffers touched |
 |---|--:|--:|
@@ -583,21 +571,21 @@ five reads after a warm one; the old read, of three.
 | Grouped first, the v0.15.0 group index | 941 ms | 263,188, the whole table |
 | Grouped first, the group index holding the deadline | 726 ms | 66,445, the index alone |
 
-The group index holds the deadline because the table is what production
-waits on. Grouped first without it, every row is still read from the table:
-on production, 8.5 GB at the 28 s the read took from disk. The synthetic rows
-are narrower than production's, about 250 bytes against 1,050, so the warm
-saving here is the smaller part. Through the store, with the deadline in the
-group index, the lifetime read took 789 ms and the last 90 days 518 ms.
+Grouped first on the v0.15.0 group index, every row is still read from the
+table; holding the deadline, the index alone answers, a quarter of the
+buffers. Through the store, with the deadline in the group index, the
+lifetime read took 789 ms and the last 90 days 518 ms.
 
 ### A long history
 
-One product of 22 builds, every build a variant of one branch holding the
-same open work: 1,000 packages of the full-size image, two issues open at each,
-and fifteen generations of two issues each closed behind them, a third of
-those late and one generation in five with no deadline; 100 open occurrences
-under a standing deferral. 704,000 findings, 44,000 open. Engines at CI's
-versions, each on a memory-backed volume, so no read waits on a disk.
+`TestMeasureComplianceOverHistory` as written: one product of 22 builds, every
+build a variant of one branch holding the same open work: 1,000 packages of
+the full-size image, two issues open at each, and fifteen generations of two
+issues each closed behind them, a third of those late and one generation in
+five with no deadline; 100 open occurrences under a standing deferral. 704,000
+findings, 44,000 open. Engines at CI's versions, each on a memory-backed
+volume, so no read waits on a disk. Each figure is the median of five reads
+after a warm one.
 
 | Engine | Before, lifetime | Before, 90 days | Grouped first, lifetime | Grouped first, 90 days | With the index, lifetime | With the index, 90 days |
 |---|--:|--:|--:|--:|--:|--:|
@@ -611,7 +599,6 @@ Every read answered the same figures before and after, on every engine.
 | Reading | Detail |
 |---|---|
 | Grouping first takes out the sort and the lookups | PostgreSQL 1,628 ms against 348 ms, MySQL 4,199 ms against 526 ms, from the table both times |
-| The deadline in the group index makes the read index-only on PostgreSQL | 4.18 million findings of 8 builds of the full-size image: 0.29 to 0.37 s from a 42 MB index, no heap fetch, against 1.0 s from a 1,240 MB table and 8.1 s before |
-| A memory-backed volume hides the disk | No read here waits on one, so the index shows little (§ Production shape) |
+| A memory-backed volume hides the disk | No read here waits on one, so the index shows little; on a disk it touches a quarter of the buffers (§ Large shape) |
 | SQLite reads a period through the issue index | A bound on when a row closed makes it scan `finding_vulnerability_idx` and take each row from the table: 829 ms against 727 ms for the lifetime, and 1,778 ms before |
 

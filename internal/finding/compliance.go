@@ -134,9 +134,9 @@ func (s *Store) Compliance(ctx context.Context, subject access.Subject,
 	//
 	// Built from the decision side and joined on the finding, so the question
 	// is asked of the deferrals once rather than of every open occurrence in
-	// turn: asked per occurrence it is 1.77 million lookups on a production
-	// deployment (design-docs/analytics-measurements.md § Deadline compliance). The
-	// decision occurrence is outermost through CROSS JOIN ... WHERE, because
+	// turn: asked per occurrence it is one lookup for each of 440,440 open
+	// findings (design-docs/analytics-measurements.md § Deadline compliance).
+	// The decision occurrence is outermost through CROSS JOIN ... WHERE, because
 	// SQLite left to choose starts from every open finding.
 	//
 	// Correlated by product as well as by occurrence, because an occurrence
