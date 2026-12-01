@@ -163,7 +163,28 @@ func trendPoints(ctx context.Context, db bun.IDB, subject access.Subject, scope 
 	if err != nil {
 		return nil, err
 	}
+	read := make([]stepRow, 0, len(rows))
+	for _, row := range rows {
+		read = append(read, stepRow{
+			occurrence: row.Occurrence, series: names[row.SeriesID], method: string(methodOf(row.Kind)),
+			tier: weakness.Tier(row.Tier).Name(), openedAt: row.OpenedAt, closedAt: row.ClosedAt,
+		})
+	}
+	return stepPoints(read, since, step, steps), nil
+}
 
+// stepRow is one finding as the trend counts it: its occurrence, the splits
+// it is counted in, and when it opened and closed.
+type stepRow struct {
+	occurrence, series, method, tier string
+	openedAt                         time.Time
+	closedAt                         *time.Time
+}
+
+// stepPoints is the steps of a trend over its findings. An occurrence is not
+// fixed in a step while one of its findings opened before the step's end and
+// closed at or after it.
+func stepPoints(rows []stepRow, since time.Time, step time.Duration, steps int) []TrendPoint {
 	type occurrence struct {
 		series, method, tier string
 		// spans is the steps the occurrence is not fixed in, each from
@@ -181,17 +202,14 @@ func trendPoints(ctx context.Context, db bun.IDB, subject access.Subject, scope 
 	}
 	at := map[string]*occurrence{}
 	for _, row := range rows {
-		one := at[row.Occurrence]
+		one := at[row.occurrence]
 		if one == nil {
-			one = &occurrence{
-				series: names[row.SeriesID], method: string(methodOf(row.Kind)),
-				tier: weakness.Tier(row.Tier).Name(),
-			}
-			at[row.Occurrence] = one
+			one = &occurrence{series: row.series, method: row.method, tier: row.tier}
+			at[row.occurrence] = one
 		}
-		from, to := stepOf(row.OpenedAt), steps
-		if row.ClosedAt != nil {
-			to = stepOf(*row.ClosedAt)
+		from, to := stepOf(row.openedAt), steps
+		if row.closedAt != nil {
+			to = stepOf(*row.closedAt)
 		}
 		if from < to {
 			one.spans = append(one.spans, [2]int{from, to})
@@ -273,7 +291,7 @@ func trendPoints(ctx context.Context, db bun.IDB, subject access.Subject, scope 
 		}
 		points[i] = p
 	}
-	return points, nil
+	return points
 }
 
 // statisticsFindings is every finding of the Security testing statistics
