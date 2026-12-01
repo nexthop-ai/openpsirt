@@ -486,6 +486,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-query-as-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The query as text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-answer" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -770,6 +781,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-query-as-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The query as text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-answer" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -847,10 +869,11 @@
 <h1 id="chart-queries">Chart queries<a class="headerlink" href="#chart-queries" title="Permanent link">&para;</a></h1>
 <p>A chart query counts what is open now among the findings you may read, grouped
 the way you ask. It is a JSON object naming measures, breakdowns, filters, a
-sort and a limit, every name from the catalog the server publishes.
-The server checks it, adds your visibility and answers a table. Nobody writes
-SQL.</p>
-<p>The JSON object is the only form a query takes; there is no text syntax.</p>
+sort and a limit, every name from the catalog the server publishes, or the same
+query written as text in a small part of SQL.
+The server checks it, adds your visibility and answers a table. No SQL reaches
+the database from a caller: the text is read into the JSON object, and checked
+as that object is.</p>
 <h2 id="credentials">Credentials<a class="headerlink" href="#credentials" title="Permanent link">&para;</a></h2>
 <p>A query is a person's read. Send it from a signed-in session, or with a
 personal token as a bearer token: create one while signed in with
@@ -1001,6 +1024,137 @@ on, the values a closed field takes, and this deployment's bounds on one query.<
 </table>
 <p>A text value is a string and a boolean value is <code>true</code> or <code>false</code>. Text values
 are compared trimmed and in lower case.</p>
+<h2 id="the-query-as-text">The query as text<a class="headerlink" href="#the-query-as-text" title="Permanent link">&para;</a></h2>
+<p>The same query, written as SQL over one table, <code>open_findings</code>: one row per
+open finding you may read.</p>
+<pre><code class="language-sql">SELECT ecosystem, fix_state, COUNT(DISTINCT issue)
+FROM open_findings
+WHERE severity IN ('critical', 'high') AND product = 'sonic'
+  AND branch_or_tag = 'main' AND variant = 'broadcom'
+GROUP BY ecosystem, fix_state
+ORDER BY COUNT(DISTINCT issue) DESC
+LIMIT 10
+</code></pre>
+<p>Every keyword does what it does in SQL. Anything else SQL offers is refused,
+naming the character it starts at.</p>
+<table>
+<thead>
+<tr>
+<th>Text</th>
+<th>Does</th>
+<th>JSON</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT</code> columns, then aggregates</td>
+<td>The answer's columns, in that order</td>
+<td><code>by</code>, then <code>measures</code></td>
+</tr>
+<tr>
+<td><code>COUNT(*)</code></td>
+<td>Counts findings</td>
+<td><code>findings</code></td>
+</tr>
+<tr>
+<td><code>COUNT(DISTINCT issue)</code></td>
+<td>Counts distinct issues</td>
+<td><code>issues</code></td>
+</tr>
+<tr>
+<td><code>COUNT(DISTINCT component)</code></td>
+<td>Counts distinct components</td>
+<td><code>components</code></td>
+</tr>
+<tr>
+<td><code>COUNT(DISTINCT product, issue, component)</code></td>
+<td>Counts issues at components, once in each product</td>
+<td><code>issues_at_components</code></td>
+</tr>
+<tr>
+<td><code>FROM open_findings</code></td>
+<td>The one table</td>
+<td></td>
+</tr>
+<tr>
+<td><code>WHERE</code> conditions joined by <code>AND</code></td>
+<td>Keeps rows every condition holds for</td>
+<td><code>where</code></td>
+</tr>
+<tr>
+<td><code>column = 'value'</code>, <code>column IN ('a', 'b')</code></td>
+<td>Keeps rows holding the value, or one of them</td>
+<td>One condition's <code>values</code></td>
+</tr>
+<tr>
+<td><code>TRUE</code>, <code>FALSE</code></td>
+<td>A boolean value</td>
+<td><code>true</code>, <code>false</code></td>
+</tr>
+<tr>
+<td><code>GROUP BY</code></td>
+<td>One group per combination of the columns; the same columns as <code>SELECT</code></td>
+<td><code>by</code></td>
+</tr>
+<tr>
+<td><code>ORDER BY</code> one column or aggregate, <code>ASC</code> or <code>DESC</code></td>
+<td>Orders the groups; <code>ASC</code> where neither is written</td>
+<td><code>sort</code></td>
+</tr>
+<tr>
+<td><code>LIMIT n</code></td>
+<td>At most n groups</td>
+<td><code>limit</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Capitals</td>
+<td>Keywords and column names match regardless of capitals</td>
+</tr>
+<tr>
+<td>Text values</td>
+<td>In single quotes; a quote inside one is written twice: <code>'it''s'</code>. No space at either end</td>
+</tr>
+<tr>
+<td><code>GROUP BY</code></td>
+<td>Names exactly the columns <code>SELECT</code> names before its aggregates</td>
+</tr>
+<tr>
+<td><code>branch_or_tag</code>, <code>variant</code></td>
+<td>Need <code>product = '…'</code> naming one product in <code>WHERE</code></td>
+</tr>
+<tr>
+<td>No <code>ORDER BY</code></td>
+<td>Largest first by the first aggregate</td>
+</tr>
+<tr>
+<td>No <code>LIMIT</code></td>
+<td>Every group; a query matching more groups than the deployment's bound is refused, asking for a <code>LIMIT</code></td>
+</tr>
+<tr>
+<td>One statement</td>
+<td>One closing <code>;</code> at most</td>
+</tr>
+<tr>
+<td>Length</td>
+<td>4,096 characters at most</td>
+</tr>
+</tbody>
+</table>
+<p>Not offered, each refused by name: <code>OR</code>, <code>NOT</code>, comparisons other than <code>=</code> and
+<code>IN</code> (<code>&lt;&gt;</code>, <code>&lt;</code>, <code>LIKE</code>, <code>BETWEEN</code>, <code>IS NULL</code>), <code>JOIN</code> and other tables,
+subqueries, <code>WITH</code>, <code>UNION</code>, <code>HAVING</code>, <code>OFFSET</code>, <code>SELECT *</code>, <code>AS</code>, functions
+other than <code>COUNT</code>, a second <code>ORDER BY</code> key, double-quoted identifiers,
+comments, and a second statement.</p>
 <h2 id="the-answer">The answer<a class="headerlink" href="#the-answer" title="Permanent link">&para;</a></h2>
 <pre><code class="language-json">{
   &quot;columns&quot;: [{&quot;name&quot;: &quot;severity&quot;, &quot;kind&quot;: &quot;text&quot;}, {&quot;name&quot;: &quot;findings&quot;, &quot;kind&quot;: &quot;count&quot;}],
@@ -1042,12 +1196,20 @@ are compared trimmed and in lower case.</p>
   -H 'Content-Type: application/json' \
   -d '{&quot;measures&quot;: [&quot;findings&quot;], &quot;by&quot;: [&quot;severity&quot;]}'
 </code></pre>
+<p>As text, alone in <code>text</code>:</p>
+<pre><code class="language-bash">curl -X POST &quot;$OPENPSIRT/v1/query&quot; \
+  -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
+  -H 'Content-Type: application/json' \
+  -d '{&quot;text&quot;: &quot;SELECT severity, COUNT(*) FROM open_findings GROUP BY severity&quot;}'
+</code></pre>
 <h2 id="a-file-of-the-answer">A file of the answer<a class="headerlink" href="#a-file-of-the-answer" title="Permanent link">&para;</a></h2>
 <p><code>GET /v1/query.csv</code> and <code>GET /v1/query.json</code> answer the same query as a file.
 The <code>query</code> parameter holds the query's JSON, URL-encoded, so a plain link
-fetches it. A query past 4,096 characters is refused; send fewer filter values,
-or run it with <code>POST /v1/query</code>. The file states the query it answers and
-whether the limit cut it.</p>
+fetches it; the <code>text</code> parameter holds its text instead. A link carries one of
+the two. A query past 4,096 characters is refused: send fewer filter values,
+or run its JSON with <code>POST /v1/query</code>; text is held to 4,096 characters
+wherever it is sent. The file states the query it answers, as JSON
+and as the text sent, and whether the limit cut it.</p>
 <pre><code class="language-bash">curl -G &quot;$OPENPSIRT/v1/query.csv&quot; \
   -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
   --data-urlencode 'query={&quot;measures&quot;: [&quot;findings&quot;], &quot;by&quot;: [&quot;severity&quot;]}' \
@@ -1056,11 +1218,20 @@ whether the limit cut it.</p>
 <p>The link that request follows:</p>
 <pre><code class="language-text">/v1/query.csv?query=%7B%22measures%22%3A%20%5B%22findings%22%5D%2C%20%22by%22%3A%20%5B%22severity%22%5D%7D
 </code></pre>
+<p>As text:</p>
+<pre><code class="language-bash">curl -G &quot;$OPENPSIRT/v1/query.csv&quot; \
+  -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
+  --data-urlencode 'text=SELECT severity, COUNT(*) FROM open_findings GROUP BY severity' \
+  -o findings-by-severity.csv
+</code></pre>
 <h2 id="worked-examples">Worked examples<a class="headerlink" href="#worked-examples" title="Permanent link">&para;</a></h2>
 <p>Each answer is from a small estate of two products, <code>mine</code> and <code>theirs</code>, read
-by somebody who reads every finding in <code>mine</code>.</p>
+by somebody who reads every finding in <code>mine</code>. Each query is shown as JSON and
+as text; both answer the same.</p>
 <p>Open findings by severity, unfiltered:</p>
 <pre><code class="language-json">{&quot;measures&quot;: [&quot;findings&quot;], &quot;by&quot;: [&quot;severity&quot;]}
+</code></pre>
+<pre><code class="language-sql">SELECT severity, COUNT(*) FROM open_findings GROUP BY severity
 </code></pre>
 <pre><code class="language-json">{
   &quot;columns&quot;: [{&quot;name&quot;: &quot;severity&quot;, &quot;kind&quot;: &quot;text&quot;}, {&quot;name&quot;: &quot;findings&quot;, &quot;kind&quot;: &quot;count&quot;}],
@@ -1083,6 +1254,13 @@ only, most first, ten groups at most:</p>
   &quot;limit&quot;: 10
 }
 </code></pre>
+<pre><code class="language-sql">SELECT ecosystem, fix_state, COUNT(DISTINCT issue)
+FROM open_findings
+WHERE severity IN ('critical', 'high') AND product = 'mine' AND branch_or_tag = 'master'
+GROUP BY ecosystem, fix_state
+ORDER BY COUNT(DISTINCT issue) DESC
+LIMIT 10
+</code></pre>
 <pre><code class="language-json">{
   &quot;columns&quot;: [
     {&quot;name&quot;: &quot;ecosystem&quot;, &quot;kind&quot;: &quot;text&quot;},
@@ -1097,6 +1275,8 @@ only, most first, ten groups at most:</p>
 <p>Components with an exploited issue, by product:</p>
 <pre><code class="language-json">{&quot;measures&quot;: [&quot;components&quot;], &quot;by&quot;: [&quot;product&quot;], &quot;where&quot;: [{&quot;field&quot;: &quot;exploited&quot;, &quot;values&quot;: [true]}]}
 </code></pre>
+<pre><code class="language-sql">SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product
+</code></pre>
 <pre><code class="language-json">{
   &quot;columns&quot;: [{&quot;name&quot;: &quot;product&quot;, &quot;kind&quot;: &quot;text&quot;}, {&quot;name&quot;: &quot;components&quot;, &quot;kind&quot;: &quot;count&quot;}],
   &quot;rows&quot;: [[&quot;mine&quot;, 1]],
@@ -1105,8 +1285,11 @@ only, most first, ten groups at most:</p>
 }
 </code></pre>
 <h2 id="refusals">Refusals<a class="headerlink" href="#refusals" title="Permanent link">&para;</a></h2>
-<p>A query the server cannot answer is refused with 422 before anything is read,
-naming the first thing wrong and what to send instead.</p>
+<p>A query the server cannot answer is refused with 422, naming the first thing
+wrong and what to send instead. Every refusal comes before anything is read,
+except text without <code>LIMIT</code> matching too many groups. A query sent as text is
+refused for the same mistakes as the JSON it writes, and for the rules of the
+syntax.</p>
 <table>
 <thead>
 <tr>
@@ -1176,12 +1359,36 @@ naming the first thing wrong and what to send instead.</p>
 <td>A limit in that range, or none</td>
 </tr>
 <tr>
-<td>A file link with no <code>query</code>, malformed JSON, an unknown key, or two JSON values</td>
-<td>One JSON object, URL-encoded, in <code>query</code></td>
+<td>A file link with no <code>query</code> or <code>text</code>, malformed JSON, an unknown key, or two JSON values</td>
+<td>One JSON object, URL-encoded, in <code>query</code>, or the text in <code>text</code></td>
+</tr>
+<tr>
+<td>A file link carrying both <code>query</code> and <code>text</code></td>
+<td>One of them</td>
 </tr>
 <tr>
 <td>A file link whose query is longer than 4,096 characters</td>
 <td>Fewer filter values, or <code>POST /v1/query</code></td>
+</tr>
+<tr>
+<td>Text the syntax does not offer, a string left open, or a token out of place</td>
+<td>What the refusal names at its character, counted from one</td>
+</tr>
+<tr>
+<td>Text with a column selected and not grouped by, or grouped by and not selected</td>
+<td>The same columns in <code>SELECT</code> and <code>GROUP BY</code></td>
+</tr>
+<tr>
+<td>Text without <code>LIMIT</code> matching more groups than the deployment's bound</td>
+<td>A <code>LIMIT</code>, or narrower conditions</td>
+</tr>
+<tr>
+<td>Text longer than 4,096 characters</td>
+<td>Fewer filter values</td>
+</tr>
+<tr>
+<td><code>text</code> beside <code>measures</code> or another key of the object</td>
+<td>The text alone, or the object without it</td>
 </tr>
 </tbody>
 </table>
