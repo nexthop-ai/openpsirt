@@ -14,6 +14,7 @@ justifies. `make measure` re-runs the harness-driven ones.
 - [Component and upgrade views](#component-and-upgrade-views)
 - [A year of nightly scans](#a-year-of-nightly-scans)
 - [Replaced inventory check](#replaced-inventory-check)
+- [Two checks at once](#two-checks-at-once)
 - [Remediation beside a check](#remediation-beside-a-check)
 - [Time to fix from publication](#time-to-fix-from-publication)
 - [Statements matched by name](#statements-matched-by-name)
@@ -256,6 +257,28 @@ The scanner's own run is left out.
 | Single samples | An order of magnitude, as elsewhere here |
 | The check is a scan's apply twice over | Both inventories are fanned out over every occurrence, then compared |
 | The scanner's run dominates | A scan of the image takes minutes; the check's writes are a second |
+
+## Two checks at once
+
+Justifies taking a check's undated issues after its reads
+(`design-docs/findings-closure.md` § Replaced inventories). Model: two
+builds of the full-size switch image, each with its inventory replaced by one
+moving every tenth package, checked at once as two workers check them; both
+report the same 6,843 issues, one at every package: 1,141 undated and first
+seen long before, one in a hundred published while the replaced inventory was
+current, the rest published long before. Single samples on the test servers.
+
+| Engine | Longest take, taken first | Taken last | Both checks, taken first | Taken last |
+|---|---:|---:|---:|---:|
+| PostgreSQL 16 | 888 ms | 63 ms | 1.82 s | 0.97 s |
+| MySQL 8.4 | 775 ms | 17 ms | 1.57 s | 1.23 s |
+| MariaDB 11.4 | 522 ms | 15 ms | 1.08 s | 0.70 s |
+
+| Reading | Detail |
+|---|---|
+| Taken first | The second check's take waits out the first check's reading of both inventories, which grows with the build |
+| Taken last | It waits out only the first check's writes |
+| SQLite | Not measured: one connection runs one check at a time |
 
 ## Remediation beside a check
 

@@ -238,3 +238,83 @@ func TestEveryCheckTakesItsBuildAndUndatedIssuesWithAFreshValue(t *testing.T) {
 		}
 	})
 }
+
+// whileReading runs a rival to its end at the check's first statement after
+// it read the issues' dates that does not take them: a statement reading the
+// inventories, where the check holds no issue.
+type whileReading struct {
+	rival  func() error
+	mu     sync.Mutex
+	armed  bool
+	read   bool
+	fired  bool
+	landed error
+}
+
+func (h *whileReading) BeforeQuery(ctx context.Context, _ *bun.QueryEvent) context.Context {
+	return ctx
+}
+
+func (h *whileReading) AfterQuery(_ context.Context, e *bun.QueryEvent) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	switch {
+	case takes(e.Query, "build"):
+		h.armed = true
+	case h.armed && !h.read && strings.Contains(strings.ReplaceAll(e.Query, "`", `"`), `"dates_asked_at"`):
+		h.read = true
+	case h.read && !h.fired && !takes(e.Query, "vulnerability"):
+		h.fired = true
+		h.landed = h.rival()
+	}
+}
+
+// Two checks of different builds read the same undated issues, and a check
+// reads two whole inventories before it writes. Taken while it reads, every
+// other check waited out the whole of it.
+func TestACheckHoldsNoUndatedIssueWhileItReadsTheInventories(t *testing.T) {
+	fixture.Each(t, func(t *testing.T, w *fixture.World) {
+		f := undatedBefore(t, w, "CVE-2026-0011")
+		if f.db.Stats().MaxOpenConnections == 1 {
+			t.Skip("one connection: nothing takes a row beside the check")
+		}
+		hook := &whileReading{rival: func() error {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			return database.Within(ctx, f.db.DB, func(ctx context.Context, tx bun.IDB) error {
+				_, err := tx.NewUpdate().Table("vulnerability").Set(`"taken_by" = ?`, "another check").
+					Where(`"identifier" = ?`, "CVE-2026-0011").Exec(ctx)
+				return err
+			})
+		}}
+		checkOn(t, f, f.db.WithQueryHook(hook))
+		if !hook.fired {
+			t.Fatal("nothing ran while the check read the inventories")
+		}
+		if hook.landed != nil {
+			t.Fatalf("taking the issue while the check read waited on the check: %v", hook.landed)
+		}
+		if got, marked := matchOf(t, f); !marked || got.ClosedAt == nil {
+			t.Errorf("the check wrote %+v, marked %v, want its marked match", got, marked)
+		}
+	})
+}
+
+// A check's own report can merge an undated issue into a dated one. The
+// merge takes both rows and leaves the undated one absorbed, so taking it
+// again as undated would match nothing and the check would go again forever.
+func TestACheckWhoseReportMergesAnUndatedIssueFinishes(t *testing.T) {
+	fixture.Each(t, func(t *testing.T, w *fixture.World) {
+		f := undatedBefore(t, w, "GHSA-AAAA-BBBB-CCCC")
+		when := f.arrived.Add(36 * time.Hour)
+		f.published(t, "CVE-2026-0099", when)
+		named := reportAt("GHSA-AAAA-BBBB-CCCC", libnl)
+		named.Issue.Aliases = []string{"CVE-2026-0099"}
+		if checking := f.check(t, &dated{at: time.Now().UTC(), reported: []finding.Reported{named}}); checking == nil {
+			t.Fatal("nothing was checked")
+		}
+		if name := issueOfMatch(t, f); name != "CVE-2026-0099" {
+			t.Fatalf("the match is read as %s, want the issue kept", name)
+		}
+	})
+}
