@@ -117,9 +117,22 @@ describe("an address that names a product", () => {
     expect(scopeAt("/products/sonic/vulnerability-reports", "", kept)).toEqual(kept);
     // Another product's branch is not this one's.
     expect(scopeAt("/products/gnmi/components/openssl", "", kept)).toEqual({ product: "gnmi" });
-    // An address that names its own levels is the authority for them.
+  });
+
+  it("keeps each level the address does not name, and takes each one it does", () => {
+    const kept = { product: "sonic", branch_or_tag: "master", variant: "broadcom" };
+    expect(scopeAt("/products/sonic", "", kept)).toEqual(kept);
+    expect(scopeAt("/products/sonic/branches-and-tags", "", kept)).toEqual(kept);
     expect(scopeAt("/products/sonic/branches-and-tags/release", "", kept)).toEqual({
-      product: "sonic",
+      ...kept,
+      branch_or_tag: "release",
+    });
+    expect(
+      scopeAt("/products/sonic/branches-and-tags/release/variants/x86/uploads", "", kept),
+    ).toEqual({ product: "sonic", branch_or_tag: "release", variant: "x86" });
+    // Another product's branch and variant are not this one's.
+    expect(scopeAt("/products/gnmi/branches-and-tags/release", "", kept)).toEqual({
+      product: "gnmi",
       branch_or_tag: "release",
     });
   });

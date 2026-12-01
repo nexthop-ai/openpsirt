@@ -215,9 +215,12 @@ export function useScope(): Scoped {
 }
 
 // The scope an address names, or null where it names none and the tab's
-// remembered one stands. An address under a product that names nothing below
-// it, such as a component or its vulnerability reports, keeps the branch and variant
-// remembered for that product, so walking into one does not widen the scope.
+// remembered one stands. An address under a product is the authority for each
+// level it names and keeps each level it does not name from what is remembered
+// for that product: a component, the product page and the branches and tags
+// list keep the branch and variant, and a branch or tag's page keeps the
+// variant. Opening one from the rail or a breadcrumb leaves the scope as it was,
+// and a level picked while standing on one stays picked.
 export function scopeAt(pathname: string, search: string, kept: Scoped = {}): Scoped | null {
   // The wider findings list is the one address whose scope is not all in the
   // path: the product is, and the two levels below it are in the query, which
@@ -235,8 +238,13 @@ export function scopeAt(pathname: string, search: string, kept: Scoped = {}): Sc
     const hit = matchPath(shape, pathname);
     if (hit) {
       const { product, branch_or_tag: branchOrTag, variant } = hit.params;
-      if (shape === UNDER && product === kept.product) return { ...kept };
-      return { product, branch_or_tag: branchOrTag, variant };
+      // Another product's branch and variant are not this one's.
+      if (product !== kept.product) return { product, branch_or_tag: branchOrTag, variant };
+      return {
+        product,
+        branch_or_tag: branchOrTag ?? kept.branch_or_tag,
+        variant: variant ?? kept.variant,
+      };
     }
   }
   return null;
