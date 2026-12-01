@@ -363,14 +363,14 @@ describe("the burndown chart", () => {
     ]);
   });
 
-  it("asks the backlog by band and fix, and the moves by move, from one day 0", () => {
+  it("asks the undismissed backlog by band and fix, and the moves by move, from one day 0", () => {
     const where = [{ field: "product", values: ["sonic"] }];
     expect(burndownQueries(where, "2026-10-01")).toEqual({
       backlog: {
         from: "backlog",
         measures: ["issues_at_components"],
         by: ["severity", "fix_released"],
-        where,
+        where: [...where, { field: "dismissed", values: [false] }],
         every: { column: "as_of", unit: "day", since: "2026-10-01" },
       },
       moves: {

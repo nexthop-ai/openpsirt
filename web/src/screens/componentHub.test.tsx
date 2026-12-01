@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { Who } from "../app/session";
 import { charts, marksSaid } from "../test/charts";
-import { mounted, screen, serve, settle } from "../test/mount";
+import { answer, mounted, screen, serve, settle } from "../test/mount";
 import { reaching, readingDependencies } from "../test/reach";
 import { CodeFindings } from "./CodeFindings";
 import { Component } from "./Component";
@@ -104,8 +104,19 @@ const SHIPPED = {
 
 // Every read answered from the table given, a status in place of an answer
 // where one is named, and each request kept.
+// The answer each chart query gets, by the table it reads.
+const QUERIED = "/v1/query";
+
 function servingWith(as: Who, answers: Record<string, unknown>, statuses: Record<string, number>) {
   const asked: [string, unknown][] = [];
+  const tables = (answers[QUERIED] ?? {}) as Record<string, unknown>;
+  answer("POST", (path, init) => {
+    if (path !== QUERIED) return undefined;
+    const from = (init as { body: { from?: string } }).body.from ?? "open_findings";
+    return {
+      data: tables[from] ?? { columns: [], rows: [], truncated: false, notes: {} },
+    };
+  });
   serve((path, init) => {
     asked.push([path, init]);
     if (path in statuses) return { status: statuses[path] };
@@ -206,19 +217,33 @@ describe("the component screen's security testing", () => {
 
   it("draws the issues of a branch first scanned in the window, which opened nothing new", async () => {
     await component(BOTH, {
-      "/v1/trend": {
-        items: [
-          { at: "2026-10-21", open: 0, new: 0, corrected: 0, returned: 0 },
-          {
-            at: "2026-10-22",
-            open: 2,
-            new: 0,
-            corrected: 0,
-            returned: 0,
-            baseline: 2,
-            first_scans: 1,
-          },
-        ],
+      [QUERIED]: {
+        backlog: {
+          columns: [
+            { name: "as_of", kind: "date" },
+            { name: "severity", kind: "text" },
+            { name: "issues_at_components", kind: "count" },
+          ],
+          rows: [
+            ["2026-10-21", "high", 0],
+            ["2026-10-22", "high", 2],
+          ],
+          truncated: false,
+          notes: {},
+        },
+        moves: {
+          columns: [
+            { name: "moved_at", kind: "date" },
+            { name: "move", kind: "text" },
+            { name: "moves", kind: "count" },
+          ],
+          rows: [
+            ["2026-10-21", "baseline", 0],
+            ["2026-10-22", "baseline", 2],
+          ],
+          truncated: false,
+          notes: {},
+        },
       },
     });
     expect(text()).not.toContain("Nothing opened or closed");

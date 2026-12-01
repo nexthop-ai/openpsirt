@@ -76,13 +76,20 @@ type Checked struct {
 	sortField  *Field
 	descending bool
 	limit      int
-	// every is a query over backlog or moves, nil for one over
+	// every is a query over a table read over time, nil for one over
 	// open_findings.
 	every *everyChecked
+	// opened is EVERY over open_findings' own time column, nil for a query
+	// of what is open now.
+	opened *period
 }
 
 // Limit is the most groups the answer holds.
 func (c Checked) Limit() int { return c.limit }
+
+// OverTime is whether the query is answered a period a row: over a table
+// read over time, or over open_findings divided by its time column.
+func (c Checked) OverTime() bool { return c.every != nil || c.opened != nil }
 
 type checkedCondition struct {
 	field  *Field
@@ -105,8 +112,19 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 		return checkEvery(table, t, lim)
 	}
 	if t.Every != nil {
-		return out, refusal.Errorf("%s holds what is open now and has no time column: leave EVERY out, "+
-			"or read FROM %s", OpenFindings, strings.TrimPrefix(tableNames(cat), OpenFindings+", "))
+		p, err := checkPeriod(OpenFindings, cat.Time, *t.Every)
+		if err != nil {
+			return out, err
+		}
+		out.opened = &p
+	}
+	isTime := func(name string) bool {
+		for _, c := range cat.Time {
+			if c.Name == name {
+				return true
+			}
+		}
+		return false
 	}
 	if len(t.Measures) == 0 {
 		return out, refusal.Errorf("the query names no measure: send at least one of %s", measureNames(cat))
@@ -128,6 +146,9 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 	}
 	product := t.oneProduct()
 	for _, name := range t.By {
+		if isTime(name) {
+			return out, refusal.Errorf("%s is a time column: EVERY groups by it, so leave it out of the breakdowns", name)
+		}
 		f := cat.field(name)
 		if f == nil || !f.Breakdown {
 			return out, refusal.Errorf("no breakdown is called %q: send one of %s", name, breakdownNames(cat))
@@ -150,6 +171,9 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 
 	seen := map[string]bool{}
 	for _, c := range t.Where {
+		if isTime(c.Field) {
+			return out, refusal.Errorf("%s is bounded by EVERY's SINCE or LAST: leave the condition on it out", c.Field)
+		}
 		f := cat.field(c.Field)
 		if f == nil || !f.Filter {
 			return out, refusal.Errorf("no filter is called %q: send one of %s", c.Field, filterNames(cat))
@@ -169,6 +193,15 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 		out.where = append(out.where, checkedCondition{field: f, values: values})
 	}
 
+	if out.opened != nil {
+		if t.Sort != nil {
+			return out, refusal.Errorf("an answer over time comes in the order of its periods: leave the sort out")
+		}
+		if t.Limit != nil {
+			return out, refusal.Errorf("an answer over time holds every period EVERY names: bound them with SINCE or LAST, " +
+				"and leave the limit out")
+		}
+	}
 	if err := out.checkSort(t.Sort); err != nil {
 		return out, err
 	}
@@ -185,9 +218,18 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 }
 
 // checkSort finds the sort key among the query's own breakdowns and
-// measures. With none, the first measure orders the groups, most first.
+// measures. With none, a breakdown naming its own order orders the groups in
+// it, and otherwise the first measure, most first.
 func (c *Checked) checkSort(s *Sort) error {
 	if s == nil {
+		// A breakdown naming its own order, such as release, comes in it:
+		// releases read in the order they went out.
+		for _, f := range c.by {
+			if f.order != "" {
+				c.sortBy, c.sortField = breakdownColumn(f), f
+				return nil
+			}
+		}
 		c.sortBy, c.descending = measureColumn(c.measures[0]), true
 		return nil
 	}

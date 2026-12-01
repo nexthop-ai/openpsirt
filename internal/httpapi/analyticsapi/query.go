@@ -17,6 +17,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/analysis"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/core"
 	"github.com/nexthop-ai/openpsirt/internal/query"
@@ -38,20 +39,20 @@ type QuerySort struct {
 
 // QueryEvery divides a time column into periods, as EVERY does in text.
 type QueryEvery struct {
-	Column string `json:"column" doc:"The time column divided, one of the table's: as_of on backlog, moved_at on moves"`
+	Column string `json:"column" doc:"The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, opened_at on open_findings"`
 	Unit   string `json:"unit" doc:"The period: day or week. A week ends on the day it is dated by, the last one today"`
-	Since  string `json:"since,omitempty" doc:"The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened"`
+	Since  string `json:"since,omitempty" doc:"The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened, or by built_at the day of the earliest build"`
 	Last   *int   `json:"last,omitempty" doc:"How many periods, the last ending today: up to 730 days or 104 weeks. Sent instead of since"`
 }
 
 // QueryBody is a query a chart is drawn from.
 type QueryBody struct {
-	From     string           `json:"from,omitempty" doc:"The table read: open_findings, what is open now; backlog, what was open at each snapshot; or moves, each move into or out of the backlog. Absent, open_findings"`
-	Every    *QueryEvery      `json:"every,omitempty" doc:"The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog and moves, refused on open_findings"`
+	From     string           `json:"from,omitempty" doc:"The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; or code_findings, the code findings not fixed at each snapshot. Absent, open_findings"`
+	Every    *QueryEvery      `json:"every,omitempty" doc:"The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves and code_findings; on open_findings, it divides opened_at alone"`
 	Measures []string         `json:"measures,omitempty" doc:"The measures asked for, by catalog name, at least one. Each becomes a column after the breakdowns"`
 	By       []string         `json:"by,omitempty" doc:"The breakdowns, by catalog name, in the order the columns take. None answers one row of totals"`
 	Where    []QueryCondition `json:"where,omitempty" doc:"The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared"`
-	Sort     *QuerySort       `json:"sort,omitempty" doc:"The order of the groups. Absent, the first measure, most first"`
+	Sort     *QuerySort       `json:"sort,omitempty" doc:"The order of the groups. Absent, the order of a breakdown that has one, such as release, and otherwise the first measure, most first"`
 	Limit    *int             `json:"limit,omitempty" doc:"The most groups answered, from 1 to the deployment's cap. Absent, the cap"`
 	Text     *string          `json:"text,omitempty" doc:"The query written as text, a subset of SQL over one table with an EVERY clause of its own, up to 4096 characters. Sent alone, in place of from, every, measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE"`
 
@@ -85,11 +86,11 @@ type QueryColumnBody struct {
 // QueryNotesBody is what an answer says about itself beside its rows.
 type QueryNotesBody struct {
 	Limit      *int              `json:"limit,omitempty" doc:"The most groups this answer could hold: the limit asked for, or the deployment's cap. Absent on an answer over time, which holds every period"`
-	DayZero    string            `json:"day_0,omitempty" format:"date" doc:"Over backlog or moves, the day the first period starts, as used"`
-	Start      *int              `json:"start,omitempty" doc:"On a daily backlog count, the issues at components in the backlog at the start of day 0"`
-	StartNoFix *int              `json:"start_no_fix,omitempty" doc:"On a daily backlog count, how many of those had no fix released"`
-	Rate       *QueryRateBody    `json:"rate,omitempty" doc:"On a daily backlog count, the latest pace of moves out against moves in"`
-	Toward     []QueryTowardBody `json:"toward,omitempty" doc:"On a daily backlog count, where that pace takes the backlog: the no-fix floor, then zero"`
+	DayZero    string            `json:"day_0,omitempty" format:"date" doc:"Over time, the day the first period starts, as used"`
+	Start      *int              `json:"start,omitempty" doc:"On a daily count of the backlog kept to dismissed false, the issues at components in the backlog at the start of day 0"`
+	StartNoFix *int              `json:"start_no_fix,omitempty" doc:"On the same count, how many of those had no fix released"`
+	Rate       *QueryRateBody    `json:"rate,omitempty" doc:"On the same count, the latest pace of moves out against moves in"`
+	Toward     []QueryTowardBody `json:"toward,omitempty" doc:"On the same count, where that pace takes the backlog: the no-fix floor, then zero"`
 	Chosen     []QueryChosenBody `json:"chosen,omitempty" doc:"The packages a component name or a purl prefix chose, with the ecosystem each is in, at most 20"`
 	MoreChosen bool              `json:"more_chosen,omitempty" doc:"Whether the name or prefix chose more packages than chosen lists"`
 }
@@ -178,6 +179,7 @@ type QueryLimitsBody struct {
 type QueryCatalogBody struct {
 	Measures []QueryMeasureBody `json:"measures" doc:"Every measure of open_findings, what is open now"`
 	Fields   []QueryFieldBody   `json:"fields" doc:"Every field a query of open_findings breaks down by or filters on"`
+	Time     []QueryTimeBody    `json:"time" doc:"The time columns of open_findings, one of which EVERY may divide"`
 	Tables   []QueryTableBody   `json:"tables" doc:"Every table read over time, each with its own time columns, measures and fields"`
 	Limits   QueryLimitsBody    `json:"limits" doc:"How large a query may be"`
 }
@@ -369,6 +371,23 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 		}
 		return query.Table{}, err
 	}
+	if series, method, ok := a.checked.CodeFindingsAsked(); ok {
+		// Refused with a status, never answered with no rows: a product the
+		// asker reads and holds no security testing material in is no
+		// product with no code findings.
+		if err := analysis.MayCount(a.subject, *scope.ProductID, "read code findings over time"); err != nil {
+			return query.Table{}, huma.Error403Forbidden(
+				"code_findings is read only by a reader of security testing material in the product")
+		}
+		table, err := store.RunCodeFindings(ctx, a.subject, a.checked, analysis.Scope{
+			ProductID: *scope.ProductID, BranchOrTagID: scope.BranchOrTagID, VariantID: scope.VariantID,
+			Series: series, Method: analysis.Method(method),
+		})
+		if err != nil {
+			return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
+		}
+		return table, nil
+	}
 	beneath, err := core.Subtree{
 		Beneath: narrowing.Beneath, BeneathVersion: narrowing.BeneathVersion,
 		BeneathEcosystem: narrowing.BeneathEcosystem, BeneathNamespace: narrowing.BeneathNamespace,
@@ -388,7 +407,7 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 // notesBody is what an answer says about itself, as the API sends it.
 func notesBody(q query.Checked, notes query.Notes) QueryNotesBody {
 	var out QueryNotesBody
-	if _, every := q.Every(); !every {
+	if !q.OverTime() {
 		limit := q.Limit()
 		out.Limit = &limit
 	}
@@ -507,15 +526,22 @@ func registerQuery(api huma.API, in core.Deps) {
 			"breakdowns asked for and narrowed by the filters, and answers a table: " +
 			"the breakdown columns, then the measure columns, then a row per group.\n\n" +
 			"`from` names the table read: `open_findings`, what is open now, where absent; `backlog`, " +
-			"each issue at a component in the backlog at a snapshot; or `moves`, each move into or out of " +
-			"the backlog. `backlog` and `moves` are read only with `every`, which divides their time " +
+			"each issue at a component in the backlog at a snapshot, a dismissed one included and marked " +
+			"`dismissed`; `moves`, each move into or out of the backlog; or `code_findings`, each code " +
+			"finding not fixed at a snapshot. These three are read only with `every`, which divides a time " +
 			"column into days or weeks and answers a row for each period, and each value of a breakdown " +
-			"in it, zeros included: the time column first, then the breakdowns, then the measure. A week " +
-			"of `backlog` is its last day's snapshot; a week of `moves` is every move in it. Each filter " +
+			"in it, zeros included: the time column first, then the breakdowns, then the measure. A period " +
+			"of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by " +
+			"`built_at`, the backlog of the newest build by build date in it. A period of `moves` is every " +
+			"move in it. On `open_findings`, `every` divides `opened_at`, and each period counts what is " +
+			"open now and opened in it.\n\n" +
+			"`code_findings` is read in one product, by a reader of security testing material in it; " +
+			"anybody else reading that product is refused with 403. A breakdown by `release` counts each " +
+			"tag of one product, in the order the tags went out. Each filter " +
 			"names one product, branch or tag, variant or component, and one you may not read contributes " +
 			"no rows. `notes` carries what is not a row: the day the first period starts, and on a daily " +
-			"backlog count, what was in it then, the latest pace and the day it reaches the no-fix floor " +
-			"and zero.\n\n" +
+			"count of the backlog kept to `dismissed` false, what was in it then, the latest pace and the " +
+			"day it reaches the no-fix floor and zero.\n\n" +
 			"Every name is one the catalog lists; an unknown name, a value of the wrong type or " +
 			"outside a field's values, and a query past the deployment's bounds are refused with 422, " +
 			"saying what to send instead. A breakdown or filter on branch or tag, or on variant, " +
@@ -645,24 +671,28 @@ func registerQuery(api huma.API, in core.Deps) {
 		cat := query.Shipped()
 		out := QueryCatalogBody{
 			Measures: measuresBody(cat.Measures), Fields: fieldsBody(cat.Fields),
-			Tables: make([]QueryTableBody, 0, len(cat.Tables)),
+			Time: timesBody(cat.Time), Tables: make([]QueryTableBody, 0, len(cat.Tables)),
 			Limits: QueryLimitsBody{Groups: lim.Groups, FilterValues: lim.FilterValues, Breakdowns: lim.Breakdowns},
 		}
 		for _, table := range cat.Tables {
-			each := QueryTableBody{
+			out.Tables = append(out.Tables, QueryTableBody{
 				Name: table.Name, Label: table.Label, Description: table.Description,
-				Measures: measuresBody(table.Measures), Fields: fieldsBody(table.Fields),
-				Time: make([]QueryTimeBody, 0, len(table.Time)),
-			}
-			for _, c := range table.Time {
-				each.Time = append(each.Time, QueryTimeBody{
-					Name: c.Name, Label: c.Label, Description: c.Description, Kind: core.QueryTime(c.Kind), Units: c.Units,
-				})
-			}
-			out.Tables = append(out.Tables, each)
+				Measures: measuresBody(table.Measures), Fields: fieldsBody(table.Fields), Time: timesBody(table.Time),
+			})
 		}
 		return &struct{ Body QueryCatalogBody }{Body: out}, nil
 	})
+}
+
+// timesBody is time columns as the catalog lists them.
+func timesBody(columns []query.TimeColumn) []QueryTimeBody {
+	out := make([]QueryTimeBody, 0, len(columns))
+	for _, c := range columns {
+		out = append(out, QueryTimeBody{
+			Name: c.Name, Label: c.Label, Description: c.Description, Kind: core.QueryTime(c.Kind), Units: c.Units,
+		})
+	}
+	return out
 }
 
 // measuresBody is measures as the catalog lists them.

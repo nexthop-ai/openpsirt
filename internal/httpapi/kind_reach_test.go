@@ -168,20 +168,19 @@ func TestTheInventoryScreensAndFiguresCountNoCodeFinding(t *testing.T) {
 		}
 		figures := func(t *testing.T) (trend, overview int) {
 			t.Helper()
+			got := httpapitest.AsPerson(t, r, "reader", http.MethodPost, "/v1/query",
+				`{"from":"backlog","measures":["issues_at_components"],"every":{"column":"as_of","unit":"week","last":4}}`)
 			var points struct {
-				Items []struct {
-					Open int `json:"open"`
-				} `json:"items"`
+				Rows [][]any `json:"rows"`
 			}
-			httpapitest.Read(t, r, "reader", "/v1/trend?weeks=4", &points)
-			if len(points.Items) == 0 {
-				t.Fatal("the trend has no points")
+			if err := json.Unmarshal(got.Body.Bytes(), &points); err != nil || got.Code != http.StatusOK || len(points.Rows) == 0 {
+				t.Fatalf("the backlog over time answered %d: %s", got.Code, got.Body.String())
 			}
 			var shown struct {
 				Open int `json:"open"`
 			}
 			httpapitest.Read(t, r, "reader", "/v1/products/mine/overview", &shown)
-			return points.Items[len(points.Items)-1].Open, shown.Open
+			return int(points.Rows[len(points.Rows)-1][1].(float64)), shown.Open
 		}
 		tree := counted(t)
 		trend, overview := figures(t)

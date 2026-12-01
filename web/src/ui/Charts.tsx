@@ -34,9 +34,14 @@ export type TrendStep = "day" | "week";
 const TREND_DAYS = 30;
 const TREND_WEEKS = 12;
 
-// The window a step asks the server for.
+// The window a step asks the code finding trend for.
 export function stepQuery(step: TrendStep): { days: number } | { weeks: number } {
   return step === "day" ? { days: TREND_DAYS } : { weeks: TREND_WEEKS };
+}
+
+// The periods a step asks a chart query for.
+export function stepLast(step: TrendStep): number {
+  return step === "day" ? TREND_DAYS : TREND_WEEKS;
 }
 
 // The window as a heading names it.

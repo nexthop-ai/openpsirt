@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import type { Who } from "../app/session";
-import { client, mounted, screen, serve, settle } from "../test/mount";
+import { answer, client, mounted, screen, serve, settle, type Sent } from "../test/mount";
 import { reaching, readingDependencies } from "../test/reach";
 import { PUBLISHED } from "../test/outcomes";
 import { auditDecision } from "../test/audit";
@@ -74,7 +74,15 @@ const text = () => mount.host().textContent ?? "";
 
 // Every read answered as the server answers a reader holding none of what is
 // asked: zeros and empty lists.
+// The chart queries a screen sent, read beside its other requests.
+let queried: () => Sent[] = () => [];
+
 function serving(as: Who, more: Record<string, unknown> = {}) {
+  queried = answer("POST", (path) =>
+    path === "/v1/query"
+      ? { data: { columns: [], rows: [], truncated: false, notes: {} } }
+      : undefined,
+  );
   return serve((path) => {
     if (path === "/v1/session/me") return { data: as };
     if (path in more) return { data: more[path] };
@@ -90,8 +98,10 @@ function signedIn(as: Who) {
   return queries;
 }
 
-const asked = (spy: ReturnType<typeof serving>) =>
-  (spy.mock.calls as unknown as [string][]).map(([path]) => path);
+const asked = (spy: ReturnType<typeof serving>) => [
+  ...(spy.mock.calls as unknown as [string][]).map(([path]) => path),
+  ...queried().map(([path]) => path),
+];
 
 // One build shipping libnl, with nothing open that the reader can see.
 const COMPONENT = {
@@ -316,8 +326,7 @@ describe("the home page", () => {
     expect(tiles().some((each) => each.includes("Overdue"))).toBe(false);
     expect(text()).not.toContain("Severity over time");
     expect(text()).not.toContain("You don't read");
-    expect(asked(spy)).not.toContain("/v1/trend");
-    expect(asked(spy)).not.toContain("/v1/trend/releases");
+    expect(asked(spy)).not.toContain("/v1/query");
     expect(asked(spy)).not.toContain("/v1/running-out");
     expect(asked(spy)).not.toContain("/v1/products/{product}/findings");
     expect(tiles().some((each) => each.startsWith("Code findings assigned to you"))).toBe(true);
@@ -371,7 +380,7 @@ describe("the home page", () => {
     expect(text()).toContain("You don’t read findings in any product.");
     const links = Array.from(mount.host().querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(links).toContain("/audit-log");
-    expect(asked(spy)).not.toContain("/v1/trend");
+    expect(asked(spy)).not.toContain("/v1/query");
   });
 });
 
@@ -645,7 +654,7 @@ describe("analytics", () => {
     const spy = await report(<Backlog />, ELSEWHERE);
     expect(text()).toContain("You don't read dependency findings in sonic.");
     expect(text()).not.toContain("Nothing open or moving.");
-    expect(asked(spy)).not.toContain("/v1/trend");
+    expect(asked(spy)).not.toContain("/v1/query");
   });
 
   it("draws no compliance rate and asks for none", async () => {

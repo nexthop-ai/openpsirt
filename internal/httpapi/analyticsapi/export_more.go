@@ -38,7 +38,6 @@ import (
 func registerMoreExports(api huma.API, in core.Deps) {
 	registerAuditExport(api, in)
 	registerChangeExport(api, in)
-	registerTrendExport(api, in)
 	registerQueueExport(api, in)
 	registerMyDecisionsExport(api, in)
 	registerComponentExport(api, in)
@@ -573,75 +572,5 @@ func registerChangeExport(api huma.API, in core.Deps) {
 			},
 		}
 		return core.Export(in, input.Format, "administrative-changes", out)
-	})
-}
-
-// registerTrendExport writes out the backlog over time.
-//
-// A growing backlog is the first thing a manager asks about, and the file is
-// the answer taken to the meeting it was asked in.
-func registerTrendExport(api huma.API, in core.Deps) {
-	huma.Register(api, core.Requiring(huma.Operation{
-		OperationID: "export-trend", Method: http.MethodGet, Path: "/v1/trend.{format}",
-		Summary: "Export the findings trend",
-		Description: "One row per step, with the issues at components new, corrected, returned, " +
-			"returned after a gap and brought by a first scan in it, and open at its end, the " +
-			"flows other than a return after a gap and open split by severity. The counts are " +
-			"the trend's.\n\n" +
-			"Takes the window and the narrowings the trend takes. Read with your own " +
-			"visibility, like the chart it comes from.",
-		Tags: []string{"Analytics"},
-	}, core.AnyPerson, "Exports only what you may see."), func(ctx context.Context, input *struct {
-		Format string `path:"format" enum:"csv,json"`
-		TrendQuery
-	}) (*huma.StreamResponse, error) {
-		in := core.Of(ctx, in)
-		// Resolved before the file is begun, so a name the build does not hold
-		// is refused with a status rather than written as a file cut short.
-		asked, err := input.read(ctx, in)
-		if err != nil {
-			return nil, err
-		}
-		// The bands the file carries, worst first, from the one place the
-		// ladder is written down — and what nothing rated, which ranks below
-		// all of them. Fixed rather than taken from whatever the first row
-		// happens to hold: a file whose columns depend on the data is one a
-		// spreadsheet cannot be built against.
-		bands := append(finding.Bands(), finding.Unrated)
-		header := []string{input.StepEnding(), "new", "corrected", "returned", "returned after a gap", "baseline", "first scans", "open"}
-		for _, split := range []string{"new", "corrected", "returned", "open"} {
-			for _, band := range bands {
-				header = append(header, split+" "+band)
-			}
-		}
-		// Every step in one answer, because a trend is worked out over the
-		// whole window rather than a page at a time.
-		points, err := asked.points(ctx, in)
-		if err != nil {
-			return nil, core.WentWrong(in.Logger, "the trend could not be worked out", err)
-		}
-		rows := make([][]string, 0, len(points))
-		for _, point := range points {
-			row := []string{
-				core.LastDay(point.At), strconv.Itoa(point.New), strconv.Itoa(point.Corrected),
-				strconv.Itoa(point.Returned), strconv.Itoa(point.Restored), strconv.Itoa(point.Baseline),
-				strconv.Itoa(point.FirstScans), strconv.Itoa(point.Open),
-			}
-			for _, split := range []map[string]int{
-				point.NewBySeverity, point.CorrectedBySeverity, point.ReturnedBySeverity, point.BySeverity,
-			} {
-				for _, band := range bands {
-					row = append(row, strconv.Itoa(split[band]))
-				}
-			}
-			rows = append(rows, row)
-		}
-		out := core.Exporting{
-			What:   "the backlog over time",
-			About:  []core.Stated{input.Stated()},
-			Header: header,
-			Held:   rows,
-		}
-		return core.Export(in, input.Format, "trend", out)
 	})
 }

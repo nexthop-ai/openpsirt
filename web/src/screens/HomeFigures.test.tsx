@@ -7,7 +7,7 @@ import { Home, figuresShown } from "./Home";
 import type { CodeFindingTrend } from "../api/codeFindings";
 import type { Who } from "../app/session";
 import { charts, marksSaid } from "../test/charts";
-import { location, mounted, screen, serve, settle } from "../test/mount";
+import { answer, location, mounted, screen, serve, settle } from "../test/mount";
 import { on } from "../ui/when";
 import { reaching, readingDependencies } from "../test/reach";
 
@@ -342,58 +342,71 @@ describe("the Security testing figures", () => {
 });
 
 describe("the Dependencies trend", () => {
-  it("asks the calendar for one day by build date, thirty by scan date and weeks once switched", async () => {
-    const steps: unknown[] = [];
-    serve((path, init) => {
-      if (path === "/v1/trend") {
-        const query = (init as { params?: { query?: Record<string, unknown> } }).params?.query;
-        steps.push({ days: query?.days, weeks: query?.weeks });
-      }
-      return { data: { items: [], total: 0 } };
+  type Asked = {
+    from?: string;
+    by?: string[];
+    every?: { column: string; unit: string; last?: number };
+  };
+  // The chart queries the screen sent, each answered from rows by what it
+  // reads: the backlog by period and band, the moves by period and move, open
+  // findings by release and band.
+  const queried = (rows: { backlog?: unknown[][]; moves?: unknown[][]; releases?: unknown[][] }) =>
+    answer("POST", (path, init) => {
+      if (path !== "/v1/query") return undefined;
+      const query = (init as { body: Asked }).body;
+      const held =
+        query.from === "moves"
+          ? rows.moves
+          : query.from === "backlog"
+            ? query.every?.last === 1
+              ? []
+              : rows.backlog
+            : rows.releases;
+      const names =
+        query.from === "moves"
+          ? ["at", "move", "moves"]
+          : query.from === "backlog"
+            ? ["at", "severity", "issues_at_components"]
+            : ["release", "severity", "issues_at_components"];
+      const columns = names.map((name) => ({ name, kind: "count" }));
+      return { data: { columns, rows: held ?? [], truncated: false, notes: {} } };
     });
+  const trendsAsked = (sent: () => [string, unknown][]) =>
+    sent()
+      .map(([, init]) => (init as { body: Asked }).body)
+      .filter((query) => query.from === "backlog" && query.every?.last !== 1)
+      .map((query) => query.every);
+
+  it("asks every week by build date, thirty days by scan date and twelve weeks once switched", async () => {
+    serve(() => ({ data: { items: [], total: 0 } }));
+    const sent = queried({});
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
-    expect(steps[0]).toEqual({ days: 1, weeks: undefined });
+    expect(trendsAsked(sent)[0]).toEqual({ column: "built_at", unit: "week" });
     const scanned = [...mount.host().querySelectorAll("button")].find(
       (each) => each.textContent === "Scan date",
     );
     await act(async () => scanned?.click());
     await settle();
-    expect(steps.at(-1)).toEqual({ days: 30, weeks: undefined });
+    expect(trendsAsked(sent).at(-1)).toEqual({ column: "as_of", unit: "day", last: 30 });
     const weekly = [...mount.host().querySelectorAll("button")].find(
       (each) => each.textContent === "Weekly",
     );
     await act(async () => weekly?.click());
     await settle();
-    expect(steps.at(-1)).toEqual({ days: undefined, weeks: 12 });
+    expect(trendsAsked(sent).at(-1)).toEqual({ column: "as_of", unit: "week", last: 12 });
   });
 
   it("plots severity release over release at a product with releases, whatever the axis", async () => {
-    serve((path) => {
-      if (path === "/v1/trend/built") return { status: 500 };
-      if (path === "/v1/trend/releases") {
-        return {
-          data: {
-            items: [
-              {
-                branch_or_tag: "v1",
-                branch_or_tag_name: "v1",
-                cut: "2026-06-01",
-                open: 9,
-                by_severity: { critical: 4 },
-              },
-              {
-                branch_or_tag: "v2",
-                branch_or_tag_name: "v2",
-                cut: "2026-09-01",
-                open: 5,
-                by_severity: { critical: 2 },
-              },
-            ],
-          },
-        };
-      }
-      return { data: { items: [], total: 0 } };
+    serve(() => ({ data: { items: [], total: 0 } }));
+    // The most recent release first, as the query sorts it.
+    const sent = queried({
+      releases: [
+        ["v2", "critical", 2],
+        ["v2", "low", 3],
+        ["v1", "critical", 4],
+        ["v1", "low", 5],
+      ],
     });
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
     await settle();
@@ -402,14 +415,15 @@ describe("the Dependencies trend", () => {
     expect(text).toContain("v1v2");
     expect(text).toContain("Critical 4 → 2");
     expect(text).not.toContain("The trend could not be read.");
+    const releases = sent()
+      .map(([, init]) => (init as { body: Asked & { sort?: object } }).body)
+      .find((query) => query.by?.includes("release"));
+    expect(releases?.sort).toEqual({ by: "release", descending: true });
   });
 
   it("says nothing is open or moving, with no legend, where every step is empty", async () => {
-    serve((path) =>
-      path === "/v1/trend"
-        ? { data: { items: [{ at: "2026-01-04", open: 0, new: 0, corrected: 0, returned: 0 }] } }
-        : { data: { items: [], total: 0 } },
-    );
+    serve(() => ({ data: { items: [], total: 0 } }));
+    queried({ backlog: [["2026-01-04", "critical", 0]] });
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
     const scanned = [...mount.host().querySelectorAll("button")].find(
@@ -423,16 +437,11 @@ describe("the Dependencies trend", () => {
   });
 
   it("plots by build date by default, offering Daily and Weekly only by scan date", async () => {
-    const asked: unknown[] = [];
-    serve((path, init) => {
-      if (path === "/v1/trend/built") {
-        asked.push((init as { params?: { query?: Record<string, unknown> } }).params?.query);
-      }
-      return { data: { items: [], total: 0 } };
-    });
+    serve(() => ({ data: { items: [], total: 0 } }));
+    const sent = queried({});
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
-    expect(asked).toHaveLength(1);
+    expect(trendsAsked(sent)).toHaveLength(1);
     expect(mount.host().textContent).toContain("No scanned uploads to plot.");
     const buttons = () => [...mount.host().querySelectorAll("button")].map((b) => b.textContent);
     expect(buttons()).not.toContain("Weekly");
@@ -444,25 +453,20 @@ describe("the Dependencies trend", () => {
     expect(buttons()).toContain("Weekly");
   });
 
-  it("reads two build dates as a direction", async () => {
-    serve((path) =>
-      path === "/v1/trend/built"
-        ? {
-            data: {
-              items: [
-                {
-                  at: "2026-09-09",
-                  open: 13037,
-                  baseline: 13037,
-                  first_scans: 1,
-                  by_severity: { critical: 740 },
-                },
-                { at: "2026-11-17", open: 6501, corrected: 6536, by_severity: { critical: 420 } },
-              ],
-            },
-          }
-        : { data: { items: [], total: 0 } },
-    );
+  it("reads two weeks by build date as a direction", async () => {
+    serve(() => ({ data: { items: [], total: 0 } }));
+    queried({
+      backlog: [
+        ["2026-09-09", "critical", 740],
+        ["2026-09-09", "low", 12297],
+        ["2026-09-16", "critical", 420],
+        ["2026-09-16", "low", 6081],
+      ],
+      moves: [
+        ["2026-09-09", "baseline", 13037],
+        ["2026-09-16", "fixed", 6536],
+      ],
+    });
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
     const text = mount.host().textContent ?? "";

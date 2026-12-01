@@ -66,9 +66,16 @@ describe("a bound the interface stops at", () => {
       0,
     );
     expect(new Set(weeks)).toEqual(new Set([MOST_WEEKS]));
-    for (const id of ["get-trend", "trend-code-findings"]) {
-      expect(queryMaximum(document, id, "days"), id).toBe(MOST_DAYS);
-    }
+    expect(queryMaximum(document, "trend-code-findings", "days")).toBe(MOST_DAYS);
+    // The backlog sheet asks a chart query, whose periods are bounded by unit.
+    const every = (
+      document as {
+        components: {
+          schemas: Record<string, { properties: Record<string, { description?: string }> }>;
+        };
+      }
+    ).components.schemas.QueryEvery?.properties.last?.description;
+    expect(every).toContain(`up to ${MOST_DAYS} days or ${MOST_WEEKS} weeks`);
   });
 
   it("offers no report window longer than the server answers", () => {

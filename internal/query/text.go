@@ -227,14 +227,16 @@ var keywords = map[string]bool{
 	// EVERY and the words of its clause are this product's own; SQL has no
 	// equivalent.
 	"EVERY": true, "SINCE": true, "LAST": true, "DATE": true,
-	"DAY": true, "DAYS": true, "WEEK": true, "WEEKS": true, "RELEASE": true, "RELEASES": true,
+	"DAY": true, "DAYS": true, "WEEK": true, "WEEKS": true,
 }
 
 // tables is every table a query reads FROM, in capitals, with its name.
-var tables = map[string]string{"OPEN_FINDINGS": OpenFindings, "BACKLOG": Backlog, "MOVES": Moves}
+var tables = map[string]string{
+	"OPEN_FINDINGS": OpenFindings, "BACKLOG": Backlog, "MOVES": Moves, "CODE_FINDINGS": CodeFindings,
+}
 
 // units is every unit EVERY divides by, in capitals, and LAST's plural of it.
-var units = map[string]string{"DAY": "DAYS", "WEEK": "WEEKS", "RELEASE": "RELEASES"}
+var units = map[string]string{"DAY": "DAYS", "WEEK": "WEEKS"}
 
 // notOffered is every SQL word the grammar refuses, with why or what to
 // write instead. None is a name, so a word SQL gives a meaning is never read
@@ -395,7 +397,7 @@ func (p *parser) query() (Tree, error) {
 	}
 	table := tables[p.peek().word]
 	if p.peek().kind != tokenWord || table == "" {
-		return t, p.fail("open_findings, backlog or moves")
+		return t, p.fail("open_findings, backlog, moves or code_findings")
 	}
 	if table != OpenFindings {
 		t.From = table
@@ -520,9 +522,9 @@ func (p *parser) query() (Tree, error) {
 }
 
 // counted names the measure COUNT(*) counts on the table read: a finding on
-// open_findings, an issue at a component on backlog, a move on moves. A row
-// of backlog or moves is already one issue at a component, so COUNT(DISTINCT
-// …) counts nothing those tables hold.
+// open_findings, an issue at a component on backlog, a move on moves, a code
+// finding on code_findings. A row of a table read over time is already one of
+// what it counts, so COUNT(DISTINCT …) counts nothing those tables hold.
 func counted(t *Tree, distinct *placed) error {
 	var row string
 	switch t.From {
@@ -530,12 +532,18 @@ func counted(t *Tree, distinct *placed) error {
 		row = measureIssuesAtComponents
 	case Moves:
 		row = measureMoves
+	case CodeFindings:
+		row = measureCodeFindings
 	default:
 		return nil
 	}
 	if distinct != nil {
+		what := "one issue at a component"
+		if t.From == CodeFindings {
+			what = "one code finding"
+		}
 		return &SyntaxError{distinct.pos, "COUNT(DISTINCT …) is not offered on " + t.From +
-			": a row is one issue at a component, so count rows with COUNT(*)"}
+			": a row is " + what + ", so count rows with COUNT(*)"}
 	}
 	for i, m := range t.Measures {
 		if m == measureFindings {
@@ -558,7 +566,7 @@ func (p *parser) every(t *Tree) (placed, error) {
 	}
 	unit := p.peek()
 	if unit.kind != tokenWord || units[unit.word] == "" {
-		return placed{}, p.fail("DAY, WEEK or RELEASE")
+		return placed{}, p.fail("DAY or WEEK")
 	}
 	p.at++
 	t.Every = &Every{Column: column.name, Unit: strings.ToLower(unit.word)}

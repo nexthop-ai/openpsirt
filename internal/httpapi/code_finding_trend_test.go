@@ -5,6 +5,8 @@ package httpapi_test
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -411,6 +413,59 @@ func TestACodeFindingTrendAskedInWeeksAndDaysIsRefused(t *testing.T) {
 				t.Errorf("%s with weeks and days answered %d, want 422 saying to send one: %s",
 					route, got.Code, got.Body.String())
 			}
+		}
+	})
+}
+
+// Code findings over time in a chart query are at security testing
+// visibility: refused, with a status saying why, to a reader of the product
+// holding none, and never answered as a product with no code findings. A
+// product the asker cannot see answers as one nobody declared.
+func TestWhoMayReadCodeFindingsOverTime(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		trendSeeded(t, r)
+		ask := func(product string) string {
+			return `{"from":"code_findings","measures":["code_findings"],"where":[{"field":"product","values":["` +
+				product + `"]}],"every":{"column":"as_of","unit":"week","last":2}}`
+		}
+		undeclared := httpapitest.AsPerson(t, r, "outsider", http.MethodPost, "/v1/query", ask("nobody-declared-this"))
+		if undeclared.Code != http.StatusOK || !strings.Contains(undeclared.Body.String(), `"rows":[]`) {
+			t.Fatalf("a product nobody declared answered %d: %s", undeclared.Code, undeclared.Body.String())
+		}
+		for _, c := range []struct {
+			who  string
+			want int
+			rows string
+		}{
+			{"", http.StatusUnauthorized, ""},
+			{"security-testing-reader", http.StatusOK, `"rows":[["` +
+				time.Now().UTC().AddDate(0, 0, -7).Format(time.DateOnly) + `",3],["` +
+				time.Now().UTC().Format(time.DateOnly) + `",3]]`},
+			{"code-finding-handler", http.StatusOK, ""},
+			{"reader", http.StatusForbidden, "security testing material"},
+			{"private", http.StatusForbidden, "security testing material"},
+			{"triager", http.StatusForbidden, "security testing material"},
+			{"approver", http.StatusOK, `"rows":[]`},
+			{"outsider", http.StatusOK, `"rows":[]`},
+		} {
+			for how, got := range map[string]*httptest.ResponseRecorder{
+				"asked":     httpapitest.AsPerson(t, r, c.who, http.MethodPost, "/v1/query", ask("mine")),
+				"as a file": httpapitest.AsPerson(t, r, c.who, http.MethodGet, "/v1/query.csv?query="+url.QueryEscape(ask("mine")), ""),
+			} {
+				if got.Code != c.want {
+					t.Errorf("%q %s answered %d, want %d: %s", c.who, how, got.Code, c.want, got.Body.String())
+					continue
+				}
+				if how == "asked" && !strings.Contains(got.Body.String(), c.rows) {
+					t.Errorf("%q %s answered %s, want it to hold %s", c.who, how, got.Body.String(), c.rows)
+				}
+			}
+		}
+		tiers := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodPost, "/v1/query",
+			`{"text":"SELECT tier, COUNT(*) FROM code_findings WHERE product = 'mine' AND series = 'codeql/default' `+
+				`EVERY as_of DAY LAST 1 DAY GROUP BY tier"}`)
+		if tiers.Code != http.StatusOK || !strings.Contains(tiers.Body.String(), `"memory-safety",1]`) {
+			t.Errorf("CodeQL's today by tier answered %d: %s", tiers.Code, tiers.Body.String())
 		}
 	})
 }

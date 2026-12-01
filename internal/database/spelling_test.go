@@ -4,6 +4,7 @@
 package database_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -72,6 +73,64 @@ func TestAPackageTypeIsTheTextBeforeTheFirstSlash(t *testing.T) {
 			}
 			if got != c.want {
 				t.Errorf("%s is of type %q, want %q", c.purl, got, c.want)
+			}
+		}
+	})
+}
+
+func TestADayNumberCountsWholeDaysSinceTheEpochInUTC(t *testing.T) {
+	// Each engine cuts a moment to its day its own way, so each answers the
+	// same table. The last moment of a day and the first of the next fall
+	// on neighboring numbers.
+	cases := []struct {
+		moment string
+		want   int64
+	}{
+		{"1970-01-01 00:00:00", 0},
+		{"1970-01-02 00:00:00", 1},
+		{"2026-03-04 23:59:59", 20516},
+		{"2026-03-05 00:00:00", 20517},
+	}
+	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		for _, c := range cases {
+			moment := database.Composed(database.AsTimestamp(db.DB, "'"+c.moment+"'"))
+			var got int64
+			if err := db.DB.NewSelect().ColumnExpr(database.DayNumber(db.DB, moment)).
+				Scan(t.Context(), &got); err != nil {
+				t.Fatalf("%s: %v", c.moment, err)
+			}
+			if got != c.want {
+				t.Errorf("%s is day %d, want %d", c.moment, got, c.want)
+			}
+		}
+	})
+}
+
+func TestAPeriodEndsOnTheLastDayOrAWholeNumberOfPeriodsBeforeIt(t *testing.T) {
+	// Weeks ending on day 20 end on 20, 13, 6: day 14 is in the week ending
+	// 20, day 13 ends its own, and a day of one is its own period.
+	cases := []struct {
+		day    int64
+		length int
+		want   int64
+	}{
+		{20, 7, 20},
+		{14, 7, 20},
+		{13, 7, 13},
+		{7, 7, 13},
+		{6, 7, 6},
+		{17, 1, 17},
+	}
+	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		for _, c := range cases {
+			var got int64
+			day := database.Composed(fmt.Sprintf("(%d)", c.day))
+			if err := db.DB.NewSelect().ColumnExpr(database.PeriodEnd(day, 20, c.length)).
+				Scan(t.Context(), &got); err != nil {
+				t.Fatalf("day %d: %v", c.day, err)
+			}
+			if got != c.want {
+				t.Errorf("day %d in periods of %d ends on %d, want %d", c.day, c.length, got, c.want)
 			}
 		}
 	})

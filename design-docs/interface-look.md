@@ -197,8 +197,8 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | Rule | Reason |
 |---|---|
 | Every trend panel on calendar steps offers Daily and Weekly, daily first | |
-| Home's trend panel offers Build date and Scan date, build date first; Daily and Weekly appear by scan date alone | Each says on hover what a point is; a point by build date is a day, placed to scale |
-| A dated chart's x axis is a time axis; by build date its days fall to scale, and a date is written where it clears the date after it on a chart 560 pixels wide, the library hiding one that still overlaps | Two images months apart and two a day apart read as the time between them |
+| Home's trend panel offers Build date and Scan date, build date first; Daily and Weekly appear by scan date alone | Each says on hover what a point is; a point by build date is a week, placed to scale |
+| A dated chart's x axis is a time axis; by build date its weeks fall to scale, and a date is written where it clears the date after it on a chart 560 pixels wide, the library hiding one that still overlaps | Two years of weeks read as the time between them |
 | On a day axis carrying bars, the trend's and the burndown's, a bar is as wide as the closest two days leave room for, and the axis runs half that gap past the first and last steps; the burndown's dotted line may run it further. Areas run from the first step to the last, and a lone step across a day | A bar centered on an end step stays whole however few steps there are |
 | The trend starts at the first step holding anything, so the open scale starts where scanning began | Before the first scan nothing is open, and drawn, the line spans zero to the whole inventory |
 | The open scale is fitted to what open spans, its grid at round values | A flat backlog reads as flat rather than as a line pinned to the floor |

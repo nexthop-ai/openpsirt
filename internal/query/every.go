@@ -35,28 +35,29 @@ var mostPeriods = map[string]int{
 	UnitWeek: finding.MostBurndownDays / 7,
 }
 
-// everyChecked is a query over backlog or moves with its columns, period
-// and selection checked.
+// everyChecked is a query over a table read over time with its columns,
+// period and selection checked.
 type everyChecked struct {
-	table  *VirtualTable
-	column *TimeColumn
-	unit   string
-	// since is day 0, zero for the day the earliest finding opened.
-	since time.Time
+	table *VirtualTable
+	period
 	// by is the breakdowns' names, in the order the answer holds them.
 	by []string
 	// least is the least severe band kept, empty for every band.
 	least string
-	// fixReleased is the one value of fix_released kept, nil for both.
+	// fixReleased and dismissed are the one value of each kept, nil for
+	// both.
 	fixReleased *bool
+	dismissed   *bool
 	// moves is the moves kept, empty for every one.
-	moves     []string
-	narrowing Narrowing
+	moves []string
+	// series and method are the code findings kept, empty for every one.
+	series, method string
+	narrowing      Narrowing
 }
 
-// checkEvery checks a query over backlog or moves: its measures, breakdowns
-// and filters against the table's own, and its EVERY against the table's
-// time columns.
+// checkEvery checks a query over a table read over time: its measures,
+// breakdowns and filters against the table's own, and its EVERY against the
+// table's time columns.
 func checkEvery(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
 	var out Checked
 	e := &everyChecked{table: table}
@@ -65,9 +66,11 @@ func checkEvery(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
 		return out, refusal.Errorf("%s is read only over time: add EVERY %s %s, or every with column %s",
 			table.Name, table.Time[0].Name, strings.ToUpper(table.Time[0].Units[0]), table.Time[0].Name)
 	}
-	if err := e.checkPeriod(table, *t.Every); err != nil {
+	p, err := checkPeriod(table.Name, table.Time, *t.Every)
+	if err != nil {
 		return out, err
 	}
+	e.period = p
 	if len(t.Measures) == 0 {
 		return out, refusal.Errorf("the query names no measure: send %s", tableMeasures(table))
 	}
@@ -86,7 +89,39 @@ func checkEvery(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
 		return out, refusal.Errorf("the query asks for %d breakdowns, and a query takes at most %d: drop %d",
 			len(t.By), lim.Breakdowns, len(t.By)-lim.Breakdowns)
 	}
+	if table.oneBreakdown && len(t.By) > 1 {
+		return out, refusal.Errorf("%s is split one way at a time: break it down by one of %s",
+			table.Name, tableBreakdowns(table))
+	}
+	if table.needsProduct {
+		named := false
+		for _, c := range t.Where {
+			named = named || (c.Field == fieldProduct && len(c.Values) == 1)
+		}
+		if !named {
+			return out, refusal.Errorf("%s is read in one product at a time: add a condition on %s naming one",
+				table.Name, fieldProduct)
+		}
+		if t.Every.Since == "" && t.Every.Last == nil {
+			return out, refusal.Errorf("%s is read over the periods SINCE or LAST names: add one", table.Name)
+		}
+	}
+	lacked := func(name string) error {
+		if slices.Contains(e.column.lacks, name) {
+			return refusal.Errorf("%s over %s is not offered: %s. Leave %s out, or read EVERY %s",
+				name, e.column.Name, e.column.why, name, table.Time[0].Name)
+		}
+		return nil
+	}
+	for _, c := range t.Where {
+		if err := lacked(c.Field); err != nil {
+			return out, err
+		}
+	}
 	for _, name := range t.By {
+		if err := lacked(name); err != nil {
+			return out, err
+		}
 		if table.timeColumn(name) != nil {
 			return out, refusal.Errorf("%s is a time column: EVERY groups by it, so leave it out of the breakdowns", name)
 		}
@@ -114,45 +149,54 @@ func checkEvery(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
 	return out, nil
 }
 
-// checkPeriod checks EVERY against the table's time columns and the
-// unit's bounds.
-func (e *everyChecked) checkPeriod(table *VirtualTable, every Every) error {
-	column := table.timeColumn(every.Column)
-	if column == nil {
-		return refusal.Errorf("EVERY divides a time column of %s, and %q is none: send %s",
-			table.Name, every.Column, timeColumns(table))
+// period is EVERY checked: the time column, the unit, and day 0.
+type period struct {
+	column *TimeColumn
+	unit   string
+	// since is day 0, zero for the day the earliest row of the selection
+	// holds.
+	since time.Time
+}
+
+// checkPeriod checks EVERY against a table's time columns and the unit's
+// bounds.
+func checkPeriod(table string, columns []TimeColumn, every Every) (period, error) {
+	var out period
+	for i := range columns {
+		if columns[i].Name == every.Column {
+			out.column = &columns[i]
+		}
 	}
-	e.column = column
+	if out.column == nil {
+		return out, refusal.Errorf("EVERY divides a time column of %s, and %q is none: send %s",
+			table, every.Column, timeColumns(columns))
+	}
 	unit := strings.ToLower(every.Unit)
-	switch {
-	case unit == UnitRelease:
-		return refusal.Errorf("%s by release is not offered: what is open against a release is counted against today's "+
-			"data, with dismissed issues in it, and %s holds neither. Send %s", column.Name, table.Name, unitNames(column))
-	case !slices.Contains(column.Units, unit):
-		return refusal.Errorf("%s is divided by %s: send one of those as the unit", column.Name, unitNames(column))
+	if !slices.Contains(out.column.Units, unit) {
+		return out, refusal.Errorf("%s is divided by %s: send one of those as the unit", out.column.Name, unitNames(out.column))
 	}
-	e.unit = unit
+	out.unit = unit
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	switch {
 	case every.Since != "" && every.Last != nil:
-		return refusal.Errorf("SINCE and LAST both bound the periods: send one of them")
+		return out, refusal.Errorf("SINCE and LAST both bound the periods: send one of them")
 	case every.Since != "":
 		day, err := time.Parse(time.DateOnly, every.Since)
 		if err != nil {
-			return refusal.Errorf("SINCE takes a date, written as 2026-03-31")
+			return out, refusal.Errorf("SINCE takes a date, written as 2026-03-31")
 		}
 		if day.After(today) {
-			return refusal.Errorf("SINCE is today or earlier")
+			return out, refusal.Errorf("SINCE is today or earlier")
 		}
-		e.since = day
+		out.since = day
 	case every.Last != nil:
 		most := mostPeriods[unit]
 		if *every.Last < 1 || *every.Last > most {
-			return refusal.Errorf("LAST takes from 1 to %d periods of a %s: send a number in that range", most, unit)
+			return out, refusal.Errorf("LAST takes from 1 to %d periods of a %s: send a number in that range", most, unit)
 		}
-		e.since = today.AddDate(0, 0, 1-*every.Last*unitDays[unit])
+		out.since = today.AddDate(0, 0, 1-*every.Last*unitDays[unit])
 	}
-	return nil
+	return out, nil
 }
 
 // checkWhere checks each filter against the table's own columns: each names
@@ -196,6 +240,16 @@ func (e *everyChecked) checkWhere(table *VirtualTable, where []Condition, lim Li
 			}
 			e.least = least
 			continue
+		case f.Name == fieldMethod:
+			values, err := checkValues(f, c.Values, lim)
+			if err != nil {
+				return err
+			}
+			if len(values) != 1 {
+				return refusal.Errorf("%s over time takes exactly one value: send one", f.Name)
+			}
+			e.method = values[0].(string)
+			continue
 		case f.Name == fieldMove:
 			values, err := checkValues(f, c.Values, lim)
 			if err != nil {
@@ -216,7 +270,11 @@ func (e *everyChecked) checkWhere(table *VirtualTable, where []Condition, lim Li
 			if !ok {
 				return refusal.Errorf("%s takes true or false, and %s is neither", f.Name, said(c.Values[0]))
 			}
-			e.fixReleased = &b
+			if f.Name == fieldDismissed {
+				e.dismissed = &b
+			} else {
+				e.fixReleased = &b
+			}
 			continue
 		}
 		s, ok := c.Values[0].(string)
@@ -279,6 +337,8 @@ func (e *everyChecked) narrow(field, value string) error {
 		n.BeneathNamespace = value
 	case fieldBeneathPurl:
 		n.BeneathPurl = value
+	case fieldSeries:
+		e.series = value
 	}
 	return nil
 }
@@ -360,9 +420,9 @@ func tableFilters(table *VirtualTable) string {
 	return strings.Join(names, ", ")
 }
 
-func timeColumns(table *VirtualTable) string {
-	names := make([]string, 0, len(table.Time))
-	for _, c := range table.Time {
+func timeColumns(columns []TimeColumn) string {
+	names := make([]string, 0, len(columns))
+	for _, c := range columns {
 		names = append(names, c.Name)
 	}
 	return strings.Join(names, " or ")

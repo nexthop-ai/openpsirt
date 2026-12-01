@@ -4,6 +4,7 @@
 package analyticsapi_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -56,15 +57,49 @@ func TestTheReleasesListAnswersAnUnreadableProductAsUndeclared(t *testing.T) {
 	})
 }
 
-// TestTheReleaseTrendRefusesARequestNamingNoProduct pins the refusal of a
-// release trend asked across products, since one product's tags interleave
-// with another's by date and an empty answer reads as no releases cut.
-func TestTheReleaseTrendRefusesARequestNamingNoProduct(t *testing.T) {
+// A query by release counts what is open against each tagged release of one
+// product, in the order the releases went out, and nothing on a branch.
+func TestAQueryByReleaseCountsTagsInTheOrderTheyWentOut(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
-		r.ScannedTag(t, "v1.0", "3.7.0")
-		got := httpapitest.AsPerson(t, r, "triager", http.MethodGet, "/v1/trend/releases", "")
-		if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "a product must be named") {
-			t.Errorf("a release trend naming no product answered %d: %s", got.Code, got.Body.String())
+		r.Scanned(t)
+		// Named so their alphabetical order is the reverse of the order they
+		// went out in.
+		r.ScannedTag(t, "v10.0", "3.7.0")
+		r.ScannedTag(t, "v9.0", "3.7.0")
+		for name, day := range map[string]string{"v9.0": "2026-01-05", "v10.0": "2026-02-05"} {
+			if _, err := r.DB.DB.NewUpdate().Table("branch_or_tag").Set(`"released_on" = ?`, day).
+				Where(`"name" = ?`, name).Exec(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for query, want := range map[string]string{
+			`{"measures":["findings"],"by":["release"],"where":[{"field":"product","values":["mine"]}]}`:     `[["v9.0",1],["v10.0",1]]`,
+			`{"text":"SELECT release, COUNT(*) FROM open_findings WHERE product = 'mine' GROUP BY release"}`: `[["v9.0",1],["v10.0",1]]`,
+			`{"measures":["findings"],"by":["release"],"where":[{"field":"product","values":["mine"]}],` +
+				`"sort":{"by":"release","descending":true},"limit":1}`: `[["v10.0",1]]`,
+			`{"measures":["findings"],"where":[{"field":"product","values":["mine"]},` +
+				`{"field":"release","values":["v9.0","master"]}]}`: `[[1]]`,
+		} {
+			got := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/query", query)
+			if got.Code != http.StatusOK {
+				t.Fatalf("%s answered %d: %s", query, got.Code, got.Body.String())
+			}
+			var answer struct {
+				Rows json.RawMessage `json:"rows"`
+			}
+			if err := json.Unmarshal(got.Body.Bytes(), &answer); err != nil {
+				t.Fatal(err)
+			}
+			if string(answer.Rows) != want {
+				t.Errorf("%s answered %s, want %s", query, answer.Rows, want)
+			}
+		}
+		// Two products' tags interleave by date and mean nothing side by
+		// side.
+		got := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/query",
+			`{"measures":["findings"],"by":["release"]}`)
+		if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "needs exactly one product") {
+			t.Errorf("a query by release naming no product answered %d: %s", got.Code, got.Body.String())
 		}
 	})
 }

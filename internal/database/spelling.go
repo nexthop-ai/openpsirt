@@ -139,3 +139,38 @@ func PackageType(db bun.IDB, purl Expr) string {
 	return fmt.Sprintf("(CASE WHEN LOWER(%s) LIKE 'pkg:%%/%%'"+LikeClause+" AND %s <> '' THEN LOWER(%s) ELSE '%s' END)",
 		purl, cut, cut, NoPackageType)
 }
+
+// DayNumber is the day a moment falls on, midnight UTC to midnight UTC, as a
+// whole number of days since 1970-01-01.
+//
+// No portable expression cuts a moment to its day and yields a number:
+// PostgreSQL casts a moment to a date and subtracts another, MySQL and MariaDB
+// count days from the year zero, and SQLite reads a moment it stores as text
+// through its Julian day. The expression holds no placeholder, so a statement
+// may group by it.
+func DayNumber(db bun.IDB, moment Expr) string {
+	switch db.Dialect().Name() {
+	case dialect.PG:
+		return fmt.Sprintf("(CAST((%s AT TIME ZONE 'UTC') AS DATE) - DATE '1970-01-01')", moment)
+	case dialect.MySQL:
+		// MariaDB takes the MySQL spelling because it takes the MySQL
+		// dialect. 719528 is the day 1970-01-01 falls on, counted from the
+		// year zero.
+		return fmt.Sprintf("(TO_DAYS(%s) - 719528)", moment)
+	default:
+		// 2440587.5 is the Julian day 1970-01-01 starts at. A moment after it
+		// is a positive number, which a cast to a whole number cuts down.
+		return fmt.Sprintf("CAST(julianday(%s) - 2440587.5 AS INTEGER)", moment)
+	}
+}
+
+// PeriodEnd is the last day of the period holding a day, as DayNumber counts
+// days, where periods of length days end on day last and every length days
+// before it. It is written here beside DayNumber, whose numbers it reads, and
+// holds no placeholder, so a statement may group by it.
+func PeriodEnd(day Expr, last int64, length int) string {
+	if length <= 1 {
+		return string(day)
+	}
+	return fmt.Sprintf("(%s + ((%d - %s) %% %d))", day, last, day, length)
+}

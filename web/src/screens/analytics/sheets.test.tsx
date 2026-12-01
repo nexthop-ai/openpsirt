@@ -244,48 +244,101 @@ describe("deadline compliance", () => {
 });
 
 describe("the backlog over time", () => {
-  const point = (at: string, open: number) => ({
-    at,
-    open,
-    new: 2,
-    corrected: 1,
-    returned: 0,
-    by_severity: { critical: open },
-    new_by_severity: { critical: 2 },
-    corrected_by_severity: { low: 1 },
-  });
-  const empty = (at: string) => ({ at, open: 0, new: 0, corrected: 0, returned: 0 });
+  // The backlog a period by band, and the moves a period by move and band.
+  const backlogAt = (at: string, open: number) => [[at, "critical", open]];
+  const movesAt = (at: string, flowing: boolean) =>
+    flowing
+      ? [
+          [at, "new", "critical", 2],
+          [at, "fixed", "low", 1],
+        ]
+      : [];
+  type Query = {
+    from?: string;
+    by?: string[];
+    where?: { field: string; values: unknown[] }[];
+    every?: object;
+  };
+  const answered =
+    (days: { at: string; open: number; flowing: boolean }[]) => (path: string, init: unknown) => {
+      if (path !== "/v1/query") return undefined;
+      const query = (init as { body: Query }).body;
+      if (query.from === "moves") {
+        return {
+          data: {
+            columns: [
+              { name: "moved_at", kind: "date" },
+              { name: "move", kind: "text" },
+              { name: "severity", kind: "text" },
+              { name: "moves", kind: "count" },
+            ],
+            rows: days.flatMap((day) => movesAt(day.at, day.flowing)),
+            truncated: false,
+            notes: {},
+          },
+        };
+      }
+      return {
+        data: {
+          columns: [
+            { name: "as_of", kind: "date" },
+            { name: "severity", kind: "text" },
+            { name: "issues_at_components", kind: "count" },
+          ],
+          rows: days.flatMap((day) => backlogAt(day.at, day.open)),
+          truncated: false,
+          notes: {},
+        },
+      };
+    };
+  const queriesAsked = (sent: () => [string, unknown][], from: string) =>
+    sent()
+      .map(([, init]) => (init as { body: Query }).body)
+      .filter((query) => query.from === from);
 
   it("asks for days by default, weeks once picked, and lists the steps from the first scan", async () => {
     scoped({ product: "sonic" });
-    const spy = serve((path) =>
-      path === "/v1/trend"
-        ? {
-            data: {
-              items: [empty("2026-01-03"), point("2026-01-04", 5), point("2026-01-05", 6)],
-            },
-          }
-        : undefined,
+    const sent = posts(
+      "POST",
+      answered([
+        { at: "2026-01-03", open: 0, flowing: false },
+        { at: "2026-01-04", open: 5, flowing: true },
+        { at: "2026-01-05", open: 6, flowing: true },
+      ]),
     );
     mount.render(screen(<Backlog />, "/analytics/backlog"));
     await settle();
-    expect(askedOf(spy, "/v1/trend")[0]).toEqual({ product: "sonic", days: 30 });
+    // Dismissed issues are open, so the backlog drawn keeps them.
+    expect(queriesAsked(sent, "backlog")[0]).toEqual({
+      from: "backlog",
+      measures: ["issues_at_components"],
+      by: ["severity"],
+      where: [{ field: "product", values: ["sonic"] }],
+      every: { column: "as_of", unit: "day", last: 30 },
+    });
+    expect(queriesAsked(sent, "moves")[0]?.by).toEqual(["move", "severity"]);
     expect(mount.host().querySelectorAll("tbody tr")).toHaveLength(2);
     expect(text()).not.toContain("2026-01-03");
     await press("Weekly");
     await settle();
-    expect(askedOf(spy, "/v1/trend").at(-1)).toEqual({ product: "sonic", weeks: 13 });
+    expect(queriesAsked(sent, "backlog").at(-1)?.every).toEqual({
+      column: "as_of",
+      unit: "week",
+      last: 13,
+    });
     await press("a year");
     await settle();
-    expect(askedOf(spy, "/v1/trend").at(-1)).toEqual({ product: "sonic", weeks: 52 });
-    expect(links("CSV")[0]).toContain("weeks=52");
+    expect(queriesAsked(sent, "moves").at(-1)?.every).toEqual({
+      column: "moved_at",
+      unit: "week",
+      last: 52,
+    });
+    expect(decodeURIComponent(links("CSV")[0] ?? "")).toContain('"last":52');
   });
 
   it("prints the window by the name its control gives it", async () => {
     scoped({ product: "sonic" });
-    serve((path) =>
-      path === "/v1/trend" ? { data: { items: [point("2026-01-04", 5)] } } : undefined,
-    );
+    posts("POST", answered([{ at: "2026-01-04", open: 5, flowing: true }]));
     mount.render(screen(<Backlog />, "/analytics/backlog?days=730"));
     await settle();
     expect(mount.host().querySelector(".printhead p")?.textContent).toContain("two years");
@@ -293,9 +346,7 @@ describe("the backlog over time", () => {
   });
 
   it("says nothing is open or moving, with no panels, where every step is empty", async () => {
-    serve((path) =>
-      path === "/v1/trend" ? { data: { items: [empty("2026-01-04")] } } : undefined,
-    );
+    posts("POST", answered([{ at: "2026-01-04", open: 0, flowing: false }]));
     mount.render(screen(<Backlog />, "/analytics/backlog"));
     await settle();
     expect(text()).toContain("Nothing open or moving.");
@@ -363,7 +414,11 @@ describe("the findings burndown", () => {
     truncated: false,
     notes: {},
   };
-  type Query = { from?: string; where?: { field: string; values: string[] }[]; every?: object };
+  type Query = {
+    from?: string;
+    where?: { field: string; values: (string | boolean)[] }[];
+    every?: object;
+  };
   const answered =
     (pace: Pace, chosen: object[] = [], more = false) =>
     (path: string, init: unknown) => {
@@ -372,15 +427,23 @@ describe("the findings burndown", () => {
       return { data: query.from === "moves" ? moves : backlog(pace, chosen, more) };
     };
   // The backlog queries the screen asked for, in order: its selection and
-  // period.
+  // period, beside the dismissed issues every one leaves out.
   const burnsAsked = (sent: () => [string, unknown][]) =>
     sent()
       .map(([, init]) => (init as { body: Query }).body)
       .filter((query) => query.from === "backlog")
-      .map((query) => ({
-        where: Object.fromEntries((query.where ?? []).map((each) => [each.field, each.values])),
-        every: query.every,
-      }));
+      .map((query) => {
+        const where = query.where ?? [];
+        expect(where).toContainEqual({ field: "dismissed", values: [false] });
+        return {
+          where: Object.fromEntries(
+            where
+              .filter((each) => each.field !== "dismissed")
+              .map((each) => [each.field, each.values]),
+          ),
+          every: query.every,
+        };
+      });
 
   it("names the day it reaches the floor, and asks with the day 0 and band the address names", async () => {
     scoped({ product: "sonic" });

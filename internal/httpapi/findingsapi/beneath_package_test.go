@@ -156,16 +156,18 @@ func leftInBurndownFile(t *testing.T, r *httpapitest.Reach, who, route string) (
 func TestARepositoryAtSeveralCommitsIsASubtreeOfEachCountedOnce(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		shippedAtTwoCommits(t, r)
-		at := "product=mine&branch_or_tag=master&variant=broadcom&beneath_purl=" + repository
-		burndown := `{"from":"backlog","measures":["issues_at_components"],"where":[` +
-			`{"field":"product","values":["mine"]},{"field":"branch_or_tag","values":["master"]},` +
-			`{"field":"variant","values":["broadcom"]},{"field":"beneath_purl","values":["` + repository + `"]}],` +
-			`"every":{"column":"as_of","unit":"day"}}`
+		over := func(column, unit, more string) string {
+			return `{"from":"backlog","measures":["issues_at_components"],"where":[` +
+				`{"field":"product","values":["mine"]},{"field":"branch_or_tag","values":["master"]},` +
+				`{"field":"variant","values":["broadcom"]},{"field":"beneath_purl","values":["` + repository + `"]}` +
+				more + `],"every":{"column":"` + column + `","unit":"` + unit + `"}}`
+		}
+		burndown := over("as_of", "day", `,{"field":"dismissed","values":[false]}`)
 		routes := map[string]string{
 			"list":             "/v1/products/mine/findings?branch_or_tag=master&variant=broadcom&beneath_purl=" + repository,
 			"list's file":      "/v1/products/mine/findings.csv?branch_or_tag=master&variant=broadcom&beneath_purl=" + repository,
-			"trend":            "/v1/trend?days=7&" + at,
-			"build date trend": "/v1/trend/built?" + at,
+			"trend":            over("as_of", "week", ""),
+			"build date trend": over("built_at", "week", ""),
 			"burndown":         burndown,
 			"burndown's file":  "/v1/query.csv?query=" + url.QueryEscape(burndown),
 		}
@@ -187,7 +189,7 @@ func TestARepositoryAtSeveralCommitsIsASubtreeOfEachCountedOnce(t *testing.T) {
 				want, wantOpen := c.code, c.open
 				// A query answers a product its asker cannot read with no
 				// rows, as one never declared, where a route refuses it.
-				if strings.HasPrefix(name, "burndown") && c.code == http.StatusNotFound {
+				if strings.HasPrefix(name, "list") == false && c.code == http.StatusNotFound {
 					want, wantOpen = http.StatusOK, 0
 				}
 				var code, open int
@@ -224,19 +226,29 @@ func TestStartingAtAPackageIsRefusedWhatItCannotAnswer(t *testing.T) {
 			}
 		}
 		// Across products there is no one build to walk.
-		got := httpapitest.AsPerson(t, r, "triager", http.MethodGet, "/v1/trend?beneath_purl="+repository, "")
+		got := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/query",
+			`{"from":"backlog","measures":["issues_at_components"],"where":[{"field":"beneath_purl","values":["`+
+				repository+`"]}],"every":{"column":"as_of","unit":"week"}}`)
 		if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "one build") {
 			t.Errorf("no product answered %d, want 422 naming one build: %s", got.Code, got.Body.String())
 		}
 		// Authorized before the package is looked up: a package held and
-		// one nothing holds are refused alike to somebody outside.
-		for _, route := range []string{build, "/v1/trend?product=mine&branch_or_tag=master&variant=broadcom&"} {
-			held := httpapitest.AsPerson(t, r, "outsider", http.MethodGet, route+"beneath_purl="+repository, "")
-			absent := httpapitest.AsPerson(t, r, "outsider", http.MethodGet,
-				route+"beneath_purl=pkg:github/sonic-net/sonic-absent", "")
-			if held.Code != absent.Code || held.Body.String() != absent.Body.String() {
-				t.Errorf("%s outside the product: a held package answered %d %s and an absent one %d %s",
-					route, held.Code, held.Body.String(), absent.Code, absent.Body.String())
+		// one nothing holds are answered alike to somebody outside.
+		held := httpapitest.AsPerson(t, r, "outsider", http.MethodGet, build+"beneath_purl="+repository, "")
+		absent := httpapitest.AsPerson(t, r, "outsider", http.MethodGet,
+			build+"beneath_purl=pkg:github/sonic-net/sonic-absent", "")
+		if held.Code != absent.Code || held.Body.String() != absent.Body.String() {
+			t.Errorf("outside the product, a held package answered %d %s and an absent one %d %s",
+				held.Code, held.Body.String(), absent.Code, absent.Body.String())
+		}
+		// A query answers both as a product never declared: no rows.
+		for _, purl := range []string{repository, "pkg:github/sonic-net/sonic-absent"} {
+			code, left := leftAsked(t, r, "outsider", `{"from":"backlog","measures":["issues_at_components"],"where":[`+
+				`{"field":"product","values":["mine"]},{"field":"branch_or_tag","values":["master"]},`+
+				`{"field":"variant","values":["broadcom"]},{"field":"beneath_purl","values":["`+purl+`"]}],`+
+				`"every":{"column":"as_of","unit":"week"}}`)
+			if code != http.StatusOK || left != 0 {
+				t.Errorf("a query beneath %s outside the product answered %d with %d, want 200 with nothing", purl, code, left)
 			}
 		}
 	})

@@ -279,11 +279,6 @@ func TestABuildsFindingsAreRefusedToWhoeverMayReadNoneOfThem(t *testing.T) {
 					_, err := f.store.LabelsInUse(ctx, s, f.productID)
 					return err
 				}},
-				{"how a release is trending", func(s access.Subject) error {
-					_, err := f.store.ReleaseTrend(ctx, s,
-						finding.Scope{ProductID: &f.productID}, 10)
-					return err
-				}},
 			} {
 				if err := read.ask(who.subject); !errors.Is(err, access.ErrDenied) {
 					t.Errorf("%s asking %s got %v, want a refusal", who.what, read.what, err)

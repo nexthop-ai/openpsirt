@@ -116,6 +116,7 @@ a figure narrowed alike counts the list it opens
 | The check runs before any name in the scope is resolved, so an unknown component is refused as a known one is | A refusal differing by name is a directory (REQ-42) |
 | The check is in the data layer, and the counts carry the subject: a code finding counts where its visibility is read or its flaw's reach includes the reader (REQ-43) | A disclosed code finding counts for a reader of disclosed work beside security testing material, and not for a reader of security testing material alone |
 | A role, visibility and endpoint matrix holds the trend and its file | |
+| The chart query table `code_findings` is the trend's count of what is not fixed, refused 403 to the same readers; a product the reader cannot see answers no rows, as every chart query does (`design-docs/analytics-queries.md` § Code findings) | A query is no directory either way (REQ-42) |
 
 ## The trend file
 

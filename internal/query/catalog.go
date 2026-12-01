@@ -13,6 +13,7 @@ package query
 import (
 	"github.com/uptrace/bun"
 
+	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/rating"
@@ -88,6 +89,10 @@ type Field struct {
 	// "grouped", with the joins it needs.
 	value func(db bun.IDB) string
 	joins []join
+	// order is the expression a breakdown by the field is ordered by where
+	// its order is neither its catalog values' nor its value's own, empty
+	// otherwise.
+	order string
 }
 
 // named is a catalog entry a filter names: the first level's column holding
@@ -95,13 +100,19 @@ type Field struct {
 type named struct {
 	key   string
 	table string
+	// only is a further condition on the entry, over "n", empty for none.
+	only string
 }
 
 // filter is the first level's condition keeping rows whose entry carries one
 // of the bound names. A name nothing holds, and one held only in a product
 // the reader cannot read, keep nothing alike.
 func (n named) filter() string {
-	return n.key + ` IN (SELECT "n"."id" FROM "` + n.table + `" AS "n" WHERE "n"."name" IN (?))`
+	only := ""
+	if n.only != "" {
+		only = " AND " + n.only
+	}
+	return n.key + ` IN (SELECT "n"."id" FROM "` + n.table + `" AS "n" WHERE "n"."name" IN (?)` + only + `)`
 }
 
 // join is a table joined to the first level's rows, named by its alias so
@@ -116,7 +127,9 @@ type join struct {
 type Catalog struct {
 	Measures []Measure
 	Fields   []Field
-	Tables   []VirtualTable
+	// Time is the time columns of open_findings.
+	Time   []TimeColumn
+	Tables []VirtualTable
 }
 
 // table is the table over time of this name, or nil.
@@ -168,6 +181,8 @@ const (
 	fieldFixState    = "fix_state"
 	fieldExploited   = "exploited"
 	fieldHeld        = "held"
+	fieldRelease     = "release"
+	fieldOpenedAt    = "opened_at"
 )
 
 // The measure names, spelled once: the catalog and the text syntax's
@@ -190,6 +205,10 @@ var (
 	joinProduct     = join{"p", `JOIN "product" AS "p" ON "p"."id" = "grouped"."product_id"`}
 	joinBranchOrTag = join{"bt", `JOIN "branch_or_tag" AS "bt" ON "bt"."id" = "grouped"."k_branch_or_tag"`}
 	joinVariant     = join{"va", `JOIN "variant" AS "va" ON "va"."id" = "grouped"."k_variant"`}
+	// joinRelease keeps the rows on a tag, so a breakdown by release counts
+	// tagged releases alone.
+	joinRelease = join{"rl", `JOIN "branch_or_tag" AS "rl" ON "rl"."id" = "grouped"."k_release" AND "rl"."kind" = '` +
+		string(catalog.Tag) + `'`}
 )
 
 // fixStates is the fix states one finding is counted under, in the domain's
@@ -250,6 +269,19 @@ func Current() Catalog {
 			value:   fixedValue(`"va"."name"`), joins: []join{joinVariant},
 		},
 		{
+			Name: fieldRelease, Label: "Release", Kind: Text,
+			Description: "The tagged release the finding's build belongs to, by name. A finding on a branch has none, so a breakdown " +
+				"by release or a filter on it keeps the findings on tags alone. Releases are ordered by the day each went out, " +
+				"where somebody said, and the day it was declared otherwise. Broken down or filtered on only beside a filter " +
+				"naming one product",
+			Breakdown: true, Filter: true, NeedsProduct: true,
+			carried: `"b"."branch_or_tag_id"`,
+			named: &named{key: `"b"."branch_or_tag_id"`, table: "branch_or_tag",
+				only: `"n"."kind" = '` + string(catalog.Tag) + `'`},
+			value: fixedValue(`"rl"."name"`), joins: []join{joinRelease},
+			order: `COALESCE("rl"."released_on", "rl"."created_at")`,
+		},
+		{
 			Name: fieldEcosystem, Label: "Ecosystem", Kind: Text,
 			Description: "The type the component's package identifier names, such as deb, golang or pypi, in lower case. A component with no package identifier is none",
 			Breakdown:   true, Filter: true,
@@ -308,5 +340,10 @@ func Current() Catalog {
 	for i := range measures {
 		measures[i].Supports = every
 	}
-	return Catalog{Measures: measures, Fields: fields}
+	opened := TimeColumn{
+		Name: fieldOpenedAt, Label: "Opened at", Kind: Event, Units: []string{UnitDay, UnitWeek},
+		Description: "The day the finding opened, midnight UTC to midnight UTC. A period holds every open finding " +
+			"that opened in it, and each measure counts those alone",
+	}
+	return Catalog{Measures: measures, Fields: fields, Time: []TimeColumn{opened}}
 }

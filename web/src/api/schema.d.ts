@@ -6581,7 +6581,9 @@ export interface paths {
          * Run a chart query
          * @description Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters, and answers a table: the breakdown columns, then the measure columns, then a row per group.
          *
-         *     `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot; or `moves`, each move into or out of the backlog. `backlog` and `moves` are read only with `every`, which divides their time column into days or weeks and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A week of `backlog` is its last day's snapshot; a week of `moves` is every move in it. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and on a daily backlog count, what was in it then, the latest pace and the day it reaches the no-fix floor and zero.
+         *     `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot, a dismissed one included and marked `dismissed`; `moves`, each move into or out of the backlog; or `code_findings`, each code finding not fixed at a snapshot. These three are read only with `every`, which divides a time column into days or weeks and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A period of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by `built_at`, the backlog of the newest build by build date in it. A period of `moves` is every move in it. On `open_findings`, `every` divides `opened_at`, and each period counts what is open now and opened in it.
+         *
+         *     `code_findings` is read in one product, by a reader of security testing material in it; anybody else reading that product is refused with 403. A breakdown by `release` counts each tag of one product, in the order the tags went out. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and on a daily count of the backlog kept to `dismissed` false, what was in it then, the latest pace and the day it reaches the no-fix floor and zero.
          *
          *     Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown or filter on branch or tag, or on variant, needs a filter on product naming exactly one.
          *
@@ -7565,114 +7567,6 @@ export interface paths {
          *     Requires: your own sign-in, as a person and not a pipeline key. Signed in, not through a token: a token cannot withdraw another.
          */
         delete: operations["revoke-my-token"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/trend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Show the findings trend
-         * @description Returns, per step, the issues open at its end and the issues that moved in it, each split by severity, across every product you can see. Steps are weeks or days, ending at the coming midnight UTC, each dated by its last day.
-         *
-         *     Each count is of an issue at a component: one CVE in three packages is three, and a package at a new version is the same package. Each is one identity however often it leaves and comes back. `new` is one never open before in the selection; `returned` is one open before; `restored` is one back after an upload removed it that moved as much of its build's inventory as the alert about a sharply moved inventory needs; `corrected` is one that left by a fix and has stayed out, so one that returns stops counting as corrected where it left. A build's first scan is no flow: what it brought is `baseline`, and `first_scans` says how many builds were first scanned in the step.
-         *
-         *     Narrowable to part of a tree. `component` keeps one package at any version; `beneath` keeps a component and everything under it, which needs a branch and a variant naming exactly one build.
-         *
-         *     Sending both `weeks` and `days` is refused.
-         *
-         *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
-         */
-        get: operations["get-trend"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/trend.{format}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export the findings trend
-         * @description One row per step, with the issues at components new, corrected, returned, returned after a gap and brought by a first scan in it, and open at its end, the flows other than a return after a gap and open split by severity. The counts are the trend's.
-         *
-         *     Takes the window and the narrowings the trend takes. Read with your own visibility, like the chart it comes from.
-         *
-         *     Requires: any signed-in person, and not a pipeline key. Exports only what you may see.
-         */
-        get: operations["export-trend"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/trend/built": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Show the findings trend by build date
-         * @description Returns the findings trend with each point at a build date: one point per day or week holding the build time an upload in the selection states, oldest first, each dated by its step's last day. Steps end at midnight UTC, as on the findings trend.
-         *
-         *     At a point, each build counts as its newest upload built by then leaves it. The upload a build holds is counted now. A replaced one is counted as of the last scan of its build that started while it was current, never against today's vulnerability data. An upload no scan has reached, held or replaced, is passed over, and its build counts as the upload before it.
-         *
-         *     Counted as the findings trend counts: one issue in three packages is three, and a package at a new version is the same package. Flows compare a point with the one before, as each field describes. A return after an upload that removed a sharp share of its build's inventory is counted in `restored` alone. The first point has nothing before it, so only its baseline moves.
-         *
-         *     `component`, `purl` and `beneath` narrow as on the findings trend.
-         *
-         *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
-         */
-        get: operations["get-built-trend"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/trend/releases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Show what each release shipped with
-         * @description One point per tagged release of one product, oldest first, with what is open against it now.
-         *
-         *     The axis is the sequence of releases, not the calendar.
-         *
-         *     Answered against today's vulnerability data, not as of the day each was cut.
-         *
-         *     No rates here; the calendar trend has them. A product must be named.
-         *
-         *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
-         */
-        get: operations["get-release-trend"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -9024,64 +8918,6 @@ export interface components {
              */
             undecided?: number;
             variant: string;
-        };
-        BuiltPointBody: {
-            /**
-             * Format: date
-             * @description The last day of the step holding the build times, which ends at midnight UTC after it
-             */
-            at: string;
-            /**
-             * Format: int64
-             * @description Issues at components open for the first time at this point, held only by builds whose first upload this point is. Not new: a first upload is an inventory arriving
-             */
-            baseline: number;
-            /** @description Open, split by severity */
-            by_severity: {
-                [key: string]: number;
-            };
-            /**
-             * Format: int64
-             * @description Issues at components open at the point before and not at this one, where every finding that closed in between closed by a fix
-             */
-            corrected: number;
-            /** @description Corrected, split by the severity each held at the point before */
-            corrected_by_severity: {
-                [key: string]: number;
-            };
-            /**
-             * Format: int64
-             * @description Builds whose first upload this point is
-             */
-            first_scans: number;
-            /**
-             * Format: int64
-             * @description Issues at components open at this point and at no earlier point, held by a build counted at an earlier point
-             */
-            new: number;
-            /** @description New, split by severity */
-            new_by_severity: {
-                [key: string]: number;
-            };
-            /**
-             * Format: int64
-             * @description Issues at components open at this point, each build counted as its newest upload built by then
-             */
-            open: number;
-            /**
-             * Format: int64
-             * @description Issues at components back after an upload that moved a sharp share of its build's inventory removed them: a broken inventory put right. Not in returned
-             */
-            restored: number;
-            /**
-             * Format: int64
-             * @description Issues at components open at this point, not at the point before, and open at an earlier one, other than those counted in restored
-             */
-            returned: number;
-            /** @description Returned, split by severity */
-            returned_by_severity: {
-                [key: string]: number;
-            };
         };
         BulkApprovalBody: {
             approved_at: string;
@@ -11722,15 +11558,6 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
-        "Get-release-trendResponse": {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/Get-release-trendResponse.json
-             */
-            readonly $schema?: string;
-            items: components["schemas"]["ReleasePointBody"][] | null;
-        };
         GrantBody: {
             /** @description Hold it across every product, including products declared later. The product is then omitted */
             everywhere?: boolean;
@@ -12429,17 +12256,6 @@ export interface components {
             /** Format: int64 */
             total?: number;
         };
-        ListBodyBuiltPointBody: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListBodyBuiltPointBody.json
-             */
-            readonly $schema?: string;
-            items: components["schemas"]["BuiltPointBody"][] | null;
-            /** Format: int64 */
-            total?: number;
-        };
         ListBodyCollaboratorBody: {
             /**
              * Format: uri
@@ -12679,17 +12495,6 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["PlannedBody"][] | null;
-            /** Format: int64 */
-            total?: number;
-        };
-        ListBodyPointBody: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListBodyPointBody.json
-             */
-            readonly $schema?: string;
-            items: components["schemas"]["PointBody"][] | null;
             /** Format: int64 */
             total?: number;
         };
@@ -14087,64 +13892,6 @@ export interface components {
             /** @description The place the work is happening. Empty clears it */
             elsewhere: string;
         };
-        PointBody: {
-            /**
-             * Format: date
-             * @description The last day of the step, which ends at midnight UTC after it
-             */
-            at: string;
-            /**
-             * Format: int64
-             * @description Issues at components a build's first scan brought into the open set. Not new: a first scan is an inventory arriving
-             */
-            baseline: number;
-            /** @description Open, split by severity */
-            by_severity: {
-                [key: string]: number;
-            };
-            /**
-             * Format: int64
-             * @description Issues at components that left the open set in the step by a fix and have not been open since. A later return takes one out of this count
-             */
-            corrected: number;
-            /** @description Corrected, split by the severity each held while it was open */
-            corrected_by_severity: {
-                [key: string]: number;
-            };
-            /**
-             * Format: int64
-             * @description Builds whose first scan was in the step
-             */
-            first_scans: number;
-            /**
-             * Format: int64
-             * @description Issues at components open for the first time ever in the selection, other than through a build's first scan
-             */
-            new: number;
-            /** @description New, split by severity */
-            new_by_severity: {
-                [key: string]: number;
-            };
-            /**
-             * Format: int64
-             * @description Issues at components open at the end of the step
-             */
-            open: number;
-            /**
-             * Format: int64
-             * @description Issues at components back in the open set after an upload that moved a sharp share of its build's inventory removed them: a broken inventory put right. Not in returned
-             */
-            restored: number;
-            /**
-             * Format: int64
-             * @description Issues at components back in the open set after having been in it before, other than those counted in restored
-             */
-            returned: number;
-            /** @description Returned, split by severity */
-            returned_by_severity: {
-                [key: string]: number;
-            };
-        };
         PreparedBody: {
             /**
              * Format: int64
@@ -14316,9 +14063,9 @@ export interface components {
             readonly $schema?: string;
             /** @description The breakdowns, by catalog name, in the order the columns take. None answers one row of totals */
             by?: string[] | null;
-            /** @description The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog and moves, refused on open_findings */
+            /** @description The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves and code_findings; on open_findings, it divides opened_at alone */
             every?: components["schemas"]["QueryEvery"];
-            /** @description The table read: open_findings, what is open now; backlog, what was open at each snapshot; or moves, each move into or out of the backlog. Absent, open_findings */
+            /** @description The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; or code_findings, the code findings not fixed at each snapshot. Absent, open_findings */
             from?: string;
             /**
              * Format: int64
@@ -14327,7 +14074,7 @@ export interface components {
             limit?: number;
             /** @description The measures asked for, by catalog name, at least one. Each becomes a column after the breakdowns */
             measures?: string[] | null;
-            /** @description The order of the groups. Absent, the first measure, most first */
+            /** @description The order of the groups. Absent, the order of a breakdown that has one, such as release, and otherwise the first measure, most first */
             sort?: components["schemas"]["QuerySort"];
             /** @description The query written as text, a subset of SQL over one table with an EVERY clause of its own, up to 4096 characters. Sent alone, in place of from, every, measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE */
             text?: string;
@@ -14349,6 +14096,8 @@ export interface components {
             measures: components["schemas"]["QueryMeasureBody"][] | null;
             /** @description Every table read over time, each with its own time columns, measures and fields */
             tables: components["schemas"]["QueryTableBody"][] | null;
+            /** @description The time columns of open_findings, one of which EVERY may divide */
+            time: components["schemas"]["QueryTimeBody"][] | null;
         };
         QueryChosenBody: {
             /** @description The package identifier's type */
@@ -14374,14 +14123,14 @@ export interface components {
             values: unknown[] | null;
         };
         QueryEvery: {
-            /** @description The time column divided, one of the table's: as_of on backlog, moved_at on moves */
+            /** @description The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, opened_at on open_findings */
             column: string;
             /**
              * Format: int64
              * @description How many periods, the last ending today: up to 730 days or 104 weeks. Sent instead of since
              */
             last?: number;
-            /** @description The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened */
+            /** @description The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened, or by built_at the day of the earliest build */
             since?: string;
             /** @description The period: day or week. A week ends on the day it is dated by, the last one today */
             unit: string;
@@ -14445,7 +14194,7 @@ export interface components {
             chosen?: components["schemas"]["QueryChosenBody"][] | null;
             /**
              * Format: date
-             * @description Over backlog or moves, the day the first period starts, as used
+             * @description Over time, the day the first period starts, as used
              */
             day_0?: string;
             /**
@@ -14455,19 +14204,19 @@ export interface components {
             limit?: number;
             /** @description Whether the name or prefix chose more packages than chosen lists */
             more_chosen?: boolean;
-            /** @description On a daily backlog count, the latest pace of moves out against moves in */
+            /** @description On the same count, the latest pace of moves out against moves in */
             rate?: components["schemas"]["QueryRateBody"];
             /**
              * Format: int64
-             * @description On a daily backlog count, the issues at components in the backlog at the start of day 0
+             * @description On a daily count of the backlog kept to dismissed false, the issues at components in the backlog at the start of day 0
              */
             start?: number;
             /**
              * Format: int64
-             * @description On a daily backlog count, how many of those had no fix released
+             * @description On the same count, how many of those had no fix released
              */
             start_no_fix?: number;
-            /** @description On a daily backlog count, where that pace takes the backlog: the no-fix floor, then zero */
+            /** @description On the same count, where that pace takes the backlog: the no-fix floor, then zero */
             toward?: components["schemas"]["QueryTowardBody"][] | null;
         };
         QueryRateBody: {
@@ -15085,21 +14834,6 @@ export interface components {
             outcome: "affected" | "not-applicable" | "mismatched" | "deferred" | "wont-fix" | "already-fixed" | "upgrade-needed" | "patch-needed" | "dismissed" | "not-security" | "confirmed";
             /** @description The decision's justification, which the document states as the reason the release is not affected */
             reason?: string;
-        };
-        ReleasePointBody: {
-            branch_or_tag: string;
-            /** @description The branch or tag as it was spelled, or its name where no spelling was recorded */
-            branch_or_tag_name?: string;
-            by_severity?: {
-                [key: string]: number;
-            };
-            /** @description The date the release was declared. It orders and labels them; the axis is the sequence */
-            cut: string;
-            /**
-             * Format: int64
-             * @description Issues at components open against it now, each issue counted once per component name, against today's vulnerability data rather than the day it was cut
-             */
-            open: number;
         };
         ReleasedOutputBody: {
             /**
@@ -29453,202 +29187,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "get-trend": {
-        parameters: {
-            query?: {
-                /** @description Limit to one product, by name. Empty means every product you can see */
-                product?: string;
-                /** @description Limit to one branch or tag. Only meaningful with a product */
-                branch_or_tag?: string;
-                /** @description Limit to one variant. Only meaningful with a product, and independent of the branch */
-                variant?: string;
-                /** @description The number of weekly steps. Twelve where neither this nor days is sent */
-                weeks?: number;
-                /** @description The number of daily steps, in place of weeks. Sending both is refused */
-                days?: number;
-                /** @description Keep only what is open against components of this name, whatever version */
-                component?: string;
-                /** @description Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices */
-                beneath?: string;
-                /** @description The version, where the build holds that name at several */
-                beneath_version?: string;
-                /** @description The ecosystem, for the few names a build holds at one version as two components */
-                beneath_ecosystem?: string;
-                /** @description The namespace, for the few names a build holds at one version in one ecosystem as two components */
-                beneath_namespace?: string;
-                /** @description Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused */
-                beneath_purl?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListBodyPointBody"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "export-trend": {
-        parameters: {
-            query?: {
-                /** @description Limit to one product, by name. Empty means every product you can see */
-                product?: string;
-                /** @description Limit to one branch or tag. Only meaningful with a product */
-                branch_or_tag?: string;
-                /** @description Limit to one variant. Only meaningful with a product, and independent of the branch */
-                variant?: string;
-                /** @description The number of weekly steps. Twelve where neither this nor days is sent */
-                weeks?: number;
-                /** @description The number of daily steps, in place of weeks. Sending both is refused */
-                days?: number;
-                /** @description Keep only what is open against components of this name, whatever version */
-                component?: string;
-                /** @description Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices */
-                beneath?: string;
-                /** @description The version, where the build holds that name at several */
-                beneath_version?: string;
-                /** @description The ecosystem, for the few names a build holds at one version as two components */
-                beneath_ecosystem?: string;
-                /** @description The namespace, for the few names a build holds at one version in one ecosystem as two components */
-                beneath_namespace?: string;
-                /** @description Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused */
-                beneath_purl?: string;
-            };
-            header?: never;
-            path: {
-                format: "csv" | "json";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "get-built-trend": {
-        parameters: {
-            query?: {
-                /** @description Limit to one product, by name. Empty means every product you can see */
-                product?: string;
-                /** @description Limit to one branch or tag. Only meaningful with a product */
-                branch_or_tag?: string;
-                /** @description Limit to one variant. Only meaningful with a product, and independent of the branch */
-                variant?: string;
-                /** @description Whether build times are grouped by week rather than by day */
-                weekly?: boolean;
-                /** @description The number of points, most recent kept. Only steps holding a build time are points */
-                limit?: number;
-                /** @description Keep only what is open against components of this name, whatever version */
-                component?: string;
-                /** @description Keep only what is open against components whose package identifier this prefix chooses, whatever version and qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending in a slash such as pkg:github/sonic-net/. Without the slash it is that package alone. Matched without regard to capitals. A prefix that does not start with pkg: and a type is refused */
-                purl?: string;
-                /** @description Keep only what sits at this component or anywhere under it, which is what the dependency tree's cumulative count counts. A finding on a version a rescan replaced counts where the build's present version of its name sits. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices */
-                beneath?: string;
-                /** @description The version, where the build holds that name at several */
-                beneath_version?: string;
-                /** @description The ecosystem, for the few names a build holds at one version as two components */
-                beneath_ecosystem?: string;
-                /** @description The namespace, for the few names a build holds at one version in one ecosystem as two components */
-                beneath_namespace?: string;
-                /** @description Keep only what sits at a component of this package, at any version the build ships it, or anywhere under one: a repository shipped at several commits, such as pkg:github/sonic-net/sonic-swss. A finding under two of them counts once. Not with beneath. A subtree is a walk over one build's edges, so this needs a product, a branch and a variant naming exactly one build. A package the build does not hold answers 404; a path ending in a slash, and a package the build holds as more than 20 components, are refused */
-                beneath_purl?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListBodyBuiltPointBody"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "get-release-trend": {
-        parameters: {
-            query?: {
-                /** @description Limit to one product, by name. Empty means every product you can see */
-                product?: string;
-                /** @description Limit to one branch or tag. Only meaningful with a product */
-                branch_or_tag?: string;
-                /** @description Limit to one variant. Only meaningful with a product, and independent of the branch */
-                variant?: string;
-                /** @description The number of releases, most recent kept */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Get-release-trendResponse"];
-                };
             };
             /** @description Error */
             default: {

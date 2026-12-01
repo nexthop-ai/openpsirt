@@ -66,6 +66,9 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 		return Table{}, errEvery
 	}
 	out := Table{Columns: columnsOf(q)}
+	if q.opened != nil {
+		return s.runOpened(ctx, subject, q)
+	}
 	first, ok := finding.NewStore(s.db).OpenReadable(subject)
 	if !ok {
 		if len(q.by) == 0 {
@@ -73,51 +76,7 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 		}
 		return out, nil
 	}
-	for _, f := range q.by {
-		if f.carried != "" {
-			first = first.ColumnExpr(f.carried + ` AS "k_` + f.Name + `"`).GroupExpr(f.carried)
-		}
-	}
-	for _, c := range q.where {
-		switch {
-		case c.field.named != nil:
-			first = first.Where(c.field.named.filter(), bun.List(c.values))
-		case c.field.carried != "":
-			first = first.Where(c.field.carried+` IN (?)`, bun.List(c.values))
-		}
-	}
-	first = first.
-		ColumnExpr(`"st"."product_id" AS "product_id"`).
-		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
-		ColumnExpr(`"f"."component_id" AS "component_id"`).
-		ColumnExpr(`COUNT(*) AS "occurrences"`).
-		GroupExpr(`"st"."product_id", "f"."vulnerability_id", "f"."component_id"`)
-
-	second := s.db.NewSelect().TableExpr(`(?) AS "grouped"`, first)
-	joined := map[string]bool{}
-	joinFor := func(f *Field) {
-		for _, j := range f.joins {
-			if !joined[j.alias] {
-				joined[j.alias] = true
-				second = second.Join(j.sql)
-			}
-		}
-	}
-	for _, f := range q.by {
-		joinFor(f)
-		value := f.value(s.db)
-		second = second.ColumnExpr(value + ` AS "` + breakdownColumn(f) + `"`).GroupExpr(value)
-	}
-	for _, c := range q.where {
-		if c.field.carried == "" && c.field.named == nil {
-			joinFor(c.field)
-			second = second.Where(c.field.value(s.db)+` IN (?)`, bun.List(c.values))
-		}
-	}
-	for _, m := range q.measures {
-		second = second.ColumnExpr(m.counted + ` AS "` + measureColumn(m) + `"`)
-	}
-
+	second := s.levels(q, first, nil)
 	third := s.db.NewSelect().TableExpr(`(?) AS "answer"`, second)
 	for _, f := range q.by {
 		third = third.ColumnExpr(`"answer"."` + breakdownColumn(f) + `"`)
@@ -154,6 +113,74 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 	return out, nil
 }
 
+// levels is the first two levels of a query's statement over the open
+// findings first selects: the first grouped to an issue at a component in a
+// product, carrying each breakdown a finding row holds and filtered on each
+// filter it holds; the second joining what the rest read, grouped by the
+// breakdowns and counting each measure. Over time, both also group by the
+// period each finding opened in, and carry the earliest day one opened on.
+func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *bun.SelectQuery {
+	for _, f := range q.by {
+		if f.carried != "" {
+			first = first.ColumnExpr(f.carried + ` AS "k_` + f.Name + `"`).GroupExpr(f.carried)
+		}
+	}
+	for _, c := range q.where {
+		switch {
+		case c.field.named != nil:
+			first = first.Where(c.field.named.filter(), bun.List(c.values))
+		case c.field.carried != "":
+			first = first.Where(c.field.carried+` IN (?)`, bun.List(c.values))
+		}
+	}
+	first = first.
+		ColumnExpr(`"st"."product_id" AS "product_id"`).
+		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
+		ColumnExpr(`"f"."component_id" AS "component_id"`).
+		ColumnExpr(`COUNT(*) AS "occurrences"`).
+		GroupExpr(`"st"."product_id", "f"."vulnerability_id", "f"."component_id"`)
+
+	if over != nil {
+		first = first.
+			ColumnExpr(over.period + ` AS "k_period"`).GroupExpr(over.period).
+			ColumnExpr(`MIN(` + over.day + `) AS "first_day"`)
+	}
+	second := s.db.NewSelect().TableExpr(`(?) AS "grouped"`, first)
+	if over != nil {
+		second = second.
+			ColumnExpr(`"grouped"."k_period" AS "period"`).GroupExpr(`"grouped"."k_period"`).
+			ColumnExpr(`MIN("grouped"."first_day") AS "first_day"`)
+	}
+	joined := map[string]bool{}
+	joinFor := func(f *Field) {
+		for _, j := range f.joins {
+			if !joined[j.alias] {
+				joined[j.alias] = true
+				second = second.Join(j.sql)
+			}
+		}
+	}
+	for _, f := range q.by {
+		joinFor(f)
+		value := f.value(s.db)
+		second = second.ColumnExpr(value + ` AS "` + breakdownColumn(f) + `"`).GroupExpr(value)
+		if f.order != "" {
+			second = second.ColumnExpr(f.order + ` AS "` + orderColumn(f) + `"`).GroupExpr(f.order)
+		}
+	}
+	for _, c := range q.where {
+		if c.field.carried == "" && c.field.named == nil {
+			joinFor(c.field)
+			second = second.Where(c.field.value(s.db)+` IN (?)`, bun.List(c.values))
+		}
+	}
+	for _, m := range q.measures {
+		second = second.ColumnExpr(m.counted + ` AS "` + measureColumn(m) + `"`)
+	}
+
+	return second
+}
+
 // columnsOf is the columns of a query's answer: each breakdown, then each
 // measure.
 func columnsOf(q Checked) []Column {
@@ -182,11 +209,23 @@ func zeros(q Checked) []any {
 func breakdownColumn(f *Field) string { return "by_" + f.Name }
 func measureColumn(m *Measure) string { return "m_" + m.Name }
 
-// ordered is one ordering over a column of the answer. A closed field orders
-// by its catalog order, which is the order a chart draws it in; anything else
-// by its value.
+// orderColumn is the name a statement gives the column a breakdown is
+// ordered by, where the field names one.
+func orderColumn(f *Field) string { return "o_" + f.Name }
+
+// ordered is one ordering over a column of the answer. A field naming its
+// own order, such as a release's day, orders by it, then by its value; a
+// closed field by its catalog order, which is the order a chart draws it in;
+// anything else by its value.
 func ordered(column string, f *Field, descending bool) string {
 	expr := `"answer"."` + column + `"`
+	if f != nil && f.order != "" {
+		direction := " ASC"
+		if descending {
+			direction = " DESC"
+		}
+		return `"answer"."` + orderColumn(f) + `"` + direction + ", " + expr + direction
+	}
 	if f != nil && len(f.Values) > 0 {
 		var b strings.Builder
 		b.WriteString("CASE " + expr)

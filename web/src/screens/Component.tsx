@@ -14,11 +14,13 @@ import { Failed } from "../ui/Failed";
 import { Empty } from "../ui/Empty";
 import { Outward } from "../ui/Outward";
 import { on } from "../ui/when";
-import { Pace, StepSwitch, type TrendStep, stepQuery, stepSaid, stepUnit } from "../ui/Charts";
+import { Pace, StepSwitch, type TrendStep, stepLast, stepSaid, stepUnit } from "../ui/Charts";
 import { ROLLED } from "../ui/severities";
 import { Incident, Severity } from "../ui/Severity";
 import { Shape } from "../ui/Shape";
 import { settled } from "../ui/trend";
+import { stepsOf, trendQueries, whereOf } from "../ui/trendSteps";
+import { runQuery } from "../api/chartQuery";
 import { Wide } from "../ui/Wide";
 import { binaries, findingsAt, openIssues } from "./componentLinks";
 import { useUpstreamSaid } from "../api/upstream";
@@ -861,25 +863,26 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
       here.ecosystem,
       pkg.namespace,
     ],
-    queryFn: async () =>
-      unwrap(
-        await api.GET("/v1/trend", {
-          params: {
-            query: {
-              product,
-              branch_or_tag: here.branch_or_tag ?? "",
-              variant: here.variant ?? "",
-              // The subtree of one component, so it says which where the name
-              // is held as more than one.
-              ...beneath,
-              ...stepQuery(step),
-            },
-          },
+    queryFn: async () => {
+      const asked = trendQueries(
+        whereOf({
+          product,
+          branch_or_tag: here.branch_or_tag,
+          variant: here.variant,
+          // The subtree of one component, so it says which where the name is
+          // held as more than one.
+          ...beneath,
         }),
-      ),
+        "as_of",
+        step,
+        stepLast(step),
+      );
+      const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
+      return stepsOf(backlog, moves);
+    },
     retry: false,
   });
-  const points = trend.data?.items ?? [];
+  const points = trend.data ?? [];
   // Anything open or moving, a first scan's baseline and a return after a gap
   // included: the steps the chart draws.
   const moved = settled(points).length > 0;

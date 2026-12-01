@@ -149,10 +149,6 @@ func TestEachGrammarRuleWritesItsTree(t *testing.T) {
 		"SELECT move, COUNT(*) FROM moves EVERY moved_at DAY LAST 1 DAYS GROUP BY move ORDER BY COUNT(*)": {
 			From: Moves, Measures: []string{"moves"}, By: []string{"move"}, Sort: &Sort{By: "moves"},
 			Every: &Every{Column: "moved_at", Unit: "day", Last: &one}},
-		// A unit the checker refuses is still read, so the refusal can say
-		// why.
-		"SELECT COUNT(*) FROM backlog EVERY as_of RELEASE": {
-			From: Backlog, Measures: []string{"issues_at_components"}, Every: &Every{Column: "as_of", Unit: "release"}},
 		// Names the catalog does not hold are written into the tree, for the
 		// checker to refuse.
 		"SELECT colour, COUNT(*) FROM open_findings WHERE shape = 'x' GROUP BY colour": {
@@ -210,7 +206,7 @@ func TestEverySQLConstructNotOfferedIsRefusedByName(t *testing.T) {
 		{s + "JOIN other_table ON TRUE", 36, "JOIN is not offered"},
 		{s + "LEFT JOIN other_table ON TRUE", 36, "LEFT is not offered"},
 		{"SELECT COUNT(*) FROM open_findings, other_table", 35, "a second table is not offered"},
-		{"SELECT COUNT(*) FROM other_table", 22, "expected open_findings, backlog or moves, found other_table"},
+		{"SELECT COUNT(*) FROM other_table", 22, "expected open_findings, backlog, moves or code_findings, found other_table"},
 		{"SELECT COUNT(*) FROM (SELECT COUNT(*) FROM open_findings)", 22, "a subquery is not offered"},
 		{s + "WHERE product IN (SELECT product FROM open_findings)", 54, "a subquery is not offered"},
 		{"WITH x AS (SELECT 1) " + s, 1, "WITH is not offered"},
@@ -287,7 +283,7 @@ func TestATokenNotExpectedIsRefusedWithWhatWasExpected(t *testing.T) {
 		{"   ", 4, "expected SELECT, found the end of the query"},
 		{"SELECT", 7, "expected a column name or COUNT, found the end of the query"},
 		{"SELECT COUNT(*)", 16, `expected "," or FROM, found the end of the query`},
-		{"SELECT COUNT(*) FROM", 21, "expected open_findings, backlog or moves, found the end of the query"},
+		{"SELECT COUNT(*) FROM", 21, "expected open_findings, backlog, moves or code_findings, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE", 41, "expected a column name, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held", 46, "expected = or IN, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held =", 48, "expected a string in single quotes, TRUE or FALSE"},
@@ -299,7 +295,7 @@ func TestATokenNotExpectedIsRefusedWithWhatWasExpected(t *testing.T) {
 		{"SELECT COUNT(*) FROM open_findings WHERE held = TRUE AND", 57, "expected a column name"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held = TRUE held", 54, "expected AND, EVERY, GROUP BY, ORDER BY, LIMIT"},
 		{"SELECT COUNT(*) FROM backlog EVERY", 35, "expected a time column, found the end of the query"},
-		{"SELECT COUNT(*) FROM backlog EVERY as_of HOUR", 42, "expected DAY, WEEK or RELEASE, found HOUR"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of HOUR", 42, "expected DAY or WEEK, found HOUR"},
 		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY LAST 3 WEEKS", 53, "expected DAYS, the unit EVERY divides by, found WEEKS"},
 		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY LAST DAYS", 51, "expected a whole number of periods, found DAYS"},
 		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY SINCE '2026-01-05'", 52, "expected DATE and a date in single quotes"},

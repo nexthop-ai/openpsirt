@@ -64,8 +64,9 @@ const FLOWS = ["new", "returned", "fixed", "dismissed"] as const;
 const MARKS = ["baseline", "returned_after_gap"] as const;
 
 // The two queries the chart is drawn from, over one selection from one day 0:
-// the backlog each day, split by band and by whether a fix was released, which
-// holds what is left, the no-fix floor and a line a band; and each day's moves.
+// the backlog each day, dismissed issues left out, split by band and by
+// whether a fix was released, which holds what is left, the no-fix floor and a
+// line a band; and each day's moves.
 export function burndownQueries(
   where: ChartQuery["where"],
   since: string,
@@ -76,7 +77,7 @@ export function burndownQueries(
       from: "backlog",
       measures: ["issues_at_components"],
       by: ["severity", "fix_released"],
-      where,
+      where: [...(where ?? []), { field: "dismissed", values: [false] }],
       every: every("as_of"),
     },
     moves: { from: "moves", measures: ["moves"], by: ["move"], where, every: every("moved_at") },

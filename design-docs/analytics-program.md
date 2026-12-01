@@ -31,11 +31,23 @@ The unit is an issue at a component, the unit of `design-docs/analytics.md`
 is three, each counted once however many products, builds and occurrences hold
 it. A component is its identifying name, at any version.
 
-| Viewing | Axis | Reason |
-|---|---|---|
-| A branch | Calendar time, in daily or weekly steps | Scanned nightly (REQ-54); a team fixing dozens a day sees it by the day |
-| Tagged releases | Release over release, oldest first, as bars | Frozen points; a line between them draws a path nothing traveled |
-| Any selection, by build date | The build time each inventory states, in daily or weekly steps (§ Build date axis) | Two inventories sent close together show no change on a trend dated by scans (REQ-54) |
+The trend charts are chart queries (`design-docs/analytics-queries.md`
+§ Tables over time): open is `backlog` with dismissed issues in it, by severity,
+and the flows are the burndown's `moves` (§ Burndown).
+
+| Viewing | Axis | Query | Reason |
+|---|---|---|---|
+| A branch | Calendar time, in daily or weekly steps | `backlog` and `moves` every `as_of` and `moved_at` | Scanned nightly (REQ-54); a team fixing dozens a day sees it by the day |
+| Tagged releases | Release over release, oldest first, as bars | `open_findings` grouped by `release` and severity | Frozen points; a line between them draws a path nothing traveled |
+| Any selection, by build date | The build time each inventory states, in weekly periods (§ Build date axis) | `backlog` and `moves` every `built_at` week | Two inventories sent close together show no change on a trend dated by scans (REQ-54) |
+
+| Flow drawn | Move |
+|---|---|
+| New | `new` |
+| Returned | `returned` |
+| Corrected | `fixed` |
+| Returned after a gap, a mark | `returned_after_gap` |
+| First scan, a mark | `baseline` |
 
 ### Counts by identity
 
@@ -74,8 +86,8 @@ build's first scan is a baseline rather than new work.
 
 | Rule | Reason |
 |---|---|
-| A step is a day or a week, sent as a count of days (1 to 730) or of weeks (1 to 104); both in one request is refused; neither is twelve weeks | Two years is the widest window (`design-docs/analytics.md` § The period a report covers) |
-| The trend refuses a window the edge would not send: no steps, more than 730, or a step of nothing or past a year; the vulnerability and code finding trends share the one bound | A default in place of a bad window draws a chart nobody asked for |
+| A step is a day or a week, asked as the last 1 to 730 days or 1 to 104 weeks | Two years is the widest window (`design-docs/analytics.md` § The period a report covers) |
+| The code finding trend refuses a window the edge would not send: no steps, more than 730, or a step of nothing or past a year | A default in place of a bad window draws a chart nobody asked for |
 | Steps end at midnight UTC, the last at the coming one; each point is dated by its last day | A day holds whole days, and a fix at 23:00 lands on its own date |
 | A step holds the interval after the previous step's end, up to and including its own end | A moment on a boundary belongs to the step it ends |
 | The read covers findings open at the window's start or opened since, through now; whether an issue was present before the window is asked of the findings closed before it, for the issues the window's read did not reach opened at or before the start | Cost follows the window's start, not the deployment's age (REQ-74) |
@@ -88,21 +100,22 @@ build's first scan is a baseline rather than new work.
 | Answered against today's vulnerability data | Re-scanning a release is for the advisory published after it shipped |
 | Rates stay on calendar | Between releases they measure how far apart they were cut |
 | Release over release names a product and needs two releases | Tags across products interleave; one bar reads as broken |
-| A release with nothing open is still a point | Counts attach to the list of every scanned build; absent says never scanned |
-| Release over release counts each issue at a component open against the release, a component by its identifying name | The unit of the calendar trend and of Home's open figure beside it |
+| Release over release reads the twelve latest tags with something open, in the order they went out | A tag holding nothing open is no group of a count |
+| Release over release counts each issue at a component open against the release, at the component it was found at | The query language's unit (`design-docs/analytics-queries.md` § The catalog) |
 | A corrected issue counts at the severity it held while open, at the end of the step before | |
 
 ## Build date axis
 
-The calendar trend with each point at a build date: one point per day or week
-holding the build time an upload in the selection states, each build read as
-its newest upload by then left it (REQ-54). An old image uploaded beside
-today's shows the drop between them, which the calendar puts inside one step.
+The trend with each period at a build date: one period per week, each build
+read as its newest upload by the period's end left it (REQ-54). An old image
+uploaded beside today's shows the drop between them, which the calendar puts
+inside one step. The query language reads it as `backlog` and `moves` every
+`built_at` (`design-docs/analytics-queries.md` § Build date).
 
 | Rule | Reason |
 |---|---|
 | Any selection: every product, a product, a branch or tag, or one build, on products the reader may read | The same question at every scope Home offers |
-| A step is a day or a week ending at midnight UTC, the last at the coming one, as on the calendar; only steps holding a build time are points, the latest 1 to 50, twelve unless named, oldest first, each dated by its last day | A chart's points (`design-docs/api-lists.md` § Paging); a step with no build adds nothing to read |
+| A period is a day or a week ending at midnight UTC, the last at the coming one, as on the calendar; every period from the one holding the earliest build time through today is a point, each dated by its last day; Home asks weeks | A chart's axis has every period, and a week with no build reads as the one before |
 | At a point, each build is read as its newest upload built by the step's end; a build with none by then adds nothing | Builds are released at different dates, and each counts as what it shipped then |
 | An inventory is current from its arrival until the next applied one arrives | The replaced-inventory check reads currency the same way (`design-docs/findings-closure.md` § Replaced inventories) |
 | A replaced inventory is read at the start of the last successful scan of its build, other than a check, that started while it was current | What was known of it then; dating it today would cost a scan each (REQ-54) |
@@ -122,7 +135,6 @@ today's shows the drop between them, which the calendar puts inside one step.
 | Returned | Open, not at the point before, and open at an earlier one; not returned after a gap |
 | Returned after a gap | Returned, the closure it reverses a removal by an upload that moved its build's inventory sharply, by the calendar's rule (§ Trends); drawn as a mark, never a bar |
 | Corrected | Open at the point before, not at this one, and every one of its findings that closed in between closed by a resolution (`design-docs/analytics.md` § The counting unit) |
-| First scans | The builds whose first upload this point is |
 
 | Rule | Reason |
 |---|---|
@@ -135,8 +147,8 @@ today's shows the drop between them, which the calendar puts inside one step.
 
 | Rule | Reason |
 |---|---|
-| Home's trend and severity panels plot by build date unless scan date is picked, in daily points on an axis to scale in time | A deployment sending each build more than once reads as exposure build by build; scan date answers workload, one click away; the gap between builds is part of the reading, so a weekly step adds nothing |
-| The latest point of open by severity stays the calendar's, open now; by build date the calendar is read for that one day alone | The figure beside it is today's |
+| Home's trend and severity panels plot by build date unless scan date is picked, in weekly periods on an axis to scale in time | A deployment sending each build more than once reads as exposure build by build; scan date answers workload, one click away |
+| The open figure and open by severity are the backlog's last day by `as_of`, at either axis | The figure beside it is today's |
 | A product with two releases plots release over release, whichever axis is picked, in both the trend and severity over time | Tags are frozen points (REQ-54) |
 
 ## Subtree trends
@@ -438,7 +450,7 @@ deferral counts for the part that ran, and overlapping stretches count once.
 | An issue rated differently in two products counts once, in the strictest band | Trends, aging buckets and fixes agree on one screen |
 | By build date, a replaced upload is read as of its last scan, never against today's vulnerability data | An issue published after it was replaced never counts against it, so an old upload can read cleaner than it was; a tag is rescanned daily and is the way to compare releases against today's data |
 | By build date, a point moves when a later scan of an inventory it reads runs, and an upload replaced the moment it arrived is passed over | Each is what was known of it; nothing is stored |
-| By build date, builds released on one day share a point however far apart they arrived | The axis is the date an inventory states, and a step holds a day or a week |
+| By build date, builds released in one week share a period however far apart they arrived | The axis is the date an inventory states, and Home's period is a week |
 | A component a rescan removed, with no component of its name left in the build, sits beneath nothing | Its closures leave the trend of the component it sat beneath; there is no present version to count them at, as for code findings |
 | A finding two dismissals answer at once counts twice toward its moment on the burndown | The moment's answered findings are summed over dismissals; one live decision per key keeps it rare |
 | A dismissal needing nobody that was sent back is read as never in force, and one sent back after an agreement keeps the agreement's span | The record keeps whether it is sent back, not when |
