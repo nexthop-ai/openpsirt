@@ -368,6 +368,10 @@ func TestWhoMayReadCodeFindingsOverTime(t *testing.T) {
 			{"reader", "code_findings", "mine", "", http.StatusForbidden, "security testing material"},
 			{"private", "code_findings", "mine", "", http.StatusForbidden, "security testing material"},
 			{"triager", "code_findings", "mine", "", http.StatusForbidden, "security testing material"},
+			// Refused before the branch is resolved: a made-up one is refused
+			// as a real one is.
+			{"reader", "code_findings", "mine", "&branch_or_tag=master", http.StatusForbidden, "security testing material"},
+			{"reader", "code_findings", "mine", "&branch_or_tag=made-up", http.StatusForbidden, "security testing material"},
 			{"approver", "code_findings", "mine", "", http.StatusOK, `"rows":[]`},
 			{"outsider", "code_findings", "mine", "", http.StatusOK, `"rows":[]`},
 			{"security-testing-reader", "code_findings", "theirs", "", http.StatusOK, `"rows":[]`},

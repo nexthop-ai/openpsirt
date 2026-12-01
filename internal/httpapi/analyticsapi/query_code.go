@@ -16,6 +16,7 @@ import (
 
 	"github.com/nexthop-ai/openpsirt/internal/analysis"
 	"github.com/nexthop-ai/openpsirt/internal/catalog"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/core"
 	"github.com/nexthop-ai/openpsirt/internal/query"
@@ -71,22 +72,36 @@ func (a *queryAsked) codeFindings(ctx context.Context, in core.Deps, n query.Nar
 			}
 		}
 	} else {
-		resolved, err := core.Scoped(ctx, in, a.subject, core.ScopeQuery{
-			Product: n.Product, BranchOrTag: n.BranchOrTag, Variant: n.Variant,
-		})
-		if err != nil {
-			var status huma.StatusError
-			if errors.As(err, &status) && status.GetStatus() == http.StatusNotFound {
-				return query.Nothing(a.checked), nil
+		// The product alone is resolved before the asker is authorized, so a
+		// branch or variant name is never told apart from a made-up one by
+		// somebody refused.
+		resolve := func(q core.ScopeQuery) (finding.Scope, bool, error) {
+			resolved, err := core.Scoped(ctx, in, a.subject, q)
+			if err != nil {
+				var status huma.StatusError
+				if errors.As(err, &status) && status.GetStatus() == http.StatusNotFound {
+					return resolved, false, nil
+				}
+				return resolved, false, err
 			}
-			return query.Table{}, err
+			return resolved, true, nil
+		}
+		product, found, err := resolve(core.ScopeQuery{Product: n.Product})
+		if err != nil || !found {
+			return query.Nothing(a.checked), err
 		}
 		// Refused with a status, never answered with no rows: a product the
 		// asker reads and holds no security testing material in is no
 		// product with no code findings.
-		if err := analysis.MayCount(a.subject, *resolved.ProductID, "read code findings over time"); err != nil {
+		if err := analysis.MayCount(a.subject, *product.ProductID, "read code findings over time"); err != nil {
 			return query.Table{}, huma.Error403Forbidden(
 				"code findings are read only by a reader of security testing material in the product")
+		}
+		resolved, found, err := resolve(core.ScopeQuery{
+			Product: n.Product, BranchOrTag: n.BranchOrTag, Variant: n.Variant,
+		})
+		if err != nil || !found {
+			return query.Nothing(a.checked), err
 		}
 		scope.ProductID, scope.BranchOrTagID, scope.VariantID =
 			*resolved.ProductID, resolved.BranchOrTagID, resolved.VariantID
