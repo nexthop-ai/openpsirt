@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { runQuery, type Answer } from "../api/chartQuery";
+import { useBranchesAndTagsResolving } from "../api/catalog";
 import { unwrap } from "../api/queries";
 import { counted, type Holding } from "../app/families";
 import { comparisonAt } from "../app/routes";
@@ -54,6 +55,10 @@ const OVERDUE_LIMIT = 200;
 
 // The most releases release over release draws.
 const RELEASES_DRAWN = 12;
+
+// The weeks the trend by build date reads: a period each week reads every
+// build, so the cost of a longer window grows with the history.
+const BUILT_WEEKS = 12;
 
 // An answer holding no moves, for a read of what is open alone.
 const noMoves: Answer = { columns: [], rows: [], notes: {} } as unknown as Answer;
@@ -116,7 +121,7 @@ export function DependencyFigures({
     queryFn: async () => {
       const asked =
         axis === "built"
-          ? trendQueries(where, "built_at", "week")
+          ? trendQueries(where, "built_at", "week", BUILT_WEEKS)
           : trendQueries(where, "as_of", step, stepLast(step));
       const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
       return stepsOf(backlog, moves);
@@ -130,16 +135,22 @@ export function DependencyFigures({
   const releases = useQuery({
     queryKey: ["home", "release-trend", scope],
     enabled: figures && !!at.product,
-    queryFn: async () =>
-      releasesOf(await runQuery(releasesQuery(whereOf({ product: at.product }))), RELEASES_DRAWN),
+    queryFn: async () => releasesOf(await runQuery(releasesQuery(where)), RELEASES_DRAWN),
   });
   // Two releases is the fewest that is a shape. One bar reads as broken
   // rather than as sparse, so the calendar stays until there are two.
   const byRelease = (releases.data ?? []).length >= 2;
+  // The query answers each tag by name; a tag is labeled as shown, retired
+  // ones included, because an old release stays on the axis.
+  const tags = useBranchesAndTagsResolving(byRelease ? (at.product ?? "") : "");
+  const shownAs = new Map(
+    // silent-read: an unread list labels each tag by its name, which is a true label.
+    (tags.data?.items ?? []).map((each) => [each.name, each.display_name || each.name]),
+  );
   // The releases as points of the severity split, each named by its tag and
   // evenly spaced, because the axis is the sequence.
   const releaseMix = (releases.data ?? []).map((r) => ({
-    label: r.branch_or_tag,
+    label: shownAs.get(r.branch_or_tag) ?? r.branch_or_tag,
     open: r.open,
     by_severity: r.by_severity,
   }));
@@ -364,7 +375,7 @@ export function DependencyFigures({
               {axis === "built" && (
                 <p
                   className="hint"
-                  title="Each week counts what the newest build by build date in it holds, against today's data."
+                  title="Each week counts what the newest build by build date in it holds; a replaced upload as of its last scan."
                 >
                   Each week at its newest build.
                 </p>
@@ -424,10 +435,10 @@ export function DependencyFigures({
   );
 }
 
-// The window a trend heading names: the calendar's, or every week by build
+// The window a trend heading names: the calendar's, or twelve weeks by build
 // date.
 function axisSaid(axis: TrendAxis, step: TrendStep): string {
-  return axis === "scanned" ? stepSaid(step) : "weekly by build date";
+  return axis === "scanned" ? stepSaid(step) : `${BUILT_WEEKS} weeks by build date`;
 }
 
 // The fewest points a reading speaks over: two weeks by build date compare two

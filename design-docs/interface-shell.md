@@ -169,7 +169,7 @@ release readiness. Each counts dependency findings, drawn under `design-docs/int
 | Rule | Reason |
 |---|---|
 | Open is the backlog's last day at every scope, dismissed issues included, counting an issue at each component | A tile switching unit as the picker moves quotes two figures for one word |
-| The trend panel plots by build date unless Scan date is picked: every week from the first build, to scale in time; by scan date, thirty daily steps, or twelve weekly ones once switched; severity over time follows it | Each build reads as what it shipped then (`design-docs/analytics-program.md` § Build date axis); a team fixing dozens a day sees its work by the scan day (§ Trends) |
+| The trend panel plots by build date unless Scan date is picked: the last twelve weeks, to scale in time; by scan date, thirty daily steps, or twelve weekly ones once switched; severity over time follows it | Each build reads as what it shipped then (`design-docs/analytics-program.md` § Build date axis); a team fixing dozens a day sees its work by the scan day (§ Trends) |
 | Known exploited is drawn only with a product picked | The list across products counts a row per product |
 
 | Panel | Rule |

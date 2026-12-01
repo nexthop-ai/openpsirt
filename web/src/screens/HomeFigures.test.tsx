@@ -425,12 +425,12 @@ describe("the Dependencies trend", () => {
       .filter((query) => query.from === "backlog" && query.every?.last !== 1)
       .map((query) => query.every);
 
-  it("asks every week by build date, thirty days by scan date and twelve weeks once switched", async () => {
+  it("asks twelve weeks by build date, thirty days by scan date and twelve weeks once switched", async () => {
     serve(() => ({ data: { items: [], total: 0 } }));
     const sent = queried({});
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
-    expect(trendsAsked(sent)[0]).toEqual({ column: "built_at", unit: "week" });
+    expect(trendsAsked(sent)[0]).toEqual({ column: "built_at", unit: "week", last: 12 });
     const scanned = [...mount.host().querySelectorAll("button")].find(
       (each) => each.textContent === "Scan date",
     );
@@ -467,6 +467,43 @@ describe("the Dependencies trend", () => {
       .map(([, init]) => (init as { body: Asked & { sort?: object } }).body)
       .find((query) => query.by?.includes("release"));
     expect(releases?.sort).toEqual({ by: "release", descending: true });
+  });
+
+  it("labels each release by the name its tag is shown as", async () => {
+    serve((path) =>
+      path === "/v1/products/{product}/branches-and-tags"
+        ? { data: { items: [{ name: "202411", display_name: "November", kind: "tag" }] } }
+        : { data: { items: [], total: 0 } },
+    );
+    queried({
+      releases: [
+        ["202411", "low", 3],
+        ["202405", "low", 5],
+      ],
+    });
+    mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
+    await settle();
+    expect(mount.host().textContent ?? "").toContain("202405November");
+  });
+
+  it("asks release over release of the branch and variant picked", async () => {
+    serve(() => ({ data: { items: [], total: 0 } }));
+    const sent = queried({});
+    mount.render(
+      screen(
+        <Home who={person([readingDependencies("sonic")])} />,
+        "/products/sonic/branches-and-tags/main/variants/arm",
+      ),
+    );
+    await settle();
+    const releases = sent()
+      .map(([, init]) => (init as { body: Asked & { where?: { field: string }[] } }).body)
+      .find((query) => query.by?.includes("release"));
+    expect(releases?.where?.map((each) => each.field)).toEqual([
+      "product",
+      "branch_or_tag",
+      "variant",
+    ]);
   });
 
   it("says nothing is open or moving, with no legend, where every step is empty", async () => {
