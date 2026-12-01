@@ -6,6 +6,7 @@ package analyticsapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -40,7 +41,7 @@ type QueryBody struct {
 	Where    []QueryCondition `json:"where,omitempty" doc:"The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared"`
 	Sort     *QuerySort       `json:"sort,omitempty" doc:"The order of the groups. Absent, the first measure, most first"`
 	Limit    *int             `json:"limit,omitempty" doc:"The most groups answered, from 1 to the deployment's cap. Absent, the cap"`
-	Text     *string          `json:"text,omitempty" doc:"The query written as text, a subset of SQL over the one table open_findings, up to 4096 characters. Sent alone, in place of measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused"`
+	Text     *string          `json:"text,omitempty" doc:"The query written as text, a subset of SQL over the one table open_findings, up to 4096 characters. Sent alone, in place of measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE"`
 
 	// Product, BranchOrTag and Variant are keys a query no longer takes,
 	// read only to refuse them by name with the condition to send instead.
@@ -202,8 +203,12 @@ func (b QueryBody) tree() (query.Tree, error) {
 		}
 		tree, err := query.Parse(*b.Text)
 		if err != nil {
-			if refusal.In(err) {
+			var syntax *query.SyntaxError
+			switch {
+			case errors.As(err, &syntax):
 				return query.Tree{}, huma.Error422UnprocessableEntity("the query text is refused " + err.Error())
+			case refusal.In(err):
+				return query.Tree{}, huma.Error422UnprocessableEntity("the query text is refused: " + err.Error())
 			}
 			return query.Tree{}, err
 		}
@@ -316,8 +321,10 @@ func registerQuery(api huma.API, in core.Deps) {
 			"`SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset " +
 			"of SQL over the one table `open_findings`, and every keyword in it does what it does in SQL. " +
 			"Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character " +
-			"it starts at; so is text past " + strconv.Itoa(query.TextLength) + " characters. Text without " +
-			"`LIMIT` asks for every group, and is refused where more groups match than the deployment's cap.",
+			"it starts at and what to write there instead. Text past " + strconv.Itoa(query.TextLength) +
+			" characters is refused: send fewer filter values. Text without `LIMIT` asks for every group, " +
+			"and is refused where more groups match than the deployment's cap: add a `LIMIT`, or narrow " +
+			"it with `WHERE`.",
 		Tags:        []string{"Analytics"},
 		RequestBody: exampleBody(queryExample),
 	}, core.AnyPerson, "Answers only what you may see."), func(ctx context.Context, input *struct {
@@ -353,8 +360,9 @@ func registerQuery(api huma.API, in core.Deps) {
 			"The `query` parameter carries the JSON a query takes, URL-encoded, and is refused " +
 			"as that JSON is. The `text` parameter carries the query written as text instead, as " +
 			"`POST /v1/query` takes it. A link sends one of the two. A query longer than " +
-			strconv.Itoa(queryLinkLength) + " characters is refused; send fewer filter values, or run " +
-			"it as a query. The file states the query it answers, as JSON and as the text sent, and " +
+			strconv.Itoa(queryLinkLength) + " characters is refused: send fewer filter values, or run " +
+			"its JSON with `POST /v1/query`. Text is held to " + strconv.Itoa(query.TextLength) +
+			" characters wherever it is sent. The file states the query it answers, as JSON and as the text sent, and " +
 			"whether the limit cut it.\n\n" +
 			"Read with your own visibility, so two people asking may get different files.",
 		Tags: []string{"Analytics"},

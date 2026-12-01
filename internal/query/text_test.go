@@ -208,6 +208,9 @@ func TestEverySQLConstructNotOfferedIsRefusedByName(t *testing.T) {
 		{s + "# a comment", 36, "a comment is not offered"},
 		{s + "; " + s, 38, "a second statement is not offered"},
 		{s + "; DROP TABLE finding", 38, "a second statement is not offered"},
+		{s + "WHERE USER = 'x'", 42, "USER is not offered"},
+		{s + "WHERE severity = CURRENT_USER", 53, "CURRENT_USER is not offered"},
+		{"SELECT CURRENT_DATE, COUNT(*) FROM open_findings", 8, "CURRENT_DATE is not offered"},
 		{"DELETE FROM other_table", 1, "DELETE is not offered: a query is one SELECT"},
 		{s + "WHERE open_findings.severity = 'high'", 42, "expected a column name, found open_findings"},
 		{s + "WHERE severity.x = 'high'", 50, "a qualified name is not offered"},
@@ -319,6 +322,7 @@ func TestHostileTextIsRefusedWhereItBreaksTheGrammar(t *testing.T) {
 		{"a zero-width space", "SELECT\u200bCOUNT(*) FROM open_findings", 7, "U+200B"},
 		{"a right-to-left override", "SELECT COUNT(*)\u202e FROM open_findings", 16, "U+202E"},
 		{"a name beginning with an underscore", "SELECT _x, COUNT(*) FROM open_findings", 8, "a name begins with a letter"},
+		{"positions counted past a doubled quote", s + "WHERE product = 'it''s' AND <", 64, "the comparison <"},
 		{"positions counted in characters", s + "WHERE product = '製品' AND <", 61, "the comparison <"},
 	} {
 		if c.says == "" {
@@ -336,7 +340,7 @@ func TestHostileTextIsRefusedWhereItBreaksTheGrammar(t *testing.T) {
 	// Text past the bound is refused before it is read.
 	long := s + "WHERE product = '" + strings.Repeat("é", TextLength) + "'"
 	_, err := Parse(long)
-	if err == nil || !refusal.In(err) || !strings.Contains(err.Error(), "past the 4096 one holds") {
+	if err == nil || !refusal.In(err) || !strings.Contains(err.Error(), "past the bound of 4096") {
 		t.Errorf("text past the bound answered %v", err)
 	}
 	var syntax *SyntaxError

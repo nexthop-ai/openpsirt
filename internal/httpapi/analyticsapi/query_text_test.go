@@ -151,7 +151,7 @@ func TestAQueryAsTextIsRefusedSayingWhere(t *testing.T) {
 			"SELECT COUNT(*), COUNT(*) FROM open_findings":                                           "named twice",
 			"SELECT COUNT(*) FROM open_findings LIMIT 0":                                             "the limit is 0",
 			"SELECT COUNT(*) FROM open_findings LIMIT 501":                                           "the limit is 501",
-			"SELECT COUNT(*) FROM open_findings WHERE product = '" + strings.Repeat("a", 4096) + "'": "past the 4096 one holds",
+			"SELECT COUNT(*) FROM open_findings WHERE product = '" + strings.Repeat("a", 4096) + "'": "the query text is refused: it is 4149 characters, past the bound of 4096",
 		} {
 			for form, got := range map[string]*httptest.ResponseRecorder{
 				"query": httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", textBody(text)),

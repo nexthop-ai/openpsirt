@@ -167,8 +167,9 @@ curl -X POST "$OPENPSIRT/v1/query" \
 `GET /v1/query.csv` and `GET /v1/query.json` answer the same query as a file.
 The `query` parameter holds the query's JSON, URL-encoded, so a plain link
 fetches it; the `text` parameter holds its text instead. A link carries one of
-the two. A query past 4,096 characters is refused; send fewer filter values,
-or run it with `POST /v1/query`. The file states the query it answers, as JSON
+the two. A query past 4,096 characters is refused: send fewer filter values,
+or run its JSON with `POST /v1/query`; text is held to 4,096 characters
+wherever it is sent. The file states the query it answers, as JSON
 and as the text sent, and whether the limit cut it.
 
 ```bash

@@ -275,13 +275,13 @@ looked up.
 
 | Rule | Reason |
 |---|---|
-| The first refusal in reading order is the one answered; a character outside the grammar is refused only where reading reaches it | A position names the first thing to fix |
+| A construct the grammar refuses is answered first, the first in reading order; the columns SELECT, GROUP BY and ORDER BY name are matched once the text is read whole. A character outside the grammar is refused only where reading reaches it | A position names the first thing to fix |
 | A name is folded to lower case and written into the tree unchecked; the checker refuses a name the catalog does not hold, in its own words | One checker; the text and the tree are refused alike |
 | Every SQL word the grammar refuses is never a name | A word SQL gives a meaning is never read as a column |
 | Reading is one pass over the tokens, and nothing nests | Time is linear in the text, and parentheses cannot be deepened |
 | A NUL character is refused as in every input, before the text is read | |
 
-### Sending text
+### Text in a request
 
 | Where | Carries | Refused |
 |---|---|---|
@@ -447,7 +447,7 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | Current state only | The catalog holds no measure over time: what was open on a past day, added, done, returned, time to fix |
 | No decision state | Whether a group is undecided, waiting, agreed or lapsed is defined over every occurrence of an issue at a component (`design-docs/findings-queries.md` § Decision state filters), and no field reads it |
 | No builder screen | The catalog endpoint offers what one reads |
-| No conversion | No operation answers the tree a text writes, or the text a tree reads as; a text is only answered |
+| No conversion | No operation turns a text into a tree without running it, or a tree into a text; a file states the tree its text wrote, beside the answer |
 | Unmeasured at full size | The statement has not been timed against the full-size fixture; the analytics measurements cover the trend and burndown shapes, not this one |
 | Retired catalog entries count | As in every count over findings, a retired product's open findings are in the answer |
 | The ecosystem is read per group from the component | A component's type is cut from its identifier on every query; nothing stores it |

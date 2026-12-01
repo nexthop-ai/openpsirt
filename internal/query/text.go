@@ -42,7 +42,7 @@ func (e *SyntaxError) Refused() {}
 // over its tokens.
 func Parse(text string) (Tree, error) {
 	if n := utf8.RuneCountInString(text); n > TextLength {
-		return Tree{}, refusal.Errorf("the query is %d characters, past the %d one holds: send fewer filter values",
+		return Tree{}, refusal.Errorf("it is %d characters, past the bound of %d: send fewer filter values",
 			n, TextLength)
 	}
 	p := parser{tokens: lex(text)}
@@ -247,6 +247,9 @@ var notOffered = func() map[string]string {
 		"is not offered": {"HAVING", "OFFSET", "NULLS", "FETCH", "WINDOW", "OVER", "PARTITION", "QUALIFY", "FILTER",
 			"ROLLUP", "CUBE", "GROUPING", "TOP", "ROWS", "CASE", "WHEN", "THEN", "ELSE", "END", "CAST", "EXISTS",
 			"ALL", "ANY", "SOME", "INTERVAL", "DIV", "MOD", "XOR", "UNKNOWN", "SAMPLE", "TABLESAMPLE"},
+		"is not offered: a column is named by its catalog name": {"CURRENT_USER", "CURRENT_ROLE", "SESSION_USER",
+			"SYSTEM_USER", "USER", "CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP", "LOCALTIME",
+			"LOCALTIMESTAMP", "CURRENT_CATALOG", "CURRENT_SCHEMA", "DEFAULT"},
 	} {
 		for _, w := range words {
 			out[w] = w + " " + reason
