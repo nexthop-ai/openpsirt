@@ -94,8 +94,9 @@ func (s *Store) Describe(ctx context.Context, subject access.Subject, occurrence
 		decisions = append(decisions, occurrence.DecisionID)
 	}
 	var rows []describedRow
-	err := s.db.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
+	err := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		return de.Where(`"de"."id" IN (?)`, bun.List(ids))
+	}).
 		// The decision occurrence is on the outside of this join by construction, and
 		// the spelling is the instruction. CROSS JOIN ... WHERE is an inner
 		// join on every engine; on SQLite it also fixes the order, statistics
@@ -104,9 +105,8 @@ func (s *Store) Describe(ctx context.Context, subject access.Subject, occurrence
 		// equality that matches ten rows when it matches every open row in
 		// the deployment, and probed the decision occurrences once per row: 0.46 s to
 		// describe a page of thirty-two, against 0.1 ms the other way round.
-		Join(finding.DecisionOccurrenceIssue).
 		Join(`CROSS JOIN "finding" AS "f"`).
-		Where(finding.DecisionOccurrenceOf("f")).
+		Where(finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f"."consumer_id"`).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
@@ -130,7 +130,6 @@ func (s *Store) Describe(ctx context.Context, subject access.Subject, occurrence
 		ColumnExpr(`"f"."fix_state" AS "fix_state"`).
 		ColumnExpr(`"f"."fixed_in" AS "fixed_in"`).
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
-		Where(`"de"."id" IN (?)`, bun.List(ids)).
 		Where(`"st"."product_id" = "de"."product_id"`).
 		Where(`"f"."closed_at" IS NULL`).
 		Apply(ofKinds(kind.Decisions, "f")).
@@ -229,12 +228,12 @@ func (s *Store) Describe(ctx context.Context, subject access.Subject, occurrence
 		ComponentID int64 `bun:"component_id"`
 		Decided     int   `bun:"decided"`
 	}
-	if err := s.db.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
+	if err := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		return de.Where(`"de"."decision_id" IN (?)`, bun.List(decisions)).Where(`"de"."live_key" IS NOT NULL`)
+	}).
 		// The decision occurrence on the outside, as above.
-		Join(finding.DecisionOccurrenceIssue).
 		Join(`CROSS JOIN "finding" AS "f"`).
-		Where(finding.DecisionOccurrenceOf("f")).
+		Where(finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f"."consumer_id"`).
 		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
@@ -245,8 +244,6 @@ func (s *Store) Describe(ctx context.Context, subject access.Subject, occurrence
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
 		ColumnExpr(`"f"."component_id" AS "component_id"`).
 		ColumnExpr(`COUNT(DISTINCT "f"."occurrence_identity") AS "decided"`).
-		Where(`"de"."decision_id" IN (?)`, bun.List(decisions)).
-		Where(`"de"."live_key" IS NOT NULL`).
 		Where(`"st"."product_id" = "de"."product_id"`).
 		Where(finding.KeyMatches).
 		Where(`"f"."build_id" IN (?)`, bun.List(buildIDs)).

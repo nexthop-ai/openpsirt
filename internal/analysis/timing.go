@@ -103,9 +103,10 @@ func TimeToJudge(ctx context.Context, db bun.IDB, subject access.Subject, scope 
 	// finding reads its own product's.
 	bound := scope.bound()
 	if err := statisticsFindings(db, subject, scope, visible).
-		Join(`JOIN "decision_occurrence" AS "de" ON "de"."product_id" = `+bound.sql, bound.times(1)...).
-		Join(`JOIN "vulnerability" AS "dv" ON "dv"."id" = "de"."vulnerability_id"`).
-		Where(finding.DecisionOccurrenceOf("f")).
+		Join(`JOIN (?) AS "de" ON "de"."product_id" = `+bound.sql,
+			append([]any{finding.KeyedDecisionOccurrences(db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery { return de })},
+				bound.times(1)...)...).
+		Where(finding.DecidedOccurrenceOf("f")).
 		ColumnExpr(`"f"."occurrence_identity", COALESCE("rr"."weakness_tier", 0) AS "tier", "f"."opened_at"`).
 		ColumnExpr(`MIN("de"."proposed_at") AS "first_proposed"`).
 		GroupExpr(`"f"."id", "f"."occurrence_identity", "rr"."weakness_tier", "f"."opened_at"`).

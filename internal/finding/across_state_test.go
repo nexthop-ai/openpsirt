@@ -213,10 +213,10 @@ func TestTheStateFilterAcrossProductsStartsFromTheDecisions(t *testing.T) {
 		seen.mu.Unlock()
 
 		checked := 0
-		fromOccurrence := regexp.MustCompile(`^SEARCH de USING `)
-		toFinding := regexp.MustCompile(`^SEARCH (f|f2) USING (COVERING )?INDEX finding_(occurrence|vulnerability)_idx`)
+		fromOccurrence := regexp.MustCompile(`^SCAN de$`)
+		toFinding := regexp.MustCompile(`^SEARCH (f|f2) USING (COVERING )?INDEX finding_(occurrence|open_occurrence|vulnerability)_idx`)
 		for _, statement := range sent {
-			if !strings.Contains(statement, `"decision_occurrence" AS "de"`) || !strings.Contains(statement, `AS "f2"`) {
+			if !strings.Contains(statement, `"decision_occurrence" AS "dk"`) || !strings.Contains(statement, `AS "f2"`) {
 				continue
 			}
 			checked++
@@ -248,8 +248,10 @@ func TestTheStateFilterAcrossProductsStartsFromTheDecisions(t *testing.T) {
 }
 
 // Under a filter a group can pass with no decision, the decided side of the
-// list reaches each occurrence by its occurrence identity, the key the match
-// holds it to. The issue list it is narrowed by is a filter there: read as an
+// list reaches each occurrence by its occurrence identity and its issue
+// together, the two keys the match holds it to. By the identity alone, a
+// kernel's identity is every issue in every build, open and closed, read once
+// per decision occurrence at it. The issue list it is narrowed by is a filter there: read as an
 // index key, SQLite probes the occurrences once per listed issue for every
 // decision occurrence, which is seconds once a product has decided a few
 // thousand issues and invisible on a fixture this size, so the plan is what is
@@ -275,11 +277,11 @@ func TestTheDecidedSideReachesEachOccurrenceByItsIdentity(t *testing.T) {
 		seen.mu.Unlock()
 
 		checked := 0
-		decisions := regexp.MustCompile(`^SEARCH de USING `)
+		decisions := regexp.MustCompile(`^SCAN de$`)
 		occurrence := regexp.MustCompile(`^SEARCH f USING `)
-		byIdentity := regexp.MustCompile(`^SEARCH f USING (COVERING )?INDEX finding_occurrence_idx \(occurrence_identity=\?`)
+		byIdentity := regexp.MustCompile(`^SEARCH f USING (COVERING )?INDEX finding_(open_)?occurrence_idx \(occurrence_identity=\? AND vulnerability_id=\?`)
 		for _, statement := range sent {
-			if !strings.Contains(statement, `"decision_occurrence" AS "de"`) || !strings.Contains(statement, `AS "f2"`) {
+			if !strings.Contains(statement, `"decision_occurrence" AS "dk"`) || !strings.Contains(statement, `AS "f2"`) {
 				continue
 			}
 			var plan []struct {
@@ -302,7 +304,7 @@ func TestTheDecidedSideReachesEachOccurrenceByItsIdentity(t *testing.T) {
 				if after && occurrence.MatchString(step.Detail) {
 					reached++
 					if !byIdentity.MatchString(step.Detail) {
-						t.Errorf("the decided side reaches an occurrence other than by its identity:\n  %s",
+						t.Errorf("the decided side reaches an occurrence other than by its identity and issue:\n  %s",
 							strings.Join(lines, "\n  "))
 					}
 				}
@@ -344,10 +346,10 @@ func TestAnIssueListOnTheDecidedSideIsStatedUnindexed(t *testing.T) {
 		sent := append([]string{}, seen.sent...)
 		seen.mu.Unlock()
 
-		listed := regexp.MustCompile(`(\+?)"dv"\."issue_id" IN \(`)
+		listed := regexp.MustCompile(`(\+?)"dkv"\."issue_id" IN \(`)
 		checked := 0
 		for _, statement := range sent {
-			if !strings.Contains(statement, `"decision_occurrence" AS "de"`) {
+			if !strings.Contains(statement, `"decision_occurrence" AS "dk"`) {
 				continue
 			}
 			for _, m := range listed.FindAllStringSubmatch(statement, -1) {

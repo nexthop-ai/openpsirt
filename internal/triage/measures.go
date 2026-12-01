@@ -202,15 +202,17 @@ func (s *Store) Measure(ctx context.Context, subject access.Subject, only Measur
 		sameProduct += " AND " + mayRead
 		onArgs = append(onArgs, readArgs...)
 	}
-	q := s.db.NewSelect().
-		TableExpr(finding.DecisionOccurrences).
+	// Narrowed outside the table of decision occurrences, because the
+	// conditions below are shared with statements reading "de" as the table
+	// itself.
+	q := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery { return de }).
 		// The finding this was a decision about, for when it was first seen and
 		// how it was rated. Joined on the same three columns a row is
 		// matched by, and left-joined: a decision about an occurrence that has since
 		// closed still happened, and dropping it would make the figures
 		// flatter exactly where work was finished.
-		Join(`LEFT JOIN "finding" AS "f" ON `+finding.DecisionOccurrenceOf("f")+` `+sameProduct, onArgs...).
-		Join(`LEFT JOIN "vulnerability" AS "v" ON "v"."id" = "dv"."issue_id"`).
+		Join(`LEFT JOIN "finding" AS "f" ON `+finding.DecidedOccurrenceOf("f")+` `+sameProduct, onArgs...).
+		Join(`LEFT JOIN "vulnerability" AS "v" ON "v"."id" = "de"."issue_id"`).
 		// Rated as the product that made the decision rates it, which is the
 		// band every other surface groups this issue under. Read from the
 		// published word alone, a product that re-rated an issue measured its

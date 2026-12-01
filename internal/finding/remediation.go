@@ -340,20 +340,24 @@ func (s *Store) aging(ctx context.Context, subject access.Subject, products []in
 	// so the question is asked of the decision occurrences once rather than of
 	// every open occurrence in turn. The decision occurrence is outermost
 	// through CROSS JOIN ... WHERE, for the reason the state filter gives:
-	// SQLite left to choose starts from every open finding.
-	standing, held := InForce()
+	// SQLite left to choose starts from every open finding. The decision
+	// occurrences are keyed as decisionsOver keys them, so the issue and the
+	// occurrence identity are one table's columns.
+	keyed := keyedOccurrences(s.db.NewSelect()).
+		Where(`"dk"."live_key" IS NOT NULL`).
+		Where(InForceOn("dk"))
+	if !all {
+		keyed = keyed.Where(`"dk"."product_id" IN (?)`, bun.List(products))
+	}
 	answeredKinds, answeredArgs := kind.Statistics.Where(`"f2"."kind"`)
 	answered := s.db.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
-		Join(DecisionOccurrenceIssue).
+		TableExpr(`(?) AS "de"`, keyed).
 		Join(`CROSS JOIN "finding" AS "f2"`).
-		Where(DecisionOccurrenceOf("f2")).
+		Where(decidedOccurrenceIn(`"de"."issue_id"`, `"de"."occurrence_identity"`, "f2")).
 		Join(`JOIN "build" AS "b2" ON "b2"."id" = "f2"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st2" ON "st2"."id" = "b2"."branch_or_tag_id"`).
 		ColumnExpr(`"f2"."id" AS "finding_id"`).
 		Where(`"de"."product_id" = "st2"."product_id"`).
-		Where(`"de"."live_key" IS NOT NULL`).
-		Where(standing, held...).
 		Where(`"f2"."closed_at" IS NULL`).
 		Where(answeredKinds, answeredArgs...).
 		GroupExpr(`"f2"."id"`)

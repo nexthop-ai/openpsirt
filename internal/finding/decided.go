@@ -138,20 +138,20 @@ func decidedAs(product string, state decisionState) string {
 // Holding them as well was measured slower, 1.5 s against 1.1 s with 133,000
 // decision occurrences on PostgreSQL.
 func decisionsAtOccurrences(q *bun.SelectQuery, productID int64, states ...decisionState) *bun.SelectQuery {
-	decided := decisionsOutward(q)
+	decided := decisionsOutward(q, keyedDecisions(q).Where(`"dk"."product_id" = ?`, productID))
 	for _, state := range states {
 		decided = decided.ColumnExpr(`MAX(CASE WHEN `+strings.TrimPrefix(state.condition, " AND ")+
 			` THEN 1 ELSE 0 END) AS "`+state.alias+`"`, state.args...)
 	}
-	return decided.Where(`"de"."product_id" = ?`, productID)
+	return decided
 }
 
 // decisionsOutward is every open finding a decision covers, one row per
-// finding, reached from the decision side: the decision occurrence is matched
-// to a finding by its issue and occurrence identity, held to the versions the
-// occurrence holds now, and joined to its decision. Callers add a column per
-// thing they ask of the decision occurrences and say which product one has to
-// belong to.
+// finding, reached from the decision side: the decision occurrences keyed
+// gives, matched to a finding by issue and occurrence identity, held to the
+// versions the occurrence holds now. Callers add a column per thing they ask
+// of the decision occurrences, and say which products they belong to in
+// keyed.
 //
 // The one spelling of how a decision reaches the occurrences it covers, shared
 // by the overview's counts and the state filter, so a change to the match is
@@ -161,33 +161,110 @@ func decisionsAtOccurrences(q *bun.SelectQuery, productID int64, states ...decis
 // inner join on every engine, and on SQLite it also fixes the order: left to
 // choose, SQLite starts from every open finding and reads every decision
 // occurrence of its product once per row.
-func decisionsOutward(q *bun.SelectQuery) *bun.SelectQuery {
+func decisionsOutward(q, keyed *bun.SelectQuery) *bun.SelectQuery {
 	kinds, kindArgs := kind.Triage.Where(`"f2"."kind"`)
-	return decisionsOver(q, `"finding" AS "f2"`).
+	return decisionsOver(q, keyed, `"finding" AS "f2"`, true).
 		ColumnExpr(`"f2"."id" AS "finding_id"`).
 		Where(kinds, kindArgs...).
-		Where(`"f2"."closed_at" IS NULL`).
 		GroupExpr(`"f2"."id"`)
 }
 
-// decisionsOver is every decision occurrence reaching a finding read from
-// source as "f2", one row per decision occurrence and finding: the finding
-// table itself, or a population of findings that already carries its own
-// conditions, with the identifier, the issue, the occurrence identity, the
+// decisionsOver is every decision occurrence of keyed reaching a finding read
+// from source as "f2", one row per decision occurrence and finding: the
+// finding table itself, or a population of findings that already carries its
+// own conditions, with the identifier, the issue, the occurrence identity, the
 // component and the consumer under their own names. The caller groups it.
-func decisionsOver(q *bun.SelectQuery, source string, args ...any) *bun.SelectQuery {
-	return q.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
-		Join(DecisionOccurrenceIssue).
+//
+// open keeps the findings still open, and source then carries "closed_at".
+// It is stated ahead of the versions a decision occurrence covers, because
+// MySQL tests a merged statement's conditions in the order written, outer ones
+// first: a decision occurrence at a kernel's identity finds its issue in every
+// build, open and closed, and with the versions compared first each of those
+// rows is looked up twice in the component table to be discarded, 8.0 s
+// against 3.7 s for the undecided list across products with 4,500 decision
+// occurrences and 308 findings at each.
+func decisionsOver(q, keyed *bun.SelectQuery, source string, open bool, args ...any) *bun.SelectQuery {
+	over := q.NewSelect().
+		TableExpr(`(?) AS "de"`, keyed).
 		Join(`CROSS JOIN `+source, args...).
-		Where(DecisionOccurrenceOf("f2")).
-		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
-		Where(coversAsked)
+		Where(decidedOccurrenceIn(`"de"."issue_id"`, `"de"."occurrence_identity"`, "f2"))
+	if open {
+		over = over.Where(`"f2"."closed_at" IS NULL`)
+	}
+	return over.Where(coversAsked)
 }
 
-// coversAsked is coversHere with each version compared inside an EXISTS on
-// the component's key, rather than read from a component joined beside the
-// match.
+// keyedDecisions is the decision occurrences decisionsOver reads, under the
+// alias "dk", with the issue each is read as and its decision's outcome as
+// columns of its own: "issue_id" and "outcome". Callers narrow it on "dk",
+// "dkv" (the issue it was filed under) and "dkc" (its decision), and join it
+// as "de".
+//
+// One table holding both keys a finding is matched on, so the match is a
+// lookup on the finding's index over occurrence identity and issue, or a hash
+// over both, whichever order a planner picks. Joined as a decision occurrence
+// beside the issue it was filed under, the issue is another table's column,
+// and PostgreSQL can read the findings at an occurrence identity before that
+// table is joined: a kernel's identity holds every issue in every build, open
+// and closed, so each decision occurrence at it reads all of them to keep
+// none. Distinct, because a table the planner can flatten into the statement
+// is the same two tables again, and every engine keeps a distinct one apart.
+// A decision occurrence that differs from another in nothing read here is the
+// same answer twice, and every reader asks whether any covers an occurrence.
+func keyedDecisions(q *bun.SelectQuery) *bun.SelectQuery {
+	return keyedOccurrences(q).
+		Join(`JOIN "decision" AS "dkc" ON "dkc"."id" = "dk"."decision_id"`).
+		ColumnExpr(`"dk"."state", "dk"."needs_approval", "dk"."sent_back_at", "dk"."live_key"`).
+		ColumnExpr(`"dk"."component_upstream_version", "dk"."consumer_upstream_version"`).
+		ColumnExpr(`"dkc"."outcome" AS "outcome"`)
+}
+
+// keyedOccurrences is keyedDecisions reduced to what places a decision
+// occurrence: its product, its occurrence identity and the issue it is read
+// as. Callers narrowing it to the decision occurrences in force add no
+// column, so an occurrence under two decisions is one row.
+func keyedOccurrences(q *bun.SelectQuery) *bun.SelectQuery {
+	return q.NewSelect().Distinct().
+		TableExpr(`"decision_occurrence" AS "dk"`).
+		Join(`JOIN "vulnerability" AS "dkv" ON "dkv"."id" = "dk"."vulnerability_id"`).
+		ColumnExpr(`"dk"."product_id", "dk"."occurrence_identity", "dkv"."issue_id" AS "issue_id"`)
+}
+
+// FromDecisionOccurrences starts q from KeyedDecisionOccurrences, as the
+// table "de".
+func FromDecisionOccurrences(q *bun.SelectQuery, keep func(*bun.SelectQuery) *bun.SelectQuery) *bun.SelectQuery {
+	return q.TableExpr(`(?) AS "de"`, KeyedDecisionOccurrences(q, keep))
+}
+
+// KeyedDecisionOccurrences is the decision occurrences keep holds, as one
+// table with every column of a decision occurrence and "issue_id", the issue
+// each is read as. keep narrows them under the alias "de", with the issue each
+// was filed under as "dv". A statement names the table "de" and matches a
+// finding to it through DecidedOccurrenceOf.
+//
+// The table keyedDecisions is, for a statement that reads a decision
+// occurrence's own columns: one table holding both keys a finding is matched
+// on, distinct so no engine flattens it back into two. Every column is
+// selected, the identifier among them, so no decision occurrence is folded
+// into another.
+func KeyedDecisionOccurrences(q *bun.SelectQuery, keep func(*bun.SelectQuery) *bun.SelectQuery) *bun.SelectQuery {
+	return keep(q.NewSelect().Distinct().
+		TableExpr(`"decision_occurrence" AS "de"`).
+		Join(DecisionOccurrenceIssue).
+		ColumnExpr(`"de".*`).
+		ColumnExpr(`"dv"."issue_id" AS "issue_id"`))
+}
+
+// DecidedOccurrenceOf is the issue and the occurrence of a decision
+// occurrence read through FromDecisionOccurrences being the finding's, under
+// the alias finding.
+func DecidedOccurrenceOf(finding string) string {
+	return decidedOccurrenceIn(`"de"."issue_id"`, `"de"."occurrence_identity"`, finding)
+}
+
+// coversAsked is coversHere over the table keyedDecisions gives, with each
+// version compared inside an EXISTS on the component's key, rather than read
+// from a component joined beside the match.
 //
 // A planner estimates the match between a decision occurrence and a finding as
 // the product of two equalities that are not independent, and where the
@@ -213,8 +290,9 @@ var coversAsked = func() string {
 		consumer, `(("f2"."consumer_id" IS NULL AND COALESCE("de"."consumer_upstream_version", '') = '')
 			OR EXISTS (SELECT 1 FROM "component" AS "uc"
 			WHERE "uc"."id" = "f2"."consumer_id" AND `+consumer+`))`,
+		`"cl"."outcome"`, `"de"."outcome"`,
 	).Replace(coversHere)
-	if strings.Count(covers, "EXISTS") != 2 {
+	if strings.Count(covers, "EXISTS") != 2 || strings.Contains(covers, `"cl".`) {
 		panic("finding: KeyMatches no longer compares the versions coversAsked moves")
 	}
 	return covers

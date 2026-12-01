@@ -414,19 +414,17 @@ func (s *Store) regate(ctx context.Context, tx bun.Tx, findings *finding.Store,
 			Where(`"decision_id" = ?`, decision.ID).Scan(ctx, &buildIDs); err != nil {
 			return false, fmt.Errorf("read which releases this was promised for: %w", err)
 		}
-	} else if err := tx.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
-		Join(finding.DecisionOccurrenceIssue).
+	} else if err := finding.FromDecisionOccurrences(tx.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		return de.Where(`"de"."decision_id" = ?`, decision.ID).Where(`"de"."live_key" IS NOT NULL`)
+	}).
 		Join(`CROSS JOIN "finding" AS "f"`).
-		Where(finding.DecisionOccurrenceOf("f")).
+		Where(finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f"."consumer_id"`).
 		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
 		ColumnExpr(`DISTINCT "f"."build_id"`).
-		Where(`"de"."decision_id" = ?`, decision.ID).
-		Where(`"de"."live_key" IS NOT NULL`).
 		Where(`"f"."closed_at" IS NULL`).
 		Apply(ofKinds(kind.VersionCarry, "f")).
 		Where(`"st"."product_id" = "de"."product_id"`).

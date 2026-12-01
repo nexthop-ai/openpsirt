@@ -763,15 +763,15 @@ func (s *Store) covering(ctx context.Context, subject access.Subject, ids []int6
 	// Narrowed like every other count here, per product. What is stored on
 	// the approval is served back, so an unnarrowed count discloses how many
 	// undisclosed findings sit behind a decision to somebody who may not read one.
-	covered, err := s.db.NewSelect().
-		TableExpr(finding.DecisionOccurrences).
-		Join(`JOIN "finding" AS "f" ON `+finding.DecisionOccurrenceOf("f")).
+	covered, err := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		return de.Where(`"de"."id" IN (?)`, bun.List(ids))
+	}).
+		Join(`JOIN "finding" AS "f" ON ` + finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id" AND "st"."product_id" = "de"."product_id"`).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f"."consumer_id"`).
 		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
-		Where(`"de"."id" IN (?)`, bun.List(ids)).
 		Where(`"f"."closed_at" IS NULL`).
 		Apply(ofKinds(kind.Decisions, "f")).
 		Where(finding.KeyMatches).

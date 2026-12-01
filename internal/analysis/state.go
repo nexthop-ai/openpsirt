@@ -169,23 +169,21 @@ const (
 func (scope Scope) decidedIn(db bun.IDB, which decided) *bun.SelectQuery {
 	kinds, kindArgs := kind.CodeFindings.Where(`"f"."kind"`)
 	products, productArgs := scope.productIn(`"de"."product_id"`)
-	q := db.NewSelect().TableExpr(`"decision_occurrence" AS "de"`).
-		Join(`JOIN "vulnerability" AS "dv" ON "dv"."id" = "de"."vulnerability_id"`).
-		Join(`JOIN "finding" AS "f" ON `+finding.DecisionOccurrenceOf("f")).
+	q := finding.FromDecisionOccurrences(db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		de = de.Where(products, productArgs...).Where(`"de"."live_key" IS NOT NULL`)
+		if which == waiting {
+			return de.Where(`"de"."state" = ? AND "de"."needs_approval" = TRUE AND "de"."sent_back_at" IS NULL`,
+				string(triage.Proposed))
+		}
+		return de.Where(finding.InForceOn("de"))
+	}).
+		Join(`JOIN "finding" AS "f" ON `+finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "build" AS "t" ON "t"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "bt" ON "bt"."id" = "t"."branch_or_tag_id"`).
 		ColumnExpr(`"f"."id"`).
-		Where(products, productArgs...).
-		Where(`"de"."live_key" IS NOT NULL`).
 		Where(`"bt"."product_id" = "de"."product_id"`).
 		Where(`"f"."closed_at" IS NULL`).
 		Where(kinds, kindArgs...)
-	if which == waiting {
-		q = q.Where(`"de"."state" = ? AND "de"."needs_approval" = TRUE AND "de"."sent_back_at" IS NULL`,
-			string(triage.Proposed))
-	} else {
-		q = q.Where(finding.InForceOn("de"))
-	}
 	return identifiers(db, q.GroupExpr(`"f"."id"`))
 }
 

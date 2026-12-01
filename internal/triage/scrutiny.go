@@ -455,9 +455,10 @@ func (s *Store) coveringEach(ctx context.Context, subject access.Subject,
 		DecisionID int64 `bun:"decision_id"`
 		Covers     int   `bun:"covers"`
 	}
-	err := s.db.NewSelect().
-		TableExpr(finding.DecisionOccurrences).
-		Join(`JOIN "finding" AS "f" ON `+finding.DecisionOccurrenceOf("f")).
+	err := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
+		return de.Where(`"de"."id" IN (?)`, bun.List(ids))
+	}).
+		Join(`JOIN "finding" AS "f" ON `+finding.DecidedOccurrenceOf("f")).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id" AND "st"."product_id" = "de"."product_id"`).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
@@ -465,7 +466,6 @@ func (s *Store) coveringEach(ctx context.Context, subject access.Subject,
 		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
 		ColumnExpr(`"de"."decision_id" AS "decision_id"`).
 		ColumnExpr(`COUNT(*) AS "covers"`).
-		Where(`"de"."id" IN (?)`, bun.List(ids)).
 		Where(`"f"."closed_at" IS NULL`).
 		// The kinds the count recorded at approval reads, so growth compares
 		// one population with itself.
