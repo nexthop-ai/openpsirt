@@ -538,6 +538,6 @@ median of five reads after a warm one.
 
 | Caveat | Detail |
 |---|---|
-| SQLite alone | The PostgreSQL test server's 1 GB data volume filled while seeding the history; other runs shared the machine |
+| SQLite alone, on a loaded shared machine | The PostgreSQL test server's 1 GB data volume filled while seeding the history, and other runs held the machine throughout |
 | One build | § Many builds has what a deployment of 15 builds costs without the fix columns |
 
