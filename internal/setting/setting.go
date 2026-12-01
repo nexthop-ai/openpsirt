@@ -309,6 +309,14 @@ const (
 	// finds on every open. Settable because how many narrowings a person
 	// genuinely keeps is a judgment about how they work.
 	SavedPerPerson = "saved.max-per-person"
+	// QueryGroups, QueryFilterValues and QueryBreakdowns bound one query a
+	// chart is drawn from: the groups one answer holds, the values one
+	// condition names, and the breakdowns one query asks for. A query is
+	// read by whoever can sign in, and each bound keeps the statement it
+	// becomes, and the answer it returns, a size the deployment chose.
+	QueryGroups       = "query.max-groups"
+	QueryFilterValues = "query.max-filter-values"
+	QueryBreakdowns   = "query.max-breakdowns"
 	// AttachmentShare is how much of that one person may hold, in bytes.
 	//
 	// The deployment-wide quota bounds the store, and without this one
@@ -414,6 +422,16 @@ const DefaultAssignmentBatch = 2000
 // of rows one person can write is a table nobody meant to fill, not because a
 // hundred is a suspicious number.
 const DefaultSavedPerPerson = 100
+
+// The bounds on one query where nobody has said: more groups than a chart
+// draws legibly and a table pages comfortably, more values than a condition
+// written by hand names, and three breakdowns, which is a stacked chart
+// split into panels.
+const (
+	DefaultQueryGroups       = 500
+	DefaultQueryFilterValues = 50
+	DefaultQueryBreakdowns   = 3
+)
 
 // DefaultBulkDecisionCap is how many rows one ruling, one answer about one issue,
 // or one screen's loop may reach where nobody has said.

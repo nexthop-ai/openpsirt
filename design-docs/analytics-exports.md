@@ -21,7 +21,7 @@ is out of support, a comparison of two builds, a comparison of two builds'
 inventories, the planned upgrades of a product and of one build, the code
 finding queue, the code finding trend and figures, what keeps being put off, the backlog over time, the findings
 burndown, administrative changes, what a build holds that the scanner cannot
-match, and the disposition register.
+match, the disposition register, and a chart query's answer.
 
 A file is the list's own query with the same subject, written as it is read; no
 complete list exists to filter afterwards. A file is read one of three ways.
@@ -30,7 +30,7 @@ complete list exists to filter afterwards. A file is read one of three ways.
 |---|---|
 | Paged at the screen's page size, every page inside one read-only snapshot of the database | The findings list and its code findings, the cross-product findings list, the audit log, the review queue, the reader's own decisions, the by-component view, what is running out of time, the planned upgrades of a product, the code finding queue, administrative changes |
 | One cursor over the whole answer | The disposition register |
-| Read whole before the first byte | A comparison of two builds or their inventories, the backlog over time, the findings burndown, the code finding trend and figures, what keeps being put off, the last upload per build, what is out of support, one build's planned upgrades, what a build holds that the scanner cannot match |
+| Read whole before the first byte | A chart query's answer, a comparison of two builds or their inventories, the backlog over time, the findings burndown, the code finding trend and figures, what keeps being put off, the last upload per build, what is out of support, one build's planned upgrades, what a build holds that the scanner cannot match |
 
 | Rule | Reason |
 |---|---|
@@ -60,7 +60,7 @@ complete list exists to filter afterwards. A file is read one of three ways.
 | A file states what narrowed or computed it, one label and value per fact, leaving out a fact with nothing to say | Nothing else says everything below medium was never in it (REQ-30), what threshold a column used, or which builds compare |
 | What narrowed it is the request's own query | It reproduces the file |
 | The register states no line, and names its build | |
-| Every CSV record is the header's width, statements and markers included | CSV has no comment convention |
+| Every CSV record is one width: the header's, and at least two fields, statements and markers included | CSV has no comment convention, and a statement is a label and a value |
 | One document uses one key convention | |
 | A field with no value, or one the list leaves out, is an empty cell, never zero; every signal the list carries is a column | An unscored finding as zero sorts with the 0.0-rated |
 | A cell a spreadsheet reads as a formula is neutralized | Component names arrive from others, and the files are opened by the most privileged |

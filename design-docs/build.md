@@ -62,6 +62,7 @@ Satisfies REQ-43, REQ-61, REQ-62, REQ-63, REQ-75.
 | `internal/attach/` | Files on an issue. See `design-docs/attachments.md` |
 | `internal/trail/` | Changes to how this deployment works. See `design-docs/access-trail.md` |
 | `internal/saved/` | Saved list narrowings. See `design-docs/interface-filters.md` |
+| `internal/query/` | The query language charts are drawn from: its catalog, checker and translator. See `design-docs/analytics-queries.md` |
 | `internal/vex/`, `internal/publisher/` | VEX statements and who makes them. See `design-docs/remediation-vex.md` |
 | `internal/directory/` | Issued advisories written for another web server. See `design-docs/remediation-directory.md` |
 | `internal/csaf/` | CSAF provider description, ROLIE feed and provider lists. See `design-docs/remediation-csaf.md` |

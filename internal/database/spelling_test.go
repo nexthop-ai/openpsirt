@@ -48,3 +48,31 @@ func TestAColumnReferenceIsQuotedForWhicheverEngineIsAsked(t *testing.T) {
 		}
 	})
 }
+
+func TestAPackageTypeIsTheTextBeforeTheFirstSlash(t *testing.T) {
+	// Each engine cuts the text its own way, so each answers the same table.
+	// Every arm is reached: a type, a type in capitals, an identifier with no
+	// slash, an empty type, text that is no identifier, and none at all.
+	cases := []struct{ purl, want string }{
+		{"'pkg:deb/debian/curl@8.5.0'", "deb"},
+		{"'pkg:golang/github.com/x/net@v0.1.0'", "golang"},
+		{"'PKG:PyPI/requests@2.0'", "pypi"},
+		{"'pkg:generic'", database.NoPackageType},
+		{"'pkg:/curl'", database.NoPackageType},
+		{"'curl'", database.NoPackageType},
+		{"NULL", database.NoPackageType},
+	}
+	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		for _, c := range cases {
+			var got string
+			if err := db.DB.NewSelect().
+				ColumnExpr(database.PackageType(db.DB, database.Composed(c.purl))).
+				Scan(t.Context(), &got); err != nil {
+				t.Fatalf("%s: %v", c.purl, err)
+			}
+			if got != c.want {
+				t.Errorf("%s is of type %q, want %q", c.purl, got, c.want)
+			}
+		}
+	})
+}

@@ -52,6 +52,7 @@ measures churn:
 | Removed, upgraded, revised, patched, and a recorded flaw declared fixed are resolutions | |
 | An occurrence closed `invalid`, `unaffected` or `disclaimed` is judged against no deadline, in the compliance rate or the register's met column | It was never work |
 | Closed exactly at the deadline met it | Open at that instant is not yet overdue |
+| A chart query's `findings` measure counts occurrences, and says so in its name and description; no other measure counts occurrences: they count issues at components, distinct issues or distinct components (`design-docs/analytics-queries.md` § The catalog) | A chart may ask how many places an issue sits (REQ-17) without changing what open means on a tile |
 
 ## Computed on demand
 
@@ -119,6 +120,7 @@ the operator's.
 | Scan every | How often everything tracked is scanned again |
 | Upstream currency | Whether public package indexes are asked for the newest version. Off by default; a component's name goes out, names this deployment calls its own are held back, and the no-upstream report says which |
 | The two attachment bounds | The largest file, and the deployment total |
+| The three query bounds | Groups one chart query answers, values one of its filters names, and breakdowns it asks for (`design-docs/analytics-queries.md` § Bounds) |
 | Absent after | How long somebody may go unsigned-in before work they hold is raised |
 | The three disclosure periods | How long a finding stays undisclosed, how far that date may move in total before a second person agrees, and the lead time before it |
 | The four staleness periods | A decision waiting on a second person, one sent back, a deferral ending, and work in a team's queue |

@@ -111,3 +111,31 @@ func AsTimestamp(db bun.IDB, expr string) string {
 		return expr
 	}
 }
+
+// NoPackageType is what PackageType answers for a component with no package
+// identifier, or one naming no type.
+const NoPackageType = "none"
+
+// PackageType is the type a package identifier names, in lower case: the text
+// between `pkg:` and the first slash, as `deb` in `pkg:deb/debian/curl@8.5.0`.
+// An identifier not of that shape, an empty type and a missing identifier all
+// answer NoPackageType.
+//
+// No portable function cuts text at a character: PostgreSQL splits it,
+// MySQL and MariaDB take the text before a delimiter, and SQLite finds the
+// character's position and cuts there. The expression holds no placeholder,
+// so a statement may group by it.
+func PackageType(db bun.IDB, purl Expr) string {
+	rest := fmt.Sprintf("SUBSTR(%s, 5)", purl)
+	var cut string
+	switch db.Dialect().Name() {
+	case dialect.PG:
+		cut = fmt.Sprintf("SPLIT_PART(%s, '/', 1)", rest)
+	case dialect.MySQL:
+		cut = fmt.Sprintf("SUBSTRING_INDEX(%s, '/', 1)", rest)
+	default:
+		cut = fmt.Sprintf("SUBSTR(%s, 1, INSTR(%s, '/') - 1)", rest, rest)
+	}
+	return fmt.Sprintf("(CASE WHEN LOWER(%s) LIKE 'pkg:%%/%%'"+LikeClause+" AND %s <> '' THEN LOWER(%s) ELSE '%s' END)",
+		purl, cut, cut, NoPackageType)
+}

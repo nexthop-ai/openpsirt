@@ -28,6 +28,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/ingest"
 	"github.com/nexthop-ai/openpsirt/internal/notify"
 	"github.com/nexthop-ai/openpsirt/internal/patchbranch"
+	"github.com/nexthop-ai/openpsirt/internal/query"
 	"github.com/nexthop-ai/openpsirt/internal/sbom"
 	"github.com/nexthop-ai/openpsirt/internal/series"
 	"github.com/nexthop-ai/openpsirt/internal/setting"
@@ -229,6 +230,7 @@ func statedVocabularies() map[string][]string {
 		"families":                            words(kind.Families()),
 		"issue date standings":                words(finding.DateStandings()),
 		"component groupings":                 words(finding.GroupedBy()),
+		"query value kinds":                   words(query.Kinds()),
 	}
 }
 

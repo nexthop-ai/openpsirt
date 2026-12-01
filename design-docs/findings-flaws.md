@@ -57,6 +57,7 @@ One identifier, one finding per occurrence in every build that ships it.
 | A build named twice is one build, here and wherever a request names builds for a fix | |
 | Held to the write ceiling alone, 50,000 findings by default, including builds added later | It adds findings and hides none |
 | Every row gets the same embargo, rank and deadline, and a later build copies them | They are one flaw |
+| Every row states its fix state as unknown | Nothing reports what upstream did, and every fix state filter matches one of its words |
 | It sits at a component of the build, or the build itself; naming nothing puts it on the root | |
 | A component at an occurrence, keyed exactly as a scanned one (REQ-17), derived from the build's graph | A hand-recorded and a scanned copy of one flaw share decisions. A component can have several occurrences |
 | Against the build itself, the occurrence is the root, with no name of its own | The product's name differs per variant |

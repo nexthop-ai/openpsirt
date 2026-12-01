@@ -36,7 +36,8 @@ const (
 	Unscheduled FixState = "unscheduled"
 	// FixedUpstream means a fixed version exists.
 	FixedUpstream FixState = "fixed"
-	// FixUnknown means the scanner did not say. It is its own answer rather
+	// FixUnknown means nobody said: the scanner gave no answer, or the flaw
+	// was recorded here, where nothing reports what upstream did. It is its own answer rather
 	// than folded into "no fix": reporting "upstream has released nothing" on
 	// the strength of a scanner declining to answer is a claim about the world
 	// made out of a gap in a report, and it is the claim a triager would act

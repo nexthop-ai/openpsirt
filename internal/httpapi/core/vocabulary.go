@@ -17,6 +17,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/ingest"
 	"github.com/nexthop-ai/openpsirt/internal/notify"
 	"github.com/nexthop-ai/openpsirt/internal/patchbranch"
+	"github.com/nexthop-ai/openpsirt/internal/query"
 	"github.com/nexthop-ai/openpsirt/internal/sbom"
 	"github.com/nexthop-ai/openpsirt/internal/series"
 	"github.com/nexthop-ai/openpsirt/internal/setting"
@@ -311,6 +312,13 @@ type Recordable string
 
 // Schema offers every severity word somebody may record, worst first.
 func (Recordable) Schema(huma.Registry) *huma.Schema { return words(finding.Recordable()) }
+
+// QueryValue is the kind of value a column of a query's answer, or a field
+// of its catalog, holds.
+type QueryValue string
+
+// Schema offers every kind of value, in the order the query package lists them.
+func (QueryValue) Schema(huma.Registry) *huma.Schema { return words(query.Kinds()) }
 
 // MinimumSeverityWord is a minimum severity, or the word for none.
 type MinimumSeverityWord string

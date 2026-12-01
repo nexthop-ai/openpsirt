@@ -51,7 +51,7 @@ that is neither.
 | Kind | Writes |
 |---|---|
 | **Leaves a row** | Anything changing what somebody may reach, what the deployment is set to, or what a later scan will mean: grants and group mappings, credentials minted and withdrawn, accounts, teams, assignment rules, support dates, the minimum severity, destinations, who is on a case, another name for an issue |
-| **Leaves none, deliberately** | A triage decision and the argument around it, which is the decision record (REQ-22); an act already recorded with actor and moment on what it changed, such as editing a report, recording a message to or from its reporter, assigning it, or uploading an attachment; one person's own notifications, saved filters, mail and session; declaring what exists in the catalog; operating the queue. A declaration bringing back something retired, or filling in what a tag was cut from, leaves the row retiring or setting it would, in the same transaction |
+| **Leaves none, deliberately** | A triage decision and the argument around it, which is the decision record (REQ-22); an act already recorded with actor and moment on what it changed, such as editing a report, recording a message to or from its reporter, assigning it, or uploading an attachment; one person's own notifications, saved filters, mail and session; declaring what exists in the catalog; operating the queue; a read sent as a POST because its question is a tree or a document: inspecting an upstream, a chart query. A declaration bringing back something retired, or filling in what a tag was cut from, leaves the row retiring or setting it would, in the same transaction |
 
 | Rule | Reason |
 |---|---|

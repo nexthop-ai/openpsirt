@@ -6620,6 +6620,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a chart query
+         * @description Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters, and answers a table: the breakdown columns, then the measure columns, then a row per group.
+         *
+         *     Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown or filter on branch or tag, or on variant, needs a filter on product naming exactly one.
+         *
+         *     A product is a filter, one or several by name. A product you may not read holds nothing, the same as one never declared, so naming it answers zero, or no groups, rather than a refusal.
+         *
+         *     An answer holds at most the limit's groups; `truncated` says more matched. Findings you may not read are in no count, so two people asking may get different answers.
+         *
+         *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
+         */
+        post: operations["run-query"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/query.{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a chart query's answer
+         * @description The answer a query runs to, as a file: one row per group, the breakdown columns then the measure columns. A plain link fetches it.
+         *
+         *     The `query` parameter carries the JSON a query takes, URL-encoded, and is refused as that JSON is. A query longer than 4096 characters is refused; send fewer filter values, or run it as a query. The file states the query it answers, and whether the limit cut it.
+         *
+         *     Read with your own visibility, so two people asking may get different files.
+         *
+         *     Requires: any signed-in person, and not a pipeline key. Exports only what you may see.
+         */
+        get: operations["export-query"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/query/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the query catalog
+         * @description Every measure, breakdown and filter a chart query may name, with the values a closed field takes, and the deployment's bounds on one query.
+         *
+         *     Requires: any signed-in person, and not a pipeline key
+         */
+        get: operations["get-query-catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reaffirmations": {
         parameters: {
             query?: never;
@@ -14375,6 +14451,133 @@ export interface components {
             changed?: boolean;
             items: components["schemas"]["PublishedVEXBody"][] | null;
         };
+        QueryAnswerBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/QueryAnswerBody.json
+             */
+            readonly $schema?: string;
+            /** @description The breakdowns, then the measures, in the order each row holds them */
+            columns: components["schemas"]["QueryColumnBody"][] | null;
+            /** @description What the answer says about itself */
+            notes: components["schemas"]["QueryNotesBody"];
+            /** @description One row per group, each value in its column's kind */
+            rows: (unknown[] | null)[] | null;
+            /** @description Whether more groups matched than the limit let through */
+            truncated: boolean;
+        };
+        QueryBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/QueryBody.json
+             */
+            readonly $schema?: string;
+            /** @description The breakdowns, by catalog name, in the order the columns take. None answers one row of totals */
+            by?: string[] | null;
+            /**
+             * Format: int64
+             * @description The most groups answered, from 1 to the deployment's cap. Absent, the cap
+             */
+            limit?: number;
+            /** @description The measures asked for, by catalog name, at least one. Each becomes a column after the breakdowns */
+            measures?: string[] | null;
+            /** @description The order of the groups. Absent, the first measure, most first */
+            sort?: components["schemas"]["QuerySort"];
+            /** @description The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared */
+            where?: components["schemas"]["QueryCondition"][] | null;
+        };
+        QueryCatalogBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/QueryCatalogBody.json
+             */
+            readonly $schema?: string;
+            /** @description Every field a query breaks down by or filters on */
+            fields: components["schemas"]["QueryFieldBody"][] | null;
+            /** @description How large a query may be */
+            limits: components["schemas"]["QueryLimitsBody"];
+            /** @description Every measure */
+            measures: components["schemas"]["QueryMeasureBody"][] | null;
+        };
+        QueryColumnBody: {
+            /**
+             * @description What the column's values are: text, true or false, or a count
+             * @enum {string}
+             */
+            kind: "text" | "boolean" | "count";
+            /** @description The breakdown or measure, by its catalog name */
+            name: string;
+        };
+        QueryCondition: {
+            /** @description The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one */
+            field: string;
+            /** @description The values kept: text for a text field, true or false for a boolean one. A finding holding any of them is kept */
+            values: unknown[] | null;
+        };
+        QueryFieldBody: {
+            /** @description Whether a query may break down by it */
+            breakdown: boolean;
+            /** @description What it holds */
+            description: string;
+            /** @description Whether a query may filter on it */
+            filter: boolean;
+            /**
+             * @description What its values are
+             * @enum {string}
+             */
+            kind: "text" | "boolean" | "count";
+            /** @description The name a screen shows */
+            label: string;
+            /** @description The name a query uses */
+            name: string;
+            /** @description Whether breaking down by it or filtering on it needs a filter on product naming exactly one, since two products may use one name */
+            needs_product?: boolean;
+            /** @description Every value it takes, in the order a chart draws them. Absent where the values are open, such as names */
+            values?: string[] | null;
+        };
+        QueryLimitsBody: {
+            /**
+             * Format: int64
+             * @description The most breakdowns one query asks for
+             */
+            breakdowns: number;
+            /**
+             * Format: int64
+             * @description The most values one filter names
+             */
+            filter_values: number;
+            /**
+             * Format: int64
+             * @description The most groups one answer holds
+             */
+            groups: number;
+        };
+        QueryMeasureBody: {
+            /** @description The breakdowns it may be grouped by */
+            breakdowns: string[] | null;
+            /** @description What it counts */
+            description: string;
+            /** @description The name a screen shows */
+            label: string;
+            /** @description The name a query uses */
+            name: string;
+        };
+        QueryNotesBody: {
+            /**
+             * Format: int64
+             * @description The most groups this answer could hold: the limit asked for, or the deployment's cap
+             */
+            limit: number;
+        };
+        QuerySort: {
+            /** @description A breakdown or a measure of this query, by its catalog name. A breakdown with a fixed set of values sorts in the catalog's order of them */
+            by: string;
+            /** @description Whether the order runs from the most to the least */
+            descending?: boolean;
+        };
         QueueOutputBody: {
             /**
              * Format: uri
@@ -19541,7 +19744,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is the scanner declining to say, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -19661,7 +19864,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is the scanner declining to say, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -24675,7 +24878,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is the scanner declining to say, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -24848,7 +25051,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is the scanner declining to say, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -24983,7 +25186,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is the scanner declining to say, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -25123,7 +25326,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is the scanner declining to say, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -25261,7 +25464,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is the scanner declining to say, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -27930,6 +28133,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatementsTakenBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "run-query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "by": [
+                 *         "ecosystem",
+                 *         "fix_state"
+                 *       ],
+                 *       "limit": 10,
+                 *       "measures": [
+                 *         "issues"
+                 *       ],
+                 *       "sort": {
+                 *         "by": "issues",
+                 *         "descending": true
+                 *       },
+                 *       "where": [
+                 *         {
+                 *           "field": "severity",
+                 *           "values": [
+                 *             "critical",
+                 *             "high"
+                 *           ]
+                 *         },
+                 *         {
+                 *           "field": "product",
+                 *           "values": [
+                 *             "sonic"
+                 *           ]
+                 *         },
+                 *         {
+                 *           "field": "branch_or_tag",
+                 *           "values": [
+                 *             "main"
+                 *           ]
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["QueryBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryAnswerBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "export-query": {
+        parameters: {
+            query: {
+                /** @description The query, as the JSON a query takes, URL-encoded */
+                query: string;
+            };
+            header?: never;
+            path: {
+                format: "csv" | "json";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-query-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryCatalogBody"];
                 };
             };
             /** @description Error */

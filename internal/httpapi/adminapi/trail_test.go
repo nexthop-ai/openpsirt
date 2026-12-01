@@ -638,6 +638,9 @@ var outsideTheTrail = map[string]string{
 	// Reads an upstream's description for somebody to confirm, and writes
 	// nothing.
 	"inspect-upstream": "writes nothing",
+	// Answers a chart query, sent as a body because the query is a tree,
+	// and writes nothing.
+	"run-query": "writes nothing",
 	// The decision record (REQ-22). Every one of these is a triage decision
 	// or an argument about one, kept beside the decision it belongs to with
 	// who made it and when.
