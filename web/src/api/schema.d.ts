@@ -6631,9 +6631,11 @@ export interface paths {
         put?: never;
         /**
          * Run a chart query
-         * @description Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters and the scope, and answers a table: the breakdown columns, then the measure columns, then a row per group.
+         * @description Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters, and answers a table: the breakdown columns, then the measure columns, then a row per group.
          *
-         *     Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown by branch or tag, or by variant, needs the product beside it or a product in the scope.
+         *     Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown or filter on branch or tag, or on variant, needs a filter on product naming exactly one.
+         *
+         *     A product is a filter, one or several by name. A product you may not read holds nothing, the same as one never declared, so naming it answers no rows rather than a refusal.
          *
          *     An answer holds at most the limit's groups; `truncated` says more matched. Findings you may not read are in no count, so two people asking may get different answers.
          *
@@ -14472,8 +14474,6 @@ export interface components {
              * @example https://example.com/schemas/QueryBody.json
              */
             readonly $schema?: string;
-            /** @description Limit to one branch or tag of the product, by name */
-            branch_or_tag?: string;
             /** @description The breakdowns, by catalog name, in the order the columns take. None answers one row of totals */
             by?: string[] | null;
             /**
@@ -14483,13 +14483,9 @@ export interface components {
             limit?: number;
             /** @description The measures asked for, by catalog name, at least one. Each becomes a column after the breakdowns */
             measures?: string[] | null;
-            /** @description Limit to one product, by name. Empty means every product you can see */
-            product?: string;
             /** @description The order of the groups. Absent, the first measure, most first */
             sort?: components["schemas"]["QuerySort"];
-            /** @description Limit to one variant of the product, by name */
-            variant?: string;
-            /** @description The filters, each on a different field. Every one must hold */
+            /** @description The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared */
             where?: components["schemas"]["QueryCondition"][] | null;
         };
         QueryCatalogBody: {
@@ -14516,7 +14512,7 @@ export interface components {
             name: string;
         };
         QueryCondition: {
-            /** @description The field filtered on, by its catalog name */
+            /** @description The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one */
             field: string;
             /** @description The values kept: text for a text field, true or false for a boolean one. A finding holding any of them is kept */
             values: unknown[] | null;
@@ -14537,7 +14533,7 @@ export interface components {
             label: string;
             /** @description The name a query uses */
             name: string;
-            /** @description Whether breaking down by it needs the product as well, as a breakdown or in the scope, since two products may use one name */
+            /** @description Whether breaking down by it or filtering on it needs a filter on product naming exactly one, since two products may use one name */
             needs_product?: boolean;
             /** @description Every value it takes, in the order a chart draws them. Absent where the values are open, such as names */
             values?: string[] | null;
@@ -28161,7 +28157,6 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "branch_or_tag": "main",
                  *       "by": [
                  *         "ecosystem",
                  *         "fix_state"
@@ -28170,7 +28165,6 @@ export interface operations {
                  *       "measures": [
                  *         "issues"
                  *       ],
-                 *       "product": "sonic",
                  *       "sort": {
                  *         "by": "issues",
                  *         "descending": true
@@ -28181,6 +28175,18 @@ export interface operations {
                  *           "values": [
                  *             "critical",
                  *             "high"
+                 *           ]
+                 *         },
+                 *         {
+                 *           "field": "product",
+                 *           "values": [
+                 *             "sonic"
+                 *           ]
+                 *         },
+                 *         {
+                 *           "field": "branch_or_tag",
+                 *           "values": [
+                 *             "main"
                  *           ]
                  *         }
                  *       ]

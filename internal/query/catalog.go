@@ -58,17 +58,35 @@ type Field struct {
 	// Breakdown and Filter say how a query may use the field.
 	Breakdown bool
 	Filter    bool
-	// NeedsProduct is a breakdown whose values repeat across products: two
-	// products may each hold a branch called main.
+	// NeedsProduct is a field whose values repeat across products: two
+	// products may each hold a branch called main. A query breaking down by
+	// it or filtering on it names exactly one product in a product filter.
 	NeedsProduct bool
 	// carried is the expression over "f", "b" and "st" the first level
 	// groups by and filters on, empty for a field read after the first
 	// level.
 	carried string
+	// named is the first level's key column and the table whose names a
+	// filter on the field compares, for a field naming a catalog entry.
+	named *named
 	// value is the field's value over the first level's rows, read as
 	// "grouped", with the joins it needs.
 	value func(db bun.IDB) string
 	joins []join
+}
+
+// named is a catalog entry a filter names: the first level's column holding
+// its key, and the table holding its name.
+type named struct {
+	key   string
+	table string
+}
+
+// filter is the first level's condition keeping rows whose entry carries one
+// of the bound names. A name nothing holds, and one held only in a product
+// the reader cannot read, keep nothing alike.
+func (n named) filter() string {
+	return n.key + ` IN (SELECT "n"."id" FROM "` + n.table + `" AS "n" WHERE "n"."name" IN (?))`
 }
 
 // join is a table joined to the first level's rows, named by its alias so
@@ -166,22 +184,25 @@ func Current() Catalog {
 		},
 		{
 			Name: fieldProduct, Label: "Product", Kind: Text,
-			Description: "The product the finding's build belongs to, by name. Narrowed by the scope, never by a filter",
-			Breakdown:   true,
-			value:       fixedValue(`"p"."name"`), joins: []join{joinProduct},
+			Description: "The product the finding's build belongs to, by name. A product you cannot read holds nothing, as one never declared",
+			Breakdown:   true, Filter: true,
+			named: &named{key: `"st"."product_id"`, table: "product"},
+			value: fixedValue(`"p"."name"`), joins: []join{joinProduct},
 		},
 		{
 			Name: fieldBranchOrTag, Label: "Branch or tag", Kind: Text,
-			Description: "The branch or tag the finding's build belongs to, by name. Broken down only with the product, or within one product",
-			Breakdown:   true, NeedsProduct: true,
+			Description: "The branch or tag the finding's build belongs to, by name. Broken down or filtered on only beside a filter naming one product",
+			Breakdown:   true, Filter: true, NeedsProduct: true,
 			carried: `"b"."branch_or_tag_id"`,
+			named:   &named{key: `"b"."branch_or_tag_id"`, table: "branch_or_tag"},
 			value:   fixedValue(`"bt"."name"`), joins: []join{joinBranchOrTag},
 		},
 		{
 			Name: fieldVariant, Label: "Variant", Kind: Text,
-			Description: "The variant the finding's build belongs to, by name. Broken down only with the product, or within one product",
-			Breakdown:   true, NeedsProduct: true,
+			Description: "The variant the finding's build belongs to, by name. Broken down or filtered on only beside a filter naming one product",
+			Breakdown:   true, Filter: true, NeedsProduct: true,
 			carried: `"b"."variant_id"`,
+			named:   &named{key: `"b"."variant_id"`, table: "variant"},
 			value:   fixedValue(`"va"."name"`), joins: []join{joinVariant},
 		},
 		{

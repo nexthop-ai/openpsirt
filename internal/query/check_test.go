@@ -34,7 +34,8 @@ func TestEveryNameOfTheCurrentCatalogIsOneACheckedQueryTakes(t *testing.T) {
 	checked := 0
 	for _, m := range cat.Measures {
 		for _, f := range cat.Fields {
-			tree := Tree{Measures: []string{m.Name}, Scoped: true}
+			// One product named, so a field that needs one has it.
+			tree := Tree{Measures: []string{m.Name}, Where: []Condition{{Field: fieldProduct, Values: []any{"x"}}}}
 			if f.Breakdown {
 				tree.By = []string{f.Name}
 			}
@@ -46,7 +47,9 @@ func TestEveryNameOfTheCurrentCatalogIsOneACheckedQueryTakes(t *testing.T) {
 				case len(f.Values) > 0:
 					value = f.Values[0]
 				}
-				tree.Where = []Condition{{Field: f.Name, Values: []any{value}}}
+				if f.Name != fieldProduct {
+					tree.Where = append(tree.Where, Condition{Field: f.Name, Values: []any{value}})
+				}
 			}
 			q, err := Check(cat, tree, roomy)
 			if err != nil {

@@ -32,10 +32,12 @@ in § The text syntax is not built.
 {
   "measures": ["issues"],
   "by": ["ecosystem", "fix_state"],
-  "where": [{"field": "severity", "values": ["critical", "high"]}],
-  "product": "mine",
-  "branch_or_tag": "master",
-  "variant": "broadcom",
+  "where": [
+    {"field": "severity", "values": ["critical", "high"]},
+    {"field": "product", "values": ["mine"]},
+    {"field": "branch_or_tag", "values": ["master"]},
+    {"field": "variant", "values": ["broadcom"]}
+  ],
   "sort": {"by": "issues", "descending": true},
   "limit": 10
 }
@@ -46,9 +48,6 @@ in § The text syntax is not built.
 | `measures` | One or more measure names; each becomes a column after the breakdowns | Refused |
 | `by` | Breakdown names, in the order the answer's columns take | One row of totals |
 | `where` | Conditions, one per field: `field`, a filter name, and `values`, the values kept. A finding holding any value passes; every condition holds | Nothing filtered |
-| `product` | A product, by name | Every product the asker reads |
-| `branch_or_tag` | A branch or tag of the product, by name | Every one |
-| `variant` | A variant of the product, by name | Every one |
 | `sort` | `by`, a breakdown or measure of the same query, and `descending`, true for most first | The first measure, most first |
 | `limit` | The most groups answered, from 1 to the groups bound | The groups bound |
 
@@ -61,7 +60,7 @@ Each runs against the estate `TestTheDocumentedQueriesAnswerAsDocumented`
 builds, as a reader of every finding in it. Every response also carries a
 `$schema` link, left out here.
 
-Open findings by severity, no scope:
+Open findings by severity, unfiltered:
 
 ```json
 {"measures": ["findings"], "by": ["severity"]}
@@ -83,9 +82,11 @@ only, most first, ten groups at most:
 {
   "measures": ["issues"],
   "by": ["ecosystem", "fix_state"],
-  "where": [{"field": "severity", "values": ["critical", "high"]}],
-  "product": "mine",
-  "branch_or_tag": "master",
+  "where": [
+    {"field": "severity", "values": ["critical", "high"]},
+    {"field": "product", "values": ["mine"]},
+    {"field": "branch_or_tag", "values": ["master"]}
+  ],
   "sort": {"by": "issues", "descending": true},
   "limit": 10
 }
@@ -130,7 +131,6 @@ it.
 | SQL written by a caller | It skips the subject the data layer requires (REQ-43), runs on one engine (REQ-71), takes identifiers from no allowlist (REQ-66), and is bounded by nothing |
 | Joins, expressions and subqueries | Each is SQL by another name; the catalog writes every one the language needs |
 | A visibility, as a field or a filter | Visibility is the reader's, added by the translator; a query cannot widen or name it |
-| A product, branch or tag or variant as a filter | The scope names them, resolved as every scoped read resolves them |
 | An unbounded answer | Every answer is cut at its limit and says so |
 
 ## The text syntax
@@ -138,7 +138,7 @@ it.
 Not built: a query is accepted as JSON alone. The syntax below is the text form
 a query takes. It is a strict subset of SQL: every keyword it uses does what it
 does in SQL, anything else SQL offers is a parse error, and it writes nothing
-the tree cannot hold, except where § Tree gaps says.
+the tree cannot hold.
 
 ```ebnf
 query     = "SELECT" , columns , "FROM" , "open_findings" ,
@@ -174,7 +174,8 @@ reader would hold it.
 |---|---|---|
 | `severity` | Enumeration: `critical`, `high`, `medium`, `low`, in that order | Select, group, filter, order |
 | `fix_state` | Enumeration: `fixed`, `none`, `unscheduled`, `unknown`, in that order | Select, group, filter, order |
-| `product`, `branch_or_tag`, `variant`, `ecosystem` | Text | Select, group, filter, order |
+| `product`, `ecosystem` | Text | Select, group, filter, order |
+| `branch_or_tag`, `variant` | Text | Select, group, filter, order, beside `product` filtered to exactly one value |
 | `exploited`, `held` | Boolean | Select, group, filter, order |
 | `issue`, `component` | The issue and the component a row is at | Counted only |
 
@@ -204,6 +205,8 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 |---|---|
 | A column in `SELECT` that is not an aggregate is in `GROUP BY`, and a column in `GROUP BY` is in `SELECT` | SQL refuses the first; the second is refused because a group with no label answers nothing a chart draws |
 | Grouped columns come before aggregates in `SELECT` | The answer's columns take that order |
+| `branch_or_tag` or `variant` in `SELECT`, `GROUP BY` or `WHERE` needs `product = '…'`, or `product IN` one value, in `WHERE`; otherwise refused, saying to name one product | A branch name means nothing across products |
+| `WHERE product …` naming a product the reader cannot read keeps no rows, as one that does not exist | The view holds no row of it |
 | `COUNT(DISTINCT …)` takes `issue`, `component`, or `product`, `issue` and `component` in any order | Every other aggregate is refused |
 | With no `ORDER BY`, the groups come largest first by the first aggregate, ties by each grouped column | SQL leaves that order unspecified, so this is one SQL answer |
 | Groups tied on the `ORDER BY` key come in the order of each grouped column | SQL leaves it unspecified too |
@@ -220,8 +223,7 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | `COUNT(DISTINCT issue)` | `issues` |
 | `COUNT(DISTINCT component)` | `components` |
 | `COUNT(DISTINCT product, issue, component)` | `issues_at_components` |
-| `WHERE` on `severity`, `fix_state`, `ecosystem`, `exploited`, `held` | `where`: one entry per column, `=` and `IN` both writing `values` |
-| `WHERE` on `product`, `branch_or_tag`, `variant` | A filter on that column (§ Tree gaps) |
+| `WHERE` conditions | `where`: one entry per column, `=` and `IN` both writing `values` |
 | `ORDER BY` key, `ASC` or `DESC` | `sort`: `by` the column or the aggregate's measure, `descending` for `DESC` |
 | `LIMIT n` | `limit` |
 
@@ -243,21 +245,6 @@ LIMIT 10
 ```sql
 SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product
 ```
-
-### Tree gaps
-
-The tree takes a product, a branch or tag and a variant only as its scope,
-which differs from a SQL filter on those columns.
-
-| Scope | SQL filter |
-|---|---|
-| A name nobody may read answers 404 | Answers no rows |
-| One value each | `IN` takes several |
-| A branch or tag, or a variant, needs the product | Filters on its own, across products |
-
-So the text form needs `product`, `branch_or_tag` and `variant` as filters in
-`where`, answering no rows for a name nobody may read; the tree refuses them
-there.
 
 ### Constructs not offered
 
@@ -302,9 +289,9 @@ the API.
 | Field | Values | Breakdown | Filter |
 |---|---|---|---|
 | `severity` | The four bands of the rating in force, worst first; an unrated issue counts as medium | Yes | Yes |
-| `product` | Product names | Yes | Scope only |
-| `branch_or_tag` | Branch and tag names | Beside the product, or within one | Scope only |
-| `variant` | Variant names | Beside the product, or within one | Scope only |
+| `product` | Product names; one the asker cannot read holds nothing | Yes | Yes, one or several |
+| `branch_or_tag` | Branch and tag names | Beside a filter naming one product | Beside a filter naming one product |
+| `variant` | Variant names | Beside a filter naming one product | Beside a filter naming one product |
 | `ecosystem` | The type a package identifier names, in lower case; `none` for a component without one | Yes | Yes |
 | `fix_state` | `fixed`, `none`, `unscheduled`, `unknown`; a finding nobody stated a fix state for, a scanner or a flaw recorded here, is `unknown` | Yes | Yes |
 | `exploited` | True or false | Yes | Yes |
@@ -317,7 +304,7 @@ the API.
 | Severity folds as every per-band count folds it (`design-docs/findings-severity.md` § The rating in force) | A chart and the list beside it put an issue in one band |
 | The minimum severity narrows no measure | Below it a finding is still counted (REQ-30); a query asking for less filters on severity |
 | A distinct count over a breakdown does not add up to the total | One issue at two ecosystems is in both groups |
-| A breakdown by branch or tag, or by variant, needs the product beside it or a product in the scope | Two products may each hold a `main`; two rows of one name answer nothing |
+| A breakdown or filter on branch or tag, or on variant, needs a `product` filter naming exactly one | A branch name means nothing across products: two may each hold a `main` |
 | A closed field's values are the domain's own lists: the severity bands, and the fix states but mixed | Mixed is a group's disagreement, never one finding's state |
 
 ## Checking
@@ -331,7 +318,7 @@ A query is checked against the catalog before anything is read. A refusal is
 | A breakdown named twice | To name each once |
 | A name the catalog does not hold, as a measure, breakdown, filter or sort key | The names that would be accepted |
 | A breakdown a measure does not support | The breakdowns that measure supports |
-| A branch or tag, or variant, breakdown with no product | To add the product as a breakdown or the scope |
+| A breakdown or filter on branch or tag, or on variant, without a `product` filter naming exactly one | To name one product |
 | A field filtered twice, or a condition with no values | To send the values in one condition |
 | A value of the wrong type: text for a boolean field, anything else for a text field | The type the field takes |
 | A value outside a closed field's values, or an ecosystem not spelled as a package type | The values there are, or the spelling |
@@ -341,7 +328,7 @@ A query is checked against the catalog before anything is read. A refusal is
 
 | Rule | Reason |
 |---|---|
-| The asker is authorized first, the query checked next, and the scope's names resolved last | A name is looked up only for somebody who may read, in a query that is well formed |
+| The asker is authorized first and the query checked next; no name in it is resolved on its own | A product, branch or tag and variant are compared inside the statement that carries visibility |
 | A name is looked up, never parsed | A name holding SQL is a name the catalog does not hold |
 | Text values are compared trimmed and in lower case; true and false as one and zero | The forms the statement compares |
 | Only the checker makes a checked query, and only a checked query becomes a statement | |
@@ -351,7 +338,7 @@ A query is checked against the catalog before anything is read. A refusal is
 One statement, three levels deep, built through the query builder from the
 catalog's own expressions.
 
-1. The open findings the asker reads in the scope, grouped on their own columns: the product, the issue, the component, and every breakdown a finding row holds (branch or tag, variant, fix state, exploited, held), filtered on every filter it holds, counting the findings in each group.
+1. The open findings the asker reads, grouped on their own columns: the product, the issue, the component, and every breakdown a finding row holds (branch or tag, variant, fix state, exploited, held), filtered on every filter it holds, a product, branch or tag and variant by name, counting the findings in each group.
 2. Those groups joined to what the other fields read, the issue and the product's rating, the component, the catalog's names, filtered on those fields, grouped by the breakdowns and counted for each measure.
 3. The groups ordered and cut at the limit and one more, which says whether the answer was cut.
 
@@ -374,14 +361,17 @@ The translator adds visibility; a query cannot write it.
 |---|---|
 | The open findings come from the finding store, already narrowed to the products the asker holds anything on and the visibilities read in each, as one call | REQ-42 and REQ-43: a count is a disclosure with the details removed |
 | Every condition a query adds narrows further | No clause the translator writes can widen what the store returned |
-| A product named in the scope the asker cannot see is answered as one never declared | REQ-42 |
+| A product the asker cannot read holds nothing: naming it answers exactly as naming one never declared, no rows and no refusal | REQ-42: a held and an unheld name answer alike, so a query is no directory |
 | A non-person is refused; a person reading nothing in any product is answered zero, or no groups | The rule every read follows (`design-docs/access-enforcement.md` § Enforcement sites) |
 | An administrator counts only what they were granted | Administering grants no reading |
 
 A test asks for totals, a filter on severity, a breakdown by product and its
 file as readers of each visibility, of one product, of every product and of
 nothing, and fails on any count, group or file row reaching an undisclosed
-finding or an unseen product.
+finding or an unseen product. Another asks for a product the reader cannot
+see and one never declared, alone and beside a branch or a variant, unbroken
+and by product and severity, and fails unless the two answers are byte for
+byte the same and their files hold the same rows.
 
 ## Bounds
 

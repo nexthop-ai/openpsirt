@@ -15,7 +15,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
-	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/core"
 	"github.com/nexthop-ai/openpsirt/internal/query"
 	"github.com/nexthop-ai/openpsirt/internal/refusal"
@@ -24,7 +23,7 @@ import (
 
 // QueryCondition is one filter of a query.
 type QueryCondition struct {
-	Field  string `json:"field" doc:"The field filtered on, by its catalog name"`
+	Field  string `json:"field" doc:"The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one"`
 	Values []any  `json:"values" doc:"The values kept: text for a text field, true or false for a boolean one. A finding holding any of them is kept"`
 }
 
@@ -36,14 +35,11 @@ type QuerySort struct {
 
 // QueryBody is a query a chart is drawn from.
 type QueryBody struct {
-	Measures    []string         `json:"measures,omitempty" doc:"The measures asked for, by catalog name, at least one. Each becomes a column after the breakdowns"`
-	By          []string         `json:"by,omitempty" doc:"The breakdowns, by catalog name, in the order the columns take. None answers one row of totals"`
-	Where       []QueryCondition `json:"where,omitempty" doc:"The filters, each on a different field. Every one must hold"`
-	Product     string           `json:"product,omitempty" doc:"Limit to one product, by name. Empty means every product you can see"`
-	BranchOrTag string           `json:"branch_or_tag,omitempty" doc:"Limit to one branch or tag of the product, by name"`
-	Variant     string           `json:"variant,omitempty" doc:"Limit to one variant of the product, by name"`
-	Sort        *QuerySort       `json:"sort,omitempty" doc:"The order of the groups. Absent, the first measure, most first"`
-	Limit       *int             `json:"limit,omitempty" doc:"The most groups answered, from 1 to the deployment's cap. Absent, the cap"`
+	Measures []string         `json:"measures,omitempty" doc:"The measures asked for, by catalog name, at least one. Each becomes a column after the breakdowns"`
+	By       []string         `json:"by,omitempty" doc:"The breakdowns, by catalog name, in the order the columns take. None answers one row of totals"`
+	Where    []QueryCondition `json:"where,omitempty" doc:"The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared"`
+	Sort     *QuerySort       `json:"sort,omitempty" doc:"The order of the groups. Absent, the first measure, most first"`
+	Limit    *int             `json:"limit,omitempty" doc:"The most groups answered, from 1 to the deployment's cap. Absent, the cap"`
 }
 
 // QueryColumnBody is one column of a query's answer.
@@ -82,7 +78,7 @@ type QueryFieldBody struct {
 	Values       []string        `json:"values,omitempty" doc:"Every value it takes, in the order a chart draws them. Absent where the values are open, such as names"`
 	Breakdown    bool            `json:"breakdown" doc:"Whether a query may break down by it"`
 	Filter       bool            `json:"filter" doc:"Whether a query may filter on it"`
-	NeedsProduct bool            `json:"needs_product,omitempty" doc:"Whether breaking down by it needs the product as well, as a breakdown or in the scope, since two products may use one name"`
+	NeedsProduct bool            `json:"needs_product,omitempty" doc:"Whether breaking down by it or filtering on it needs a filter on product naming exactly one, since two products may use one name"`
 }
 
 // QueryLimitsBody is how large a query may be.
@@ -148,17 +144,16 @@ func linkedQuery(raw string) (QueryBody, error) {
 	return body, nil
 }
 
-// queryAsked is a query read: who asks, the query checked, and the scope it
-// names resolved.
+// queryAsked is a query read: who asks, and the query checked.
 type queryAsked struct {
 	subject access.Subject
 	checked query.Checked
-	scope   finding.Scope
 }
 
-// read authorizes the request, checks the query against the catalog, then
-// resolves the names in its scope, in that order: a name is looked up only
-// for somebody who may read, and only in a query that is well formed.
+// read authorizes the request, then checks the query against the catalog. No
+// name in a query is resolved on its own: a product, branch or tag and
+// variant are filters inside the statement that carries visibility, so one
+// the asker cannot read and one never declared answer alike.
 func (b QueryBody) read(ctx context.Context, in core.Deps) (*queryAsked, error) {
 	subject, err := core.Reading(ctx)
 	if err != nil {
@@ -168,9 +163,7 @@ func (b QueryBody) read(ctx context.Context, in core.Deps) (*queryAsked, error) 
 	if err != nil {
 		return nil, err
 	}
-	tree := query.Tree{
-		Measures: b.Measures, By: b.By, Limit: b.Limit, Scoped: b.Product != "",
-	}
+	tree := query.Tree{Measures: b.Measures, By: b.By, Limit: b.Limit}
 	for _, c := range b.Where {
 		tree.Where = append(tree.Where, query.Condition{Field: c.Field, Values: c.Values})
 	}
@@ -184,18 +177,12 @@ func (b QueryBody) read(ctx context.Context, in core.Deps) (*queryAsked, error) 
 		}
 		return nil, err
 	}
-	scope, err := core.Scoped(ctx, in, subject, core.ScopeQuery{
-		Product: b.Product, BranchOrTag: b.BranchOrTag, Variant: b.Variant,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &queryAsked{subject: subject, checked: checked, scope: scope}, nil
+	return &queryAsked{subject: subject, checked: checked}, nil
 }
 
 // answer runs a query read.
 func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, error) {
-	table, err := query.NewStore(in.DB.DB).Run(ctx, a.subject, a.scope, a.checked)
+	table, err := query.NewStore(in.DB.DB).Run(ctx, a.subject, a.checked)
 	if err != nil {
 		return query.Table{}, core.WentWrong(in.Log(), "the query could not be answered", err)
 	}
@@ -206,8 +193,9 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 // file link: distinct issues by ecosystem and fix state in one branch,
 // critical and high only, most first.
 const queryExample = `{"measures":["issues"],"by":["ecosystem","fix_state"],` +
-	`"where":[{"field":"severity","values":["critical","high"]}],` +
-	`"product":"sonic","branch_or_tag":"main","sort":{"by":"issues","descending":true},"limit":10}`
+	`"where":[{"field":"severity","values":["critical","high"]},` +
+	`{"field":"product","values":["sonic"]},{"field":"branch_or_tag","values":["main"]}],` +
+	`"sort":{"by":"issues","descending":true},"limit":10}`
 
 // exampleBody is the example a request body states in the API document.
 func exampleBody(example string) *huma.RequestBody {
@@ -225,12 +213,15 @@ func registerQuery(api huma.API, in core.Deps) {
 		OperationID: "run-query", Method: http.MethodPost, Path: "/v1/query",
 		Summary: "Run a chart query",
 		Description: "Counts what is open now among the findings you may read, grouped by the " +
-			"breakdowns asked for and narrowed by the filters and the scope, and answers a table: " +
+			"breakdowns asked for and narrowed by the filters, and answers a table: " +
 			"the breakdown columns, then the measure columns, then a row per group.\n\n" +
 			"Every name is one the catalog lists; an unknown name, a value of the wrong type or " +
 			"outside a field's values, and a query past the deployment's bounds are refused with 422, " +
-			"saying what to send instead. A breakdown by branch or tag, or by variant, needs the " +
-			"product beside it or a product in the scope.\n\n" +
+			"saying what to send instead. A breakdown or filter on branch or tag, or on variant, " +
+			"needs a filter on product naming exactly one.\n\n" +
+			"A product is a filter, one or several by name. A product you may not read holds " +
+			"nothing, the same as one never declared, so naming it answers no rows rather than " +
+			"a refusal.\n\n" +
 			"An answer holds at most the limit's groups; `truncated` says more matched. Findings " +
 			"you may not read are in no count, so two people asking may get different answers.",
 		Tags:        []string{"Analytics"},

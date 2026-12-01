@@ -13,8 +13,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/refusal"
 )
 
-// Tree is a query in the language's abstract form: what a builder screen
-// and a text syntax both produce.
+// Tree is a query in the language's abstract form, as JSON carries it.
 type Tree struct {
 	// Measures is the numbers asked for, at least one.
 	Measures []string
@@ -26,9 +25,17 @@ type Tree struct {
 	Sort *Sort
 	// Limit is the most groups returned; nil is the deployment's cap.
 	Limit *int
-	// Scoped says the query names a product, so a breakdown that repeats
-	// across products is told apart without the product beside it.
-	Scoped bool
+}
+
+// oneProduct is whether the query filters on exactly one product, the one
+// thing a branch, tag or variant name means something within.
+func (t Tree) oneProduct() bool {
+	for _, c := range t.Where {
+		if c.Field == fieldProduct {
+			return len(c.Values) == 1
+		}
+	}
+	return false
 }
 
 // Condition keeps findings whose field holds one of the values.
@@ -99,7 +106,7 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 		return out, refusal.Errorf("the query asks for %d breakdowns, and a query takes at most %d: drop %d",
 			len(t.By), lim.Breakdowns, len(t.By)-lim.Breakdowns)
 	}
-	product := t.Scoped || slices.Contains(t.By, fieldProduct)
+	product := t.oneProduct()
 	for _, name := range t.By {
 		f := cat.field(name)
 		if f == nil || !f.Breakdown {
@@ -115,8 +122,8 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 			}
 		}
 		if f.NeedsProduct && !product {
-			return out, refusal.Errorf("a breakdown by %s needs the product, since two products may use one name: "+
-				"add %s to the breakdowns, or name a product in the scope", name, fieldProduct)
+			return out, refusal.Errorf("a breakdown by %s needs exactly one product, since two products may use one name: "+
+				"add a condition on %s naming one", name, fieldProduct)
 		}
 		out.by = append(out.by, f)
 	}
@@ -125,8 +132,11 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 	for _, c := range t.Where {
 		f := cat.field(c.Field)
 		if f == nil || !f.Filter {
-			return out, refusal.Errorf("no filter is called %q: send one of %s, or narrow by product, branch or tag and variant in the scope",
-				c.Field, filterNames(cat))
+			return out, refusal.Errorf("no filter is called %q: send one of %s", c.Field, filterNames(cat))
+		}
+		if f.NeedsProduct && !product {
+			return out, refusal.Errorf("a filter on %s needs exactly one product, since two products may use one name: "+
+				"add a condition on %s naming one", f.Name, fieldProduct)
 		}
 		if seen[f.Name] {
 			return out, refusal.Errorf("%s is filtered twice: send its values in one condition", f.Name)

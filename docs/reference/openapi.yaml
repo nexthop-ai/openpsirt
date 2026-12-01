@@ -11338,9 +11338,6 @@ components:
           format: uri
           readOnly: true
           type: string
-        branch_or_tag:
-          description: Limit to one branch or tag of the product, by name
-          type: string
         by:
           description: The breakdowns, by catalog name, in the order the columns take. None answers one row of totals
           items:
@@ -11359,17 +11356,11 @@ components:
           type:
             - array
             - "null"
-        product:
-          description: Limit to one product, by name. Empty means every product you can see
-          type: string
         sort:
           $ref: "#/components/schemas/QuerySort"
           description: The order of the groups. Absent, the first measure, most first
-        variant:
-          description: Limit to one variant of the product, by name
-          type: string
         where:
-          description: The filters, each on a different field. Every one must hold
+          description: The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared
           items:
             $ref: "#/components/schemas/QueryCondition"
           type:
@@ -11429,7 +11420,7 @@ components:
       additionalProperties: false
       properties:
         field:
-          description: The field filtered on, by its catalog name
+          description: The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one
           type: string
         values:
           description: "The values kept: text for a text field, true or false for a boolean one. A finding holding any of them is kept"
@@ -11467,7 +11458,7 @@ components:
           description: The name a query uses
           type: string
         needs_product:
-          description: Whether breaking down by it needs the product as well, as a breakdown or in the scope, since two products may use one name
+          description: Whether breaking down by it or filtering on it needs a filter on product naming exactly one, since two products may use one name
           type: boolean
         values:
           description: Every value it takes, in the order a chart draws them. Absent where the values are open, such as names
@@ -36150,9 +36141,11 @@ paths:
   /v1/query:
     post:
       description: |-
-        Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters and the scope, and answers a table: the breakdown columns, then the measure columns, then a row per group.
+        Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters, and answers a table: the breakdown columns, then the measure columns, then a row per group.
 
-        Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown by branch or tag, or by variant, needs the product beside it or a product in the scope.
+        Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown or filter on branch or tag, or on variant, needs a filter on product naming exactly one.
+
+        A product is a filter, one or several by name. A product you may not read holds nothing, the same as one never declared, so naming it answers no rows rather than a refusal.
 
         An answer holds at most the limit's groups; `truncated` says more matched. Findings you may not read are in no count, so two people asking may get different answers.
 
@@ -36162,14 +36155,12 @@ paths:
         content:
           application/json:
             example:
-              branch_or_tag: main
               by:
                 - ecosystem
                 - fix_state
               limit: 10
               measures:
                 - issues
-              product: sonic
               sort:
                 by: issues
                 descending: true
@@ -36178,6 +36169,12 @@ paths:
                   values:
                     - critical
                     - high
+                - field: product
+                  values:
+                    - sonic
+                - field: branch_or_tag
+                  values:
+                    - main
             schema:
               $ref: "#/components/schemas/QueryBody"
         required: true

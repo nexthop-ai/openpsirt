@@ -2,7 +2,7 @@
 
 A chart query counts what is open now among the findings you may read, grouped
 the way you ask. It is a JSON object naming measures, breakdowns, filters, a
-scope, a sort and a limit, every name from the catalog the server publishes.
+sort and a limit, every name from the catalog the server publishes.
 The server checks it, adds your visibility and answers a table. Nobody writes
 SQL.
 
@@ -38,9 +38,9 @@ curl -H "Authorization: Bearer $OPENPSIRT_TOKEN" "$OPENPSIRT/v1/query/catalog"
 | Field | Values | Break down | Filter |
 |---|---|---|---|
 | `severity` | `critical`, `high`, `medium`, `low`; an unrated issue counts as `medium` | Yes | Yes |
-| `product` | Product names | Yes | Through the scope |
-| `branch_or_tag` | Branch and tag names | Beside the product, or within one | Through the scope |
-| `variant` | Variant names | Beside the product, or within one | Through the scope |
+| `product` | Product names; one you cannot read holds nothing | Yes | Yes, one or several |
+| `branch_or_tag` | Branch and tag names | Beside a `product` filter naming one | Beside a `product` filter naming one |
+| `variant` | Variant names | Beside a `product` filter naming one | Beside a `product` filter naming one |
 | `ecosystem` | The type a package identifier names, such as `deb`, `golang` or `pypi`; `none` without one | Yes | Yes |
 | `fix_state` | `fixed`, `none`, `unscheduled`, `unknown` | Yes | Yes |
 | `exploited` | `true`, `false` | Yes | Yes |
@@ -52,10 +52,12 @@ curl -H "Authorization: Bearer $OPENPSIRT_TOKEN" "$OPENPSIRT/v1/query/catalog"
 {
   "measures": ["issues"],
   "by": ["ecosystem", "fix_state"],
-  "where": [{"field": "severity", "values": ["critical", "high"]}],
-  "product": "sonic",
-  "branch_or_tag": "main",
-  "variant": "broadcom",
+  "where": [
+    {"field": "severity", "values": ["critical", "high"]},
+    {"field": "product", "values": ["sonic"]},
+    {"field": "branch_or_tag", "values": ["main"]},
+    {"field": "variant", "values": ["broadcom"]}
+  ],
   "sort": {"by": "issues", "descending": true},
   "limit": 10
 }
@@ -66,9 +68,6 @@ curl -H "Authorization: Bearer $OPENPSIRT_TOKEN" "$OPENPSIRT/v1/query/catalog"
 | `measures` | One or more measure names; each becomes a column after the breakdowns | Refused |
 | `by` | Breakdown names, in the order the columns take | One row of totals |
 | `where` | One condition per field: `field` and the `values` kept. A finding holding any value passes; every condition holds | Nothing filtered |
-| `product` | A product, by name | Every product you can read |
-| `branch_or_tag` | A branch or tag of the product, by name | Every one |
-| `variant` | A variant of the product, by name | Every one |
 | `sort` | `by`, a breakdown or measure of the query, and `descending` | The first measure, most first |
 | `limit` | The most groups answered, from 1 to the deployment's bound | The bound |
 
@@ -130,7 +129,7 @@ The link that request follows:
 Each answer is from a small estate of two products, `mine` and `theirs`, read
 by somebody who reads every finding in `mine`.
 
-Open findings by severity, no scope:
+Open findings by severity, unfiltered:
 
 ```json
 {"measures": ["findings"], "by": ["severity"]}
@@ -152,9 +151,11 @@ only, most first, ten groups at most:
 {
   "measures": ["issues"],
   "by": ["ecosystem", "fix_state"],
-  "where": [{"field": "severity", "values": ["critical", "high"]}],
-  "product": "mine",
-  "branch_or_tag": "master",
+  "where": [
+    {"field": "severity", "values": ["critical", "high"]},
+    {"field": "product", "values": ["mine"]},
+    {"field": "branch_or_tag", "values": ["master"]}
+  ],
   "sort": {"by": "issues", "descending": true},
   "limit": 10
 }
@@ -200,8 +201,8 @@ naming the first thing wrong and what to send instead.
 | A measure or breakdown named twice | Each once |
 | A breakdown a measure does not support | One of the breakdowns the catalog lists for that measure |
 | More breakdowns than the deployment allows | Fewer; the catalog states the bound |
-| A breakdown by `branch_or_tag` or `variant` without the product | The product as a breakdown, or a `product` in the scope |
-| A filter on `product`, `branch_or_tag` or `variant` | The scope keys `product`, `branch_or_tag` and `variant` |
+| A breakdown or filter on `branch_or_tag` or `variant` without a `product` filter naming exactly one | A condition on `product` naming one product |
+| A `product`, `branch_or_tag` or `variant` key beside `measures` | A condition on that field in `where` |
 | A field filtered twice | Its values in one condition |
 | A condition with no values, or more than the deployment allows | At least one, and no more than the catalog's `filter_values` |
 | A value named twice in one condition | Each once |
@@ -213,5 +214,5 @@ naming the first thing wrong and what to send instead.
 | A file link with no `query`, malformed JSON, an unknown key, or two JSON values | One JSON object, URL-encoded, in `query` |
 | A file link whose query is longer than 4,096 characters | Fewer filter values, or `POST /v1/query` |
 
-A product, branch or tag or variant you cannot read answers 404, the same as
-one never declared. A pipeline's key is refused with 403.
+A product you cannot read holds nothing for you: naming it answers exactly as
+naming one never declared, with no rows. A pipeline's key is refused with 403.

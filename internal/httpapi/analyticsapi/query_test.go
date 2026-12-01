@@ -187,10 +187,12 @@ func TestAQueryBreaksDownByEachField(t *testing.T) {
 				[]string{"fixed 3", "none 1", "unscheduled 3"}},
 			{`{"measures":["findings"],"by":["exploited"]}`, []string{"false 6", "true 1"}},
 			{`{"measures":["findings"],"by":["held"]}`, []string{"false 7"}},
-			{`{"measures":["findings"],"by":["variant"],"product":"mine"}`,
+			{`{"measures":["findings"],"by":["variant"],"where":[{"field":"product","values":["mine"]}]}`,
 				[]string{"broadcom 6", "second 1"}},
-			{`{"measures":["issues_at_components"],"by":["product","branch_or_tag","variant"]}`,
-				[]string{"mine master broadcom 4", "mine master second 1"}},
+			{`{"measures":["issues_at_components"],"by":["branch_or_tag","variant"],"where":[{"field":"product","values":["mine"]}]}`,
+				[]string{"master broadcom 4", "master second 1"}},
+			{`{"measures":["findings"],"by":["product"],"where":[{"field":"product","values":["mine","theirs"]}]}`,
+				[]string{"mine 7"}},
 			{`{"measures":["findings"],"by":["severity","exploited"]}`,
 				[]string{"high false 3", "low false 3", "critical true 1"}},
 		} {
@@ -213,7 +215,9 @@ func TestAQueryKeepsWhatItsFiltersName(t *testing.T) {
 			`{"measures":["findings"],"where":[{"field":"fix_state","values":["none","unscheduled"]}]}`: "4",
 			`{"measures":["findings"],"where":[{"field":"fix_state","values":["fixed"]},` +
 				`{"field":"severity","values":["low"]}]}`: "0",
-			`{"measures":["findings"],"product":"mine","variant":"second"}`: "1",
+			`{"measures":["findings"],"where":[{"field":"product","values":["MINE"]},{"field":"variant","values":["second"]}]}`:       "1",
+			`{"measures":["findings"],"where":[{"field":"product","values":["mine"]},{"field":"branch_or_tag","values":["master"]}]}`: "7",
+			`{"measures":["findings"],"where":[{"field":"product","values":["theirs","never-declared"]}]}`:                            "0",
 		} {
 			if got := ask(t, r, "private", body).rowsAsText(); !slices.Equal(got, []string{want}) {
 				t.Errorf("%s answered %v, want %s", body, got, want)
@@ -315,7 +319,7 @@ func TestAQueryCountsWhoHoldsAndWhatNobodySaid(t *testing.T) {
 		if recorded.Code != http.StatusCreated {
 			t.Fatalf("recording a flaw answered %d: %s", recorded.Code, recorded.Body.String())
 		}
-		const unknown = `{"measures":["issues_at_components"],"where":[{"field":"fix_state","values":["unknown"]}],"product":"mine"}`
+		const unknown = `{"measures":["issues_at_components"],"where":[{"field":"fix_state","values":["unknown"]},{"field":"product","values":["mine"]}]}`
 		charted := ask(t, r, "triager", unknown).rowsAsText()
 		var page struct {
 			Total int `json:"total"`
@@ -375,19 +379,41 @@ func TestAQueryCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 			}
 		}
 
-		// A product somebody may not read is answered as one never declared,
-		// for a query naming it and its file alike.
-		for _, scope := range []string{
-			`"product":"theirs"`, `"product":"never-declared"`,
-			`"product":"theirs","branch_or_tag":"master"`, `"product":"theirs","variant":"mellanox"`,
+		// A product somebody may not read holds nothing for them, answered
+		// byte for byte as one never declared, for a query and its file
+		// alike, however it is narrowed or broken down.
+		for _, rest := range []string{
+			``,
+			`,{"field":"branch_or_tag","values":["master"]}`,
+			`,{"field":"variant","values":["mellanox"]}`,
 		} {
-			body := `{"measures":["findings"],` + scope + `}`
-			for form, got := range map[string]*httptest.ResponseRecorder{
-				"query": httpapitest.AsPerson(t, r, "reader", http.MethodPost, "/v1/query", body),
-				"file":  exported(t, r, "reader", "json", body),
-			} {
-				if got.Code != http.StatusNotFound {
-					t.Errorf("a %s naming %s answered %d: %s", form, scope, got.Code, got.Body.String())
+			for _, by := range []string{`[]`, `["product"]`, `["severity"]`} {
+				answers := map[string]string{}
+				rows := map[string][]string{}
+				for _, product := range []string{"theirs", "never-declared"} {
+					body := `{"measures":["findings"],"by":` + by + `,"where":[{"field":"product","values":["` +
+						product + `"]}` + rest + `]}`
+					got := httpapitest.AsPerson(t, r, "reader", http.MethodPost, "/v1/query", body)
+					file := exported(t, r, "reader", "csv", body)
+					if got.Code != http.StatusOK || file.Code != http.StatusOK {
+						t.Fatalf("%s answered %d and its file %d: %s", body, got.Code, file.Code, got.Body.String())
+					}
+					answers[product] = got.Body.String()
+					records, err := csvlib.NewReader(strings.NewReader(file.Body.String())).ReadAll()
+					if err != nil {
+						t.Fatal(err)
+					}
+					for _, row := range httpapitest.RowsUnder(records) {
+						rows[product] = append(rows[product], strings.Join(row, ","))
+					}
+				}
+				if answers["theirs"] != answers["never-declared"] {
+					t.Errorf("by %s%s, an unseen product answered\n%s\nand one never declared\n%s",
+						by, rest, answers["theirs"], answers["never-declared"])
+				}
+				if !slices.Equal(rows["theirs"], rows["never-declared"]) {
+					t.Errorf("by %s%s, an unseen product's file held %v and one never declared %v",
+						by, rest, rows["theirs"], rows["never-declared"])
 				}
 			}
 		}
@@ -498,33 +524,36 @@ func TestAQueryEveryShapeOfMistakeIsRefused(t *testing.T) {
 			`{"measures":[]}`:                      "names no measure",
 			`{"measures":["vulnerabilities"]}`:     "no measure is called",
 			`{"measures":["findings","findings"]}`: "named twice",
-			`{"measures":["findings; DROP TABLE \"finding\""]}`:                                                                "no measure is called",
-			`{"measures":["COUNT(*)"]}`:                                                                                        "no measure is called",
-			`{"measures":["findings"],"by":["\"f\".\"visibility\""]}`:                                                          "no breakdown is called",
-			`{"measures":["findings"],"by":["visibility"]}`:                                                                    "no breakdown is called",
-			`{"measures":["findings"],"by":["severity","severity"]}`:                                                           "named twice",
-			`{"measures":["findings"],"by":["severity","ecosystem","fix_state","held"]}`:                                       "at most 3",
-			`{"measures":["findings"],"by":["branch_or_tag"]}`:                                                                 "needs the product",
-			`{"measures":["findings"],"by":["variant"]}`:                                                                       "needs the product",
-			`{"measures":["findings"],"where":[{"field":"product","values":["mine"]}]}`:                                        "no filter is called",
-			`{"measures":["findings"],"where":[{"field":"visibility","values":["private"]}]}`:                                  "no filter is called",
-			`{"measures":["findings"],"where":[{"field":"1=1 OR \"f\".\"kind\"","values":["x"]}]}`:                             "no filter is called",
-			`{"measures":["findings"],"where":[{"field":"severity","values":[]}]}`:                                             "names no value",
-			`{"measures":["findings"],"where":[{"field":"severity","values":["urgent"]}]}`:                                     "is not a value of severity: send one of critical",
-			`{"measures":["findings"],"where":[{"field":"severity","values":["high') OR ('1'='1"]}]}`:                          "is not a value of severity",
-			`{"measures":["findings"],"where":[{"field":"severity","values":[4]}]}`:                                            "takes text",
-			`{"measures":["findings"],"where":[{"field":"severity","values":["high","HIGH"]}]}`:                                "twice",
-			`{"measures":["findings"],"where":[{"field":"exploited","values":["true"]}]}`:                                      "takes true or false",
-			`{"measures":["findings"],"where":[{"field":"ecosystem","values":["deb'/*"]}]}`:                                    "is not a package type",
-			`{"measures":["findings"],"where":[{"field":"severity","values":["high"]},{"field":"severity","values":["low"]}]}`: "filtered twice",
-			`{"measures":["findings"],"sort":{"by":"severity"}}`:                                                               "none of its breakdowns or measures",
-			`{"measures":["findings"],"sort":{"by":"\"m_findings\""}}`:                                                         "none of its breakdowns or measures",
-			`{"measures":["findings"],"limit":0}`:                                                                              "the limit is 0",
-			`{"measures":["findings"],"limit":-1}`:                                                                             "the limit is -1",
-			`{"measures":["findings"],"limit":501}`:                                                                            "the limit is 501",
-			// Checked before the scope's names are resolved: an unknown
-			// product beside a malformed query is refused as malformed.
-			`{"measures":["vulnerabilities"],"product":"never-declared"}`: "no measure is called",
+			`{"measures":["findings; DROP TABLE \"finding\""]}`:                                                                     "no measure is called",
+			`{"measures":["COUNT(*)"]}`:                                                                                             "no measure is called",
+			`{"measures":["findings"],"by":["\"f\".\"visibility\""]}`:                                                               "no breakdown is called",
+			`{"measures":["findings"],"by":["visibility"]}`:                                                                         "no breakdown is called",
+			`{"measures":["findings"],"by":["severity","severity"]}`:                                                                "named twice",
+			`{"measures":["findings"],"by":["severity","ecosystem","fix_state","held"]}`:                                            "at most 3",
+			`{"measures":["findings"],"by":["branch_or_tag"]}`:                                                                      "needs exactly one product",
+			`{"measures":["findings"],"by":["product","variant"]}`:                                                                  "needs exactly one product",
+			`{"measures":["findings"],"by":["variant"],"where":[{"field":"product","values":["mine","theirs"]}]}`:                   "needs exactly one product",
+			`{"measures":["findings"],"where":[{"field":"branch_or_tag","values":["master"]}]}`:                                     "needs exactly one product",
+			`{"measures":["findings"],"where":[{"field":"product","values":["mine","theirs"]},{"field":"variant","values":["x"]}]}`: "needs exactly one product",
+			`{"measures":["findings"],"product":"mine"}`:                                                                            "product",
+			`{"measures":["findings"],"where":[{"field":"visibility","values":["private"]}]}`:                                       "no filter is called",
+			`{"measures":["findings"],"where":[{"field":"1=1 OR \"f\".\"kind\"","values":["x"]}]}`:                                  "no filter is called",
+			`{"measures":["findings"],"where":[{"field":"severity","values":[]}]}`:                                                  "names no value",
+			`{"measures":["findings"],"where":[{"field":"severity","values":["urgent"]}]}`:                                          "is not a value of severity: send one of critical",
+			`{"measures":["findings"],"where":[{"field":"severity","values":["high') OR ('1'='1"]}]}`:                               "is not a value of severity",
+			`{"measures":["findings"],"where":[{"field":"severity","values":[4]}]}`:                                                 "takes text",
+			`{"measures":["findings"],"where":[{"field":"severity","values":["high","HIGH"]}]}`:                                     "twice",
+			`{"measures":["findings"],"where":[{"field":"exploited","values":["true"]}]}`:                                           "takes true or false",
+			`{"measures":["findings"],"where":[{"field":"ecosystem","values":["deb'/*"]}]}`:                                         "is not a package type",
+			`{"measures":["findings"],"where":[{"field":"severity","values":["high"]},{"field":"severity","values":["low"]}]}`:      "filtered twice",
+			`{"measures":["findings"],"sort":{"by":"severity"}}`:                                                                    "none of its breakdowns or measures",
+			`{"measures":["findings"],"sort":{"by":"\"m_findings\""}}`:                                                              "none of its breakdowns or measures",
+			`{"measures":["findings"],"limit":0}`:                                                                                   "the limit is 0",
+			`{"measures":["findings"],"limit":-1}`:                                                                                  "the limit is -1",
+			`{"measures":["findings"],"limit":501}`:                                                                                 "the limit is 501",
+			// An unknown product beside a malformed query is refused as
+			// malformed: no name is resolved on its own.
+			`{"measures":["vulnerabilities"],"where":[{"field":"product","values":["never-declared"]}]}`: "no measure is called",
 		} {
 			for form, got := range map[string]*httptest.ResponseRecorder{
 				"query": httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", body),
@@ -623,8 +652,8 @@ func TestTheDocumentedQueriesAnswerAsDocumented(t *testing.T) {
 			{`{"measures": ["findings"], "by": ["severity"]}`,
 				[]string{"severity text", "findings count"}, []string{"high 3", "low 3", "critical 1"}, 500},
 			{`{"measures": ["issues"], "by": ["ecosystem", "fix_state"],
-			  "where": [{"field": "severity", "values": ["critical", "high"]}],
-			  "product": "mine", "branch_or_tag": "master",
+			  "where": [{"field": "severity", "values": ["critical", "high"]},
+			    {"field": "product", "values": ["mine"]}, {"field": "branch_or_tag", "values": ["master"]}],
 			  "sort": {"by": "issues", "descending": true}, "limit": 10}`,
 				[]string{"ecosystem text", "fix_state text", "issues count"},
 				[]string{"deb fixed 1", "golang none 1"}, 10},

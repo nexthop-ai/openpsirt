@@ -39,22 +39,22 @@ type Store struct{ db bun.IDB }
 // NewStore answers queries through db.
 func NewStore(db bun.IDB) *Store { return &Store{db: db} }
 
-// Run answers a checked query over the open findings a subject may read in a
-// scope.
+// Run answers a checked query over the open findings a subject may read.
 //
 // One statement, three levels deep. The first groups the open findings the
 // finding store hands over, already narrowed to what the subject reads, on
 // their own columns: the product, the issue, the component, and each
-// breakdown a finding row holds, filtered on each filter it holds. The second joins what the rest
-// read and groups by the breakdowns, counting each measure. The third orders
+// breakdown a finding row holds, filtered on each filter it holds, a product,
+// branch or tag and variant by name. The second joins what the rest read and
+// groups by the breakdowns, counting each measure. The third orders
 // the groups and keeps the limit and one more, which says whether the answer
 // was cut.
-func (s *Store) Run(ctx context.Context, subject access.Subject, scope finding.Scope, q Checked) (Table, error) {
+func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Table, error) {
 	if len(q.measures) == 0 {
 		return Table{}, fmt.Errorf("answer a query that was never checked")
 	}
 	out := Table{Columns: columnsOf(q)}
-	first, ok := finding.NewStore(s.db).OpenReadable(subject, scope)
+	first, ok := finding.NewStore(s.db).OpenReadable(subject)
 	if !ok {
 		if len(q.by) == 0 {
 			out.Rows = [][]any{zeros(q)}
@@ -67,7 +67,10 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, scope finding.S
 		}
 	}
 	for _, c := range q.where {
-		if c.field.carried != "" {
+		switch {
+		case c.field.named != nil:
+			first = first.Where(c.field.named.filter(), bun.List(c.values))
+		case c.field.carried != "":
 			first = first.Where(c.field.carried+` IN (?)`, bun.List(c.values))
 		}
 	}
@@ -94,7 +97,7 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, scope finding.S
 		second = second.ColumnExpr(value + ` AS "` + breakdownColumn(f) + `"`).GroupExpr(value)
 	}
 	for _, c := range q.where {
-		if c.field.carried == "" {
+		if c.field.carried == "" && c.field.named == nil {
 			joinFor(c.field)
 			second = second.Where(c.field.value(s.db)+` IN (?)`, bun.List(c.values))
 		}
