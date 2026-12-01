@@ -123,8 +123,10 @@ describe("an address that names a product", () => {
     const kept = { product: "sonic", branch_or_tag: "master", variant: "broadcom" };
     expect(scopeAt("/products/sonic", "", kept)).toEqual(kept);
     expect(scopeAt("/products/sonic/branches-and-tags", "", kept)).toEqual(kept);
+    expect(scopeAt("/products/sonic/branches-and-tags/master", "", kept)).toEqual(kept);
+    // A variant belongs to the branch it was built on.
     expect(scopeAt("/products/sonic/branches-and-tags/release", "", kept)).toEqual({
-      ...kept,
+      product: "sonic",
       branch_or_tag: "release",
     });
     expect(

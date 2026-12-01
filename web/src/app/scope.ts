@@ -218,8 +218,8 @@ export function useScope(): Scoped {
 // remembered one stands. An address under a product is the authority for each
 // level it names and keeps each level it does not name from what is remembered
 // for that product: a component, the product page and the branches and tags
-// list keep the branch and variant, and a branch or tag's page keeps the
-// variant. Opening one from the rail or a breadcrumb leaves the scope as it was,
+// list keep the branch and variant, and the remembered branch's own page keeps
+// the variant. Opening one from the rail or a breadcrumb leaves the scope as it was,
 // and a level picked while standing on one stays picked.
 export function scopeAt(pathname: string, search: string, kept: Scoped = {}): Scoped | null {
   // The wider findings list is the one address whose scope is not all in the
@@ -243,7 +243,12 @@ export function scopeAt(pathname: string, search: string, kept: Scoped = {}): Sc
       return {
         product,
         branch_or_tag: branchOrTag ?? kept.branch_or_tag,
-        variant: variant ?? kept.variant,
+        // A variant belongs to the branch it was built on, as in the picker.
+        variant:
+          variant ??
+          (branchOrTag === undefined || branchOrTag === kept.branch_or_tag
+            ? kept.variant
+            : undefined),
       };
     }
   }
