@@ -39,8 +39,7 @@ func TestABumpThatFixedNothingIsNotCountedAsResolved(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			time.Now().UTC().Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, time.Now().UTC().Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,8 +80,7 @@ func TestAnUpgradeThatFixedSomethingIsCountedAsResolved(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			time.Now().UTC().Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, time.Now().UTC().Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,8 +117,7 @@ func TestATrendCountsNothingFromOutsideTheRangeItDraws(t *testing.T) {
 		}
 
 		// A fortnight's window, a year after all of that ended.
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			time.Now().UTC().Add(-14*24*time.Hour), 24*time.Hour, 14, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, time.Now().UTC().Add(-14*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -129,17 +126,6 @@ func TestATrendCountsNothingFromOutsideTheRangeItDraws(t *testing.T) {
 				t.Fatalf("a point in the last fortnight counted %d open, %d new, %d resolved "+
 					"from a year ago", point.Open, point.New, point.Corrected)
 			}
-		}
-	})
-}
-
-func TestATrendWithNoStepIsRefused(t *testing.T) {
-	// A step of nothing draws one instant however many times; the edge never
-	// asks for one, so the store refuses it.
-	each(t, func(t *testing.T, f *fixture) {
-		if _, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			time.Time{}, 0, 4, finding.Within{}); err == nil {
-			t.Fatal("a trend over steps of nothing was drawn; want it refused")
 		}
 	})
 }
@@ -169,8 +155,7 @@ func TestATrendCanBeAskedForOnePartOfTheTree(t *testing.T) {
 		who := f.holding(t, access.PublicTriage)
 		last := func(t *testing.T, within finding.Within) finding.Point {
 			t.Helper()
-			points, err := f.store.Trend(t.Context(), who, f.wholeProduct(), since,
-				24*time.Hour, 30, within)
+			points, err := backlogSteps(t.Context(), f.store, who, f.wholeProduct(), since, within)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -228,9 +213,7 @@ func TestASubtreeTrendIsRefusedWhereTheSelectionIsNotOneBuild(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), f.wholeProduct(),
-			time.Now().UTC().Add(-30*24*time.Hour), 24*time.Hour, 30,
-			finding.Within{Beneath: []int64{under}})
+		_, err = backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), f.wholeProduct(), time.Now().UTC().Add(-30*24*time.Hour), finding.Within{Beneath: []int64{under}})
 		if err == nil {
 			t.Fatal("a subtree trend across two builds was answered rather than refused")
 		}
@@ -264,9 +247,7 @@ func TestAScannerGoingQuietIsNotCountedAsWorkDone(t *testing.T) {
 		f.closeIt(t, "CVE-2026-1", finding.Unexplained, gone)
 
 		since := now.Add(-30 * 24 * time.Hour)
-		step := 24 * time.Hour
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			since, step, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, since, finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}

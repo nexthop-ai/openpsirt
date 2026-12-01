@@ -50,7 +50,7 @@ func (s *Store) TrendBuilds(ctx context.Context, subject access.Subject, scope S
 //   - returned: open now, not at the reading before, open at an earlier one,
 //     other than restored;
 //   - restored: a return whose departure was a removal by an upload that
-//     moved a sharp share of its build's inventory, the calendar trend's rule;
+//     moved a sharp share of its build's inventory, the burndown's rule;
 //   - corrected: open at the reading before, not now, and every one of its
 //     findings that closed in between closed by a resolution.
 //
@@ -109,7 +109,7 @@ func (s *Store) TrendAtReadings(ctx context.Context, subject access.Subject, sco
 		return !row.OpenedAt.After(at) && (row.ClosedAt == nil || row.ClosedAt.After(at))
 	}
 	// A return is told from a broken inventory put right by the closure it
-	// reverses, asked once every return is known, as on the calendar trend.
+	// reverses, asked once every return is known, as on the burndown.
 	type comeBack struct {
 		point    int
 		severity string

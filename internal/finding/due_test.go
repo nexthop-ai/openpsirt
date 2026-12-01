@@ -759,8 +759,7 @@ func TestAFindingWithNoRunIsStillOnTheClockAndOnTheChart(t *testing.T) {
 
 		// And it is on the chart. Counted as issues, so this is one more than
 		// the scan alone produced.
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicRead),
-			finding.Scope{}, time.Now().UTC().Add(-28*24*time.Hour), 7*24*time.Hour, 4, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicRead), finding.Scope{}, time.Now().UTC().Add(-28*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}

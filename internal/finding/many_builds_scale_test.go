@@ -184,7 +184,7 @@ func TestMeasureReadsAcrossManyBuilds(t *testing.T) {
 			scope finding.Scope
 		}{{"every build", everywhere}, {"one build", one}} {
 			median("trend over 30 days, "+s.name, func() error {
-				_, err := store.Trend(ctx, who, s.scope, now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+				_, err := backlogSteps(ctx, store, who, s.scope, now.Add(-30*24*time.Hour), finding.Within{})
 				return err
 			})
 			median("burndown, "+s.name, func() error {

@@ -290,8 +290,7 @@ func measureBeneathMoved(t *testing.T, rescans int) {
 			}
 			var points []finding.Point
 			trendTook := timed(func() (err error) {
-				points, err = store.Trend(ctx, who, scope, now.Add(-12*7*24*time.Hour),
-					7*24*time.Hour, 12, within)
+				points, err = backlogSteps(ctx, store, who, scope, now.Add(-12*7*24*time.Hour), within)
 				return err
 			})
 			opened, resolved := 0, 0
@@ -378,8 +377,7 @@ func measureBeneathMoved(t *testing.T, rescans int) {
 		} {
 			var points []finding.Point
 			took := timed(func() (err error) {
-				points, err = store.Trend(ctx, who, scope, now.Add(-time.Duration(window.steps)*window.step),
-					window.step, window.steps, finding.Within{})
+				points, err = backlogSteps(ctx, store, who, scope, now.Add(-time.Duration(window.steps)*window.step), finding.Within{})
 				return err
 			})
 			var flows, baseline int

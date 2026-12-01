@@ -110,8 +110,7 @@ func TestATrendReadsTheProductsOwnRatingOfAnIssueOpenAtManyOccurrences(t *testin
 		f.shipped(t, twoConsumers())
 		f.applied(t, found("CVE-2026-1", libnl), found("CVE-2026-2", libnl))
 		f.rate(t, f.productID, "CVE-2026-1", "critical")
-		points, err := f.store.Trend(ctx, f.holding(t, access.PublicRead), f.wholeProduct(),
-			time.Time{}, 24*time.Hour, 2, finding.Within{})
+		points, err := backlogSteps(ctx, f.store, f.holding(t, access.PublicRead), f.wholeProduct(), time.Time{}, finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -183,8 +182,7 @@ func TestATrendCountsAnIssueOpenInTwoProductsInTheStrictestBandEitherGivesIt(t *
 	// came last.
 	each(t, func(t *testing.T, f *fixture) {
 		who := f.ratedTwoWays(t)
-		points, err := f.store.Trend(t.Context(), who, finding.Scope{},
-			time.Time{}, 24*time.Hour, 2, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, who, finding.Scope{}, time.Time{}, finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}

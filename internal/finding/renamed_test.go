@@ -270,7 +270,7 @@ func TestAnIssueCarriedAcrossARenamingUpgradeIsNeitherFixedNorNew(t *testing.T) 
 		f.scannedAt(t, after, ago(5), found("CVE-2026-1", upgraded))
 		who := f.holding(t, access.PublicRead)
 
-		points, err := f.store.Trend(ctx, who, f.scope, ago(12), 24*time.Hour, 13, finding.Within{})
+		points, err := backlogSteps(ctx, f.store, who, f.scope, ago(12), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}

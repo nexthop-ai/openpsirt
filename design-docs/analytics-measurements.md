@@ -128,7 +128,7 @@ form. The form in force unites them with the walk's answer in a derived table.
 ## Daily trend
 
 Justifies `design-docs/analytics.md` § The period a report covers.
-`design-docs/analytics-program.md` § Steps and windows holds the steps. A trend's cost is the
+`design-docs/analytics-program.md` § Steps and windows holds the steps. The backlog's cost is the
 rows it reads, open at the window's start or moving in it, and the identity
 reads beside them: which builds' first scans opened them and which issues were
 present before the window. The number of steps is arithmetic over rows already

@@ -458,9 +458,7 @@ func timed(t *testing.T, ctx context.Context, store *finding.Store,
 	} {
 		for range 2 {
 			start = time.Now()
-			points, err = store.Trend(ctx, who, finding.Scope{},
-				time.Now().UTC().Add(-time.Duration(window.steps)*window.step), window.step, window.steps,
-				finding.Within{})
+			points, err = backlogSteps(ctx, store, who, finding.Scope{}, time.Now().UTC().Add(-time.Duration(window.steps)*window.step), finding.Within{})
 			if err != nil {
 				t.Fatalf("trend: %v", err)
 			}

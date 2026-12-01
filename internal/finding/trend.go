@@ -6,7 +6,6 @@ package finding
 import (
 	"context"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -143,209 +142,6 @@ func (r trendRow) fixedAt(at time.Time) bool {
 	return r.FixUnplaced > 0 || r.FixedFrom != nil && r.FixedFrom.Before(at)
 }
 
-// Trend reports open, new, corrected, returned and baseline over time, split by
-// severity, worked out when asked.
-//
-// A step ends at the moment its point names and holds the interval after the
-// one before; the moment before the first step is the window's start. An issue
-// is open at a moment when one of its findings in the scope opened at or
-// before it and closed after it, or not at all.
-func (s *Store) Trend(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
-	step time.Duration, steps int, within Within) ([]Point, error) {
-
-	// "You cannot ask" is not "here is nothing"; a person holding nothing is
-	// the second, answered below.
-	if subject.Kind != access.Person {
-		return nil, access.Denied("read how findings are trending")
-	}
-	products, all := subject.Products()
-	if !all && len(products) == 0 {
-		return nil, nil
-	}
-	if err := TrendWindow(step, steps); err != nil {
-		return nil, err
-	}
-	if since.IsZero() {
-		since = s.now().UTC().Add(-time.Duration(steps) * step)
-	}
-
-	narrow, builds, err := s.trendNarrowing(ctx, subject, products, all, scope, within)
-	if err != nil {
-		return nil, err
-	}
-	// Every moment after the window's start, through now. A row opened after
-	// the last step says an issue closed inside the window came back, which
-	// decides whether that closure is corrected. Every caller's window ends
-	// now, so cost follows its start.
-	rows, err := s.trendMoments(ctx, narrow, within, builds, since)
-	if err != nil {
-		return nil, err
-	}
-	first, err := s.firstScans(ctx, rows, since)
-	if err != nil {
-		return nil, err
-	}
-
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].key().less(rows[j].key()) })
-	type issue struct {
-		id                   trendKey
-		from, to             int
-		minOpened, maxOpened time.Time
-	}
-	var issues []issue
-	var unseen []trendKey
-	for i := 0; i < len(rows); {
-		one := issue{id: rows[i].key(), from: i, minOpened: rows[i].OpenedAt, maxOpened: rows[i].OpenedAt}
-		for ; i < len(rows) && rows[i].key() == one.id; i++ {
-			if rows[i].OpenedAt.Before(one.minOpened) {
-				one.minOpened = rows[i].OpenedAt
-			}
-			if rows[i].OpenedAt.After(one.maxOpened) {
-				one.maxOpened = rows[i].OpenedAt
-			}
-		}
-		one.to = i
-		// A row opened at or before the start was present before any step.
-		// For the rest, the rows closed before the window say.
-		if one.minOpened.After(since) {
-			unseen = append(unseen, one.id)
-		}
-		issues = append(issues, one)
-	}
-	before, err := s.presentBefore(ctx, narrow, within, since, unseen)
-	if err != nil {
-		return nil, err
-	}
-
-	end := func(k int) time.Time { return since.Add(time.Duration(k+1) * step) }
-	// The first step whose end is at or after a moment, and -1 where the
-	// moment is at or before the window's start. A moment exactly on a step's
-	// end belongs to that step: closed there, it is gone by that point, and
-	// opened there, it is present.
-	stepOf := func(at time.Time) int {
-		d := at.Sub(since)
-		if d <= 0 {
-			return -1
-		}
-		return int((d+step-1)/step) - 1
-	}
-
-	points := make([]Point, steps)
-	for k := range points {
-		points[k] = Point{
-			At: end(k), BySeverity: map[string]int{}, NewBySeverity: map[string]int{},
-			CorrectedBySeverity: map[string]int{}, ReturnedBySeverity: map[string]int{},
-		}
-	}
-	for _, started := range first {
-		if k := stepOf(started); k >= 0 && k < steps {
-			points[k].FirstScans++
-		}
-	}
-
-	// held[k+1] is the severity the issue held at the end of step k, and
-	// held[0] at the window's start, where open says it was open. An issue
-	// open in two products takes the strictest band, the one the aging
-	// figures count it in.
-	// A return is told from a return after a gap by the closure it reverses,
-	// asked once every return is known: only those closures' uploads are
-	// worked out, so the cost follows the returns in the window.
-	type comeBack struct {
-		step     int
-		severity string
-		closure  *trendRow
-	}
-	var returns []comeBack
-	held := make([]string, steps+1)
-	ranked := make([]int, steps+1)
-	open := make([]bool, steps+1)
-	quiet := make([]bool, steps)
-	baseline := make([]bool, steps)
-	for _, one := range issues {
-		clear(held)
-		clear(ranked)
-		clear(open)
-		clear(quiet)
-		clear(baseline)
-		for _, row := range rows[one.from:one.to] {
-			rank := Ranks(row.Severity)
-			lo, hi := max(stepOf(row.OpenedAt), -1), steps-1
-			if row.ClosedAt != nil {
-				hi = min(hi, stepOf(*row.ClosedAt)-1)
-			}
-			for k := lo; k <= hi; k++ {
-				if !open[k+1] || rank > ranked[k+1] {
-					open[k+1], held[k+1], ranked[k+1] = true, row.Severity, rank
-				}
-			}
-			// A closure that is not a fix holds the departure back from
-			// corrected: the scanner going quiet is a fault, and a superseded
-			// row was replaced. Resolving is the one list of fixes.
-			if row.ClosedAt != nil && !Closure(row.ClosedBecause).Resolves() {
-				if k := stepOf(*row.ClosedAt); k >= 0 && k < steps {
-					quiet[k] = true
-				}
-			}
-			if row.OpenedRunID != nil {
-				if _, firstScan := first[*row.OpenedRunID]; firstScan {
-					if k := stepOf(row.OpenedAt); k >= 0 && k < steps {
-						baseline[k] = true
-					}
-				}
-			}
-		}
-		for k := 0; k < steps; k++ {
-			was, is := open[k], open[k+1]
-			if is {
-				points[k].Open++
-				points[k].BySeverity[held[k+1]]++
-			}
-			switch {
-			case is && !was:
-				switch {
-				// Present before: a row opened by the previous step's end, or
-				// one closed before the window.
-				case before[one.id] != nil || !one.minOpened.After(end(k-1)):
-					returns = append(returns, comeBack{
-						step: k, severity: held[k+1],
-						closure: lastClosure(rows[one.from:one.to], before[one.id], end(k-1)),
-					})
-				case baseline[k]:
-					points[k].Baseline++
-				default:
-					points[k].New++
-					points[k].NewBySeverity[held[k+1]]++
-				}
-			case was && !is:
-				// Every closure in the step was a fix, and nothing of the issue
-				// opened after it, so it is still closed now.
-				if !quiet[k] && !one.maxOpened.After(end(k)) {
-					points[k].Corrected++
-					points[k].CorrectedBySeverity[held[k]]++
-				}
-			}
-		}
-	}
-
-	closures := make([]*trendRow, 0, len(returns))
-	for _, r := range returns {
-		closures = append(closures, r.closure)
-	}
-	sharp, err := s.sharpRemovals(ctx, closures)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range returns {
-		if sharp[r.closure] {
-			points[r.step].Restored++
-		} else {
-			points[r.step].Returned++
-			points[r.step].ReturnedBySeverity[r.severity]++
-		}
-	}
-	return points, nil
-}
-
 // trendNarrowing applies what every statement of a trend narrows by to a query
 // over findings under "f", "b" and "st", with a condition on when.
 type trendNarrowing func(ctx context.Context, q *bun.SelectQuery, when string, args ...any) (*bun.SelectQuery, error)
@@ -439,7 +235,8 @@ func (s *Store) trendNarrowing(ctx context.Context, subject access.Subject, prod
 	}, reached, nil
 }
 
-// trendMoments is the reduced moments of the findings a trend reads.
+// momentsOf is the reduced moments of the findings a selection's trend reads,
+// open at or after since.
 //
 // The moments are reduced before anything is joined to them: a scan opens one
 // issue at every occurrence it reaches at the same instant, and on a real
@@ -456,15 +253,11 @@ func (s *Store) trendNarrowing(ctx context.Context, subject access.Subject, prod
 // s against 0.46 s on PostgreSQL (design-docs/analytics-measurements.md § Many
 // builds). Only builds holding a finding open now or closed after the start
 // are read.
-func (s *Store) trendMoments(ctx context.Context, narrow trendNarrowing, within Within, builds []int64,
-	since time.Time) ([]trendRow, error) {
-	return s.momentsOf(ctx, narrow, within, builds, since, false, false)
-}
-
-// momentsOf is trendMoments, with each build's moments kept apart where
-// byBuild is set: a trend by build date reads every build at its own moment,
-// so one build's row must never stand for another's. With fixes, each moment
-// also carries when its findings had a fixed version.
+//
+// Each build's moments are kept apart where byBuild is set: a trend by build
+// date reads every build at its own moment, so one build's row must never
+// stand for another's. With fixes, each moment also carries when its findings
+// had a fixed version.
 func (s *Store) momentsOf(ctx context.Context, narrow trendNarrowing, within Within, builds []int64,
 	since time.Time, byBuild, fixes bool) ([]trendRow, error) {
 	chunks, err := s.chunks(ctx, builds, `("f"."closed_at" IS NULL OR "f"."closed_at" > ?)`, since)

@@ -152,7 +152,7 @@ func TestATrendByBuildDateCountsEachUploadAsOfItsLastScanAtItsBuildDate(t *testi
 				len(points), points)
 		}
 		sep, nov := points[0], points[1]
-		// A point is its step's end, as on the calendar trend, which names it
+		// A point is its step's end, as on the burndown, which names it
 		// by the day before.
 		if want := now.Add(-60 * day).Truncate(day).Add(day); !sep.At.Equal(want) {
 			t.Errorf("September ends at %v, want %v, the end of the day its inventory states it was built",

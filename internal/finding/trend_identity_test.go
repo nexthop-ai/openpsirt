@@ -111,8 +111,7 @@ func TestAnIssueThatLeavesAndComesBackIsReturnedNotCorrectedAndNew(t *testing.T)
 		back := now.Add(-9 * 24 * time.Hour)
 		f.scannedAt(t, twoConsumers(), back, found("CVE-2026-1", libnl))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,8 +135,7 @@ func TestAnIssueAfterTheFirstScanIsNewAndTheFirstScanIsBaseline(t *testing.T) {
 		later := now.Add(-10 * 24 * time.Hour)
 		f.scannedAt(t, twoConsumers(), later, found("CVE-2026-1", libnl), found("CVE-2026-2", teamd))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -164,8 +162,7 @@ func TestAnIssueFixedBeforeTheWindowThatComesBackInItIsReturned(t *testing.T) {
 		f.scannedAt(t, rootOnly(), now.Add(-50*24*time.Hour))
 		f.scannedAt(t, twoConsumers(), now.Add(-5*24*time.Hour), found("CVE-2026-1", libnl))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -184,8 +181,7 @@ func TestTheFirstStepCountsWhatMovedInIt(t *testing.T) {
 		f.scannedAt(t, twoConsumers(), now.Add(-40*24*time.Hour), found("CVE-2026-1", libnl))
 		f.scannedAt(t, twoConsumers(), since.Add(time.Hour), found("CVE-2026-1", libnl), found("CVE-2026-2", teamd))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			since, 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, since, finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,8 +214,7 @@ func TestAnIssueIsReturnedOnlyWhereTheReaderCanSeeItWasPresentBefore(t *testing.
 			{[]access.Role{access.PublicTriage}, totals{open: 1, opened: 1}},
 			{[]access.Role{access.PublicTriage, access.PrivateTriage}, totals{open: 1, returned: 1}},
 		} {
-			points, err := f.store.Trend(t.Context(), f.holding(t, one.roles...), finding.Scope{},
-				now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+			points, err := backlogSteps(t.Context(), f.store, f.holding(t, one.roles...), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -243,8 +238,7 @@ func TestTheTrendCountsAnIssueAtEachComponentAndAVersionBumpKeepsTheComponent(t 
 		carried := now.Add(-5 * 24 * time.Hour)
 		f.scannedAt(t, twoConsumers(), carried, found("CVE-2026-1", teamd), found("CVE-2026-2", libnl))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -273,8 +267,7 @@ func TestAnIssueBeforeTheWindowAtAnotherComponentIsNewAtThisOne(t *testing.T) {
 		f.scannedAt(t, twoConsumers(), now.Add(-50*24*time.Hour))
 		f.scannedAt(t, twoConsumers(), now.Add(-5*24*time.Hour), found("CVE-2026-1", teamd))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -294,8 +287,7 @@ func TestAReturnAfterASharpRemovalIsAMarkNotAReturnedBar(t *testing.T) {
 		back := now.Add(-9 * 24 * time.Hour)
 		f.scannedAt(t, widened(), back, found("CVE-2026-1", libnl))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -318,8 +310,7 @@ func TestAReturnAfterASmallRemovalIsAReturnedBar(t *testing.T) {
 		f.scannedAt(t, widened(libnl), now.Add(-10*24*time.Hour))
 		f.scannedAt(t, widened(), now.Add(-9*24*time.Hour), found("CVE-2026-1", libnl))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -338,8 +329,7 @@ func TestAReturnAfterASharpRemovalBeforeTheWindowIsAMark(t *testing.T) {
 		f.scannedAt(t, rootOnly(), now.Add(-50*24*time.Hour))
 		f.scannedAt(t, widened(), now.Add(-5*24*time.Hour), found("CVE-2026-1", libnl))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -379,8 +369,7 @@ func TestAReturnAfterASharpUploadThatUpgradedIsAReturnedBar(t *testing.T) {
 		f.scannedAt(t, bumped(), now.Add(-10*24*time.Hour))
 		f.scannedAt(t, widened(), now.Add(-9*24*time.Hour), found("CVE-2026-1", libnl))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -400,8 +389,7 @@ func TestAReturnIsJudgedByTheRemovalThatLastTookItOut(t *testing.T) {
 		f.scannedAt(t, widened(libnl), now.Add(-10*24*time.Hour))
 		f.scannedAt(t, widened(), now.Add(-5*24*time.Hour), found("CVE-2026-1", libnl))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -447,8 +435,7 @@ func TestRemovalsNoReturnFollowsAreNeverWorkedOut(t *testing.T) {
 		store := finding.NewStore(dbtest.Hooked(f.db, reads).DB)
 		read := func() (totals, int64) {
 			reads.n.Store(0)
-			points, err := store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-				now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+			points, err := backlogSteps(t.Context(), store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -487,8 +474,7 @@ func TestAFailedRunIsNoBuildsFirstScan(t *testing.T) {
 		f.scannedAt(t, twoConsumers(), now.Add(-20*24*time.Hour),
 			found("CVE-2026-1", libnl), found("CVE-2026-2", teamd))
 
-		points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-			now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}

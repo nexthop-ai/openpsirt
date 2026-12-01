@@ -53,46 +53,47 @@ and the flows are the burndown's `moves` (§ Burndown).
 
 Each issue at a component is one identity (REQ-54), derived from content
 (REQ-08), so one that leaves the open set and comes back is returned, and a
-build's first scan is a baseline rather than new work.
+build's first scan is a baseline rather than new work. The `backlog` and
+`moves` tables count by these rules, for the trend charts and the burndown
+alike; § Burndown adds what a dismissal answers.
 
-| Series | An issue at a component counted in the step |
+| Count or move | An issue at a component counted in the day |
 |---|---|
-| Open | Open at the step's end: some finding of it in the selection opened at or before that moment and had not closed |
-| New | Open at the step's end, open at no moment before in the selection, and not brought by a build's first scan |
-| Returned | Open at the step's end, not at the end of the step before, and open at some moment before that in the selection, the window's start or earlier included; not returned after a gap |
-| Returned after a gap | Returned, its last departure a removal by an upload that moved its build's inventory sharply; drawn as a mark, never a bar |
-| Corrected | Open at the end of the step before, not at this one's end, every closure of it in the step a resolution (`design-docs/analytics.md` § The counting unit), and no finding of it opened after this step's end |
-| Baseline | Open at the step's end for the first time, brought by a build's first scan; drawn as a mark, never a bar |
+| Open, `backlog` | Open at the day's end: some finding of it in the selection opened at or before that moment and had not closed |
+| `new` | Open at the day's end, open at no moment before in the selection, and not brought by a build's first scan |
+| `returned` | Open at the day's end, not at the end of the day before, and open at some moment before that in the selection, day 0's start or earlier included; not returned after a gap |
+| `returned_after_gap` | Returned, its last departure a removal by an upload that moved its build's inventory sharply; drawn as a mark, never a bar |
+| `fixed`, drawn as corrected | Open at the end of the day before, closed at this one's end, every closure in the day a resolution (`design-docs/analytics.md` § The counting unit) or a statement and one a resolution, and not open since |
+| `baseline` | Open at the day's end for the first time, brought by a build's first scan; drawn as a mark, never a bar |
 
 | Rule | Reason |
 |---|---|
 | A component is its identifying name, at any version (`design-docs/data-model-components.md` § The identifying name) | A version bump carrying an issue is no flow, and one fixing it is one corrected, the kernel renamed by its bump included |
 | Present before is asked of the issue at its component | An issue fixed in one package says nothing about another |
 | A bounce is one return and no correction | A broken inventory that drops every component for a scan otherwise counts the whole estate resolved and then new |
-| A sharp upload is the one the alert about a sharply moved inventory names, with its share and floor as set when the trend is read (`design-docs/notifications-alerts.md` § An inventory that moved sharply), worked out from the inventories stored | One rule for one event; nothing new is stored, so a changed threshold re-reads past marks |
+| A sharp upload is the one the alert about a sharply moved inventory names, with its share and floor as set when the backlog is read (`design-docs/notifications-alerts.md` § An inventory that moved sharply), worked out from the inventories stored | One rule for one event; nothing new is stored, so a changed threshold re-reads past marks |
 | A removal's upload is the latest to take the component out of the build, arriving at or before the closure | The run that closed the row read that inventory |
 | Only a removal is a gap; an upgrade a sharp upload made is a fix, and its return is returned | A component missing is the inventory broken; a version moved is work |
 | Returned after a gap is out of the arrivals a reading compares with corrected | The inventory coming back is not work arriving |
-| A correction stops counting when its issue returns, at whatever later moment | Corrected means still closed now; past bars move when an issue comes back |
+| A fix stops counting when its issue returns, at whatever later moment | Fixed means still closed now; past bars move when an issue comes back |
 | A build's first scan is its earliest run by start that did not fail | A failed run opened nothing |
-| A first scan's issues are baseline, and the step says how many builds were first scanned in it | The inventory arriving is not work arriving; a new branch or variant is its own baseline |
+| A first scan's issues are baseline, and a chart marks a first scan on the day its baseline holds something | The inventory arriving is not work arriving; a new branch or variant is its own baseline |
 | An issue already open elsewhere in the selection is no flow when another build's first scan finds it | It was already open |
 | An issue present before, counted again only through a first scan, is returned | It was in the selection once |
 | A finding recorded by hand has no run and is never baseline | |
-| The first step's flows are its difference from the window's start | The moment before the first step is in the read |
+| The first day's moves are its difference from day 0's start | The moment before the first day is in the read |
 | A finding the reader cannot read says nothing about whether its issue was present before | Returned against new would disclose it (REQ-43) |
 
 ### Steps and windows
 
 | Rule | Reason |
 |---|---|
-| A step is a day or a week, asked as the last 1 to 730 days or 1 to 104 weeks | Two years is the widest window (`design-docs/analytics.md` § The period a report covers) |
-| The code finding trend refuses a window the edge would not send: no steps, more than 730, or a step of nothing or past a year | A default in place of a bad window draws a chart nobody asked for |
+| A step is a day or a week, asked as the last 1 to 730 days or 1 to 104 weeks; a week is its last day's backlog and every move in it | Two years is the widest window (`design-docs/analytics.md` § The period a report covers) |
 | Steps end at midnight UTC, the last at the coming one; each point is dated by its last day | A day holds whole days, and a fix at 23:00 lands on its own date |
 | A step holds the interval after the previous step's end, up to and including its own end | A moment on a boundary belongs to the step it ends |
-| The read covers findings open at the window's start or opened since, through now; whether an issue was present before the window is asked of the findings closed before it, for the issues the window's read did not reach opened at or before the start | Cost follows the window's start, not the deployment's age (REQ-74) |
-| A build's first scan is asked only for the runs that opened something in the window | |
-| Whether an upload was sharp is worked out only for the uploads deciding a closure a return in the window reverses, each build's in one comparison, from the graph up to the latest such closure | A build that drops packages every night otherwise costs a read per removing upload it ever received; every past closure of a returning component is still read, so such a build costs more as it ages (`design-docs/analytics-measurements.md` § Daily trend) |
+| The read covers findings open at day 0's start or opened since, through now; whether an issue was present before day 0 is asked of the findings closed before it, for the issues the read did not reach opened at or before day 0's start | Cost follows day 0, not the deployment's age (REQ-74) |
+| A build's first scan is asked only for the runs that opened something since day 0 | |
+| Whether an upload was sharp is worked out only for the uploads deciding a closure a return since day 0 reverses, each build's in one comparison, from the graph up to the latest such closure | A build that drops packages every night otherwise costs a read per removing upload it ever received; every past closure of a returning component is still read, so such a build costs more as it ages (`design-docs/analytics-measurements.md` § Daily trend) |
 | The backlog over time sheet steps daily unless weekly is picked: 14, 30, 90, 365 or 730 days, thirty unless picked, or 4, 13, 26, 52 or 104 weeks, thirteen unless picked, both in the address | |
 
 | Rule | Reason |
@@ -102,7 +103,7 @@ build's first scan is a baseline rather than new work.
 | Release over release names a product and needs two releases | Tags across products interleave; one bar reads as broken |
 | Release over release reads the twelve latest tags with something open, in the order they went out | A tag holding nothing open is no group of a count |
 | Release over release counts each issue at a component open against the release, at the component it was found at | The query language's unit (`design-docs/analytics-queries.md` § The catalog) |
-| A corrected issue counts at the severity it held while open, at the end of the step before | |
+| A fixed issue counts at the severity it held while open, at the end of the day before | |
 
 ## Build date axis
 
@@ -121,9 +122,9 @@ inside one step. The query language reads it as `backlog` and `moves` every
 | A replaced inventory is read at the start of the last successful scan of its build, other than a check, that started while it was current | What was known of it then; dating it today would cost a scan each (REQ-54) |
 | The inventory a build holds is read now, once a scan has reached it | |
 | An inventory no scan has reached is passed over, held or replaced, and its build read as the upload before it left it | Nothing ever judged it |
-| An issue at a component is open at a point when, in some build, one of its findings opened at or before that build's moment and closed after it, or not at all | The calendar's rule, applied to each build at its own moment |
+| An issue at a component is open at a point when, in some build, one of its findings opened at or before that build's moment and closed after it, or not at all | The backlog's rule (§ Counts by identity), applied to each build at its own moment |
 | Each build's findings are reduced apart, never merged with another build's | Each build is read at its own moment; a flaw recorded in two builds at once is otherwise one row read at one build's moment |
-| The unit, the severity split, the never-present closures and the narrowings to a component, a package identifier prefix or a subtree are the calendar trend's | One definition of open on one screen |
+| The unit, the severity split, the never-present closures and the narrowings to a component, a package identifier prefix or a subtree are the backlog's by scan date | One definition of open on one screen |
 
 ### Flows between points
 
@@ -133,7 +134,7 @@ inside one step. The query language reads it as `backlog` and `moves` every
 | New | Open, at no earlier point, and held by a build not read for the first time here |
 | Baseline | Open for the first time, held only by builds whose first upload this point is (REQ-54) |
 | Returned | Open, not at the point before, and open at an earlier one; not returned after a gap |
-| Returned after a gap | Returned, the closure it reverses a removal by an upload that moved its build's inventory sharply, by the calendar's rule (§ Trends); drawn as a mark, never a bar |
+| Returned after a gap | Returned, the closure it reverses a removal by an upload that moved its build's inventory sharply, by the backlog's rule (§ Counts by identity); drawn as a mark, never a bar |
 | Corrected | Open at the point before, not at this one, and every one of its findings that closed in between closed by a resolution (`design-docs/analytics.md` § The counting unit) |
 
 | Rule | Reason |

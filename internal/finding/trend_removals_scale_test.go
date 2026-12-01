@@ -148,8 +148,7 @@ func measureNightlyRemovals(t *testing.T, removalNights int) {
 			for range reads + 1 {
 				start := time.Now()
 				var err error
-				points, err = store.Trend(ctx, who, scope, now.Add(-time.Duration(days)*24*time.Hour),
-					24*time.Hour, days, finding.Within{})
+				points, err = backlogSteps(ctx, store, who, scope, now.Add(-time.Duration(days)*24*time.Hour), finding.Within{})
 				if err != nil {
 					t.Fatal(err)
 				}

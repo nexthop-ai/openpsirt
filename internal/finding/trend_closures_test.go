@@ -35,8 +35,7 @@ func TestTheTrendCountsOnlyAFixAsResolved(t *testing.T) {
 				}
 				f.closeIt(t, "CVE-2026-1", one.because, now.Add(-5*24*time.Hour))
 
-				points, err := f.store.Trend(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
-					now.Add(-30*24*time.Hour), 24*time.Hour, 30, finding.Within{})
+				points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, now.Add(-30*24*time.Hour), finding.Within{})
 				if err != nil {
 					t.Fatal(err)
 				}
