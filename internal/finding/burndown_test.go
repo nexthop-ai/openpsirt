@@ -565,8 +565,13 @@ func TestTheProjectionAimsAtTheNoFixFloorOnlyWhereItIsOn(t *testing.T) {
 					f.fixHeld(t, issue, finding.NoFix, nil)
 				}
 
-				ahead := f.burndownBy(t, f.holding(t, access.PublicTriage), time.Time{}, "", finding.Within{},
-					c.toFloor).Ahead
+				b := f.burndownBy(t, f.holding(t, access.PublicTriage), time.Time{}, "", finding.Within{}, c.toFloor)
+				ahead := b.Ahead
+				// Toward zero at the same pace, whichever target was asked:
+				// two left at one a week.
+				if z := b.Zero; z.ToFloor || z.Target != 0 || z.ReachedOn == nil || !z.ReachedOn.Equal(today.AddDate(0, 0, 14)) {
+					t.Errorf("projected toward zero %+v, want two weeks away", z)
+				}
 				if ahead.ToFloor != c.toFloor || ahead.Target != c.target || !ahead.Converging {
 					t.Fatalf("projected %+v, want a target of %d, converging", ahead, c.target)
 				}

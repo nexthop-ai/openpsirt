@@ -1,20 +1,28 @@
 # Chart queries
 
 The query language charts are drawn from: the query tree, the catalog its names
-come from, the checker, the statement a query becomes, the answer table, and
-its files.
+come from, the tables read over time, the checker, the statement a query
+becomes, the answer table, and its files.
 
-Satisfies REQ-17, REQ-30, REQ-42, REQ-43, REQ-50, REQ-66, REQ-71, REQ-74, REQ-91.
+Satisfies REQ-17, REQ-30, REQ-42, REQ-43, REQ-50, REQ-54, REQ-66, REQ-71, REQ-74, REQ-91.
 
 REQ-91: a chart can be built from a query of this language, naming measures, breakdowns and
 filters from the catalog; the server checks it, translates it and adds the
 reader's visibility, and no caller writes SQL.
+
+REQ-54: a trend counts each issue at a component as one identity and a
+burndown projects from its recent pace. The backlog and its moves are tables a
+query reads over time, worked out by the burndown's own computation
+(§ Tables over time), with its rules where `design-docs/analytics-program.md`
+states them. Release over release and the build date axis are no table a
+query reads (§ Limits).
 
 ## Contents
 
 - [The query tree](#the-query-tree)
 - [The text syntax](#the-text-syntax)
 - [The catalog](#the-catalog)
+- [Tables over time](#tables-over-time)
 - [Checking](#checking)
 - [The statement](#the-statement)
 - [Visibility](#visibility)
@@ -45,6 +53,8 @@ which writes the same object.
 
 | Key | Holds | Absent |
 |---|---|---|
+| `from` | The table read: `open_findings`, `backlog` or `moves` (§ Tables over time) | `open_findings` |
+| `every` | The periods a time column is divided into: `column`, `unit`, and `since` or `last` (§ Tables over time); required on `backlog` and `moves`, refused on `open_findings` | Nothing divided |
 | `measures` | One or more measure names; each becomes a column after the breakdowns | Refused |
 | `by` | Breakdown names, in the order the answer's columns take | One row of totals |
 | `where` | Conditions, one per field: `field`, a filter name, and `values`, the values kept. A finding holding any value passes; every condition holds | Nothing filtered |
@@ -135,13 +145,15 @@ it.
 
 ## The text syntax
 
-The text form a query takes is a strict subset of SQL: every keyword it uses
-does what it does in SQL, anything else SQL offers is a parse error, and it
-writes nothing the tree cannot hold.
+The text form a query takes is a strict subset of SQL with one clause of this
+product's own, `EVERY`: every SQL keyword it uses does what it does in SQL,
+anything else SQL offers is a parse error, and it writes nothing the tree
+cannot hold.
 
 ```ebnf
-query     = "SELECT" , columns , "FROM" , "open_findings" ,
+query     = "SELECT" , columns , "FROM" , table ,
             [ "WHERE" , condition , { "AND" , condition } ] ,
+            [ every ] ,
             [ "GROUP" , "BY" , name , { "," , name } ] ,
             [ "ORDER" , "BY" , key , [ "ASC" | "DESC" ] ] ,
             [ "LIMIT" , integer ] , [ ";" ] ;
@@ -149,6 +161,11 @@ columns   = { name , "," } , aggregate , { "," , aggregate } ;
 aggregate = "COUNT" , "(" , ( "*" | "DISTINCT" , name , { "," , name } ) , ")" ;
 condition = name , ( "=" , literal | "IN" , "(" , literal , { "," , literal } , ")" ) ;
 key       = name | aggregate ;
+table     = "open_findings" | "backlog" | "moves" ;
+every     = "EVERY" , name , unit ,
+            [ "SINCE" , "DATE" , string | "LAST" , integer , units ] ;
+unit      = "DAY" | "WEEK" | "RELEASE" ;
+units     = unit | "DAYS" | "WEEKS" | "RELEASES" ;
 literal   = string | "TRUE" | "FALSE" ;
 string    = "'" , { character - "'" | "''" } , "'" ;
 name      = letter , { letter | digit | "_" } ;
@@ -163,7 +180,7 @@ integer   = digit , { digit } ;
 | A string with a space at either end is refused | The tree trims values, which SQL never does |
 | Whitespace separates tokens and is otherwise ignored | |
 
-### The source table
+### The tables
 
 `open_findings` is one row per open finding the reader may read: one
 component at one occurrence in one build (REQ-17), as a view granted to the
@@ -181,24 +198,30 @@ reader would hold it.
 An enumeration orders by its declared order, as a SQL enumerated type does.
 Text compares regardless of capitals, as under a case-insensitive collation.
 
+`backlog` and `moves` are read only through `EVERY`; their columns are in
+§ Tables over time.
+
 ### Keywords
 
 | Keyword | Meaning here | Same as SQL |
 |---|---|---|
 | `SELECT` | The answer's columns: the grouped columns, then the aggregates, in the order written | Yes |
-| `FROM open_findings` | The one source | Yes |
+| `FROM` | The one table read: `open_findings`, `backlog` or `moves` | Yes |
 | `WHERE` | Keeps the rows every condition holds for, before grouping | Yes |
 | `AND` | Both conditions hold | Yes |
 | `=` | The column equals the literal | Yes |
 | `IN (…)` | The column equals one of the literals | Yes |
 | `GROUP BY` | One group per distinct combination of the named columns | Yes |
-| `COUNT(*)` | The rows in a group: findings | Yes |
+| `COUNT(*)` | The rows in a group: findings, issues at components on `backlog`, moves on `moves` | Yes |
 | `COUNT(DISTINCT issue)` | The distinct issues in a group | Yes |
 | `COUNT(DISTINCT component)` | The distinct components in a group | Yes |
 | `COUNT(DISTINCT product, issue, component)` | The distinct issues at components, per product | Yes, in MySQL's and MariaDB's spelling; standard SQL has no several-column form |
 | `ORDER BY`, `ASC`, `DESC` | Orders the groups by one column or aggregate; `ASC` when neither is written | Yes |
 | `LIMIT n` | At most n groups, after ordering | Yes |
 | `TRUE`, `FALSE` | Boolean literals | Yes |
+| `EVERY column unit` | Divides a time column into periods of the unit, groups by it without `GROUP BY`, and answers every period, a period with nothing in it as zero | No: this product's own |
+| `SINCE DATE '…'` | The day the first period starts | No: this product's own. `DATE '…'` is SQL's date literal |
+| `LAST n units` | The last n periods, the last ending today; the units are EVERY's own | No: this product's own |
 
 | Rule | Detail |
 |---|---|
@@ -212,19 +235,27 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | With no `LIMIT`, every group is answered; more groups than the groups bound is refused, naming the bound and asking for a `LIMIT` | The tree cuts at the bound; the text never returns a cut answer it did not ask for |
 | `LIMIT` takes 1 to the groups bound | `LIMIT 0` and a larger number are refused rather than answered differently |
 | With no `GROUP BY`, one row of totals | As SQL answers aggregates alone, zero over no rows |
+| `EVERY`'s column may be selected, needs no `GROUP BY`, and grouping by it as well changes nothing; it comes back first, selected or not | EVERY groups by it |
+| `EVERY` with `ORDER BY` or `LIMIT` is refused | An answer over time comes in period order, and its period bounds it |
+| `LAST` counts periods of EVERY's own unit, singular or plural | `LAST 12 WEEKS` under `EVERY … DAY` would say two things |
+| `COUNT(DISTINCT …)` on `backlog` or `moves` is refused | A row is already one issue at a component |
 
 ### Tree mapping
 
 | Text | Tree |
 |---|---|
 | Grouped columns in `SELECT`, in order | `by` |
-| `COUNT(*)` | `findings` in `measures` |
+| `FROM backlog`, `FROM moves` | `from`; `FROM open_findings` writes none |
+| `COUNT(*)` | `findings` in `measures`; `issues_at_components` on `backlog`, `moves` on `moves` |
 | `COUNT(DISTINCT issue)` | `issues` |
 | `COUNT(DISTINCT component)` | `components` |
 | `COUNT(DISTINCT product, issue, component)` | `issues_at_components` |
 | `WHERE` conditions | `where`: one entry per column, `=` and `IN` both writing `values` |
 | `ORDER BY` key, `ASC` or `DESC` | `sort`: `by` the column or the aggregate's measure, `descending` for `DESC` |
 | `LIMIT n` | `limit` |
+| `EVERY column unit` | `every`: `column`, `unit` in lower case |
+| `SINCE DATE '2026-01-05'` | `every.since`: `2026-01-05` |
+| `LAST n units` | `every.last`: n |
 
 The worked examples (§ Worked examples), written as text:
 
@@ -245,6 +276,20 @@ LIMIT 10
 SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product
 ```
 
+The burndown's backlog, and a quarter of weekly moves (§ Tables over time):
+
+```sql
+SELECT as_of, severity, fix_released, COUNT(*)
+FROM backlog
+WHERE product = 'mine' AND severity IN ('critical', 'high')
+EVERY as_of DAY SINCE DATE '2026-01-05'
+GROUP BY severity, fix_released
+```
+
+```sql
+SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'mine' EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
+```
+
 ### Constructs not offered
 
 Each is a parse error naming the construct and saying it is not offered,
@@ -256,6 +301,7 @@ never accepted with another meaning or ignored. The query cannot name what
 | `OR`, `NOT` | `severity = 'high' OR exploited = TRUE` |
 | Comparisons other than `=` and `IN` | `<>`, `<`, `LIKE`, `BETWEEN`, `IS NULL` |
 | `JOIN`, a second table, a subquery, `WITH`, `UNION`, `INTERSECT`, `EXCEPT` | `FROM open_findings JOIN …` |
+| `COUNT(DISTINCT …)` on `backlog` or `moves` | `COUNT(DISTINCT issue) FROM backlog` |
 | `HAVING`, `OFFSET`, `NULLS FIRST`, `DISTINCT` outside `COUNT` | `HAVING COUNT(*) > 5` |
 | `SELECT *`, `AS`, expressions, functions and aggregates other than `COUNT` | `SUM(…)`, `LOWER(severity)` |
 | More than one `ORDER BY` key | `ORDER BY severity, product` |
@@ -318,13 +364,131 @@ the API.
 
 | Rule | Reason |
 |---|---|
-| Every measure counts what is open now | What was open on a past day is a function with its own identity rules, never a filter on this one |
+| Every measure of `open_findings` counts what is open now | What was open on a past day is a table with its own identity rules, never a filter on this one (§ Tables over time) |
 | A measure lists the breakdowns it supports, and the checker holds a query to that list | A measure over time cannot group by every field a count can |
 | Severity folds as every per-band count folds it (`design-docs/findings-severity.md` § The rating in force) | A chart and the list beside it put an issue in one band |
 | The minimum severity narrows no measure | Below it a finding is still counted (REQ-30); a query asking for less filters on severity |
 | A distinct count over a breakdown does not add up to the total | One issue at two ecosystems is in both groups |
 | A breakdown or filter on branch or tag, or on variant, needs a `product` filter naming exactly one | A branch name means nothing across products: two may each hold a `main` |
 | A closed field's values are the domain's own lists: the severity bands, and the fix states but mixed | Mixed is a group's disagreement, never one finding's state |
+
+## Tables over time
+
+`backlog` and `moves` are virtual tables: never stored, and answered by the
+burndown's own computation, with its identity and dismissal rules
+(`design-docs/analytics-program.md` § Burndown). A query reads one of them
+through `EVERY`, which no SQL clause matches; the server recognizes the query,
+runs that computation, and refuses by name a combination it cannot compute.
+
+```json
+{
+  "from": "backlog",
+  "measures": ["issues_at_components"],
+  "by": ["severity", "fix_released"],
+  "where": [
+    {"field": "product", "values": ["mine"]},
+    {"field": "severity", "values": ["critical", "high"]}
+  ],
+  "every": {"column": "as_of", "unit": "day", "since": "2026-03-01"}
+}
+```
+
+### Rows and columns
+
+| Table | One row for | Measure, `COUNT(*)` |
+|---|---|---|
+| `backlog` | Each issue at a component in the backlog at a snapshot: open, and answered by no dismissal in force | `issues_at_components` |
+| `moves` | Each move of an issue at a component into or out of the backlog | `moves` |
+
+| Column | Tables | Holds | Use |
+|---|---|---|---|
+| `as_of` | `backlog` | The snapshot: each day's end, midnight UTC, through today's coming one | Time column, snapshot |
+| `moved_at` | `moves` | The day the move happened | Time column, event |
+| `severity` | Both | The band the issue at the component held, unrated as medium | Group on `backlog`; filter on both, a band and every worse one |
+| `fix_released` | `backlog` | Whether an open finding of it held a fixed version at the snapshot | Group; filter on one value |
+| `move` | `moves` | `new`, `returned`, `fixed`, `dismissed`, `baseline`, `returned_after_gap` | Group; filter on any of them |
+| `product` | Both | The product, by name | Filter on one value |
+| `branch_or_tag`, `variant` | Both | By name | Filter on one value, beside one product |
+| `ecosystem` | Both | The type a package identifier names | Filter on one value |
+| `component`, `purl` | Both | A component's name; a package identifier prefix | Filter on one value |
+| `beneath`, `beneath_purl` | Both | What sits at a component, or at a package, or under it | Filter on one value, beside one product, branch or tag and variant |
+| `beneath_version`, `beneath_ecosystem`, `beneath_namespace` | Both | Refines `beneath` | Filter on one value, beside `beneath` |
+
+| Move | Direction | Counted as |
+|---|---|---|
+| `new` | In | In for the first time, other than through a build's first scan |
+| `returned` | In | Back after having been in, a dismissal that lapsed or was withdrawn included |
+| `baseline` | In | Brought by a build's first scan |
+| `returned_after_gap` | In | Back after an upload that removed a sharp share of its build's inventory |
+| `fixed` | Out | Out by a fix, and out ever since |
+| `dismissed` | Out | Out by a dismissal in force or a statement that it is not affected, and out ever since |
+
+| Rule | Reason |
+|---|---|
+| A first scan's baseline and a return after a gap are moves of their own, counted in no other | `new` and `returned` keep the burndown's meaning, and the moves in count each arrival once |
+| A count of builds first scanned is no row of either table | A move is an issue at a component; a chart marks a first scan where it brought something |
+| A severity filter keeps a band and every worse one; any other set is refused, naming the bands to send | The burndown narrows by its least band, which narrows its moves and floor alike |
+| `moves` splits by no band | The burndown counts a move once, never by band |
+| `fix_released` is a boolean | The burndown holds whether a fixed version was out, never the fix state of the rest |
+| Every filter but `severity` and `move` names one value | The computation reads one scope and one narrowing |
+| The narrowings mean what the findings list's do (`design-docs/analytics-program.md` § Subtree trends) | One meaning of a subtree |
+| `ecosystem` is the identifier prefix `pkg:<type>/`; beside `purl`, or as `none`, it is refused | One prefix narrows a burndown, and a component with no identifier is chosen by name |
+| A name in `beneath` and its refinements is kept as typed, trimmed; every other value in lower case | A component's version and namespace are matched exactly |
+
+### Every
+
+| Key of `every` | Text | Holds |
+|---|---|---|
+| `column` | `EVERY column` | A time column of the table read |
+| `unit` | The unit after the column | `day` or `week` |
+| `since` | `SINCE DATE '2026-03-01'` | The day the first period starts, today or earlier |
+| `last` | `LAST n DAYS`, `LAST n WEEKS` | How many periods, the last ending today |
+
+| Time column kind | A period holds |
+|---|---|
+| Snapshot: `as_of` | Its last snapshot, so a week is its last day's backlog, never seven days' |
+| Event: `moved_at` | Every row whose moment falls in it |
+
+| Rule | Reason |
+|---|---|
+| The column is required and is a time column of the table read; any other name is refused, naming the table's | Each time column is one clock |
+| A week ends on the day it is dated by, the last one today; the first period holds what is left over | Periods end where the burndown's days end |
+| A period is dated by its last day | As every chart dates a step |
+| With neither `since` nor `last`, the first period starts on the day the earliest finding in the selection opened | The burndown's own day 0 |
+| `since` and `last` together are refused | Each alone bounds the periods |
+| `last` takes up to 730 days or 104 weeks; a `since` more than 729 days back is moved to 729 days back, and the notes name the day used | The burndown is worked out over two years at most (`design-docs/analytics-program.md` § Day 0 and steps) |
+| `RELEASE` is read and refused on both tables, naming the units there are | What is open against a release is counted against today's data, with dismissed issues in it, and neither table holds that |
+| Every period comes back, and every value of a breakdown in it, nothing as zero | A chart's axis has every day |
+| A time column in `where` or `by` is refused | `every` bounds and groups it |
+| `sort` and `limit` are refused | An answer comes in period order, values in the catalog's order, and its period bounds it |
+
+### Notes
+
+| Note | When | Holds |
+|---|---|---|
+| `day_0` | Every answer over `backlog` or `moves` | The day the first period starts, as used |
+| `chosen`, `more_chosen` | Every answer over `backlog` or `moves` | The packages a name or a prefix chose, at most 20, and whether it chose more |
+| `start`, `start_no_fix` | A daily `backlog` count with no `fix_released` filter | What was in the backlog at day 0's start, and how much of it had no fix released |
+| `rate` | As `start` | The days the pace is read over, the fixed and dismissed and the new and returned in them, the pace a day, and whether it converges |
+| `toward` | As `start` | Each target the pace is projected to, the no-fix floor then zero: the count it stands for today, and the day it is reached where it is |
+
+| Rule | Reason |
+|---|---|
+| Both targets come in every daily backlog's notes, and no clause chooses one | The target changes no row, so no keyword chooses it, and a chart switches it without asking again |
+| A `fix_released` filter leaves the start, rate and targets out | The pace is read over every move of the selection, never one side of the floor |
+| A weekly backlog carries no pace | The pace is a day's |
+| Added and done since day 0 are no column | They are running sums of `moves`, which the chart adds |
+
+### Computation
+
+| Rule | Reason |
+|---|---|
+| Both tables call the burndown computation; the translator writes none of its SQL | Its shape was chosen by measurement (`design-docs/analytics-measurements.md`), and one function keeps one answer |
+| A `backlog` and a `moves` query each work the burndown out once over their selection | Unmeasured |
+| The selection is resolved after the asker is authorized and the query checked, through the scope every read resolves | `design-docs/access-enforcement.md` § Enforcement sites |
+| A product, branch or tag or variant nothing matches, and one in a product the asker cannot read, contribute no rows, with no refusal | REQ-42: a held and an unheld name answer alike |
+| A subtree's refusals are its own: across builds, a name the build does not hold, a name it holds as several components | They come after the build is authorized (`design-docs/analytics-program.md` § Subtree trends) |
+| A band folds a severity word as every band count does: an unrated issue is medium | One band for one issue (`design-docs/findings-severity.md` § The rating in force) |
 
 ## Checking
 
@@ -344,6 +508,14 @@ A query is checked against the catalog before anything is read. A refusal is
 | A value named twice in one condition, after trimming and folding to lower case | To name each once |
 | More breakdowns, or more values in one condition, than the bounds allow | The bound |
 | A limit below one or above the groups bound | The range |
+| A table the catalog does not list, or a measure it does not count | The tables, or the table's measure |
+| `every` on `open_findings`, or `backlog` or `moves` without it | To leave it out, or to add it |
+| A column `every` names that is no time column of the table, a unit the column is not divided by, `release` | The table's time columns, or its units |
+| `since` and `last` together, a `since` that is no date or is after today, a `last` past its bound | One of them, a date, or the bound |
+| A breakdown the table does not group by, or a time column in `by` or `where` | The table's breakdowns, or that `every` groups and bounds it |
+| A filter the table does not take, more or fewer than one value in a selection field, a refinement of `beneath` without it, `ecosystem` beside `purl` or as `none` | The filters the table takes, or one value |
+| A severity filter over time that is not a band and every worse one | The bands to send |
+| `sort` or `limit` over time | To leave them out |
 
 | Rule | Reason |
 |---|---|
@@ -383,6 +555,7 @@ The translator adds visibility; a query cannot write it.
 | A product the asker cannot read holds nothing: naming it answers exactly as naming one never declared, zero or no groups, and no refusal | REQ-42: a held and an unheld name answer alike, so a query is no directory |
 | A non-person is refused; a person reading nothing in any product is answered zero, or no groups | The rule every read follows (`design-docs/access-enforcement.md` § Enforcement sites) |
 | An administrator counts only what they were granted | Administering grants no reading |
+| A table over time reads with the asker's subject, its marks, floor, projection and chosen packages included | REQ-43: the burndown narrows every read it makes |
 
 A test asks for totals, a filter on severity, a breakdown by product and its
 file as readers of each visibility, of one product, of every product and of
@@ -391,6 +564,11 @@ finding or an unseen product. Another asks for a product the reader cannot
 see and one never declared, alone and beside a branch or a variant, unbroken
 and by product and severity, and fails unless the two answers are byte for
 byte the same and their files hold the same rows.
+
+Over time, a test asks `backlog` by day and by week and `moves` by day as
+readers of each visibility, of one product, of every product and of nothing,
+and their files, and fails on any count reaching an undisclosed finding; an
+unseen product and one never declared answer byte for byte alike.
 
 ## Bounds
 
@@ -408,6 +586,7 @@ on every query and by the catalog.
 | A query asking past a bound is refused | A silently smaller answer reads as complete |
 | An answer matching more groups than its limit is cut at the limit and says so | |
 | Measures and filters on different fields are bounded by the catalog's size | Each name appears once |
+| An answer over time is bounded by its periods, never by `query.max-groups` | 730 days by four bands by two fix values at most |
 
 ## The answer table
 
@@ -416,10 +595,12 @@ notes.
 
 | Part | Holds |
 |---|---|
-| Columns | The breakdowns, then the measures, each with its name and kind: text, boolean or count |
-| Rows | One row per group, each value in its column's kind |
-| Truncated | Whether more groups matched than the limit let through |
-| Notes | The limit in force, the one asked for or the groups bound, cut or not |
+| Columns | Over time, the time column first; the breakdowns, then the measures, each with its name and kind: text, boolean, count, or date |
+| Rows | One row per group, or per period and value of each breakdown, each value in its column's kind |
+| Truncated | Whether more groups matched than the limit let through; never over time |
+| Notes | The limit in force, the one asked for or the groups bound, cut or not; over time, no limit, and what § Notes lists |
+
+A date is written as 2026-03-31. A day or a week is dated by its last day.
 
 A breakdown value is never empty: every finding has a band, a product, a
 branch or tag, a variant, an ecosystem or `none`, and a fix state.
@@ -438,13 +619,16 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | An empty or absent parameter is refused | A file answers a stated query |
 | The operation's declaration refuses a caller before the parameter is read | Authorization comes before any name is resolved (REQ-42) |
 | A file states its query, as JSON, the text where it was sent as text, and whether the limit cut it | What narrowed a file is stated in it |
+| A file over time also states day 0, said as the day the earliest finding opened or as moved from the day asked where either is true; on a daily backlog, what was in it and had no fix released at day 0's start, and each target the pace reaches; and the packages a name chose | A file read later says what its line aimed at |
 | The answer is read whole before the first byte | It is bounded by the groups setting |
 
 ## Limits
 
 | Limit | Detail |
 |---|---|
-| Current state only | The catalog holds no measure over time: what was open on a past day, added, done, returned, time to fix |
+| Tables over time | `backlog` and `moves` are the burndown's. The calendar trend, the trend by build date and release over release count dismissed issues as open, which `backlog` does not, so no table answers them; a `dismissed` column on `backlog` could. The code finding trend, time to fix and triage latency are their screens' own reads |
+| No build date | The build date axis would be a snapshot column of its own, `built_at`, divided by day or week; no table holds it |
+| No EVERY over `open_findings` | `open_findings` has no time column; an `opened_at` event column needs a per-engine day expression in the database package |
 | No decision state | Whether a group is undecided, waiting, agreed or lapsed is defined over every occurrence of an issue at a component (`design-docs/findings-queries.md` § Decision state filters), and no field reads it |
 | No builder screen | The catalog endpoint offers what one reads |
 | No conversion | No operation turns a text into a tree without running it, or a tree into a text; a file states the tree its text wrote, beside the answer |

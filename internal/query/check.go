@@ -15,6 +15,12 @@ import (
 
 // Tree is a query in the language's abstract form, as JSON carries it.
 type Tree struct {
+	// From is the table the measures are read from: open_findings where
+	// empty.
+	From string
+	// Every divides a time column of the table into periods; nil for a
+	// table read now.
+	Every *Every
 	// Measures is the numbers asked for, at least one.
 	Measures []string
 	// By is the breakdowns, in the order the answer's columns take.
@@ -70,6 +76,9 @@ type Checked struct {
 	sortField  *Field
 	descending bool
 	limit      int
+	// every is a query over backlog or moves, nil for one over
+	// open_findings.
+	every *everyChecked
 }
 
 // Limit is the most groups the answer holds.
@@ -88,6 +97,17 @@ var packageType = regexp.MustCompile(`^[a-z][a-z0-9.+-]{0,63}$`)
 // refusing the first thing wrong in words that say what to send instead.
 func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 	var out Checked
+	if t.From != "" && t.From != OpenFindings {
+		table := cat.table(t.From)
+		if table == nil {
+			return out, refusal.Errorf("no table is called %q: read FROM one of %s", t.From, tableNames(cat))
+		}
+		return checkEvery(table, t, lim)
+	}
+	if t.Every != nil {
+		return out, refusal.Errorf("%s holds what is open now and has no time column: leave EVERY out, "+
+			"or read FROM %s", OpenFindings, strings.TrimPrefix(tableNames(cat), OpenFindings+", "))
+	}
 	if len(t.Measures) == 0 {
 		return out, refusal.Errorf("the query names no measure: send at least one of %s", measureNames(cat))
 	}

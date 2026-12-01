@@ -6633,13 +6633,15 @@ export interface paths {
          * Run a chart query
          * @description Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters, and answers a table: the breakdown columns, then the measure columns, then a row per group.
          *
+         *     `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot; or `moves`, each move into or out of the backlog. `backlog` and `moves` are read only with `every`, which divides their time column into days or weeks and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A week of `backlog` is its last day's snapshot; a week of `moves` is every move in it. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and on a daily backlog count, what was in it then, the latest pace and the day it reaches the no-fix floor and zero.
+         *
          *     Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown or filter on branch or tag, or on variant, needs a filter on product naming exactly one.
          *
          *     A product is a filter, one or several by name. A product you may not read holds nothing, the same as one never declared, so naming it answers zero, or no groups, rather than a refusal.
          *
          *     An answer holds at most the limit's groups; `truncated` says more matched. Findings you may not read are in no count, so two people asking may get different answers.
          *
-         *     A query may be sent as text instead, alone in `text`: `SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset of SQL over the one table `open_findings`, and every keyword in it does what it does in SQL. Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character it starts at and what to write there instead. Text past 4096 characters is refused: send fewer filter values. Text without `LIMIT` asks for every group, and is refused where more groups match than the deployment's cap: add a `LIMIT`, or narrow it with `WHERE`.
+         *     A query may be sent as text instead, alone in `text`: `SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset of SQL over one table, and every SQL keyword in it does what it does in SQL. `EVERY` is this product's own: `SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 30 DAYS`. Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character it starts at and what to write there instead. Text past 4096 characters is refused: send fewer filter values. Text without `LIMIT` asks for every group, and is refused where more groups match than the deployment's cap: add a `LIMIT`, or narrow it with `WHERE`.
          *
          *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
          */
@@ -6685,7 +6687,7 @@ export interface paths {
         };
         /**
          * List the query catalog
-         * @description Every measure, breakdown and filter a chart query may name, with the values a closed field takes, and the deployment's bounds on one query.
+         * @description Every measure, breakdown and filter a chart query may name, with the values a closed field takes, every table read over time with its own time columns, measures and fields, and the deployment's bounds on one query.
          *
          *     Requires: any signed-in person, and not a pipeline key
          */
@@ -14481,11 +14483,11 @@ export interface components {
              * @example https://example.com/schemas/QueryAnswerBody.json
              */
             readonly $schema?: string;
-            /** @description The breakdowns, then the measures, in the order each row holds them */
+            /** @description Over time, the time column first; then the breakdowns, then the measures, in the order each row holds them */
             columns: components["schemas"]["QueryColumnBody"][] | null;
             /** @description What the answer says about itself */
             notes: components["schemas"]["QueryNotesBody"];
-            /** @description One row per group, each value in its column's kind */
+            /** @description One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind */
             rows: (unknown[] | null)[] | null;
             /** @description Whether more groups matched than the limit let through */
             truncated: boolean;
@@ -14499,6 +14501,10 @@ export interface components {
             readonly $schema?: string;
             /** @description The breakdowns, by catalog name, in the order the columns take. None answers one row of totals */
             by?: string[] | null;
+            /** @description The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog and moves, refused on open_findings */
+            every?: components["schemas"]["QueryEvery"];
+            /** @description The table read: open_findings, what is open now; backlog, what was open at each snapshot; or moves, each move into or out of the backlog. Absent, open_findings */
+            from?: string;
             /**
              * Format: int64
              * @description The most groups answered, from 1 to the deployment's cap. Absent, the cap
@@ -14508,7 +14514,7 @@ export interface components {
             measures?: string[] | null;
             /** @description The order of the groups. Absent, the first measure, most first */
             sort?: components["schemas"]["QuerySort"];
-            /** @description The query written as text, a subset of SQL over the one table open_findings, up to 4096 characters. Sent alone, in place of measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE */
+            /** @description The query written as text, a subset of SQL over one table with an EVERY clause of its own, up to 4096 characters. Sent alone, in place of from, every, measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE */
             text?: string;
             /** @description The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared */
             where?: components["schemas"]["QueryCondition"][] | null;
@@ -14520,20 +14526,30 @@ export interface components {
              * @example https://example.com/schemas/QueryCatalogBody.json
              */
             readonly $schema?: string;
-            /** @description Every field a query breaks down by or filters on */
+            /** @description Every field a query of open_findings breaks down by or filters on */
             fields: components["schemas"]["QueryFieldBody"][] | null;
             /** @description How large a query may be */
             limits: components["schemas"]["QueryLimitsBody"];
-            /** @description Every measure */
+            /** @description Every measure of open_findings, what is open now */
             measures: components["schemas"]["QueryMeasureBody"][] | null;
+            /** @description Every table read over time, each with its own time columns, measures and fields */
+            tables: components["schemas"]["QueryTableBody"][] | null;
+        };
+        QueryChosenBody: {
+            /** @description The package identifier's type */
+            ecosystem?: string;
+            /** @description The component's name, folded for capitals */
+            name: string;
+            /** @description The package identifier with version and qualifiers cut, or the name where the component has none */
+            package: string;
         };
         QueryColumnBody: {
             /**
-             * @description What the column's values are: text, true or false, or a count
+             * @description What the column's values are: text, true or false, a count, or a date
              * @enum {string}
              */
-            kind: "text" | "boolean" | "count";
-            /** @description The breakdown or measure, by its catalog name */
+            kind: "text" | "boolean" | "count" | "date";
+            /** @description The time column, breakdown or measure, by its catalog name */
             name: string;
         };
         QueryCondition: {
@@ -14542,7 +14558,22 @@ export interface components {
             /** @description The values kept: text for a text field, true or false for a boolean one. A finding holding any of them is kept */
             values: unknown[] | null;
         };
+        QueryEvery: {
+            /** @description The time column divided, one of the table's: as_of on backlog, moved_at on moves */
+            column: string;
+            /**
+             * Format: int64
+             * @description How many periods, the last ending today: up to 730 days or 104 weeks. Sent instead of since
+             */
+            last?: number;
+            /** @description The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened */
+            since?: string;
+            /** @description The period: day or week. A week ends on the day it is dated by, the last one today */
+            unit: string;
+        };
         QueryFieldBody: {
+            /** @description Whether a filter on it keeps a band and every worse one, its values the bands from critical down to the least kept */
+            and_worse?: boolean;
             /** @description Whether a query may break down by it */
             breakdown: boolean;
             /** @description What it holds */
@@ -14553,13 +14584,17 @@ export interface components {
              * @description What its values are
              * @enum {string}
              */
-            kind: "text" | "boolean" | "count";
+            kind: "text" | "boolean" | "count" | "date";
             /** @description The name a screen shows */
             label: string;
             /** @description The name a query uses */
             name: string;
+            /** @description The field a filter on it refines, which the query also filters on */
+            needs?: string;
             /** @description Whether breaking down by it or filtering on it needs a filter on product naming exactly one, since two products may use one name */
             needs_product?: boolean;
+            /** @description Whether a filter on it names exactly one value */
+            one?: boolean;
             /** @description Every value it takes, in the order a chart draws them. Absent where the values are open, such as names */
             values?: string[] | null;
         };
@@ -14591,17 +14626,107 @@ export interface components {
             name: string;
         };
         QueryNotesBody: {
+            /** @description The packages a component name or a purl prefix chose, with the ecosystem each is in, at most 20 */
+            chosen?: components["schemas"]["QueryChosenBody"][] | null;
+            /**
+             * Format: date
+             * @description Over backlog or moves, the day the first period starts, as used
+             */
+            day_0?: string;
             /**
              * Format: int64
-             * @description The most groups this answer could hold: the limit asked for, or the deployment's cap
+             * @description The most groups this answer could hold: the limit asked for, or the deployment's cap. Absent on an answer over time, which holds every period
              */
-            limit: number;
+            limit?: number;
+            /** @description Whether the name or prefix chose more packages than chosen lists */
+            more_chosen?: boolean;
+            /** @description On a daily backlog count, the latest pace of moves out against moves in */
+            rate?: components["schemas"]["QueryRateBody"];
+            /**
+             * Format: int64
+             * @description On a daily backlog count, the issues at components in the backlog at the start of day 0
+             */
+            start?: number;
+            /**
+             * Format: int64
+             * @description On a daily backlog count, how many of those had no fix released
+             */
+            start_no_fix?: number;
+            /** @description On a daily backlog count, where that pace takes the backlog: the no-fix floor, then zero */
+            toward?: components["schemas"]["QueryTowardBody"][] | null;
+        };
+        QueryRateBody: {
+            /**
+             * Format: int64
+             * @description New and returned moves over those days
+             */
+            added: number;
+            /** @description Whether done outran added over those days */
+            converging: boolean;
+            /**
+             * Format: int64
+             * @description The latest days the pace is read over: 14, or every day where fewer are answered
+             */
+            days: number;
+            /**
+             * Format: int64
+             * @description Fixed and dismissed moves over those days
+             */
+            done: number;
+            /**
+             * Format: double
+             * @description Done less added, a day. Zero or below is a backlog not converging
+             */
+            per_day: number;
         };
         QuerySort: {
             /** @description A breakdown or a measure of this query, by its catalog name. A breakdown with a fixed set of values sorts in the catalog's order of them */
             by: string;
             /** @description Whether the order runs from the most to the least */
             descending?: boolean;
+        };
+        QueryTableBody: {
+            /** @description What one row is */
+            description: string;
+            /** @description Every column it breaks down by or filters on */
+            fields: components["schemas"]["QueryFieldBody"][] | null;
+            /** @description The name a screen shows */
+            label: string;
+            /** @description Its measures: COUNT(*) of its rows */
+            measures: components["schemas"]["QueryMeasureBody"][] | null;
+            /** @description The name a query reads FROM */
+            name: string;
+            /** @description Its time columns, one of which EVERY divides */
+            time: components["schemas"]["QueryTimeBody"][] | null;
+        };
+        QueryTimeBody: {
+            /** @description What moment it holds */
+            description: string;
+            /**
+             * @description event: a period holds every row whose moment falls in it. snapshot: a period holds its last snapshot, so a week is not counted seven times
+             * @enum {string}
+             */
+            kind: "event" | "snapshot";
+            /** @description The name a screen shows */
+            label: string;
+            /** @description The name EVERY divides */
+            name: string;
+            /** @description The units it is divided by */
+            units: string[] | null;
+        };
+        QueryTowardBody: {
+            /**
+             * Format: int64
+             * @description The count the target stands for today
+             */
+            count: number;
+            /**
+             * Format: date
+             * @description The day the backlog reaches the target at that pace. Absent where it does not converge, where it is at the target already, or where it would take more than ten years
+             */
+            reached_on?: string;
+            /** @description What the projection aims at: no_fix_floor, today's issues at components with no fix released, or zero */
+            target: string;
         };
         QueueOutputBody: {
             /**

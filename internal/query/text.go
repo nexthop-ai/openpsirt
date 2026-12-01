@@ -5,8 +5,10 @@ package query
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -36,10 +38,11 @@ func (e *SyntaxError) Refused() {}
 // anything outside the grammar before any name in it is looked up. The tree
 // is checked by Check like any other.
 //
-// The text is a strict subset of SQL over one source, open_findings: every
-// keyword does what it does in SQL, and every construct SQL offers beyond
-// the grammar is refused by name. Nothing nests, so reading it is one pass
-// over its tokens.
+// The text is a strict subset of SQL over one table, open_findings, backlog
+// or moves, and one clause of this product's own, EVERY: every SQL keyword
+// does what it does in SQL, and every construct SQL offers beyond the grammar
+// is refused by name. Nothing nests, so reading it is one pass over its
+// tokens.
 func Parse(text string) (Tree, error) {
 	if n := utf8.RuneCountInString(text); n > TextLength {
 		return Tree{}, refusal.Errorf("it is %d characters, past the bound of %d: send fewer filter values",
@@ -221,10 +224,17 @@ var keywords = map[string]bool{
 	"SELECT": true, "FROM": true, "WHERE": true, "AND": true, "GROUP": true, "BY": true, "ORDER": true,
 	"ASC": true, "DESC": true, "LIMIT": true, "COUNT": true, "DISTINCT": true, "IN": true,
 	"TRUE": true, "FALSE": true,
+	// EVERY and the words of its clause are this product's own; SQL has no
+	// equivalent.
+	"EVERY": true, "SINCE": true, "LAST": true, "DATE": true,
+	"DAY": true, "DAYS": true, "WEEK": true, "WEEKS": true, "RELEASE": true, "RELEASES": true,
 }
 
-// source is the one table a query reads, in capitals.
-const source = "OPEN_FINDINGS"
+// tables is every table a query reads FROM, in capitals, with its name.
+var tables = map[string]string{"OPEN_FINDINGS": OpenFindings, "BACKLOG": Backlog, "MOVES": Moves}
+
+// units is every unit EVERY divides by, in capitals, and LAST's plural of it.
+var units = map[string]string{"DAY": "DAYS", "WEEK": "WEEKS", "RELEASE": "RELEASES"}
 
 // notOffered is every SQL word the grammar refuses, with why or what to
 // write instead. None is a name, so a word SQL gives a meaning is never read
@@ -238,7 +248,7 @@ var notOffered = func() map[string]string {
 	for reason, words := range map[string][]string{
 		"is not offered: compare a column with = or IN": {"LIKE", "BETWEEN", "IS", "NULL", "REGEXP", "RLIKE",
 			"SIMILAR", "GLOB", "MATCH", "ESCAPE", "COLLATE", "SOUNDS"},
-		"is not offered: open_findings is the one source": {"JOIN", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS",
+		"is not offered: a query reads one table": {"JOIN", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS",
 			"NATURAL", "ON", "USING", "LATERAL", "STRAIGHT_JOIN"},
 		"is not offered: a query is one SELECT": {"WITH", "RECURSIVE", "UNION", "INTERSECT", "EXCEPT", "MINUS",
 			"INSERT", "UPDATE", "DELETE", "DROP", "CREATE", "ALTER", "TRUNCATE", "GRANT", "REVOKE", "MERGE",
@@ -263,6 +273,9 @@ var notOffered = func() map[string]string {
 type parser struct {
 	tokens []token
 	at     int
+	// distinct is where the first COUNT(DISTINCT …) was written, nil where
+	// none was.
+	distinct *placed
 }
 
 func (p *parser) peek() token { return p.tokens[p.at] }
@@ -281,7 +294,7 @@ func (p *parser) isMark(m string) bool {
 // name: neither a keyword nor a word refused.
 func (p *parser) isName() bool {
 	t := p.peek()
-	return t.kind == tokenWord && !keywords[t.word] && notOffered[t.word] == "" && t.word != source
+	return t.kind == tokenWord && !keywords[t.word] && notOffered[t.word] == "" && tables[t.word] == ""
 }
 
 // fail refuses the next token, naming the construct it starts where the
@@ -380,17 +393,21 @@ func (p *parser) query() (Tree, error) {
 	if p.isMark("(") {
 		return t, &SyntaxError{p.peek().pos, "a subquery is not offered"}
 	}
-	if !p.isWord(source) {
-		return t, p.fail("open_findings")
+	table := tables[p.peek().word]
+	if p.peek().kind != tokenWord || table == "" {
+		return t, p.fail("open_findings, backlog or moves")
+	}
+	if table != OpenFindings {
+		t.From = table
 	}
 	p.at++
 	if p.isMark(",") {
-		return t, &SyntaxError{p.peek().pos, "a second table is not offered: open_findings is the one source"}
+		return t, &SyntaxError{p.peek().pos, "a second table is not offered: a query reads one table"}
 	}
 	if err := p.noAlias("table"); err != nil {
 		return t, err
 	}
-	next := "WHERE, GROUP BY, ORDER BY, LIMIT, "
+	next := "WHERE, EVERY, GROUP BY, ORDER BY, LIMIT, "
 
 	if p.isWord("WHERE") {
 		p.at++
@@ -405,7 +422,20 @@ func (p *parser) query() (Tree, error) {
 			}
 			p.at++
 		}
-		next = "AND, GROUP BY, ORDER BY, LIMIT, "
+		next = "AND, EVERY, GROUP BY, ORDER BY, LIMIT, "
+	}
+
+	var every *placed
+	if p.isWord("EVERY") {
+		column, err := p.every(&t)
+		if err != nil {
+			return t, err
+		}
+		every = &column
+		next = "SINCE, LAST, GROUP BY, ORDER BY, LIMIT, "
+		if t.Every.Since != "" || t.Every.Last != nil {
+			next = "GROUP BY, ORDER BY, LIMIT, "
+		}
 	}
 
 	var grouped []placed
@@ -473,7 +503,101 @@ func (p *parser) query() (Tree, error) {
 	if p.peek().kind != tokenEnd {
 		return t, p.fail(next + `";" or the end of the query`)
 	}
+	if every != nil {
+		// EVERY groups by its column, so the column is selected without a
+		// GROUP BY, and grouping by it as well changes nothing.
+		selected = slices.DeleteFunc(selected, func(n placed) bool { return n.name == every.name })
+		grouped = slices.DeleteFunc(grouped, func(n placed) bool { return n.name == every.name })
+		t.By = slices.DeleteFunc(t.By, func(name string) bool { return name == every.name })
+		if len(t.By) == 0 {
+			t.By = nil
+		}
+	}
+	if err := counted(&t, p.distinct); err != nil {
+		return t, err
+	}
 	return t, grouping(selected, grouped, ordered)
+}
+
+// counted names the measure COUNT(*) counts on the table read: a finding on
+// open_findings, an issue at a component on backlog, a move on moves. A row
+// of backlog or moves is already one issue at a component, so COUNT(DISTINCT
+// …) counts nothing those tables hold.
+func counted(t *Tree, distinct *placed) error {
+	var row string
+	switch t.From {
+	case Backlog:
+		row = measureIssuesAtComponents
+	case Moves:
+		row = measureMoves
+	default:
+		return nil
+	}
+	if distinct != nil {
+		return &SyntaxError{distinct.pos, "COUNT(DISTINCT …) is not offered on " + t.From +
+			": a row is one issue at a component, so count rows with COUNT(*)"}
+	}
+	for i, m := range t.Measures {
+		if m == measureFindings {
+			t.Measures[i] = row
+		}
+	}
+	if t.Sort != nil && t.Sort.By == measureFindings {
+		t.Sort.By = row
+	}
+	return nil
+}
+
+// every reads EVERY: a time column, a unit, and SINCE a date or LAST a
+// number of the unit's periods. It answers the column where it was written.
+func (p *parser) every(t *Tree) (placed, error) {
+	p.at++
+	column, err := p.name("a time column")
+	if err != nil {
+		return placed{}, err
+	}
+	unit := p.peek()
+	if unit.kind != tokenWord || units[unit.word] == "" {
+		return placed{}, p.fail("DAY, WEEK or RELEASE")
+	}
+	p.at++
+	t.Every = &Every{Column: column.name, Unit: strings.ToLower(unit.word)}
+	switch {
+	case p.isWord("SINCE"):
+		p.at++
+		if !p.isWord("DATE") {
+			return placed{}, p.fail("DATE and a date in single quotes, such as DATE '2026-03-31'")
+		}
+		p.at++
+		day := p.peek()
+		if day.kind != tokenString {
+			return placed{}, p.fail("a date in single quotes, such as '2026-03-31'")
+		}
+		if _, err := time.Parse(time.DateOnly, day.text); err != nil {
+			return placed{}, &SyntaxError{day.pos, "a date is written as '2026-03-31'"}
+		}
+		t.Every.Since = day.text
+		p.at++
+	case p.isWord("LAST"):
+		p.at++
+		n := p.peek()
+		if n.kind != tokenInteger {
+			return placed{}, p.fail("a whole number of periods")
+		}
+		last, err := strconv.Atoi(n.text)
+		if err != nil {
+			return placed{}, &SyntaxError{n.pos, "the number " + n.text + " is past any bound: " +
+				"send a number of periods from 1 to the bound the catalog states"}
+		}
+		p.at++
+		of := p.peek()
+		if of.kind != tokenWord || (of.word != unit.word && of.word != units[unit.word]) {
+			return placed{}, p.fail(units[unit.word] + ", the unit EVERY divides by")
+		}
+		p.at++
+		t.Every.Last = &last
+	}
+	return column, nil
 }
 
 // grouping holds SELECT and GROUP BY to one set of columns, and ORDER BY to
@@ -562,6 +686,9 @@ func (p *parser) aggregate() (string, error) {
 		p.at++
 		measure = measureFindings
 	case p.isWord("DISTINCT"):
+		if p.distinct == nil {
+			p.distinct = &placed{name: "DISTINCT", pos: p.peek().pos}
+		}
 		p.at++
 		first := p.peek().pos
 		named := map[string]bool{}

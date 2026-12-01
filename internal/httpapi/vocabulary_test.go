@@ -231,6 +231,7 @@ func statedVocabularies() map[string][]string {
 		"issue date standings":                words(finding.DateStandings()),
 		"component groupings":                 words(finding.GroupedBy()),
 		"query value kinds":                   words(query.Kinds()),
+		"query time kinds":                    words(query.TimeKinds()),
 	}
 }
 

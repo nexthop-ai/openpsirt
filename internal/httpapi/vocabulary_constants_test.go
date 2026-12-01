@@ -107,6 +107,7 @@ func TestEveryVocabularyListsEveryConstantOfItsType(t *testing.T) {
 		listed(finding.VariantSpreads(), "AnyVariants"),
 		listed(finding.GroupedBy()),
 		listed(query.Kinds()),
+		listed(query.TimeKinds()),
 		listed(finding.DateStandings()),
 		listed(finding.Directions()),
 		listed(finding.ReportActs()),

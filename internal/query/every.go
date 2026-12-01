@@ -1,0 +1,373 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package query
+
+import (
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/nexthop-ai/openpsirt/internal/database"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
+	"github.com/nexthop-ai/openpsirt/internal/refusal"
+)
+
+// Every divides a time column into periods: the column, the unit, and
+// either the day the first period starts or how many periods end today.
+type Every struct {
+	Column string
+	Unit   string
+	// Since is a date, written as 2026-03-31; empty is the day the earliest
+	// finding in the selection opened.
+	Since string
+	// Last is how many periods of the unit, the last ending today; nil
+	// where Since or nothing bounds them.
+	Last *int
+}
+
+// mostPeriods is how many periods of each unit EVERY answers at most: two
+// years of days, the widest a burndown is drawn over, and the weeks inside
+// them.
+var mostPeriods = map[string]int{
+	UnitDay:  finding.MostBurndownDays,
+	UnitWeek: finding.MostBurndownDays / 7,
+}
+
+// everyChecked is a query over backlog or moves with its columns, period
+// and selection checked.
+type everyChecked struct {
+	table  *VirtualTable
+	column *TimeColumn
+	unit   string
+	// since is day 0, zero for the day the earliest finding opened.
+	since time.Time
+	// by is the breakdowns' names, in the order the answer holds them.
+	by []string
+	// least is the least severe band kept, empty for every band.
+	least string
+	// fixReleased is the one value of fix_released kept, nil for both.
+	fixReleased *bool
+	// moves is the moves kept, empty for every one.
+	moves     []string
+	narrowing Narrowing
+}
+
+// checkEvery checks a query over backlog or moves: its measures, breakdowns
+// and filters against the table's own, and its EVERY against the table's
+// time columns.
+func checkEvery(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
+	var out Checked
+	e := &everyChecked{table: table}
+	out.every = e
+	if t.Every == nil {
+		return out, refusal.Errorf("%s is read only over time: add EVERY %s %s, or every with column %s",
+			table.Name, table.Time[0].Name, strings.ToUpper(table.Time[0].Units[0]), table.Time[0].Name)
+	}
+	if err := e.checkPeriod(table, *t.Every); err != nil {
+		return out, err
+	}
+	if len(t.Measures) == 0 {
+		return out, refusal.Errorf("the query names no measure: send %s", tableMeasures(table))
+	}
+	for _, name := range t.Measures {
+		m := table.measure(name)
+		if m == nil {
+			return out, refusal.Errorf("%s has no measure called %q: send %s", table.Name, name, tableMeasures(table))
+		}
+		if slices.Contains(out.measures, m) {
+			return out, refusal.Errorf("the measure %s is named twice: name each measure once", name)
+		}
+		out.measures = append(out.measures, m)
+	}
+
+	if len(t.By) > lim.Breakdowns {
+		return out, refusal.Errorf("the query asks for %d breakdowns, and a query takes at most %d: drop %d",
+			len(t.By), lim.Breakdowns, len(t.By)-lim.Breakdowns)
+	}
+	for _, name := range t.By {
+		if table.timeColumn(name) != nil {
+			return out, refusal.Errorf("%s is a time column: EVERY groups by it, so leave it out of the breakdowns", name)
+		}
+		f := table.field(name)
+		if f == nil || !f.Breakdown {
+			return out, refusal.Errorf("%s breaks down by %s alone: drop %q", table.Name, tableBreakdowns(table), name)
+		}
+		if slices.Contains(out.by, f) {
+			return out, refusal.Errorf("the breakdown %s is named twice: name each breakdown once", name)
+		}
+		out.by = append(out.by, f)
+		e.by = append(e.by, f.Name)
+	}
+
+	if err := e.checkWhere(table, t.Where, lim); err != nil {
+		return out, err
+	}
+	if t.Sort != nil {
+		return out, refusal.Errorf("an answer over time comes in the order of its periods: leave the sort out")
+	}
+	if t.Limit != nil {
+		return out, refusal.Errorf("an answer over time holds every period EVERY names: bound them with SINCE or LAST, " +
+			"and leave the limit out")
+	}
+	return out, nil
+}
+
+// checkPeriod checks EVERY against the table's time columns and the
+// unit's bounds.
+func (e *everyChecked) checkPeriod(table *VirtualTable, every Every) error {
+	column := table.timeColumn(every.Column)
+	if column == nil {
+		return refusal.Errorf("EVERY divides a time column of %s, and %q is none: send %s",
+			table.Name, every.Column, timeColumns(table))
+	}
+	e.column = column
+	unit := strings.ToLower(every.Unit)
+	switch {
+	case unit == UnitRelease:
+		return refusal.Errorf("%s by release is not offered: what is open against a release is counted against today's "+
+			"data, with dismissed issues in it, and %s holds neither. Send %s", column.Name, table.Name, unitNames(column))
+	case !slices.Contains(column.Units, unit):
+		return refusal.Errorf("%s is divided by %s: send one of those as the unit", column.Name, unitNames(column))
+	}
+	e.unit = unit
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	switch {
+	case every.Since != "" && every.Last != nil:
+		return refusal.Errorf("SINCE and LAST both bound the periods: send one of them")
+	case every.Since != "":
+		day, err := time.Parse(time.DateOnly, every.Since)
+		if err != nil {
+			return refusal.Errorf("SINCE takes a date, written as 2026-03-31")
+		}
+		if day.After(today) {
+			return refusal.Errorf("SINCE is today or earlier")
+		}
+		e.since = day
+	case every.Last != nil:
+		most := mostPeriods[unit]
+		if *every.Last < 1 || *every.Last > most {
+			return refusal.Errorf("LAST takes from 1 to %d periods of a %s: send a number in that range", most, unit)
+		}
+		e.since = today.AddDate(0, 0, 1-*every.Last*unitDays[unit])
+	}
+	return nil
+}
+
+// checkWhere checks each filter against the table's own columns: each names
+// exactly one value but a severity filter, which names a band and every worse
+// one, and a move filter, which names any moves.
+func (e *everyChecked) checkWhere(table *VirtualTable, where []Condition, lim Limits) error {
+	seen := map[string]bool{}
+	for _, c := range where {
+		if table.timeColumn(c.Field) != nil {
+			return refusal.Errorf("%s is bounded by EVERY's SINCE or LAST: leave the condition on it out", c.Field)
+		}
+		f := table.field(c.Field)
+		if f == nil || !f.Filter {
+			return refusal.Errorf("%s takes no filter called %q: send one of %s", table.Name, c.Field, tableFilters(table))
+		}
+		if seen[f.Name] {
+			return refusal.Errorf("%s is filtered twice: send its values in one condition", f.Name)
+		}
+		seen[f.Name] = true
+	}
+	product := false
+	for _, c := range where {
+		if c.Field == fieldProduct && len(c.Values) == 1 {
+			product = true
+		}
+	}
+	for _, c := range where {
+		f := table.field(c.Field)
+		if f.NeedsProduct && !product {
+			return refusal.Errorf("a filter on %s needs exactly one product, since two products may use one name: "+
+				"add a condition on %s naming one", f.Name, fieldProduct)
+		}
+		if f.Needs != "" && !seen[f.Needs] {
+			return refusal.Errorf("%s narrows %s: add a condition on %s, or leave %s out", f.Name, f.Needs, f.Needs, f.Name)
+		}
+		switch {
+		case f.AndWorse:
+			least, err := andWorse(f, c.Values, lim)
+			if err != nil {
+				return err
+			}
+			e.least = least
+			continue
+		case f.Name == fieldMove:
+			values, err := checkValues(f, c.Values, lim)
+			if err != nil {
+				return err
+			}
+			for _, m := range moveValues {
+				if slices.Contains(values, any(m)) {
+					e.moves = append(e.moves, m)
+				}
+			}
+			continue
+		}
+		if len(c.Values) != 1 {
+			return refusal.Errorf("%s over time takes exactly one value: send one", f.Name)
+		}
+		if f.Kind == Boolean {
+			b, ok := c.Values[0].(bool)
+			if !ok {
+				return refusal.Errorf("%s takes true or false, and %s is neither", f.Name, said(c.Values[0]))
+			}
+			e.fixReleased = &b
+			continue
+		}
+		s, ok := c.Values[0].(string)
+		if !ok {
+			return refusal.Errorf("%s takes text, and %s is not text", f.Name, said(c.Values[0]))
+		}
+		s = strings.TrimSpace(s)
+		if !f.Typed {
+			s = strings.ToLower(s)
+		}
+		if s == "" {
+			return refusal.Errorf("the condition on %s names an empty value: send a name, or leave the condition out", f.Name)
+		}
+		if err := e.narrow(f.Name, s); err != nil {
+			return err
+		}
+	}
+	if seen[fieldEcosystem] && seen[fieldPurl] {
+		return refusal.Errorf("ecosystem and purl both choose packages by their identifier: " +
+			"send the ecosystem as the start of the prefix, such as pkg:deb/debian/, and leave ecosystem out")
+	}
+	return nil
+}
+
+// narrow records one filter's value in the selection.
+func (e *everyChecked) narrow(field, value string) error {
+	n := &e.narrowing
+	switch field {
+	case fieldProduct:
+		n.Product = value
+	case fieldBranchOrTag:
+		n.BranchOrTag = value
+	case fieldVariant:
+		n.Variant = value
+	case fieldEcosystem:
+		// An ecosystem is the type a package identifier names, so it is the
+		// prefix every identifier of that type starts with.
+		if value == database.NoPackageType {
+			return refusal.Errorf("ecosystem over time names a package type: a component with no package identifier " +
+				"is chosen by component or beneath")
+		}
+		if !packageType.MatchString(value) {
+			return refusal.Errorf("%q is not a package type: send a letter, then letters, digits, dots, pluses or dashes, "+
+				"64 at most", value)
+		}
+		n.Purl = graph.ParsePurlPrefix("pkg:" + value + "/")
+	case fieldComponent:
+		n.Component = value
+	case fieldPurl:
+		if n.Purl = graph.ParsePurlPrefix(value); n.Purl.Empty() {
+			return refusal.Errorf("purl is a package identifier prefix, such as pkg:github/sonic-net/ or pkg:deb/debian/curl")
+		}
+	case fieldBeneath:
+		n.Beneath = value
+	case fieldBeneathVersion:
+		n.BeneathVersion = value
+	case fieldBeneathEcosystem:
+		n.BeneathEcosystem = value
+	case fieldBeneathNamespace:
+		n.BeneathNamespace = value
+	case fieldBeneathPurl:
+		n.BeneathPurl = value
+	}
+	return nil
+}
+
+// andWorse checks a severity filter that keeps a band and every worse one,
+// and answers the least severe band kept.
+func andWorse(f *Field, values []any, lim Limits) (string, error) {
+	if len(values) == 0 {
+		return "", refusal.Errorf("the condition on %s names no value: send at least one, or leave the condition out", f.Name)
+	}
+	if len(values) > lim.FilterValues {
+		return "", refusal.Errorf("the condition on %s names %d values, and a condition takes at most %d",
+			f.Name, len(values), lim.FilterValues)
+	}
+	bands := finding.Bands()
+	kept := map[string]bool{}
+	for _, v := range values {
+		s, ok := v.(string)
+		if !ok {
+			return "", refusal.Errorf("%s takes text, and %s is not text", f.Name, said(v))
+		}
+		s = strings.ToLower(strings.TrimSpace(s))
+		if err := admits(f, s); err != nil {
+			return "", err
+		}
+		if kept[s] {
+			return "", refusal.Errorf("the condition on %s names %s twice: name each value once", f.Name, said(v))
+		}
+		kept[s] = true
+	}
+	// The least severe band named decides the bands kept: it and every
+	// worse one.
+	least := 0
+	for i, band := range bands {
+		if kept[band] {
+			least = i
+		}
+	}
+	if len(kept) != least+1 {
+		return "", refusal.Errorf("%s keeps a band and every worse one: to keep %s and worse, send %s",
+			f.Name, bands[least], strings.Join(bands[:least+1], ", "))
+	}
+	return bands[least], nil
+}
+
+func tableNames(cat Catalog) string {
+	names := []string{OpenFindings}
+	for _, t := range cat.Tables {
+		names = append(names, t.Name)
+	}
+	return strings.Join(names, ", ")
+}
+
+func tableMeasures(table *VirtualTable) string {
+	names := make([]string, 0, len(table.Measures))
+	for _, m := range table.Measures {
+		names = append(names, m.Name)
+	}
+	return strings.Join(names, ", ")
+}
+
+func tableBreakdowns(table *VirtualTable) string {
+	var names []string
+	for _, f := range table.Fields {
+		if f.Breakdown {
+			names = append(names, f.Name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+func tableFilters(table *VirtualTable) string {
+	var names []string
+	for _, f := range table.Fields {
+		if f.Filter {
+			names = append(names, f.Name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+func timeColumns(table *VirtualTable) string {
+	names := make([]string, 0, len(table.Time))
+	for _, c := range table.Time {
+		names = append(names, c.Name)
+	}
+	return strings.Join(names, " or ")
+}
+
+func unitNames(column *TimeColumn) string {
+	return strings.Join(column.Units, " or ")
+}

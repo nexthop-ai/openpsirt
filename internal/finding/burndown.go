@@ -106,6 +106,9 @@ type Burndown struct {
 	StartNoFix int
 	Points     []BurnPoint
 	Ahead      Projection
+	// Zero is the projection toward zero at the same pace, whichever target
+	// Ahead aims at, so a reader can turn the floor off without asking again.
+	Zero Projection
 	// Chosen is the packages the narrowing chose by name or identifier, at
 	// most mostMatched of them, and MoreChosen whether it chose more.
 	Chosen     []ChosenPackage
@@ -364,6 +367,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 	}
 	out.Points = points
 	out.Ahead = projected(points, now, toFloor)
+	out.Zero = projected(points, now, false)
 	return out, nil
 }
 

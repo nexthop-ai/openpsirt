@@ -31,7 +31,16 @@ type Table struct {
 	Rows [][]any
 	// Truncated is that more groups matched than the limit let through.
 	Truncated bool
+	// Notes is what an answer over time says beside its rows.
+	Notes Notes
 }
+
+// errNotEvery and errEvery are a checked query handed to the runner of the
+// other kind.
+var (
+	errNotEvery = fmt.Errorf("answer a query over open_findings as one over time")
+	errEvery    = fmt.Errorf("answer a query over time as one over open_findings")
+)
 
 // Store answers checked queries.
 type Store struct{ db bun.IDB }
@@ -52,6 +61,9 @@ func NewStore(db bun.IDB) *Store { return &Store{db: db} }
 func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Table, error) {
 	if len(q.measures) == 0 {
 		return Table{}, fmt.Errorf("answer a query that was never checked")
+	}
+	if q.every != nil {
+		return Table{}, errEvery
 	}
 	out := Table{Columns: columnsOf(q)}
 	first, ok := finding.NewStore(s.db).OpenReadable(subject)
@@ -195,7 +207,7 @@ func scanRow(rows *sql.Rows, columns []Column) ([]any, error) {
 	held := make([]any, len(columns))
 	for i, c := range columns {
 		switch c.Kind {
-		case Text:
+		case Text, Date:
 			held[i] = new(string)
 		default:
 			held[i] = new(int64)
@@ -207,7 +219,7 @@ func scanRow(rows *sql.Rows, columns []Column) ([]any, error) {
 	row := make([]any, len(columns))
 	for i, c := range columns {
 		switch c.Kind {
-		case Text:
+		case Text, Date:
 			row[i] = *held[i].(*string)
 		case Boolean:
 			row[i] = *held[i].(*int64) != 0

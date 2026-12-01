@@ -612,11 +612,11 @@ func TestAQueryEveryShapeOfMistakeIsRefused(t *testing.T) {
 		for link, says := range map[string]string{
 			"/v1/query.csv":        "the link carries no query",
 			"/v1/query.csv?query=": "the link carries no query",
-			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":`):                         "is not a query",
-			"/v1/query.csv?query=" + url.QueryEscape(`["findings"]`):                         "is not a query",
-			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":["findings"],"from":"f"}`): "is not a query",
-			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":["findings"]}{}`):          "more than one value",
-			"/v1/query.csv?query=" + url.QueryEscape(long):                                   "past the 4096 a link carries",
+			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":`):                          "is not a query",
+			"/v1/query.csv?query=" + url.QueryEscape(`["findings"]`):                          "is not a query",
+			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":["findings"],"table":"f"}`): "is not a query",
+			"/v1/query.csv?query=" + url.QueryEscape(`{"measures":["findings"]}{}`):           "more than one value",
+			"/v1/query.csv?query=" + url.QueryEscape(long):                                    "past the 4096 a link carries",
 		} {
 			got := httpapitest.AsPerson(t, r, "private", http.MethodGet, link, "")
 			if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), says) {

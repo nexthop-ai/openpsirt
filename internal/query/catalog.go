@@ -28,10 +28,12 @@ const (
 	Boolean Kind = "boolean"
 	// Count is a whole number of things counted.
 	Count Kind = "count"
+	// Date is a day, written as 2026-03-31.
+	Date Kind = "date"
 )
 
 // Kinds is every kind a column may hold, in the order a client reads them.
-func Kinds() []Kind { return []Kind{Text, Boolean, Count} }
+func Kinds() []Kind { return []Kind{Text, Boolean, Count, Date} }
 
 // Measure is a number a query asks for over every group.
 type Measure struct {
@@ -62,6 +64,19 @@ type Field struct {
 	// products may each hold a branch called main. A query breaking down by
 	// it or filtering on it names exactly one product in a product filter.
 	NeedsProduct bool
+	// One is a filter naming exactly one value, as a selection over time
+	// takes it.
+	One bool
+	// Typed is a filter value kept as typed, trimmed, where the name it is
+	// resolved by is matched exactly.
+	Typed bool
+	// Needs is a filter only meaningful beside a filter on another field,
+	// which it refines.
+	Needs string
+	// AndWorse is a severity filter keeping a band and every worse one, as
+	// a burndown narrows: its values are the worst bands down to the least
+	// kept.
+	AndWorse bool
 	// carried is the expression over "f", "b" and "st" the first level
 	// groups by and filters on, empty for a field read after the first
 	// level.
@@ -96,10 +111,30 @@ type join struct {
 	sql   string
 }
 
-// Catalog is every measure and field a query may name.
+// Catalog is every table a query may read FROM: the measures and fields of
+// open_findings, and the tables read over time.
 type Catalog struct {
 	Measures []Measure
 	Fields   []Field
+	Tables   []VirtualTable
+}
+
+// table is the table over time of this name, or nil.
+func (c Catalog) table(name string) *VirtualTable {
+	for i := range c.Tables {
+		if c.Tables[i].Name == name {
+			return &c.Tables[i]
+		}
+	}
+	return nil
+}
+
+// Shipped is the whole catalog: what is open now, and the tables read over
+// time.
+func Shipped() Catalog {
+	cat := Current()
+	cat.Tables = Tables()
+	return cat
 }
 
 // measure is the measure of this name, or nil.

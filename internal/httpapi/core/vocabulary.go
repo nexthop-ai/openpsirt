@@ -320,6 +320,13 @@ type QueryValue string
 // Schema offers every kind of value, in the order the query package lists them.
 func (QueryValue) Schema(huma.Registry) *huma.Schema { return words(query.Kinds()) }
 
+// QueryTime is what a time column of a query's table holds.
+type QueryTime string
+
+// Schema offers every kind of time column, in the order the query package
+// lists them.
+func (QueryTime) Schema(huma.Registry) *huma.Schema { return words(query.TimeKinds()) }
+
 // MinimumSeverityWord is a minimum severity, or the word for none.
 type MinimumSeverityWord string
 
