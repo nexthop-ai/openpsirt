@@ -4,6 +4,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import type { CodeFindingMethod } from "../../api/codeFindings";
 import { queryFile } from "../../api/chartQuery";
+import { OpenInBuilder } from "../../ui/OpenInBuilder";
 import { codeFindingsAt } from "../../app/routes";
 import { Downloads } from "../../ui/Downloads";
 import { Pace, Stack } from "../../ui/Charts";
@@ -209,7 +210,17 @@ function Drawn({
   return (
     <>
       <section className="panel">
-        <h3>Not fixed, new and fixed</h3>
+        <header>
+          <h3>Not fixed, new and fixed</h3>
+          <span style={{ marginLeft: "auto" }}>
+            <OpenInBuilder
+              layers={[
+                { tree: trend.queries.findings, show: "area" },
+                { tree: trend.queries.moves, show: "bars" },
+              ]}
+            />
+          </span>
+        </header>
         <Pace points={paced} words={CODE_WORDS} marks={marksOf(trend)} unit={unit} />
         <p className="hint">
           Counted once per code finding, by when its run was applied. Only fixing takes one off the
@@ -231,7 +242,12 @@ function Drawn({
       </section>
 
       <section className="panel">
-        <h3>Not fixed by {by}</h3>
+        <header>
+          <h3>Not fixed by {by}</h3>
+          <span style={{ marginLeft: "auto" }}>
+            <OpenInBuilder layers={[{ tree: trend.queries.findings, show: "area" }]} />
+          </span>
+        </header>
         {parts.length === 0 ? (
           <Empty title="No code finding in these steps." />
         ) : (

@@ -26,6 +26,23 @@ func textBody(text string) string {
 	return string(body)
 }
 
+// unasked is an answer without the query it states. The query is the asker's
+// own words, naming the product asked of, so two answers to two products are
+// compared on everything else.
+func unasked(t *testing.T, body string) string {
+	t.Helper()
+	var answer map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(body), &answer); err != nil {
+		return body
+	}
+	delete(answer, "query")
+	out, err := json.Marshal(answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
+}
+
 // exportedText fetches a query written as text as a file, through the link a
 // browser follows.
 func exportedText(t *testing.T, r *httpapitest.Reach, who, format, text string) *httptest.ResponseRecorder {
@@ -84,8 +101,9 @@ func TestAQueryAsTextCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 			}
 		}
 
-		// A product somebody may not read answers byte for byte as one never
-		// declared, alone and beside a branch or a variant.
+		// A product somebody may not read answers as one never declared in
+		// everything but the query it states, alone and beside a branch or a
+		// variant.
 		for _, rest := range []string{"", " AND branch_or_tag = 'master'", " AND variant IN ('mellanox')"} {
 			for _, by := range []string{"", "product", "severity"} {
 				answers := map[string]string{}
@@ -96,7 +114,7 @@ func TestAQueryAsTextCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 						text = "SELECT " + by + ", COUNT(*) FROM open_findings WHERE product = '" + product + "'" +
 							rest + " GROUP BY " + by
 					}
-					answers[product] = httpapitest.AsPerson(t, r, "reader", http.MethodPost, "/v1/query", textBody(text)).Body.String()
+					answers[product] = unasked(t, httpapitest.AsPerson(t, r, "reader", http.MethodPost, "/v1/query", textBody(text)).Body.String())
 					rows[product] = fileRows(t, exportedText(t, r, "reader", "csv", text))
 				}
 				if answers["theirs"] != answers["never-declared"] {
@@ -275,6 +293,45 @@ func TestAQueryAsTextFileStatesItsQuery(t *testing.T) {
 		// A query sent as JSON states no text.
 		if strings.Contains(exported(t, r, "private", "csv", `{"measures":["findings"]}`).Body.String(), "# text,") {
 			t.Error("a file of a JSON query states a text")
+		}
+	})
+}
+
+// An answer states the query it answered as members, so text sent alone comes
+// back as the tree it wrote, and a tree sent as members comes back as sent.
+func TestAnAnswerStatesItsQueryAsMembers(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		const tree = `{"from":"backlog","every":{"column":"as_of","unit":"day","last":30},` +
+			`"measures":["issues_at_components"],"by":["severity"],` +
+			`"where":[{"field":"product","values":["mine"]},{"field":"dismissed","values":[false]}]}`
+		for _, body := range []string{
+			tree,
+			textBody("SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'mine' AND dismissed = FALSE " +
+				"EVERY as_of DAY LAST 30 DAYS GROUP BY severity"),
+		} {
+			got := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", body)
+			if got.Code != http.StatusOK {
+				t.Fatalf("%s answered %d: %s", body, got.Code, got.Body.String())
+			}
+			var stated struct {
+				Query json.RawMessage `json:"query"`
+			}
+			if err := json.Unmarshal(got.Body.Bytes(), &stated); err != nil {
+				t.Fatal(err)
+			}
+			if string(stated.Query) != tree {
+				t.Errorf("%s stated its query as\n%s\nwant\n%s", body, stated.Query, tree)
+			}
+		}
+
+		const opened = "SELECT severity, COUNT(*) FROM open_findings WHERE held IN (TRUE, FALSE) GROUP BY severity " +
+			"ORDER BY severity DESC LIMIT 2"
+		got := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", textBody(opened))
+		const want = `"query":{"measures":["findings"],"by":["severity"],` +
+			`"where":[{"field":"held","values":[true,false]}],"sort":{"by":"severity","descending":true},"limit":2}`
+		if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), want) {
+			t.Errorf("%s answered %d: %s", opened, got.Code, got.Body.String())
 		}
 	})
 }

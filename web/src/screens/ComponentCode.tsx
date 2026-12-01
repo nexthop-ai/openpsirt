@@ -18,6 +18,7 @@ import { Pace, StepSwitch, type TrendStep, stepLast, stepSaid, stepUnit } from "
 import { Wide } from "../ui/Wide";
 import { CODE_FINDING_STATES } from "./codeFindings";
 import { CODE_WORDS, codeTrendAt, marksOf, useCodeTrend } from "./codeTrend";
+import { OpenInBuilder } from "../ui/OpenInBuilder";
 
 // The security testing half of the component screen: what the analyzers hold
 // on the source package, per series and state, and over thirty days or twelve
@@ -271,7 +272,13 @@ export function CodeHistory({
             unit={stepUnit(step)}
           />
           <p className="hint">
-            <Link to={codeTrendAt({ ...at, ...beneath })}>Code findings over time →</Link>
+            <Link to={codeTrendAt({ ...at, ...beneath })}>Code findings over time →</Link>{" "}
+            <OpenInBuilder
+              layers={[
+                { tree: trend.data.queries.findings, show: "area" },
+                { tree: trend.data.queries.moves, show: "bars" },
+              ]}
+            />
           </p>
         </>
       )}

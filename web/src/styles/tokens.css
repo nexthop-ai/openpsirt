@@ -70,6 +70,18 @@
   --ok: #1f7a4d;
   --wait: #8a5a10;
 
+  /* The series of a chart split by values with no color of their own, in
+     the order a split takes them: apart from the severity scale and from
+     each other in both looks. */
+  --series-1: #2f5fd8;
+  --series-2: #0f8a8a;
+  --series-3: #7b4fd1;
+  --series-4: #c2417a;
+  --series-5: #6b7a1a;
+  --series-6: #b85c1e;
+  --series-7: #2d7d9a;
+  --series-8: #5b6270;
+
   /* Shadows are for what floats: a list of suggestions, the picker, a
      drawer. A card on the page is set off by a hairline and nothing else,
      because the work surface is one plane and a shadow says there are
@@ -175,6 +187,15 @@
     --sev-unrated: #8b95a3;
     --ok: #5fd39a;
     --wait: #e6b566;
+
+    --series-1: #6ea8ff;
+    --series-2: #4fd1c5;
+    --series-3: #b59bff;
+    --series-4: #ff8ac0;
+    --series-5: #c3d36a;
+    --series-6: #f0a060;
+    --series-7: #7fc8e0;
+    --series-8: #9aa5b6;
 
     --shadow: 0 1px 0 rgb(255 255 255 / 3%) inset;
     --shade: rgb(0 0 0 / 45%);

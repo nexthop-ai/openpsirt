@@ -21,6 +21,7 @@ import { Shape } from "../ui/Shape";
 import { settled } from "../ui/trend";
 import { stepsOf, trendQueries, whereOf } from "../ui/trendSteps";
 import { runQuery } from "../api/chartQuery";
+import { OpenInBuilder } from "../ui/OpenInBuilder";
 import { Wide } from "../ui/Wide";
 import { binaries, findingsAt, openIssues } from "./componentLinks";
 import { useUpstreamSaid } from "../api/upstream";
@@ -851,6 +852,19 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
     namespace: pkg.namespace,
   });
   const [step, setStep] = useState<TrendStep>("day");
+  const asked = trendQueries(
+    whereOf({
+      product,
+      branch_or_tag: here.branch_or_tag,
+      variant: here.variant,
+      // The subtree of one component, so it says which where the name is
+      // held as more than one.
+      ...beneath,
+    }),
+    "as_of",
+    step,
+    stepLast(step),
+  );
   const trend = useQuery({
     queryKey: [
       "component-trend",
@@ -864,19 +878,6 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
       pkg.namespace,
     ],
     queryFn: async () => {
-      const asked = trendQueries(
-        whereOf({
-          product,
-          branch_or_tag: here.branch_or_tag,
-          variant: here.variant,
-          // The subtree of one component, so it says which where the name is
-          // held as more than one.
-          ...beneath,
-        }),
-        "as_of",
-        step,
-        stepLast(step),
-      );
       const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
       return stepsOf(backlog, moves);
     },
@@ -912,7 +913,14 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
           to={analyticsReportAt("findings-burndown", { component, branch_or_tag: "", variant: "" })}
         >
           any version
-        </Link>
+        </Link>{" "}
+        ·{" "}
+        <OpenInBuilder
+          layers={[
+            { tree: asked.backlog, show: "lines" },
+            { tree: asked.moves, show: "bars" },
+          ]}
+        />
       </p>
       {trend.isError ? (
         <p className="hint">Could not be read.</p>

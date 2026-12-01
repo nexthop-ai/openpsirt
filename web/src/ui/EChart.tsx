@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useRef } from "react";
-import { BarChart, LineChart, PieChart } from "echarts/charts";
+import { BarChart, HeatmapChart, LineChart, PieChart } from "echarts/charts";
 import {
   DataZoomInsideComponent,
   DataZoomSliderComponent,
@@ -12,6 +12,7 @@ import {
   TitleComponent,
   ToolboxComponent,
   TooltipComponent,
+  VisualMapComponent,
 } from "echarts/components";
 import { init, use as register, type ECharts } from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
@@ -27,6 +28,7 @@ register([
   DataZoomInsideComponent,
   DataZoomSliderComponent,
   GridComponent,
+  HeatmapChart,
   LegendScrollComponent,
   LineChart,
   MarkLineComponent,
@@ -35,6 +37,7 @@ register([
   TitleComponent,
   ToolboxComponent,
   TooltipComponent,
+  VisualMapComponent,
 ]);
 
 // The width drawn at where the container has none to measure, as in a test.

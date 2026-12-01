@@ -10871,6 +10871,9 @@ components:
         notes:
           $ref: "#/components/schemas/QueryNotesBody"
           description: What the answer says about itself
+        query:
+          $ref: "#/components/schemas/QueryBody"
+          description: "The query answered, as members: what its text wrote where it was sent as text"
         rows:
           description: One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind
           items:
@@ -10885,6 +10888,7 @@ components:
           description: Whether more groups matched than the limit let through
           type: boolean
       required:
+        - query
         - columns
         - rows
         - truncated

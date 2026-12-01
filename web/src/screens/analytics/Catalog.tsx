@@ -6,6 +6,7 @@ import { useOutcomes } from "../../ui/outcomes";
 import { askForScope, useScope } from "../../app/scope";
 import { GROUPS, ON_SCREENS, leadsTo, scopeWords, type Needs, type Report } from "./catalog";
 import { fileAt, linkTo } from "../../api/links";
+import { chartBuilderAt } from "../../app/routes";
 import { holding } from "../../app/families";
 import { useWho } from "../../app/session";
 import { Downloads } from "../../ui/Downloads";
@@ -23,7 +24,8 @@ import { Downloads } from "../../ui/Downloads";
 //
 // The third is the findings list, not a panel here. A screen offering the
 // findings list's filters and query is that list at a second address, and the
-// copy is always the poorer one.
+// copy is always the poorer one. A count the query catalog offers, drawn as a
+// chart, is the chart builder's, which the catalog opens first.
 export function Catalog() {
   const at = useScope();
   const who = useWho().data;
@@ -37,6 +39,19 @@ export function Catalog() {
         <h2>Analytics</h2>
         <p>{scopeWords(at)}</p>
       </div>
+
+      {/* A question with no name yet, asked of the query catalog and drawn
+          here, before the named ones because it is the way to make one. */}
+      <section className="panel" style={{ marginBottom: 14 }}>
+        <ul className="files catalog">
+          <li>
+            <div className="catalog-name">
+              <Link to={chartBuilderAt()}>Build a chart</Link>
+            </div>
+            <div className="hint">Any count the query catalog offers, drawn as you choose.</div>
+          </li>
+        </ul>
+      </section>
 
       <section className="panel">
         <h3>Named reports</h3>

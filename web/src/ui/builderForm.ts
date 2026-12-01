@@ -1,0 +1,250 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+import type { ChartQuery, QueryCatalog } from "../api/chartQuery";
+import { OPEN_FINDINGS } from "./queryText";
+
+// The chart builder's form over a query tree: what the catalog offers for the
+// table chosen, and each edit as a new tree that offers nothing the table or
+// measure refuses. Pure, so each edit is tested without a screen.
+
+type Field = NonNullable<QueryCatalog["fields"]>[number];
+type Measure = NonNullable<QueryCatalog["measures"]>[number];
+type Time = NonNullable<QueryCatalog["time"]>[number];
+type Condition = NonNullable<ChartQuery["where"]>[number];
+export type Every = NonNullable<ChartQuery["every"]>;
+
+// What one table offers: its measures, fields and time columns.
+type Offered = { measures: Measure[]; fields: Field[]; time: Time[]; overTime: boolean };
+
+// What the catalog offers for the table a tree reads: open findings, or one
+// of the tables read over time, which take EVERY always.
+export function offered(catalog: QueryCatalog, from: string | undefined): Offered {
+  const name = from || OPEN_FINDINGS;
+  if (name === OPEN_FINDINGS) {
+    return {
+      measures: catalog.measures ?? [],
+      fields: catalog.fields ?? [],
+      time: catalog.time ?? [],
+      overTime: false,
+    };
+  }
+  const table = (catalog.tables ?? []).find((each) => each.name === name);
+  return {
+    measures: table?.measures ?? [],
+    fields: table?.fields ?? [],
+    time: table?.time ?? [],
+    overTime: true,
+  };
+}
+
+// The tables a query may read, as the catalog names them: open findings
+// first.
+export function tables(catalog: QueryCatalog): { name: string; label: string }[] {
+  return [
+    { name: OPEN_FINDINGS, label: "Open findings" },
+    ...(catalog.tables ?? []).map((table) => ({ name: table.name, label: table.label })),
+  ];
+}
+
+// The breakdowns a tree may add: fields its table breaks down by that every
+// measure asked supports.
+export function breakdowns(catalog: QueryCatalog, tree: ChartQuery): Field[] {
+  const table = offered(catalog, tree.from);
+  const asked = table.measures.filter((measure) => (tree.measures ?? []).includes(measure.name));
+  return table.fields.filter(
+    (field) =>
+      field.breakdown && asked.every((measure) => (measure.breakdowns ?? []).includes(field.name)),
+  );
+}
+
+// The fields a tree may filter on.
+export function filters(catalog: QueryCatalog, tree: ChartQuery): Field[] {
+  return offered(catalog, tree.from).fields.filter((field) => field.filter);
+}
+
+// Whether a tree's time column is an event column, whose periods hold the
+// rows that fell in them.
+export function eventColumn(catalog: QueryCatalog, tree: ChartQuery): boolean {
+  const column = tree.every?.column;
+  return offered(catalog, tree.from).time.some(
+    (time) => time.name === column && time.kind === "event",
+  );
+}
+
+// A tree with what its table and measures no longer offer left out: a
+// breakdown, a filter, a sort on either, and the sort and limit EVERY refuses.
+function kept(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
+  const by = new Set(breakdowns(catalog, tree).map((field) => field.name));
+  const filtered = new Set(filters(catalog, tree).map((field) => field.name));
+  const out: ChartQuery = { ...tree };
+  const keptBy = (tree.by ?? []).filter((name) => by.has(name));
+  const keptWhere = (tree.where ?? []).filter((condition) => filtered.has(condition.field));
+  if (keptBy.length > 0) out.by = keptBy;
+  else delete out.by;
+  if (keptWhere.length > 0) out.where = keptWhere;
+  else delete out.where;
+  const sortable = [...keptBy, ...(tree.measures ?? [])];
+  if (out.every || (out.sort && !sortable.includes(out.sort.by))) delete out.sort;
+  if (out.every) delete out.limit;
+  return out;
+}
+
+// The window a table over time starts with: the last thirty days.
+const FIRST_WINDOW = { unit: "day", last: 30 } as const;
+
+// A tree reading another table: its measure, and a time column where the
+// table is read over time, keeping the window asked where there was one.
+export function withTable(catalog: QueryCatalog, tree: ChartQuery, from: string): ChartQuery {
+  const table = offered(catalog, from);
+  const measures = (tree.measures ?? []).filter((name) =>
+    table.measures.some((measure) => measure.name === name),
+  );
+  const next: ChartQuery = {
+    ...tree,
+    measures: measures.length > 0 ? measures : [table.measures[0]?.name ?? ""],
+  };
+  if (from === OPEN_FINDINGS) delete next.from;
+  else next.from = from;
+  const column = table.time.find((time) => time.name === tree.every?.column) ?? table.time[0];
+  if (table.overTime && column) {
+    const window = tree.every ?? FIRST_WINDOW;
+    next.every = {
+      ...windowOf(window),
+      column: column.name,
+      unit: column.units?.includes(window.unit) ? window.unit : (column.units?.[0] ?? "day"),
+    };
+  } else if (!table.time.some((time) => time.name === tree.every?.column)) {
+    delete next.every;
+  }
+  return kept(catalog, next);
+}
+
+// The since or last of a window, whichever it holds.
+function windowOf(every: { since?: string; last?: number }): { since?: string; last?: number } {
+  if (every.since) return { since: every.since };
+  if (every.last) return { last: every.last };
+  return {};
+}
+
+// A tree counting another measure.
+export function withMeasure(catalog: QueryCatalog, tree: ChartQuery, measure: string): ChartQuery {
+  return kept(catalog, { ...tree, measures: [measure] });
+}
+
+// A tree divided into other periods, or into none where the table allows it.
+export function withEvery(
+  catalog: QueryCatalog,
+  tree: ChartQuery,
+  every: Every | undefined,
+): ChartQuery {
+  const next: ChartQuery = { ...tree };
+  if (every) next.every = every;
+  else delete next.every;
+  return kept(catalog, next);
+}
+
+// A tree with its breakdowns replaced.
+export function withBy(catalog: QueryCatalog, tree: ChartQuery, by: string[]): ChartQuery {
+  return kept(catalog, { ...tree, by });
+}
+
+// A tree with one more value kept by a field's filter: added beside the
+// values already kept, or in place of them where the field takes one value.
+// A filter keeping a band and every worse one keeps the bands down to the
+// value given.
+export function withValue(
+  catalog: QueryCatalog,
+  tree: ChartQuery,
+  field: string,
+  value: string | boolean,
+): ChartQuery {
+  const offeredField = filters(catalog, tree).find((each) => each.name === field);
+  const where = [...(tree.where ?? [])];
+  const at = where.findIndex((condition) => condition.field === field);
+  const held = at < 0 ? [] : (where[at]?.values ?? []);
+  let values: unknown[];
+  if (offeredField?.and_worse) {
+    const bands = offeredField.values ?? [];
+    values = bands.slice(0, bands.indexOf(String(value)) + 1);
+  } else if (offeredField?.one || offeredField?.kind === "boolean") {
+    values = [value];
+  } else {
+    values = held.includes(value) ? held : [...held, value];
+  }
+  const condition: Condition = { field, values };
+  if (at < 0) where.push(condition);
+  else where[at] = condition;
+  return kept(catalog, { ...tree, where });
+}
+
+// A tree no longer keeping one value of a field, or the field at all where it
+// kept that alone. A filter keeping a band and every worse one goes whole.
+export function withoutValue(
+  catalog: QueryCatalog,
+  tree: ChartQuery,
+  field: string,
+  value: unknown,
+): ChartQuery {
+  const offeredField = filters(catalog, tree).find((each) => each.name === field);
+  const where = (tree.where ?? []).flatMap((condition) => {
+    if (condition.field !== field) return [condition];
+    if (offeredField?.and_worse) return [];
+    const values = (condition.values ?? []).filter((each) => each !== value);
+    return values.length > 0 ? [{ field, values }] : [];
+  });
+  return kept(catalog, { ...tree, where });
+}
+
+// The chips a tree's filters are drawn as: one per value, or one per filter
+// keeping a band and every worse one.
+export function chips(
+  catalog: QueryCatalog,
+  tree: ChartQuery,
+): { field: string; label: string; value: unknown; said: string }[] {
+  const fields = offered(catalog, tree.from).fields;
+  return (tree.where ?? []).flatMap((condition) => {
+    const field = fields.find((each) => each.name === condition.field);
+    const label = field?.label ?? condition.field;
+    const values = condition.values ?? [];
+    if (field?.and_worse) {
+      const least = String(values.at(-1) ?? "");
+      return [{ field: condition.field, label, value: least, said: `${least} and worse` }];
+    }
+    return values.map((value) => ({ field: condition.field, label, value, said: String(value) }));
+  });
+}
+
+// The query the builder opens on with no link: the issues open now by
+// severity, narrowed to the scope picked, each level a filter of its own.
+export function firstTree(scope: Record<string, string | undefined>): ChartQuery {
+  const where = (["product", "branch_or_tag", "variant"] as const)
+    .filter((field) => !!scope[field])
+    .map((field) => ({ field, values: [scope[field] ?? ""] }));
+  return {
+    measures: ["issues_at_components"],
+    by: ["severity"],
+    ...(where.length > 0 ? { where } : {}),
+  };
+}
+
+// A layer to draw over a first query: its moves over the same periods, by
+// move where the first reads the backlog, and otherwise the same table again.
+export function nextLayer(catalog: QueryCatalog, first: ChartQuery): ChartQuery {
+  const every = first.every;
+  const from =
+    first.from === "backlog" ? "moves" : first.from === "code_findings" ? "code_moves" : first.from;
+  const table = offered(catalog, from);
+  const column =
+    table.time.find((time) => time.name === every?.column) ??
+    table.time.find((time) => time.kind === "event") ??
+    table.time[0];
+  const tree: ChartQuery = {
+    ...(from && from !== OPEN_FINDINGS ? { from } : {}),
+    measures: [table.measures[0]?.name ?? ""],
+    ...(first.where ? { where: first.where } : {}),
+    ...(every && column ? { every: { ...every, column: column.name } } : {}),
+  };
+  const byMove = table.fields.some((field) => field.name === "move" && field.breakdown);
+  return kept(catalog, byMove ? { ...tree, by: ["move"] } : tree);
+}

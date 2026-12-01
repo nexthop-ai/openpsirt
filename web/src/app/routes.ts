@@ -5,6 +5,7 @@ import { matchPath } from "react-router-dom";
 import type { Body } from "../api/client";
 import type { CodeFindingsAsked } from "../api/codeFindings";
 import { filledIn } from "../api/links";
+import { type Linked, chartParams } from "../ui/builder";
 import table from "./routes.json";
 
 // Every address this application answers, and every address into it the
@@ -267,6 +268,10 @@ export const advisoryAt = (advisory: string | number) => at("advisory", { adviso
 export const analyticsReportAt = (report: string, query?: Query) =>
   at("analyticsReport", { report }, query);
 export const settingsAt = (section: string) => at("settingsSection", { section });
+// The chart builder drawing each query given, in order: its text and the type
+// it is drawn as.
+export const chartBuilderAt = (layers: Linked[] = []) =>
+  at("chartBuilder", {}, chartParams(layers));
 
 // The review queue, for one product, on one of its lists, or opened on the
 // decisions somebody made themselves or has to re-affirm.

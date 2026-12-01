@@ -22,3 +22,21 @@ export function queryFile(query: ChartQuery, format: "csv" | "json"): string {
     query: new URLSearchParams({ query: JSON.stringify(query) }),
   });
 }
+
+// The catalog a query's names come from, and the deployment's bounds on one.
+export type QueryCatalog = Body<"QueryCatalogBody">;
+
+export async function queryCatalog(): Promise<QueryCatalog> {
+  return unwrap(await api.GET("/v1/query/catalog"));
+}
+
+// A chart's answer to a query written as text. The answer states the tree the
+// text wrote.
+export async function runText(text: string): Promise<Answer> {
+  return unwrap(await api.POST("/v1/query", { body: { text } }));
+}
+
+// The link a query written as text is fetched from as a file.
+export function textFile(text: string, format: "csv" | "json"): string {
+  return fileAt("/v1/query.{format}", format, { query: new URLSearchParams({ text }) });
+}

@@ -359,9 +359,9 @@ and as a file, and fails on any difference.
 ## The catalog
 
 Every name a query uses is the catalog's. A measure counts over open findings;
-a field is a fact about a finding to break down by, filter on, or both. A
-builder reads the catalog, its closed values and the deployment's bounds from
-the API.
+a field is a fact about a finding to break down by, filter on, or both. The
+chart builder reads the catalog, its closed values and the deployment's bounds
+from the API (`design-docs/interface-chart-builder.md` § The form).
 
 | Measure | Counts |
 |---|---|
@@ -665,13 +665,15 @@ file as readers of each visibility, of one product, of every product and of
 nothing, and fails on any count, group or file row reaching an undisclosed
 finding or an unseen product. Another asks for a product the reader cannot
 see and one never declared, alone and beside a branch or a variant, unbroken
-and by product and severity, and fails unless the two answers are byte for
-byte the same and their files hold the same rows.
+and by product and severity, and fails unless the two answers are the same in
+everything but the query each states, which is the asker's own words, and
+their files hold the same rows.
 
 Over time, a test asks `backlog` by day and by week and `moves` by day as
 readers of each visibility, of one product, of every product and of nothing,
 and their files, and fails on any count reaching an undisclosed finding; an
-unseen product and one never declared answer byte for byte alike. Another
+unseen product and one never declared answer alike but for the query each
+states. Another
 counts open findings by `opened_at` as a reader of every visibility, of one
 issue and of nothing. Another asks `code_findings` and `code_moves` and their
 files as each role, with a product named and with none, and fails unless a
@@ -710,6 +712,7 @@ notes.
 | Rows | One row per group, or per period and value of each breakdown, each value in its column's kind |
 | Truncated | Whether more groups matched than the limit let through; never over time |
 | Notes | The limit in force, the one asked for or the groups bound, cut or not; over time, no limit, and what § Notes lists |
+| Query | The checked query as a tree, the one its text wrote where it was sent as text |
 
 A date is written as 2026-03-31. A day or a week is dated by its last day.
 
@@ -743,8 +746,7 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | A first scan bringing nothing | A first scan is marked where its baseline holds something; one bringing nothing new to the selection is no mark, since no move counts builds first scanned |
 | Charts reading endpoints | The findings burndown, the trend charts and code findings over time on the home page, the component page and their sheets, and release over release are drawn from queries; the other security testing figures and the remaining analytics screens read their own endpoints |
 | No decision state | Whether a group is undecided, waiting, agreed or lapsed is defined over every occurrence of an issue at a component (`design-docs/findings-queries.md` § Decision state filters), and no field reads it |
-| No builder screen | The catalog endpoint offers what one reads |
-| No conversion | No operation turns a text into a tree without running it, or a tree into a text; a file states the tree its text wrote, beside the answer |
+| No conversion | No operation turns a text into a tree without running it, or a tree into a text; an answer and a file state the tree its text wrote. The chart builder writes a tree's text itself, held to the parser by a shared fixture (`design-docs/interface-chart-builder.md` § Tests) |
 | Unmeasured at full size | The statement has not been timed against the full-size fixture; the analytics measurements cover the trend and burndown shapes, not this one, nor a period by `opened_at` or a snapshot by `built_at` |
 | Retired catalog entries count | As in every count over findings, a retired product's open findings are in the answer |
 | The ecosystem is read per group from the component | A component's type is cut from its identifier on every query; nothing stores it |

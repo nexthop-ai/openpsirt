@@ -201,7 +201,7 @@ func TestAQueryOverTimeCountsOnlyWhatTheReaderMaySee(t *testing.T) {
 				fmt.Sprintf(each.query, whereProduct("mine")))
 			never := httpapitest.AsPerson(t, r, "outsider", http.MethodPost, "/v1/query",
 				fmt.Sprintf(each.query, whereProduct("never-declared")))
-			if unseen.Body.String() != never.Body.String() {
+			if unasked(t, unseen.Body.String()) != unasked(t, never.Body.String()) {
 				t.Errorf("%s answered an unseen product and an undeclared one differently:\n%s\n%s",
 					each.table, unseen.Body.String(), never.Body.String())
 			}

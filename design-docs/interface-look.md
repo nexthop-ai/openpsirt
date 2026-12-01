@@ -193,6 +193,7 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | Severity over time, and a split over time | An area per part, stacked, so the top edge is the total |
 | Severity ring | A ring of the bands holding anything, its legend carrying each band's count |
 | Releases, and open findings by build | A bar per release or build, stacked by severity where split |
+| The chart builder's | Lines, stacked area, bars, stacked bars, ring, heatmap, a number, and small multiples, as the query's shape takes them (`design-docs/interface-chart-builder.md` § Chart types) |
 
 | Rule | Reason |
 |---|---|
@@ -212,6 +213,7 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | On a chart of one count per release, a release with nothing in it draws a sliver; stacked by severity, an empty build draws nothing above its name | It is visibly there |
 | The count axes of severity over time, the splits and the release bars are labeled briefly, as 5.0k; the flows and the burndown write whole numbers | Counts run to five figures, and a short label keeps the axis's width steady |
 | The ring has no zoom control | It has no axis |
+| A series that is no band and no move takes the next of eight series tokens, each look its own set | A breakdown by product or ecosystem has no color of its own, and severity colors on it would read as severity |
 
 ### Chart library
 

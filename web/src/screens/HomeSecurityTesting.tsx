@@ -33,6 +33,7 @@ import { Empty } from "../ui/Empty";
 import { Failed } from "../ui/Failed";
 import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
+import { OpenInBuilder } from "../ui/OpenInBuilder";
 import type { StackPart } from "../ui/stack";
 import { daysSince } from "../ui/when";
 import { CODE_FINDING_METHODS } from "./codeFindings";
@@ -288,6 +289,14 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
               not fixed, new and fixed · {counting}
             </span>
             <StepSwitch step={step} onStep={setStep} />
+            {trend && (
+              <OpenInBuilder
+                layers={[
+                  { tree: trend.queries.findings, show: "area" },
+                  { tree: trend.queries.moves, show: "bars" },
+                ]}
+              />
+            )}
           </header>
           <Drawn trends={trends}>
             {() =>
@@ -316,6 +325,7 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
               rated now · {counting}
             </span>
+            {trend && <OpenInBuilder layers={[{ tree: trend.queries.findings, show: "area" }]} />}
           </header>
           <Drawn trends={trends}>
             {() =>

@@ -31,6 +31,7 @@ import { HeldLine } from "../../ui/HeldLine";
 // build a spreadsheet against.
 import { BANDS, folded } from "../../ui/severities";
 import { Downloads } from "../../ui/Downloads";
+import { OpenInBuilder } from "../../ui/OpenInBuilder";
 
 // The direction of the backlog, and the kind of thing making it move.
 //
@@ -113,7 +114,17 @@ export function Backlog() {
       ) : (
         <>
           <section className="panel">
-            <h3>Open, new, returned and corrected</h3>
+            <header>
+              <h3>Open, new, returned and corrected</h3>
+              <span style={{ marginLeft: "auto" }}>
+                <OpenInBuilder
+                  layers={[
+                    { tree: asked.backlog, show: "lines" },
+                    { tree: { ...asked.moves, by: ["move"] }, show: "bars" },
+                  ]}
+                />
+              </span>
+            </header>
             <Pace points={points} unit={daily ? "days" : "weeks"} />
             <p className="hint">
               Once per issue in each package. Back after a big inventory change: a mark, not a bar.
@@ -121,7 +132,12 @@ export function Backlog() {
           </section>
 
           <section className="panel">
-            <h3>Open by severity</h3>
+            <header>
+              <h3>Open by severity</h3>
+              <span style={{ marginLeft: "auto" }}>
+                <OpenInBuilder layers={[{ tree: asked.backlog, show: "area" }]} />
+              </span>
+            </header>
             <Mix points={points} />
             <p className="hint">The share matters as much as the total.</p>
           </section>

@@ -4,13 +4,13 @@
 import { type ChartOption, type Paint, encoded, frame } from "./chartbase";
 import { type Result, counts, result, values } from "./result";
 import { folded } from "./severities";
-import { SEVERITY_PARTS } from "./stack";
+import { SEVERITY_PARTS, type StackPart } from "./stack";
 
 // The open count right now, by severity band, as a ring. A ring on its own
 // says what somebody already knows, so the legend beside it carries each
 // band's count.
 
-type RingResult = Result<Record<string, never>>;
+export type RingResult = Result<Record<string, never>>;
 
 // The bands something is open in, folded the way the server ranks them, each
 // with its count.
@@ -40,14 +40,20 @@ export const RING_HEIGHT = 150;
 // One entry of the hover readout on a slice.
 type Hovered = { marker?: unknown; name?: string; value?: unknown; percent?: number };
 
-// The chart's option, from the result, the page's token values and whether
-// it is drawn for paper: the ring
-// at the left, the legend with each band's count beside it.
-export function ringOption(ring: RingResult, paint: Paint, paper = false): ChartOption {
+// The chart's option, from the result, the page's token values, whether it is
+// drawn for paper, and the parts it draws: the ring at the left, the legend
+// with each part's count beside it. The parts are the severity bands unless
+// the caller names others.
+export function ringOption(
+  ring: RingResult,
+  paint: Paint,
+  paper = false,
+  parts: StackPart[] = SEVERITY_PARTS,
+): ChartOption {
   const bands = values(ring, "band").map(String);
   const open = counts(ring, "open");
   const count = new Map(bands.map((band, i) => [band, open[i] ?? 0]));
-  const color = new Map(SEVERITY_PARTS.map((part) => [part.label, paint(part.color)]));
+  const color = new Map(parts.map((part) => [part.label, paint(part.color)]));
   const base = frame(paint, 0, paper);
   const text = { color: paint("var(--ink)"), fontFamily: paint("var(--font)"), fontSize: 12 };
   return {

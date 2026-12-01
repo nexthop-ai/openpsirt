@@ -65,6 +65,7 @@ describe("the queries a trend of code findings asks", () => {
           ["2026-11-01", "other", 2],
         ],
         truncated: false,
+        query: {},
         notes: {},
       },
       {
@@ -78,6 +79,7 @@ describe("the queries a trend of code findings asks", () => {
           ["2026-11-01", "fixed", 5],
         ],
         truncated: false,
+        query: {},
         notes: {},
       },
     );

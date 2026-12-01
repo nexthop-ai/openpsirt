@@ -13902,6 +13902,8 @@ export interface components {
             columns: components["schemas"]["QueryColumnBody"][] | null;
             /** @description What the answer says about itself */
             notes: components["schemas"]["QueryNotesBody"];
+            /** @description The query answered, as members: what its text wrote where it was sent as text */
+            query: components["schemas"]["QueryBody"];
             /** @description One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind */
             rows: (unknown[] | null)[] | null;
             /** @description Whether more groups matched than the limit let through */

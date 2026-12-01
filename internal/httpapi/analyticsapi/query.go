@@ -122,6 +122,7 @@ type QueryChosenBody struct {
 
 // QueryAnswerBody is a query's answer as a table.
 type QueryAnswerBody struct {
+	Query     QueryBody         `json:"query" doc:"The query answered, as members: what its text wrote where it was sent as text"`
 	Columns   []QueryColumnBody `json:"columns" doc:"Over time, the time column first; then the breakdowns, then the measures, in the order each row holds them"`
 	Rows      [][]any           `json:"rows" doc:"One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind"`
 	Truncated bool              `json:"truncated" doc:"Whether more groups matched than the limit let through"`
@@ -571,6 +572,7 @@ func registerQuery(api huma.API, in core.Deps) {
 			return nil, err
 		}
 		out := QueryAnswerBody{
+			Query:   asked.tree,
 			Columns: make([]QueryColumnBody, 0, len(table.Columns)), Rows: table.Rows,
 			Truncated: table.Truncated, Notes: notesBody(asked.checked, table.Notes),
 		}

@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Body } from "../../api/client";
 import { queryFile, runQuery } from "../../api/chartQuery";
+import { OpenInBuilder } from "../../ui/OpenInBuilder";
 import { useScope } from "../../app/scope";
 import { useWho } from "../../app/session";
 import { counted, heldLine, holding } from "../../app/families";
@@ -247,7 +248,20 @@ export function Burndown() {
           ) : (
             answered && (
               <section className="panel">
-                <h3>Left</h3>
+                <header>
+                  <h3>Left</h3>
+                  <span style={{ marginLeft: "auto" }}>
+                    {/* By band alone: the no-fix floor is drawn from the
+                        answer's notes, and a second breakdown would split
+                        the backlog into panels that take no layer. */}
+                    <OpenInBuilder
+                      layers={[
+                        { tree: { ...backlog, by: ["severity"] }, show: "lines" },
+                        { tree: moves, show: "bars" },
+                      ]}
+                    />
+                  </span>
+                </header>
                 <p className="reading">
                   {sentence(paceWords(answered.notes.projection, leftNow(answered)))}
                 </p>

@@ -97,6 +97,9 @@ const System = retrying(() => import("../screens/System").then((m) => m.System))
 const AuditLog = retrying(() => import("../screens/AuditLog").then((m) => m.AuditLog));
 const Analytics = retrying(() => import("../screens/analytics/Catalog").then((m) => m.Catalog));
 const AnalyticsReport = retrying(() => import("../screens/analytics/Report").then((m) => m.Report));
+const ChartBuilder = retrying(() =>
+  import("../screens/analytics/ChartBuilder").then((m) => m.ChartBuilder),
+);
 const RecordFlaw = retrying(() => import("../screens/RecordFlaw").then((m) => m.RecordFlaw));
 const Person = retrying(() => import("../screens/Person").then((m) => m.Person));
 const Branch = retrying(() => import("../screens/Branch").then((m) => m.Branch));
@@ -234,6 +237,7 @@ export function App() {
               <Route path={ROUTES.assignments} element={<Assignments />} />
               <Route path={ROUTES.auditLog} element={<AuditLog />} />
               <Route path={ROUTES.analytics} element={<Analytics />} />
+              <Route path={ROUTES.chartBuilder} element={<ChartBuilder />} />
               <Route path={ROUTES.analyticsReport} element={<AnalyticsReport />} />
               <Route path={ROUTES.recordFlaw} element={<RecordFlaw />} />
               <Route path={ROUTES.disclosureDeadlines} element={<DisclosureDeadlines />} />
