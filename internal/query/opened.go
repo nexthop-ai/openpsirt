@@ -15,9 +15,13 @@ import (
 )
 
 // openedPeriods is how a statement divides open findings by when they
-// opened: the day each opened on and the last day of its period, both as
-// day numbers.
-type openedPeriods struct{ day, period string }
+// opened: the day each opened on, the first day counted, and the last day of
+// the period holding a day, all as day numbers.
+type openedPeriods struct {
+	day    string
+	from   int64
+	period func(day string) string
+}
 
 // dayNumber is the whole days from 1970-01-01 to a midnight UTC.
 func dayNumber(day time.Time) int64 { return day.Unix() / (24 * 60 * 60) }
@@ -32,8 +36,9 @@ func dayOf(n int64) string {
 // then every period from day 0 through today, each value of the breakdowns in
 // every one, zeros included.
 //
-// A period's measures count the open findings that opened in it alone, so an
-// issue at a component opened in two weeks is counted in both.
+// An issue at a component, by identifying name, is in the period its earliest
+// open finding opened in, its later findings with it, and in no period where
+// that is before the first.
 func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked) (Table, error) {
 	p := q.opened
 	length := unitDays[p.unit]
@@ -54,8 +59,10 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 
 	if readable, ok := finding.NewStore(s.db).OpenReadable(subject); ok {
 		day := database.DayNumber(s.db, database.Composed(`"f"."opened_at"`))
-		over := &openedPeriods{day: day, period: database.PeriodEnd(database.Composed(day), last, length)}
-		second := s.levels(q, readable.Where(`"f"."opened_at" >= ?`, from), over)
+		over := &openedPeriods{day: day, from: dayNumber(from), period: func(day string) string {
+			return database.PeriodEnd(database.Composed(day), last, length)
+		}}
+		second := s.levels(q, readable, over)
 		third := s.db.NewSelect().TableExpr(`(?) AS "answer"`, second).
 			ColumnExpr(`"answer"."period"`).ColumnExpr(`"answer"."first_day"`)
 		for _, f := range q.by {

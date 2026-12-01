@@ -6,6 +6,7 @@ package analyticsapi_test
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -111,12 +112,33 @@ func TestATrendCountsAComponentAtTwoVersionsOnce(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		r.ScannedTag(t, "v1.0", "3.7.0")
 		r.ScannedTagAlso(t, "v1.0", "arm", "3.8.0")
+		// The older version opened ten days back, a week before the newer.
+		if _, err := r.DB.DB.NewUpdate().Table("finding").
+			Set(`"opened_at" = ?`, time.Now().UTC().AddDate(0, 0, -10)).
+			Where(`"component_id" IN (SELECT "id" FROM "component" WHERE "version" = '3.7.0')`).
+			Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		day := func(back int) string { return time.Now().UTC().AddDate(0, 0, -back).Format(time.DateOnly) }
 		mine := `{"field":"product","values":["mine"]}`
+		opened := func(last int) string {
+			return `{"measures":["issues_at_components"],"every":{"column":"opened_at","unit":"week","last":` +
+				strconv.Itoa(last) + `},"where":[` + mine + `]}`
+		}
 		for query, want := range map[string]string{
 			`{"measures":["issues_at_components","components"],"by":["release"],"where":[` + mine + `]}`: `[["v1.0",1,1]]`,
 			`{"measures":["issues_at_components"],"by":["release","ecosystem"],"where":[` + mine + `]}`:  `[["v1.0","deb",1]]`,
-			`{"measures":["issues_at_components"],"every":{"column":"opened_at","unit":"week","last":1},` +
-				`"where":[` + mine + `]}`: `1]]`,
+			// The ecosystem is read with the name, so a filter on it keeps
+			// the release or drops it.
+			`{"measures":["issues_at_components"],"by":["release"],"where":[` + mine +
+				`,{"field":"ecosystem","values":["deb"]}]}`: `[["v1.0",1]]`,
+			`{"measures":["issues_at_components"],"by":["release"],"where":[` + mine +
+				`,{"field":"ecosystem","values":["pypi"]}]}`: `[]`,
+			// Opened once, in the week of the older version; the newer
+			// version opening later is no new issue at a component, and a
+			// window starting after the first opening holds none.
+			opened(2): `[["` + day(7) + `",1],["` + day(0) + `",0]]`,
+			opened(1): `[["` + day(0) + `",0]]`,
 			`{"measures":["issues_at_components","components"],"where":[` + mine + `]}`: `[[2,2]]`,
 		} {
 			got := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/query", query)
@@ -129,7 +151,7 @@ func TestATrendCountsAComponentAtTwoVersionsOnce(t *testing.T) {
 			if err := json.Unmarshal(got.Body.Bytes(), &answer); err != nil {
 				t.Fatal(err)
 			}
-			if !strings.HasSuffix(string(answer.Rows), want) {
+			if string(answer.Rows) != want {
 				t.Errorf("%s answered %s, want %s", query, answer.Rows, want)
 			}
 		}

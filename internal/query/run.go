@@ -12,6 +12,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
@@ -175,15 +176,26 @@ func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *
 			ColumnExpr(`"f"."component_id" AS "component_id"`).GroupExpr(`"f"."component_id"`)
 	}
 
+	// A release holds tags alone, so a breakdown by it reads no finding on a
+	// branch; dropped here, a branch's findings are never grouped by name.
+	for _, f := range q.by {
+		if f.Name == fieldRelease {
+			first = first.Where(`"st"."kind" = ?`, catalog.Tag)
+		}
+	}
+	// Over time, an issue at a component is placed at the day its earliest
+	// open finding opened, its later findings with it, so a version bump is
+	// no new opening (REQ-54). One opened before the window is in none.
 	if over != nil {
 		first = first.
-			ColumnExpr(over.period + ` AS "k_period"`).GroupExpr(over.period).
-			ColumnExpr(`MIN(` + over.day + `) AS "first_day"`)
+			ColumnExpr(`MIN(`+over.day+`) AS "first_day"`).
+			Having(`MIN(`+over.day+`) >= ?`, over.from)
 	}
 	second := s.db.NewSelect().TableExpr(`(?) AS "grouped"`, first)
 	if over != nil {
+		period := over.period(`"grouped"."first_day"`)
 		second = second.
-			ColumnExpr(`"grouped"."k_period" AS "period"`).GroupExpr(`"grouped"."k_period"`).
+			ColumnExpr(period + ` AS "period"`).GroupExpr(period).
 			ColumnExpr(`MIN("grouped"."first_day") AS "first_day"`)
 	}
 	joined := map[string]bool{}

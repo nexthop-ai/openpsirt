@@ -347,8 +347,9 @@ func Current() Catalog {
 	}
 	opened := TimeColumn{
 		Name: fieldOpenedAt, Label: "Opened at", Kind: Event, Units: []string{UnitDay, UnitWeek},
-		Description: "The day the finding opened, midnight UTC to midnight UTC. A period holds every open finding " +
-			"that opened in it, and each measure counts those alone",
+		Description: "The day the finding opened, midnight UTC to midnight UTC. An issue at a component, by its " +
+			"identifying name, is in the period its earliest open finding opened in, with every later finding of it, " +
+			"and in none where that is before the first period",
 	}
 	return Catalog{Measures: measures, Fields: fields, Time: []TimeColumn{opened}}
 }

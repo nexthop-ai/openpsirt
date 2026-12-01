@@ -55,7 +55,9 @@ GROUP BY release ORDER BY release DESC LIMIT 12
 ```
 
 What is open now by the week it opened, `opened_at` divided by `EVERY`. A
-period counts what opened in it and is still open:
+period counts what opened in it and is still open; an issue at a component is
+in the period its earliest open finding opened in, whatever version came
+later:
 
 ```sql
 SELECT opened_at, severity, COUNT(*) FROM open_findings

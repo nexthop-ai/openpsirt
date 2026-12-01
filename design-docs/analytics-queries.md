@@ -372,7 +372,7 @@ the API.
 
 | Query | A component is |
 |---|---|
-| A trend: broken down by `release`, or divided by `opened_at` (§ Opened over time) | Its identifying name, at any version (REQ-54 and REQ-89): a package at two versions in one release is one issue at a component |
+| A trend: broken down by `release`, or divided by `opened_at` (§ Opened over time) | Its identifying name, at any version (REQ-54 and REQ-89): a package at two versions in one release is one issue at a component, and by `opened_at` it is in one period |
 | Any other query over `open_findings` | Its row: a component at its version (REQ-17) |
 
 A trend's `ecosystem` is read with the identifying name, so a name at two
@@ -577,8 +577,9 @@ SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at WEEK LAS
 
 | Rule | Reason |
 |---|---|
-| A period counts the open findings that opened in it; a finding closed since is in no period | `open_findings` holds what is open now |
-| A component is its identifying name, at any version | A count by the day each opened is a trend (REQ-54) |
+| A finding closed since is in no period | `open_findings` holds what is open now |
+| A component is its identifying name, at any version, and an issue at a component is in the period its earliest open finding opened in, with every later finding of it | A count by the day each opened is a trend (REQ-54): a version bump opens no new issue at a component, as the burndown sees no new arrival |
+| An issue at a component whose earliest open finding opened before the first period is in no period | It opened before the window |
 | The day a finding opened is its moment in UTC, cut to its day by the database (`design-docs/database.md` § Engine-specific code) | Each engine spells a day differently, and the statement groups by it |
 | The day is a whole number of days since 1970-01-01, and a period is the number of the day it ends on | A number groups, compares and sorts alike on every engine |
 | Every period from the first through today comes back, and every value of a breakdown met in any period, nothing as zero | A chart's axis has every period |
