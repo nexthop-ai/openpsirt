@@ -4,7 +4,6 @@
 import { act } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Home, figuresShown } from "./Home";
-import type { CodeFindingTrend } from "../api/codeFindings";
 import type { Who } from "../app/session";
 import { charts, marksSaid } from "../test/charts";
 import { answer, location, mounted, screen, serve, settle } from "../test/mount";
@@ -36,33 +35,67 @@ const both = (product: string) =>
 const codeOnly = (product: string) =>
   reaching(product, { may_see: true, reads_security_testing: true });
 
-// A twelve-week trend whose last week opened and fixed the counts given, with
-// a marker on a product's series where one is named.
-function trendOf(
+// A code finding chart query as the screen sends it.
+type CodeAsked = { from?: string; where?: { field: string; values: unknown[] }[] };
+
+// A twelve-week trend's answer to a code finding chart query, its last week
+// opening and fixing the counts given, with a marker on a product's series
+// where one is named.
+function codeAnswered(
+  query: CodeAsked,
   notFixed: number,
   marker?: { product: string; series: string },
   opened = 3,
   fixed = 1,
-): CodeFindingTrend {
-  return {
-    points: Array.from({ length: 12 }, (_, i) => ({
-      at: `2026-08-${String(i + 10).padStart(2, "0")}`,
-      not_fixed: notFixed,
-      opened: i === 11 ? opened : 0,
-      fixed: i === 11 ? fixed : 0,
-      by_tier: { "memory-safety": notFixed, input: 0, resource: 0, other: 0 },
-      by_series: {},
-      by_method: { sast: notFixed },
-    })),
-    markers: marker ? [{ at: "2026-08-20", ...marker, change: "tool-version", builds: 1 }] : [],
+) {
+  const weeks = Array.from({ length: 12 }, (_, i) => `2026-08-${String(i + 10).padStart(2, "0")}`);
+  const notes = {
+    analyzer_changes: marker
+      ? [{ at: "2026-08-20", ...marker, change: "tool-version" as const, builds: 1 }]
+      : [],
     no_longer_detected: 0,
   };
+  if (query.from === "code_moves") {
+    return {
+      columns: [
+        { name: "moved_at", kind: "date" },
+        { name: "move", kind: "text" },
+        { name: "code_moves", kind: "count" },
+      ],
+      rows: weeks.flatMap((at, i) => [
+        [at, "opened", i === 11 ? opened : 0],
+        [at, "fixed", i === 11 ? fixed : 0],
+      ]),
+      truncated: false,
+      notes,
+    };
+  }
+  return {
+    columns: [
+      { name: "as_of", kind: "date" },
+      { name: "tier", kind: "text" },
+      { name: "code_findings", kind: "count" },
+    ],
+    rows: weeks.flatMap((at) => [
+      [at, "memory-safety", notFixed],
+      [at, "input", 0],
+      [at, "resource", 0],
+      [at, "other", 0],
+    ]),
+    truncated: false,
+    notes,
+  };
 }
+
+// The product a code finding chart query names, or none across products.
+const productOf = (query: CodeAsked) =>
+  query.where?.find((each) => each.field === "product")?.values[0] as string | undefined;
 
 // The home page drawn for a reader at an address, the server answering the
 // security testing reads with figures and everything else with nothing. A
 // product's read answers one product's figures; a read across products
 // answers two products' together, each marker and series naming its product.
+// A chart query is recorded as its table and its product, or "across".
 async function home(
   who: Who,
   at = "/",
@@ -98,12 +131,6 @@ async function home(
         };
       case "/v1/code-finding-counts":
         return { data: { total: 8, states: { open: 12, "no-longer-detected": 4 }, waiting: 4 } };
-      case "/v1/products/{product}/code-finding-trend":
-        return {
-          data: trendOf(5, product === "sonic" ? { product: "sonic", series: "clang" } : undefined),
-        };
-      case "/v1/code-finding-trend":
-        return { data: trendOf(10, { product: "sonic", series: "clang" }, 6, 2) };
       case "/v1/products/{product}/code-finding-time-to-judge":
       case "/v1/code-finding-time-to-judge":
         return { data: { waiting: [], no_longer_detected: 2, oldest: "2026-10-01" } };
@@ -113,6 +140,23 @@ async function home(
         return coverage("sonic");
     }
     return { data: { items: [], total: 0 } };
+  });
+  answer("POST", (path, init) => {
+    if (path !== "/v1/query") return undefined;
+    const query = (init as { body: CodeAsked }).body;
+    const product = productOf(query);
+    asked.push(`${query.from} ${product ?? "across"}`);
+    const said = aside?.(path, product ?? "");
+    if (said) return said;
+    return {
+      data: product
+        ? codeAnswered(
+            query,
+            5,
+            product === "sonic" ? { product: "sonic", series: "clang" } : undefined,
+          )
+        : codeAnswered(query, 10, { product: "sonic", series: "clang" }, 6, 2),
+    };
   });
   mount.render(screen(<Home who={who} />, at));
   await settle();
@@ -205,7 +249,7 @@ describe("the home tab strip", () => {
     const asked = await home(person([readingDependencies("sonic")]), "/?figures=security-testing");
     expect(tabs()).toEqual([]);
     expect(tile("Open issues")).toBeDefined();
-    expect(asked).not.toContain("/v1/products/{product}/code-finding-trend");
+    expect(asked).not.toContain("code_findings sonic");
   });
 
   it("keeps the work above the strip for every reader", async () => {
@@ -240,7 +284,8 @@ describe("the Security testing figures", () => {
     expect(tile("Analyzers gone quiet")?.textContent).toContain("sonic clang-tidy on main · arm");
     for (const across of [
       "/v1/code-finding-counts",
-      "/v1/code-finding-trend",
+      "code_findings across",
+      "code_moves across",
       "/v1/code-finding-time-to-judge",
       "/v1/analysis-coverage",
     ]) {
@@ -288,7 +333,7 @@ describe("the Security testing figures", () => {
     );
     expect(mount.host().textContent).toContain("You don't read code findings in sonic.");
     expect(tile("Waiting for a judgment")).toBeUndefined();
-    expect(asked).not.toContain("/v1/products/{product}/code-finding-trend");
+    expect(asked).not.toContain("code_findings sonic");
   });
 
   it("say so in one line where the server refuses a product the session does not list", async () => {
@@ -303,6 +348,9 @@ describe("the Security testing figures", () => {
   });
 
   it("say no analyzer has run where no series has and nothing is queued, rather than drawing zeros", async () => {
+    answer("POST", (_path, init) => ({
+      data: codeAnswered((init as { body: CodeAsked }).body, 0),
+    }));
     serve((path) =>
       path === "/v1/analysis-coverage"
         ? { data: { quiet: 0, items: [] } }

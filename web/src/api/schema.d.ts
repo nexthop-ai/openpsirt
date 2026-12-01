@@ -794,52 +794,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/code-finding-trend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Trend code findings across products
-         * @description Returns, per week or per day, the code findings not fixed at the end of the step summed over products, split by the tier of the rule's weaknesses, by analyzer series and by testing method, and how many were opened and fixed in it, as one product's trend counts them. A series of the same name in two products is one split. Each marker names its product.
-         *
-         *     Counts every product in use where you read security testing material, each at the visibilities you read in it: a retired product, a product you read at another visibility and a product you cannot see contribute nothing, and a reader of security testing material in no product is answered with nothing counted. Refused to a pipeline key.
-         *
-         *     Requires: any signed-in person, and not a pipeline key. Answers only the products in use where you read security testing material.
-         */
-        get: operations["trend-code-findings-across-products"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/code-finding-trend.{format}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export the code finding trend across products
-         * @description The code finding trend across products as a file, in the columns of one product's, each marker naming its product. Takes what the trend takes, and is refused as it is.
-         *
-         *     Requires: any signed-in person, and not a pipeline key. Answers only the products in use where you read security testing material.
-         */
-        get: operations["export-code-finding-trend-across-products"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/code-findings": {
         parameters: {
             query?: never;
@@ -4318,56 +4272,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/products/{product}/code-finding-trend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Trend code findings
-         * @description Returns, per week or per day, the code findings of a product that are not fixed at the end of the step, split by the tier of the rule's weaknesses, by analyzer series and by testing method, and how many were opened and fixed in it. Steps end at the coming midnight UTC and every step before, each point dated by its last day; a code finding is dated by when the run that opened it was applied, and counted once however many builds hold it.
-         *
-         *     A code finding stays counted until somebody closes it as fixed: a decision answers it without closing it, and a run missing it closes nothing. `no_longer_detected` is how many a comparable run did not see, now, and has no history.
-         *
-         *     `markers` are the runs that changed what the trend compares: another tool, version or rule set than the run before on the same build, and runs whose absences are no evidence.
-         *
-         *     Takes the code finding list's narrowings but the state and the holder. Refused, with no count, to anybody who does not read security testing material in the product, before a component name is looked up.
-         *
-         *     Requires: any signed-in person, and not a pipeline key. Requires security-testing-read on the product.
-         */
-        get: operations["trend-code-findings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/products/{product}/code-finding-trend.{format}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export the code finding trend
-         * @description The code finding trend as a file: per step, a row with what was not fixed, opened and fixed and the markers of that step, then a row per tier, method and series with what of it was not fixed. The columns are the same whatever the data holds. Takes what the trend takes, and is refused as it is.
-         *
-         *     Requires: any signed-in person, and not a pipeline key. Requires security-testing-read on the product.
-         */
-        get: operations["export-code-finding-trend"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/products/{product}/code-findings": {
         parameters: {
             query?: never;
@@ -6581,9 +6485,9 @@ export interface paths {
          * Run a chart query
          * @description Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters, and answers a table: the breakdown columns, then the measure columns, then a row per group.
          *
-         *     `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot, a dismissed one included and marked `dismissed`; `moves`, each move into or out of the backlog; or `code_findings`, each code finding not fixed at a snapshot. These three are read only with `every`, which divides a time column into days or weeks and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A period of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by `built_at`, the backlog of the newest build by build date in it. A period of `moves` is every move in it. On `open_findings`, `every` divides `opened_at`, and each period counts what is open now and opened in it.
+         *     `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot, a dismissed one included and marked `dismissed`; `moves`, each move into or out of the backlog; `code_findings`, each code finding not fixed at a snapshot; or `code_moves`, each code finding opened or fixed. These four are read only with `every`, which divides a time column into days or weeks and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A period of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by `built_at`, the backlog of the newest build by build date in it. A period of `moves` is every move in it. On `open_findings`, `every` divides `opened_at`, and each period counts what is open now and opened in it.
          *
-         *     `code_findings` is read in one product, by a reader of security testing material in it; anybody else reading that product is refused with 403. A breakdown by `release` counts each tag of one product, in the order the tags went out. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and on a daily count of the backlog kept to `dismissed` false, what was in it then, the latest pace and the day it reaches the no-fix floor and zero.
+         *     `code_findings` and `code_moves` are read by a reader of security testing material, with `since` or `last`: in the product named, where anybody else reading that product is refused with 403, or with no product named, in every product whose security testing material you read. Their `notes` carry the analyzer changes in the periods and how many code findings are no longer detected now. A breakdown by `release` counts each tag of one product, in the order the tags went out. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and on a daily count of the backlog kept to `dismissed` false, what was in it then, the latest pace and the day it reaches the no-fix floor and zero.
          *
          *     Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown or filter on branch or tag, or on variant, needs a filter on product naming exactly one.
          *
@@ -9461,36 +9365,6 @@ export interface components {
             /** @description Whether it is the same flaw: a weakness of the same family, its last place within two lines. Otherwise within ten, and offered as possibly the same */
             same: boolean;
         };
-        CodeFindingMarkerBody: {
-            /**
-             * Format: date
-             * @description The day the runs were applied
-             */
-            at: string;
-            /**
-             * Format: int64
-             * @description How many builds the change was made on that day
-             */
-            builds: number;
-            /**
-             * @description What changed from the run applied before on the same build: the tool, its version or its rules; or not-comparable, a run whose absences are no evidence for another reason
-             * @enum {string}
-             */
-            change: "not-comparable" | "rules" | "tool" | "tool-version";
-            /** @description The tool, the version or the number of rules before. Left out on a tool, version or rules change where the run before stated none */
-            from?: string;
-            /** @description The product the series is in, by the name that addresses it */
-            product: string;
-            /**
-             * @description Why the runs were not comparable. Only on not-comparable
-             * @enum {string}
-             */
-            reason?: "exit-status" | "incomplete" | "failure-signal" | "no-coverage" | "units-short" | "tool-changed" | "rules-changed";
-            /** @description The analyzer series whose runs made the change, by name */
-            series: string;
-            /** @description The tool, the version or the number of rules after. Left out on a tool, version or rules change where the run stated none */
-            to?: string;
-        };
         CodeFindingOccurrence: {
             /** @description Whether the link opens on a branch the product names rather than on the analyzed commit */
             approximate?: boolean;
@@ -9532,40 +9406,6 @@ export interface components {
             unlinked?: string;
             /** @description The place's path inside that repository */
             within?: string;
-        };
-        CodeFindingPointBody: {
-            /**
-             * Format: date
-             * @description The last day of the step, which ends at midnight UTC after it
-             */
-            at: string;
-            /** @description not_fixed by testing method, each named */
-            by_method: {
-                [key: string]: number;
-            };
-            /** @description not_fixed by analyzer series, naming every series with a code finding counted in any step */
-            by_series: {
-                [key: string]: number;
-            };
-            /** @description not_fixed by the tier of the rule's weaknesses as rated now: memory-safety, input, resource and other, each named */
-            by_tier: {
-                [key: string]: number;
-            };
-            /**
-             * Format: int64
-             * @description Code findings closed as fixed in the step. Zero on the first step
-             */
-            fixed: number;
-            /**
-             * Format: int64
-             * @description Code findings opened and not closed as fixed by the end of the step, whatever was decided about them
-             */
-            not_fixed: number;
-            /**
-             * Format: int64
-             * @description Code findings not fixed at the end of the step that were not at the end of the one before. Zero on the first step
-             */
-            opened: number;
         };
         CodeFindingPrecisionBody: {
             /**
@@ -9740,23 +9580,6 @@ export interface components {
             rule?: string;
             /** @description Where the rule stands: proposed, in-force, outgrown, needs-path or retired */
             state: string;
-        };
-        CodeFindingTrendBody: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/CodeFindingTrendBody.json
-             */
-            readonly $schema?: string;
-            /** @description Runs applied in the steps that changed what the trend compares, oldest first, one per day, series and change */
-            markers: components["schemas"]["CodeFindingMarkerBody"][] | null;
-            /**
-             * Format: int64
-             * @description Code findings a comparable run did not see, now: the code finding list's no-longer-detected count for the same narrowing. Absence closes nothing, so these are counted in not_fixed too
-             */
-            no_longer_detected: number;
-            /** @description One per step, oldest first */
-            points: components["schemas"]["CodeFindingPointBody"][] | null;
         };
         CodeFindingWaitBody: {
             /**
@@ -14038,6 +13861,36 @@ export interface components {
             changed?: boolean;
             items: components["schemas"]["PublishedVEXBody"][] | null;
         };
+        QueryAnalyzerChangeBody: {
+            /**
+             * Format: date
+             * @description The day the runs were applied
+             */
+            at: string;
+            /**
+             * Format: int64
+             * @description How many builds the change was made on that day
+             */
+            builds: number;
+            /**
+             * @description What changed from the run applied before on the same build: the tool, its version or its rules; or not-comparable, a run whose absences are no evidence for another reason
+             * @enum {string}
+             */
+            change: "not-comparable" | "rules" | "tool" | "tool-version";
+            /** @description The tool, the version or the number of rules before. Left out on a tool, version or rules change where the run before stated none */
+            from?: string;
+            /** @description The product the series is in, by the name that addresses it */
+            product: string;
+            /**
+             * @description Why the runs were not comparable. Only on not-comparable
+             * @enum {string}
+             */
+            reason?: "exit-status" | "incomplete" | "failure-signal" | "no-coverage" | "units-short" | "tool-changed" | "rules-changed";
+            /** @description The analyzer series whose runs made the change, by name */
+            series: string;
+            /** @description The tool, the version or the number of rules after. Left out on a tool, version or rules change where the run stated none */
+            to?: string;
+        };
         QueryAnswerBody: {
             /**
              * Format: uri
@@ -14063,9 +13916,9 @@ export interface components {
             readonly $schema?: string;
             /** @description The breakdowns, by catalog name, in the order the columns take. None answers one row of totals */
             by?: string[] | null;
-            /** @description The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves and code_findings; on open_findings, it divides opened_at alone */
+            /** @description The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves, code_findings and code_moves; on open_findings, it divides opened_at alone */
             every?: components["schemas"]["QueryEvery"];
-            /** @description The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; or code_findings, the code findings not fixed at each snapshot. Absent, open_findings */
+            /** @description The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; or code_moves, each code finding opened or fixed. Absent, open_findings */
             from?: string;
             /**
              * Format: int64
@@ -14123,7 +13976,7 @@ export interface components {
             values: unknown[] | null;
         };
         QueryEvery: {
-            /** @description The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, opened_at on open_findings */
+            /** @description The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, moved_at on code_moves, opened_at on open_findings */
             column: string;
             /**
              * Format: int64
@@ -14190,6 +14043,8 @@ export interface components {
             name: string;
         };
         QueryNotesBody: {
+            /** @description On code_findings and code_moves, the runs applied in the periods that changed what the table compares, oldest first, one per day, product, series and change */
+            analyzer_changes?: components["schemas"]["QueryAnalyzerChangeBody"][] | null;
             /** @description The packages a component name or a purl prefix chose, with the ecosystem each is in, at most 20 */
             chosen?: components["schemas"]["QueryChosenBody"][] | null;
             /**
@@ -14204,6 +14059,11 @@ export interface components {
             limit?: number;
             /** @description Whether the name or prefix chose more packages than chosen lists */
             more_chosen?: boolean;
+            /**
+             * Format: int64
+             * @description On code_findings and code_moves, how many code findings in the selection a comparable run did not see, now. Absence closes nothing, so these are counted as not fixed; a return clears an absence, so the count has no history
+             */
+            no_longer_detected?: number;
             /** @description On the same count, the latest pace of moves out against moves in */
             rate?: components["schemas"]["QueryRateBody"];
             /**
@@ -18168,82 +18028,6 @@ export interface operations {
                 method?: "sast";
                 /** @description The number of weeks, ending at the coming midnight UTC */
                 weeks?: number;
-            };
-            header?: never;
-            path: {
-                format: "csv" | "json";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "trend-code-findings-across-products": {
-        parameters: {
-            query?: {
-                /** @description Limit to the analyzer series of this name in each product, without regard to capitals. A name no product holds a series under counts nothing */
-                series?: string;
-                /** @description Limit to the code findings one testing method reported. Left out, every method. sast is static analysis */
-                method?: "sast";
-                /** @description The number of weekly steps. Twelve where neither this nor days is sent */
-                weeks?: number;
-                /** @description The number of daily steps, in place of weeks. Sending both is refused */
-                days?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CodeFindingTrendBody"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "export-code-finding-trend-across-products": {
-        parameters: {
-            query?: {
-                /** @description Limit to the analyzer series of this name in each product, without regard to capitals. A name no product holds a series under counts nothing */
-                series?: string;
-                /** @description Limit to the code findings one testing method reported. Left out, every method. sast is static analysis */
-                method?: "sast";
-                /** @description The number of weekly steps. Twelve where neither this nor days is sent */
-                weeks?: number;
-                /** @description The number of daily steps, in place of weeks. Sending both is refused */
-                days?: number;
             };
             header?: never;
             path: {
@@ -23683,117 +23467,6 @@ export interface operations {
                 beneath_namespace?: string;
                 /** @description The number of weeks, ending at the coming midnight UTC */
                 weeks?: number;
-            };
-            header?: never;
-            path: {
-                product: string;
-                format: "csv" | "json";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "trend-code-findings": {
-        parameters: {
-            query?: {
-                /** @description Limit to one branch or tag. Left out, every one under the product */
-                branch_or_tag?: string;
-                /** @description Limit to one variant. Left out, every one under the product, and independent of the branch */
-                variant?: string;
-                /** @description Limit to one analyzer series, by name, without regard to capitals. A name the product holds no series under matches nothing */
-                series?: string;
-                /** @description Limit to the code findings one testing method reported. Left out, every method. sast is static analysis */
-                method?: "sast";
-                /** @description Limit to the code findings placed on one source package the selected builds ship: a source of this name, or the source a binary of this name was built from, without regard to capitals, as the component page reads a name. A build's root names the build itself, every root it has had included */
-                component?: string;
-                /** @description Limit component to the source package at this version. Ignored without component */
-                component_version?: string;
-                /** @description Limit to the code findings placed at this component or anywhere under it, by the walk the dependency tree counts with; beneath the build's root, every code finding of the build. A subtree is a walk over one build's edges, so this needs a branch or tag and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices */
-                beneath?: string;
-                /** @description The version, where the build holds that name at several */
-                beneath_version?: string;
-                /** @description The ecosystem, for the few names a build holds at one version as two components */
-                beneath_ecosystem?: string;
-                /** @description The namespace, for the few names a build holds at one version in one ecosystem as two components */
-                beneath_namespace?: string;
-                /** @description The number of weekly steps. Twelve where neither this nor days is sent */
-                weeks?: number;
-                /** @description The number of daily steps, in place of weeks. Sending both is refused */
-                days?: number;
-            };
-            header?: never;
-            path: {
-                product: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CodeFindingTrendBody"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "export-code-finding-trend": {
-        parameters: {
-            query?: {
-                /** @description Limit to one branch or tag. Left out, every one under the product */
-                branch_or_tag?: string;
-                /** @description Limit to one variant. Left out, every one under the product, and independent of the branch */
-                variant?: string;
-                /** @description Limit to one analyzer series, by name, without regard to capitals. A name the product holds no series under matches nothing */
-                series?: string;
-                /** @description Limit to the code findings one testing method reported. Left out, every method. sast is static analysis */
-                method?: "sast";
-                /** @description Limit to the code findings placed on one source package the selected builds ship: a source of this name, or the source a binary of this name was built from, without regard to capitals, as the component page reads a name. A build's root names the build itself, every root it has had included */
-                component?: string;
-                /** @description Limit component to the source package at this version. Ignored without component */
-                component_version?: string;
-                /** @description Limit to the code findings placed at this component or anywhere under it, by the walk the dependency tree counts with; beneath the build's root, every code finding of the build. A subtree is a walk over one build's edges, so this needs a branch or tag and a variant naming exactly one build. A name the build does not hold answers 404, and one it holds as more than one component answers 409 naming the choices */
-                beneath?: string;
-                /** @description The version, where the build holds that name at several */
-                beneath_version?: string;
-                /** @description The ecosystem, for the few names a build holds at one version as two components */
-                beneath_ecosystem?: string;
-                /** @description The namespace, for the few names a build holds at one version in one ecosystem as two components */
-                beneath_namespace?: string;
-                /** @description The number of weekly steps. Twelve where neither this nor days is sent */
-                weeks?: number;
-                /** @description The number of daily steps, in place of weeks. Sending both is refused */
-                days?: number;
             };
             header?: never;
             path: {

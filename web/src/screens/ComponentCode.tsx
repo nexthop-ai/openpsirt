@@ -8,17 +8,16 @@ import { codeFindingsAt, repositoriesAt } from "../app/routes";
 import { beneathOf } from "../api/queries";
 import {
   useComponentCodeCounts,
-  useCodeFindingTrend,
   type CodeFindingState,
   type ComponentCodeCounts,
 } from "../api/codeFindings";
 import { Failed } from "../ui/Failed";
 import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
-import { Pace, StepSwitch, type TrendStep, stepQuery, stepSaid, stepUnit } from "../ui/Charts";
+import { Pace, StepSwitch, type TrendStep, stepLast, stepSaid, stepUnit } from "../ui/Charts";
 import { Wide } from "../ui/Wide";
 import { CODE_FINDING_STATES } from "./codeFindings";
-import { CODE_WORDS, codeTrendAt, marksOf } from "./codeTrend";
+import { CODE_WORDS, codeTrendAt, marksOf, useCodeTrend } from "./codeTrend";
 
 // The security testing half of the component screen: what the analyzers hold
 // on the source package, per series and state, and over thirty days or twelve
@@ -231,9 +230,11 @@ export function CodeHistory({
   };
   const beneath = beneathOf(component, which);
   const [step, setStep] = useState<TrendStep>("day");
-  const trend = useCodeFindingTrend(
-    product,
-    { ...at, ...beneath, ...stepQuery(step) },
+  const trend = useCodeTrend(
+    { product, ...at, ...beneath },
+    step,
+    stepLast(step),
+    "tier",
     !!at.branch_or_tag && !!at.variant,
   );
   const held = refusedAt(code, trend.error, product);

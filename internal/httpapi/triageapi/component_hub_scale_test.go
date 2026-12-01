@@ -151,9 +151,9 @@ func TestMeasureTheComponentHub(t *testing.T) {
 					"/v1/products/mine/components/sonic-image/code-finding-counts",
 					build + "/components?code_findings=true",
 					build + "/components/pkg-17/around?code_findings=true",
-					"/v1/products/mine/code-finding-trend?branch_or_tag=master&variant=broadcom&beneath=sonic-image",
-					"/v1/products/mine/code-finding-trend?weeks=104",
-					"/v1/products/mine/code-finding-trend?days=730",
+					httpapitest.CodeTrendFile(t, "mine", "branch_or_tag=master&variant=broadcom&beneath=sonic-image"),
+					httpapitest.CodeTrendFile(t, "mine", "weeks=104"),
+					httpapitest.CodeTrendFile(t, "mine", "days=730"),
 					"/v1/components?q=linux",
 					"/v1/components?q=pkg-1",
 				}
@@ -224,7 +224,7 @@ func TestMeasureTheComponentHubOverAHistory(t *testing.T) {
 			build + "/components/pkg-17/around?code_findings=true",
 			build + "/components?q=pkg-1&code_findings=true",
 			"/v1/products/mine/code-findings?beneath=pkg-17&branch_or_tag=master&variant=broadcom",
-			"/v1/products/mine/code-finding-trend?branch_or_tag=master&variant=broadcom&beneath=pkg-17",
+			httpapitest.CodeTrendFile(t, "mine", "branch_or_tag=master&variant=broadcom&beneath=pkg-17"),
 			"/v1/components?q=sonic",
 			"/v1/components?q=pkg-1",
 		})

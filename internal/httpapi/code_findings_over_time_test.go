@@ -19,37 +19,14 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/ingest"
 )
 
-const trendOf = "/v1/products/mine/code-finding-trend"
+// codeTrend is code findings over time as these tests read them.
+type codeTrend = httpapitest.CodeTrend
 
-// codeTrend is the trend of code findings as these tests read it.
-type codeTrend struct {
-	Points []struct {
-		At       string         `json:"at"`
-		NotFixed int            `json:"not_fixed"`
-		Opened   int            `json:"opened"`
-		Fixed    int            `json:"fixed"`
-		ByTier   map[string]int `json:"by_tier"`
-		BySeries map[string]int `json:"by_series"`
-		ByMethod map[string]int `json:"by_method"`
-	} `json:"points"`
-	Markers []struct {
-		At      string `json:"at"`
-		Product string `json:"product"`
-		Series  string `json:"series"`
-		Change  string `json:"change"`
-		Reason  string `json:"reason"`
-		From    string `json:"from"`
-		To      string `json:"to"`
-		Builds  int    `json:"builds"`
-	} `json:"markers"`
-	NoLongerDetected int `json:"no_longer_detected"`
-}
-
+// readTrend reads the seeded product's code findings over time, narrowed as
+// query says.
 func readTrend(t *testing.T, r *httpapitest.Reach, who, query string) codeTrend {
 	t.Helper()
-	var out codeTrend
-	httpapitest.Read(t, r, who, trendOf+query, &out)
-	return out
+	return httpapitest.ReadCodeTrend(t, r, who, "mine", query)
 }
 
 // noResults is a run with every result taken out: what the analyzer sends
@@ -326,51 +303,86 @@ func TestATrendsMarkersNarrowToTheBuildsAsked(t *testing.T) {
 	})
 }
 
-// The trend and its file are at security testing visibility: refused to a
-// reader of the product holding none before a name is resolved, and counted
-// in the data layer over what the reader reads.
-func TestWhoMayTrendCodeFindings(t *testing.T) {
+// Code findings over time in a chart query are at security testing
+// visibility: refused, with a status saying why, to a reader of the product
+// holding none, before any other name is resolved, and never answered as a
+// product with no code findings. A product the asker cannot see answers as one
+// nobody declared. Counted in the data layer over what the reader reads.
+func TestWhoMayReadCodeFindingsOverTime(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		trendSeeded(t, r)
+		ask := func(table, product, narrowing string) string {
+			return httpapitest.CodeTrendQuery(t, table, product, "", "?weeks=2"+narrowing)
+		}
+		undeclared := httpapitest.AsPerson(t, r, "outsider", http.MethodPost, "/v1/query",
+			ask("code_findings", "nobody-declared-this", ""))
+		if undeclared.Code != http.StatusOK || !strings.Contains(undeclared.Body.String(), `"rows":[]`) {
+			t.Fatalf("a product nobody declared answered %d: %s", undeclared.Code, undeclared.Body.String())
+		}
 		const (
-			theirs  = "/v1/products/theirs/code-finding-trend"
-			file    = trendOf + ".csv"
-			beneath = trendOf + "?branch_or_tag=master&variant=broadcom&beneath=libmine1"
-			absent  = trendOf + "?branch_or_tag=master&variant=broadcom&beneath=nosuch"
+			beneath = "&branch_or_tag=master&variant=broadcom&beneath=libmine1"
+			absent  = "&branch_or_tag=master&variant=broadcom&beneath=nosuch"
 		)
+		week, today := time.Now().UTC().AddDate(0, 0, -7).Format(time.DateOnly), time.Now().UTC().Format(time.DateOnly)
 		for _, c := range []struct {
-			who  string
-			path string
-			want int
+			who       string
+			table     string
+			product   string
+			narrowing string
+			want      int
+			rows      string
 		}{
-			{"", trendOf, http.StatusUnauthorized},
-			{"security-testing-reader", trendOf, http.StatusOK},
-			{"security-testing-triager", trendOf, http.StatusOK},
-			{"code-finding-handler", trendOf, http.StatusOK},
-			{"reader", trendOf, http.StatusForbidden},
-			{"private", trendOf, http.StatusForbidden},
-			{"approver", trendOf, http.StatusNotFound},
-			{"outsider", trendOf, http.StatusNotFound},
-			{"security-testing-reader", theirs, http.StatusNotFound},
-			{"outsider", theirs, http.StatusForbidden},
+			{"", "code_findings", "mine", "", http.StatusUnauthorized, ""},
+			{"security-testing-reader", "code_findings", "mine", "", http.StatusOK,
+				`"rows":[["` + week + `",3],["` + today + `",3]]`},
+			{"security-testing-triager", "code_findings", "mine", "", http.StatusOK, ""},
+			{"code-finding-handler", "code_findings", "mine", "", http.StatusOK, ""},
+			{"reader", "code_findings", "mine", "", http.StatusForbidden, "security testing material"},
+			{"private", "code_findings", "mine", "", http.StatusForbidden, "security testing material"},
+			{"triager", "code_findings", "mine", "", http.StatusForbidden, "security testing material"},
+			{"approver", "code_findings", "mine", "", http.StatusOK, `"rows":[]`},
+			{"outsider", "code_findings", "mine", "", http.StatusOK, `"rows":[]`},
+			{"security-testing-reader", "code_findings", "theirs", "", http.StatusOK, `"rows":[]`},
 
-			{"", file, http.StatusUnauthorized},
-			{"security-testing-reader", file, http.StatusOK},
-			{"reader", file, http.StatusForbidden},
-			{"private", file, http.StatusForbidden},
-			{"approver", file, http.StatusNotFound},
+			{"security-testing-reader", "code_moves", "mine", "", http.StatusOK,
+				`"rows":[["` + week + `",3],["` + today + `",2]]`},
+			{"reader", "code_moves", "mine", "", http.StatusForbidden, "security testing material"},
+			{"approver", "code_moves", "mine", "", http.StatusOK, `"rows":[]`},
 
-			{"security-testing-reader", beneath, http.StatusOK},
-			{"security-testing-reader", absent, http.StatusNotFound},
+			// Every product whose security testing material the asker reads,
+			// which for a reader of none is nothing counted.
+			{"security-testing-reader", "code_findings", "", "", http.StatusOK,
+				`"rows":[["` + week + `",3],["` + today + `",3]]`},
+			{"reader", "code_findings", "", "", http.StatusOK, `"rows":[["` + week + `",0],["` + today + `",0]]`},
+			{"security-testing-reader", "code_findings", "", "&beneath=libmine1", http.StatusUnprocessableEntity, "one build"},
+
+			{"security-testing-reader", "code_findings", "mine", beneath, http.StatusOK, ""},
+			{"security-testing-reader", "code_findings", "mine", absent, http.StatusNotFound, ""},
 			// Authorized before the name is resolved: a name held and a name
 			// not held are refused alike.
-			{"reader", beneath, http.StatusForbidden},
-			{"reader", absent, http.StatusForbidden},
-			{"outsider", absent, http.StatusNotFound},
+			{"reader", "code_findings", "mine", beneath, http.StatusForbidden, "security testing material"},
+			{"reader", "code_findings", "mine", absent, http.StatusForbidden, "security testing material"},
+			{"outsider", "code_findings", "mine", absent, http.StatusOK, `"rows":[]`},
 		} {
-			if got := httpapitest.AsPerson(t, r, c.who, http.MethodGet, c.path, ""); got.Code != c.want {
-				t.Errorf("%q GET %s = %d, want %d: %s", c.who, c.path, got.Code, c.want, got.Body.String())
+			query := ask(c.table, c.product, c.narrowing)
+			for how, got := range map[string]*httptest.ResponseRecorder{
+				"asked":     httpapitest.AsPerson(t, r, c.who, http.MethodPost, "/v1/query", query),
+				"as a file": httpapitest.AsPerson(t, r, c.who, http.MethodGet, "/v1/query.csv?query="+url.QueryEscape(query), ""),
+			} {
+				if got.Code != c.want {
+					t.Errorf("%q %s %s answered %d, want %d: %s", c.who, how, query, got.Code, c.want, got.Body.String())
+					continue
+				}
+				if how == "asked" && !strings.Contains(got.Body.String(), c.rows) {
+					t.Errorf("%q %s %s answered %s, want it to hold %s", c.who, how, query, got.Body.String(), c.rows)
+				}
 			}
+		}
+		tiers := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodPost, "/v1/query",
+			`{"text":"SELECT tier, COUNT(*) FROM code_findings WHERE product = 'mine' AND series = 'codeql/default' `+
+				`EVERY as_of DAY LAST 1 DAY GROUP BY tier"}`)
+		if tiers.Code != http.StatusOK || !strings.Contains(tiers.Body.String(), `"memory-safety",1]`) {
+			t.Errorf("CodeQL's today by tier answered %d: %s", tiers.Code, tiers.Body.String())
 		}
 
 		// semgrep's code finding disclosed: counted for somebody reading
@@ -395,77 +407,12 @@ func TestWhoMayTrendCodeFindings(t *testing.T) {
 				t.Errorf("%s reads %+v; want %d not fixed", c.who, got.Points[0], c.notFixed)
 			}
 		}
-		w := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodGet, file+"?weeks=1", "")
-		if strings.Contains(w.Body.String(), "series,semgrep/default") ||
-			!strings.Contains(w.Body.String(), "series,cppcheck/default,1") ||
+		file := "/v1/query.csv?query=" + url.QueryEscape(httpapitest.CodeTrendQuery(t, "code_findings", "mine", "series", "?weeks=1"))
+		w := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodGet, file, "")
+		if strings.Contains(w.Body.String(), ",semgrep/default,") ||
+			!strings.Contains(w.Body.String(), "cppcheck/default,1") ||
 			!strings.Contains(w.Body.String(), "clang-tidy/default tool-version from not stated to 19.1") {
-			t.Errorf("the file reads %s; want semgrep's disclosed code finding left out and the version change said", w.Body.String())
-		}
-	})
-}
-
-func TestACodeFindingTrendAskedInWeeksAndDaysIsRefused(t *testing.T) {
-	// A refusal, not a trend that could not be worked out.
-	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
-		for _, route := range []string{trendOf, trendOf + ".csv", "/v1/code-finding-trend", "/v1/code-finding-trend.csv"} {
-			got := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodGet, route+"?weeks=4&days=30", "")
-			if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "send one") {
-				t.Errorf("%s with weeks and days answered %d, want 422 saying to send one: %s",
-					route, got.Code, got.Body.String())
-			}
-		}
-	})
-}
-
-// Code findings over time in a chart query are at security testing
-// visibility: refused, with a status saying why, to a reader of the product
-// holding none, and never answered as a product with no code findings. A
-// product the asker cannot see answers as one nobody declared.
-func TestWhoMayReadCodeFindingsOverTime(t *testing.T) {
-	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
-		trendSeeded(t, r)
-		ask := func(product string) string {
-			return `{"from":"code_findings","measures":["code_findings"],"where":[{"field":"product","values":["` +
-				product + `"]}],"every":{"column":"as_of","unit":"week","last":2}}`
-		}
-		undeclared := httpapitest.AsPerson(t, r, "outsider", http.MethodPost, "/v1/query", ask("nobody-declared-this"))
-		if undeclared.Code != http.StatusOK || !strings.Contains(undeclared.Body.String(), `"rows":[]`) {
-			t.Fatalf("a product nobody declared answered %d: %s", undeclared.Code, undeclared.Body.String())
-		}
-		for _, c := range []struct {
-			who  string
-			want int
-			rows string
-		}{
-			{"", http.StatusUnauthorized, ""},
-			{"security-testing-reader", http.StatusOK, `"rows":[["` +
-				time.Now().UTC().AddDate(0, 0, -7).Format(time.DateOnly) + `",3],["` +
-				time.Now().UTC().Format(time.DateOnly) + `",3]]`},
-			{"code-finding-handler", http.StatusOK, ""},
-			{"reader", http.StatusForbidden, "security testing material"},
-			{"private", http.StatusForbidden, "security testing material"},
-			{"triager", http.StatusForbidden, "security testing material"},
-			{"approver", http.StatusOK, `"rows":[]`},
-			{"outsider", http.StatusOK, `"rows":[]`},
-		} {
-			for how, got := range map[string]*httptest.ResponseRecorder{
-				"asked":     httpapitest.AsPerson(t, r, c.who, http.MethodPost, "/v1/query", ask("mine")),
-				"as a file": httpapitest.AsPerson(t, r, c.who, http.MethodGet, "/v1/query.csv?query="+url.QueryEscape(ask("mine")), ""),
-			} {
-				if got.Code != c.want {
-					t.Errorf("%q %s answered %d, want %d: %s", c.who, how, got.Code, c.want, got.Body.String())
-					continue
-				}
-				if how == "asked" && !strings.Contains(got.Body.String(), c.rows) {
-					t.Errorf("%q %s answered %s, want it to hold %s", c.who, how, got.Body.String(), c.rows)
-				}
-			}
-		}
-		tiers := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodPost, "/v1/query",
-			`{"text":"SELECT tier, COUNT(*) FROM code_findings WHERE product = 'mine' AND series = 'codeql/default' `+
-				`EVERY as_of DAY LAST 1 DAY GROUP BY tier"}`)
-		if tiers.Code != http.StatusOK || !strings.Contains(tiers.Body.String(), `"memory-safety",1]`) {
-			t.Errorf("CodeQL's today by tier answered %d: %s", tiers.Code, tiers.Body.String())
+			t.Errorf("the file reads %q; want semgrep's disclosed code finding left out and the version change said", w.Body.String())
 		}
 	})
 }

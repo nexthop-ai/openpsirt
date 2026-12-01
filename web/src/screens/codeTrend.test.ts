@@ -2,27 +2,93 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from "vitest";
-import type { CodeFindingTrend } from "../api/codeFindings";
-import { markerSaid, partsOf } from "./codeTrend";
+import { codeQueries, codeStepsOf, markerSaid, partsOf, type CodePoint } from "./codeTrend";
 
 describe("the tiers a trend is split by", () => {
   it("draws a tier the trend counts and has no name for, after the named ones", () => {
-    const trend = {
-      points: [
-        {
-          at: "2026-11-01",
-          by_tier: { "memory-safety": 1, other: 2, crypto: 3 },
-          by_method: {},
-          by_series: {},
-        },
-      ],
-    } as unknown as CodeFindingTrend;
-    expect(partsOf(trend, "tier")).toEqual([
+    const points: CodePoint[] = [
+      {
+        at: "2026-11-01",
+        not_fixed: 6,
+        opened: 0,
+        fixed: 0,
+        split: { "memory-safety": 1, other: 2, crypto: 3 },
+      },
+    ];
+    expect(partsOf(points, "tier")).toEqual([
       "memory-safety",
       "input",
       "resource",
       "other",
       "crypto",
+    ]);
+  });
+});
+
+describe("the queries a trend of code findings asks", () => {
+  it("sends every narrowing as a condition on both tables, and the one window it names", () => {
+    const narrowing = {
+      product: "sonic",
+      branch_or_tag: "master",
+      variant: "broadcom",
+      series: "semgrep/default",
+      method: "sast",
+      component: "frr",
+      component_version: "10.2",
+      beneath: "frr",
+      beneath_version: "10.2",
+      beneath_ecosystem: "deb",
+      beneath_namespace: "debian",
+    };
+    const { findings, moves } = codeQueries(narrowing, "week", 26, "series");
+    const conditions = Object.entries(narrowing).map(([field, value]) => ({
+      field,
+      values: [value],
+    }));
+    expect(findings.where).toEqual(conditions);
+    expect(moves.where).toEqual(conditions);
+    expect(findings.by).toEqual(["series"]);
+    expect(findings.every).toEqual({ column: "as_of", unit: "week", last: 26 });
+    expect(moves.every).toEqual({ column: "moved_at", unit: "week", last: 26 });
+  });
+
+  it("reads each period's not fixed as its split's sum, and its moves", () => {
+    const steps = codeStepsOf(
+      {
+        columns: [
+          { name: "as_of", kind: "date" },
+          { name: "tier", kind: "text" },
+          { name: "code_findings", kind: "count" },
+        ],
+        rows: [
+          ["2026-11-01", "memory-safety", 1],
+          ["2026-11-01", "other", 2],
+        ],
+        truncated: false,
+        notes: {},
+      },
+      {
+        columns: [
+          { name: "moved_at", kind: "date" },
+          { name: "move", kind: "text" },
+          { name: "code_moves", kind: "count" },
+        ],
+        rows: [
+          ["2026-11-01", "opened", 4],
+          ["2026-11-01", "fixed", 5],
+        ],
+        truncated: false,
+        notes: {},
+      },
+    );
+    expect(steps).toEqual([
+      {
+        at: "2026-11-01",
+        not_fixed: 3,
+        opened: 4,
+        fixed: 5,
+        split: { "memory-safety": 1, other: 2 },
+      },
     ]);
   });
 });

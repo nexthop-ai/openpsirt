@@ -48,13 +48,6 @@ type CodeFindingAcrossWindowAsked struct {
 	Weeks int `query:"weeks" default:"13" minimum:"1" maximum:"104" doc:"The number of weeks, ending at the coming midnight UTC"`
 }
 
-// CodeFindingAcrossTrendAsked is the trend across products, over the steps one
-// product's takes.
-type CodeFindingAcrossTrendAsked struct {
-	CodeFindingAcrossAsked
-	core.Steps
-}
-
 // scoped is the reader and the products the figure counts: every product in
 // use the reader reads security testing material in. A pipeline key is
 // refused as no person. No name in the narrowing resolves to anything that
@@ -92,7 +85,6 @@ type CodeFindingCountsBody struct {
 
 func registerSecurityTestingAcross(api huma.API, in core.Deps) {
 	registerCountsAcross(api, in)
-	registerTrendAcross(api, in)
 	registerJudgingAcross(api, in)
 	registerCoverageAcross(api, in)
 }
@@ -172,57 +164,6 @@ func countsBody(got *analysis.Queue) CodeFindingCountsBody {
 		out.States[string(state)] = got.ByState[state]
 	}
 	return out
-}
-
-func registerTrendAcross(api huma.API, in core.Deps) {
-	const what = "trend the code findings"
-	trended := func(ctx context.Context, input *CodeFindingAcrossTrendAsked) (*analysis.Trended, error) {
-		in := core.Of(ctx, in)
-		subject, scope, err := input.scoped(ctx, in, what)
-		if err != nil {
-			return nil, err
-		}
-		since, step, steps, err := input.Window(time.Now())
-		if err != nil {
-			return nil, err
-		}
-		got, err := analysis.Trend(ctx, in.DB.DB, subject, scope, since, step, steps)
-		if err != nil {
-			return nil, core.Refused(in.Logger, err, "the code findings over time could not be worked out")
-		}
-		return got, nil
-	}
-	huma.Register(api, acrossOperation("trend-code-findings-across-products", "/v1/code-finding-trend",
-		"Trend code findings across products",
-		"Returns, per week or per day, the code findings not fixed at the end of the step summed over products, split "+
-			"by the tier of the rule's weaknesses, by analyzer series and by testing method, and how many "+
-			"were opened and fixed in it, as one product's trend counts them. A series of the same name in "+
-			"two products is one split. Each marker names its product.\n\n"+acrossProducts),
-		func(ctx context.Context, input *CodeFindingAcrossTrendAsked) (*struct{ Body CodeFindingTrendBody }, error) {
-			got, err := trended(ctx, input)
-			if err != nil {
-				return nil, err
-			}
-			return &struct{ Body CodeFindingTrendBody }{Body: trendBody(got)}, nil
-		})
-	file := figureFile{id: "export-code-finding-trend-across-products", path: "/v1/code-finding-trend",
-		summary: "Export the code finding trend across products",
-		description: "The code finding trend across products as a file, in the columns of one product's, each marker " +
-			"naming its product. Takes what the trend takes, and is refused as it is.",
-		what:   "code findings over time",
-		header: []string{"week ending", "split", "part", "not fixed", "opened", "fixed", "changes"}}
-	huma.Register(api, fileAcross(file), func(ctx context.Context, input *struct {
-		CodeFindingAcrossTrendAsked
-		Format string `path:"format" enum:"csv,json"`
-	}) (*huma.StreamResponse, error) {
-		got, err := trended(ctx, &input.CodeFindingAcrossTrendAsked)
-		if err != nil {
-			return nil, err
-		}
-		stepped := file
-		stepped.header = append([]string{input.StepEnding()}, file.header[1:]...)
-		return stepped.stream(in, input.Format, "", []core.Stated{input.Stated()}, trendRows(got, true))
-	})
 }
 
 func registerJudgingAcross(api huma.API, in core.Deps) {

@@ -66,7 +66,6 @@ describe("a bound the interface stops at", () => {
       0,
     );
     expect(new Set(weeks)).toEqual(new Set([MOST_WEEKS]));
-    expect(queryMaximum(document, "trend-code-findings", "days")).toBe(MOST_DAYS);
     // The backlog sheet asks a chart query, whose periods are bounded by unit.
     const every = (
       document as {

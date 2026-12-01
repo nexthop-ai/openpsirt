@@ -82,8 +82,7 @@ type FigureFile =
   | "/v1/products/{product}/code-finding-time-to-fix.{format}"
   | "/v1/products/{product}/code-finding-precision.{format}"
   | "/v1/products/{product}/analysis-coverage.{format}"
-  | "/v1/products/{product}/code-findings-by-release.{format}"
-  | "/v1/products/{product}/code-finding-trend.{format}";
+  | "/v1/products/{product}/code-findings-by-release.{format}";
 
 // The figure's file as CSV and JSON, with the narrowing on screen.
 export function Files({

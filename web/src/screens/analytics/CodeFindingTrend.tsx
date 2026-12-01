@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  useCodeFindingTrend,
-  type CodeFindingMethod,
-  type CodeFindingTrend as Trend,
-} from "../../api/codeFindings";
+import type { CodeFindingMethod } from "../../api/codeFindings";
+import { queryFile } from "../../api/chartQuery";
 import { codeFindingsAt } from "../../app/routes";
+import { Downloads } from "../../ui/Downloads";
 import { Pace, Stack } from "../../ui/Charts";
 import type { StackPart } from "../../ui/stack";
 import { Empty } from "../../ui/Empty";
@@ -21,8 +19,9 @@ import {
   marksOf,
   markerSaid,
   markersIn,
-  partAt,
   partsOf,
+  useCodeTrend,
+  type CodeTrend as Trend,
   type TrendSplit,
 } from "../codeTrend";
 import { Sheet } from "./Sheet";
@@ -36,7 +35,7 @@ import {
   weeksWords,
   wordsFor,
 } from "./Window";
-import { Files, Gate, queryOf, useFigureAsked } from "./securityTesting";
+import { Gate, useFigureAsked } from "./securityTesting";
 
 // Whether the code findings backlog is shrinking: what is not fixed week by
 // week, split by tier, series or method, what opened against what was fixed,
@@ -73,7 +72,7 @@ const TURN = [
 ];
 
 function partsDrawn(trend: Trend, by: TrendSplit): StackPart[] {
-  return partsOf(trend, by).map((key, i) => ({
+  return partsOf(trend.points, by).map((key, i) => ({
     key,
     label:
       by === "tier"
@@ -94,8 +93,13 @@ export function CodeFindingTrend() {
   const days = boundedAsked(params.get("days"), MOST_DAYS, FIRST_DAYS);
   const by: TrendSplit =
     SPLITS.find((each) => each.by === params.get("by"))?.by ?? ("tier" as TrendSplit);
-  const asked = daily ? { ...narrowed, weeks: undefined, days } : { ...narrowed, weeks };
-  const trend = useCodeFindingTrend(product, asked, !!product && reads && !needsBuild);
+  const trend = useCodeTrend(
+    { ...narrowed, product },
+    daily ? "day" : "week",
+    daily ? days : weeks,
+    by,
+    !!product && reads && !needsBuild,
+  );
 
   const choose = (next: TrendSplit) => {
     const out = new URLSearchParams(params);
@@ -126,12 +130,21 @@ export function CodeFindingTrend() {
             </button>
           ))}
         </div>
-        {product && reads && !needsBuild && (
-          <Files
-            path="/v1/products/{product}/code-finding-trend.{format}"
-            product={product}
-            query={queryOf(asked)}
-          />
+        {product && reads && !needsBuild && trend.data && (
+          <>
+            <span style={{ marginLeft: "auto" }} className="noprint">
+              <Downloads
+                href={(format: "csv" | "json") => queryFile(trend.data.queries.findings, format)}
+              />
+            </span>
+            <span className="hint noprint">
+              Moves:{" "}
+              <Downloads
+                href={(format: "csv" | "json") => queryFile(trend.data.queries.moves, format)}
+                inline
+              />
+            </span>
+          </>
         )}
       </div>
 
@@ -167,7 +180,7 @@ function Drawn({
   narrowed: NonNullable<Parameters<typeof codeFindingsAt>[1]>;
   unit: string;
 }) {
-  const points = trend.points ?? [];
+  const points = trend.points;
   const paced = points.map((each) => ({
     at: each.at,
     open: each.not_fixed,
@@ -177,9 +190,10 @@ function Drawn({
   const parts = partsDrawn(trend, by);
   const split = points.map((point) => ({
     at: point.at,
-    ...Object.fromEntries(parts.map((part) => [part.key, partAt(point, by, part.key)])),
+    ...Object.fromEntries(parts.map((part) => [part.key, point.split[part.key] ?? 0])),
   }));
   const absent = trend.no_longer_detected;
+  const first = (i: number) => i === 0 && unit === "days";
 
   if (!points.some((p) => p.not_fixed > 0 || p.opened > 0 || p.fixed > 0)) {
     return (
@@ -253,12 +267,12 @@ function Drawn({
                 <tr key={point.at}>
                   <td className="id">{point.at}</td>
                   <td className="num">{point.not_fixed.toLocaleString()}</td>
-                  {/* The first step has nothing to differ from. */}
-                  <td className="num">{i === 0 ? "—" : point.opened.toLocaleString()}</td>
-                  <td className="num">{i === 0 ? "—" : point.fixed.toLocaleString()}</td>
+                  {/* The first day has nothing to differ from. */}
+                  <td className="num">{first(i) ? "—" : point.opened.toLocaleString()}</td>
+                  <td className="num">{first(i) ? "—" : point.fixed.toLocaleString()}</td>
                   {parts.map((part) => (
                     <td key={part.key} className="num hint">
-                      {partAt(point, by, part.key).toLocaleString()}
+                      {(point.split[part.key] ?? 0).toLocaleString()}
                     </td>
                   ))}
                   <td className="hint">

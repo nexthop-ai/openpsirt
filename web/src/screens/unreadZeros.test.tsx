@@ -326,7 +326,10 @@ describe("the home page", () => {
     expect(tiles().some((each) => each.includes("Overdue"))).toBe(false);
     expect(text()).not.toContain("Severity over time");
     expect(text()).not.toContain("You don't read");
-    expect(asked(spy)).not.toContain("/v1/query");
+    // The code findings over time are asked; no dependency table is.
+    const tables = queried().map(([, init]) => (init as { body: { from?: string } }).body.from);
+    expect(tables.length).toBeGreaterThan(0);
+    expect(tables.every((table) => table === "code_findings" || table === "code_moves")).toBe(true);
     expect(asked(spy)).not.toContain("/v1/running-out");
     expect(asked(spy)).not.toContain("/v1/products/{product}/findings");
     expect(tiles().some((each) => each.startsWith("Code findings assigned to you"))).toBe(true);

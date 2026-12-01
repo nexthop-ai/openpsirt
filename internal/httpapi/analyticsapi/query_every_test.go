@@ -466,6 +466,7 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 		if !slices.Equal(listed, []string{
 			"backlog.as_of snapshot day,week", "backlog.built_at snapshot day,week",
 			"moves.moved_at event day,week", "moves.built_at event day,week", "code_findings.as_of snapshot day,week",
+			"code_moves.moved_at event day,week",
 			"open_findings.opened_at event day,week",
 		}) {
 			t.Errorf("the catalog lists the time columns %v", listed)

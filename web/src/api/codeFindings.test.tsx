@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from "vitest";
-import { QueryClient } from "@tanstack/react-query";
 import {
-  codeFindingTrendRead,
   useApproveSuppressionRule,
   useAssignCodeFinding,
   useCodeFindings,
@@ -139,16 +137,5 @@ describe("a request for code findings", () => {
       component: "frr",
       component_version: "10.2",
     });
-  });
-
-  it("sends the trend every narrowing it is asked with, and the one window it names", async () => {
-    const sent: unknown[] = [];
-    serve((_path, init) => {
-      sent.push((init as { params: { query: unknown } }).params.query);
-      return { data: {} };
-    });
-    const trend = { ...NARROWING, state: undefined, assigned: undefined };
-    await new QueryClient().fetchQuery(codeFindingTrendRead("sonic", { ...trend, weeks: 26 }));
-    expect(sent[0]).toEqual({ ...trend, weeks: 26 });
   });
 });

@@ -17,7 +17,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
-	"github.com/nexthop-ai/openpsirt/internal/analysis"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/core"
 	"github.com/nexthop-ai/openpsirt/internal/query"
@@ -39,7 +38,7 @@ type QuerySort struct {
 
 // QueryEvery divides a time column into periods, as EVERY does in text.
 type QueryEvery struct {
-	Column string `json:"column" doc:"The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, opened_at on open_findings"`
+	Column string `json:"column" doc:"The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, moved_at on code_moves, opened_at on open_findings"`
 	Unit   string `json:"unit" doc:"The period: day or week. A week ends on the day it is dated by, the last one today"`
 	Since  string `json:"since,omitempty" doc:"The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened, or by built_at the day of the earliest build"`
 	Last   *int   `json:"last,omitempty" doc:"How many periods, the last ending today: up to 730 days or 104 weeks. Sent instead of since"`
@@ -47,8 +46,8 @@ type QueryEvery struct {
 
 // QueryBody is a query a chart is drawn from.
 type QueryBody struct {
-	From     string           `json:"from,omitempty" doc:"The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; or code_findings, the code findings not fixed at each snapshot. Absent, open_findings"`
-	Every    *QueryEvery      `json:"every,omitempty" doc:"The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves and code_findings; on open_findings, it divides opened_at alone"`
+	From     string           `json:"from,omitempty" doc:"The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; or code_moves, each code finding opened or fixed. Absent, open_findings"`
+	Every    *QueryEvery      `json:"every,omitempty" doc:"The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves, code_findings and code_moves; on open_findings, it divides opened_at alone"`
 	Measures []string         `json:"measures,omitempty" doc:"The measures asked for, by catalog name, at least one. Each becomes a column after the breakdowns"`
 	By       []string         `json:"by,omitempty" doc:"The breakdowns, by catalog name, in the order the columns take. None answers one row of totals"`
 	Where    []QueryCondition `json:"where,omitempty" doc:"The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared"`
@@ -93,6 +92,9 @@ type QueryNotesBody struct {
 	Toward     []QueryTowardBody `json:"toward,omitempty" doc:"On the same count, where that pace takes the backlog: the no-fix floor, then zero"`
 	Chosen     []QueryChosenBody `json:"chosen,omitempty" doc:"The packages a component name or a purl prefix chose, with the ecosystem each is in, at most 20"`
 	MoreChosen bool              `json:"more_chosen,omitempty" doc:"Whether the name or prefix chose more packages than chosen lists"`
+	// AnalyzerChanges and NoLongerDetected are a code finding table's alone.
+	AnalyzerChanges  []QueryAnalyzerChangeBody `json:"analyzer_changes,omitempty" doc:"On code_findings and code_moves, the runs applied in the periods that changed what the table compares, oldest first, one per day, product, series and change"`
+	NoLongerDetected *int                      `json:"no_longer_detected,omitempty" doc:"On code_findings and code_moves, how many code findings in the selection a comparable run did not see, now. Absence closes nothing, so these are counted as not fixed; a return clears an absence, so the count has no history"`
 }
 
 // QueryRateBody is the latest pace of a daily backlog.
@@ -361,6 +363,9 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 		}
 		return table, nil
 	}
+	if series, method, ok := a.checked.CodeFindingsAsked(); ok {
+		return a.codeFindings(ctx, in, narrowing, series, method)
+	}
 	scope, err := core.Scoped(ctx, in, a.subject, core.ScopeQuery{
 		Product: narrowing.Product, BranchOrTag: narrowing.BranchOrTag, Variant: narrowing.Variant,
 	})
@@ -370,23 +375,6 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 			return query.Nothing(a.checked), nil
 		}
 		return query.Table{}, err
-	}
-	if series, method, ok := a.checked.CodeFindingsAsked(); ok {
-		// Refused with a status, never answered with no rows: a product the
-		// asker reads and holds no security testing material in is no
-		// product with no code findings.
-		if err := analysis.MayCount(a.subject, *scope.ProductID, "read code findings over time"); err != nil {
-			return query.Table{}, huma.Error403Forbidden(
-				"code_findings is read only by a reader of security testing material in the product")
-		}
-		table, err := store.RunCodeFindings(ctx, a.subject, a.checked, analysis.Scope{
-			ProductID: *scope.ProductID, BranchOrTagID: scope.BranchOrTagID, VariantID: scope.VariantID,
-			Series: series, Method: analysis.Method(method),
-		})
-		if err != nil {
-			return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
-		}
-		return table, nil
 	}
 	beneath, err := core.Subtree{
 		Beneath: narrowing.Beneath, BeneathVersion: narrowing.BeneathVersion,
@@ -429,6 +417,10 @@ func notesBody(q query.Checked, notes query.Notes) QueryNotesBody {
 		out.Chosen = append(out.Chosen, QueryChosenBody{Package: c.Package, Ecosystem: c.Ecosystem, Name: c.Name})
 	}
 	out.MoreChosen = notes.MoreChosen
+	if notes.NoLongerDetected != nil {
+		out.NoLongerDetected = notes.NoLongerDetected
+		out.AnalyzerChanges = analyzerChangesBody(notes.AnalyzerChanges)
+	}
 	return out
 }
 
@@ -475,7 +467,7 @@ func notesStated(body QueryBody, notes query.Notes) []core.Stated {
 		}
 		out = append(out, core.Stated{Label: "packages chosen", Value: chosen})
 	}
-	return out
+	return append(out, codeNotesStated(notes)...)
 }
 
 // projectionToward is one target's line in a file: what it stands for, and
@@ -527,16 +519,19 @@ func registerQuery(api huma.API, in core.Deps) {
 			"the breakdown columns, then the measure columns, then a row per group.\n\n" +
 			"`from` names the table read: `open_findings`, what is open now, where absent; `backlog`, " +
 			"each issue at a component in the backlog at a snapshot, a dismissed one included and marked " +
-			"`dismissed`; `moves`, each move into or out of the backlog; or `code_findings`, each code " +
-			"finding not fixed at a snapshot. These three are read only with `every`, which divides a time " +
+			"`dismissed`; `moves`, each move into or out of the backlog; `code_findings`, each code " +
+			"finding not fixed at a snapshot; or `code_moves`, each code finding opened or fixed. These four are read only with `every`, which divides a time " +
 			"column into days or weeks and answers a row for each period, and each value of a breakdown " +
 			"in it, zeros included: the time column first, then the breakdowns, then the measure. A period " +
 			"of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by " +
 			"`built_at`, the backlog of the newest build by build date in it. A period of `moves` is every " +
 			"move in it. On `open_findings`, `every` divides `opened_at`, and each period counts what is " +
 			"open now and opened in it.\n\n" +
-			"`code_findings` is read in one product, by a reader of security testing material in it; " +
-			"anybody else reading that product is refused with 403. A breakdown by `release` counts each " +
+			"`code_findings` and `code_moves` are read by a reader of security testing material, with " +
+			"`since` or `last`: in the product named, where anybody else reading that product is refused " +
+			"with 403, or with no product named, in every product whose security testing material you read. " +
+			"Their `notes` carry the analyzer changes in the periods and how many code findings are no " +
+			"longer detected now. A breakdown by `release` counts each " +
 			"tag of one product, in the order the tags went out. Each filter " +
 			"names one product, branch or tag, variant or component, and one you may not read contributes " +
 			"no rows. `notes` carries what is not a row: the day the first period starts, and on a daily " +

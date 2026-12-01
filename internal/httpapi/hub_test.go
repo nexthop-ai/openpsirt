@@ -19,9 +19,9 @@ import (
 const (
 	hubQueue = "/v1/products/mine/code-findings"
 	hubBuild = "/v1/products/mine/branches-and-tags/master/variants/broadcom"
-	// hubTrendOf is the trend of the hub's one build, to narrow beneath a
-	// component.
-	hubTrendOf = "/v1/products/mine/code-finding-trend?branch_or_tag=master&variant=broadcom"
+	// hubTrendOf is the narrowing to the hub's one build, to narrow beneath
+	// a component.
+	hubTrendOf = "?branch_or_tag=master&variant=broadcom"
 )
 
 // hubListed is the code finding queue as the hub's tests read it: the rules
@@ -340,14 +340,7 @@ func TestACodeFindingIsCountedOverTimeUntilItIsClosedAsFixed(t *testing.T) {
 		if w := httpapitest.AsPerson(t, r, "security-testing-triager", http.MethodPost, codeFinding+"/fixed", body); w.Code != http.StatusOK {
 			t.Fatalf("closing as fixed answered %d: %s", w.Code, w.Body.String())
 		}
-		var trend struct {
-			Points []struct {
-				NotFixed int `json:"not_fixed"`
-				Opened   int `json:"opened"`
-				Fixed    int `json:"fixed"`
-			} `json:"points"`
-		}
-		httpapitest.Read(t, r, "security-testing-reader", hubTrendOf+"&beneath=libmine1&weeks=2", &trend)
+		trend := httpapitest.ReadCodeTrend(t, r, "security-testing-reader", "mine", hubTrendOf+"&beneath=libmine1&weeks=2")
 		if len(trend.Points) != 2 {
 			t.Fatalf("two weeks are %d points", len(trend.Points))
 		}
@@ -357,12 +350,12 @@ func TestACodeFindingIsCountedOverTimeUntilItIsClosedAsFixed(t *testing.T) {
 		if got := trend.Points[1]; got.NotFixed != 1 || got.Fixed != 1 || got.Opened != 0 {
 			t.Errorf("this week is %+v; want the confirmed one still counted and the other fixed", got)
 		}
-		httpapitest.Read(t, r, "security-testing-reader", hubTrendOf+"&beneath=zlib1g&weeks=2", &trend)
+		trend = httpapitest.ReadCodeTrend(t, r, "security-testing-reader", "mine", hubTrendOf+"&beneath=zlib1g&weeks=2")
 		if got := trend.Points[1]; got.NotFixed != 1 || got.Fixed != 0 {
 			t.Errorf("beneath the compression library this week is %+v; want its one, untouched by its own fix elsewhere", got)
 		}
-		httpapitest.RefusedWith(t, httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodGet,
-			hubTrendOf+"&beneath=nosuch", ""), http.StatusNotFound)
+		httpapitest.RefusedWith(t, httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodPost, "/v1/query",
+			httpapitest.CodeTrendQuery(t, "code_findings", "mine", "", hubTrendOf+"&beneath=nosuch")), http.StatusNotFound)
 	})
 }
 
@@ -393,12 +386,7 @@ func hubTree(t *testing.T, r *httpapitest.Reach) (hubNode, map[string][2]int) {
 // component, by the trend.
 func hubNotFixed(t *testing.T, r *httpapitest.Reach, component string) int {
 	t.Helper()
-	var trend struct {
-		Points []struct {
-			NotFixed int `json:"not_fixed"`
-		} `json:"points"`
-	}
-	httpapitest.Read(t, r, "security-testing-reader", hubTrendOf+"&beneath="+component+"&weeks=1", &trend)
+	trend := httpapitest.ReadCodeTrend(t, r, "security-testing-reader", "mine", hubTrendOf+"&beneath="+component+"&weeks=1")
 	if len(trend.Points) != 1 {
 		t.Fatalf("one week is %d points", len(trend.Points))
 	}

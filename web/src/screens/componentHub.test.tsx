@@ -75,7 +75,8 @@ function serving(as: Who, answers: Record<string, unknown>) {
 }
 
 const COUNTS = "/v1/products/{product}/components/{component}/code-finding-counts";
-const TREND = "/v1/products/{product}/code-finding-trend";
+// The code finding trend's first chart query, by the table it reads.
+const TREND = "code_findings";
 const STATES = {
   open: 0,
   "no-longer-detected": 0,
@@ -86,7 +87,18 @@ const STATES = {
   "recorded-as-flaw": 0,
 };
 
-const SPLIT = { by_tier: {}, by_series: {}, by_method: {} };
+// The analyzer change the trend's answers note.
+const MARKERS = [
+  {
+    at: "2026-10-21",
+    product: "sonic",
+    series: "clang-tidy/default",
+    change: "tool-version",
+    from: "18.1",
+    to: "19.1",
+    builds: 1,
+  },
+];
 
 const SHIPPED = {
   items: [
@@ -113,6 +125,8 @@ function servingWith(as: Who, answers: Record<string, unknown>, statuses: Record
   answer("POST", (path, init) => {
     if (path !== QUERIED) return undefined;
     const from = (init as { body: { from?: string } }).body.from ?? "open_findings";
+    asked.push([from, init]);
+    if (from in statuses) return { status: statuses[from] };
     return {
       data: tables[from] ?? { columns: [], rows: [], truncated: false, notes: {} },
     };
@@ -150,22 +164,35 @@ async function component(
         ],
         builds: [{ branch_or_tag: "master", variant: "arm", version: "3.7", open: 3 }],
       },
-      [TREND]: {
-        points: [
-          { at: "2026-10-15", not_fixed: 4, opened: 0, fixed: 0, ...SPLIT },
-          { at: "2026-10-22", not_fixed: 3, opened: 0, fixed: 1, ...SPLIT },
-        ],
-        markers: [
-          {
-            at: "2026-10-21",
-            series: "clang-tidy/default",
-            change: "tool-version",
-            from: "18.1",
-            to: "19.1",
-            builds: 1,
-          },
-        ],
-        no_longer_detected: 0,
+      [QUERIED]: {
+        code_findings: {
+          columns: [
+            { name: "as_of", kind: "date" },
+            { name: "tier", kind: "text" },
+            { name: "code_findings", kind: "count" },
+          ],
+          rows: [
+            ["2026-10-15", "other", 4],
+            ["2026-10-22", "other", 3],
+          ],
+          truncated: false,
+          notes: { analyzer_changes: MARKERS, no_longer_detected: 0 },
+        },
+        code_moves: {
+          columns: [
+            { name: "moved_at", kind: "date" },
+            { name: "move", kind: "text" },
+            { name: "code_moves", kind: "count" },
+          ],
+          rows: [
+            ["2026-10-15", "opened", 0],
+            ["2026-10-15", "fixed", 0],
+            ["2026-10-22", "opened", 0],
+            ["2026-10-22", "fixed", 1],
+          ],
+          truncated: false,
+          notes: { analyzer_changes: MARKERS, no_longer_detected: 0 },
+        },
       },
       ...more,
     },
@@ -286,8 +313,8 @@ describe("the component screen's security testing", () => {
     // A count never asked for is never waited on.
     expect(mount.host().querySelector(".loading")).toBeNull();
     expect(text()).not.toContain("Code findings · 30 days");
-    expect(asked).not.toContain(COUNTS);
-    expect(asked).not.toContain(TREND);
+    expect(asked.map(([path]) => path)).not.toContain(COUNTS);
+    expect(asked.map(([path]) => path)).not.toContain(TREND);
   });
 
   it("counts and links by the name in the address, which may be a binary's", async () => {
@@ -326,7 +353,7 @@ describe("the component screen's security testing", () => {
     expect(text()).not.toContain("could not be counted");
     expect(mount.host().querySelector("th[title^='Open code findings']")).toBeNull();
     expect(text()).not.toContain("Code findings · 30 days");
-    expect(asked).not.toContain(TREND);
+    expect(asked.map(([path]) => path)).not.toContain(TREND);
   });
 
   it("draws the header unlinked where nothing is open", async () => {
@@ -385,8 +412,8 @@ describe("the component screen's security testing", () => {
     expect(text()).not.toContain("Security testing");
     expect(text()).not.toContain("code findings");
     expect(mount.host().querySelector("th[title^='Open code findings']")).toBeNull();
-    expect(asked).not.toContain(COUNTS);
-    expect(asked).not.toContain(TREND);
+    expect(asked.map(([path]) => path)).not.toContain(COUNTS);
+    expect(asked.map(([path]) => path)).not.toContain(TREND);
   });
 });
 

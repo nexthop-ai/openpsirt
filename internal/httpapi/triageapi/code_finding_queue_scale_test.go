@@ -106,7 +106,7 @@ func TestMeasureTheCodeFindingQueueOfTheHubBuild(t *testing.T) {
 			"/v1/products/mine/code-findings?series=clang/measured",
 			"/v1/products/mine/components/linux/code-finding-counts",
 			"/v1/products/mine/code-finding-series",
-			"/v1/products/mine/code-finding-trend?weeks=104",
+			httpapitest.CodeTrendFile(t, "mine", "weeks=104"),
 		})
 	})
 }

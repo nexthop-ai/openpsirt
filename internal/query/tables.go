@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/analysis"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/ingest"
@@ -16,7 +17,7 @@ import (
 // The tables a query reads FROM. Only open_findings is read by a
 // statement; the tables read over time are never stored. Backlog and moves
 // are answered by the burndown's own computation, with its identity and
-// dismissal rules, and code_findings by the code finding trend's.
+// dismissal rules, and code_findings and code_moves by the code finding trend's.
 const (
 	OpenFindings = "open_findings"
 	Backlog      = "backlog"
@@ -72,9 +73,10 @@ type VirtualTable struct {
 	Measures    []Measure
 	Fields      []Field
 	Time        []TimeColumn
-	// needsProduct is a table read only beside a filter naming one
-	// product, and oneBreakdown one broken down one way at a time.
-	needsProduct bool
+	// codeFindings is a table of code findings, read only over a bounded
+	// window and only by a reader of security testing material, and
+	// oneBreakdown one broken down one way at a time.
+	codeFindings bool
 	oneBreakdown bool
 }
 
@@ -290,7 +292,7 @@ func Tables() []VirtualTable {
 			},
 		},
 	}
-	return []VirtualTable{backlog, moves, codeFindingsTable()}
+	return append([]VirtualTable{backlog, moves}, codeFindingsTables()...)
 }
 
 // Narrowing is the selection a query over a table of the burndown names,
@@ -299,6 +301,7 @@ func Tables() []VirtualTable {
 type Narrowing struct {
 	Product, BranchOrTag, Variant string
 	Component                     string
+	ComponentVersion              string
 	Purl                          graph.PurlPrefix
 	Beneath                       string
 	BeneathVersion                string
@@ -335,6 +338,12 @@ type Notes struct {
 	// whether it chose more than are named.
 	Chosen     []finding.ChosenPackage
 	MoreChosen bool
+	// AnalyzerChanges is the runs that changed what a code finding table
+	// compares, oldest first, and NoLongerDetected how many code findings a
+	// comparable run did not see, now. Both are set on a code finding table
+	// alone.
+	AnalyzerChanges  []analysis.Marker
+	NoLongerDetected *int
 }
 
 // The targets a projection aims at.

@@ -55,8 +55,8 @@ which writes the same object.
 
 | Key | Holds | Absent |
 |---|---|---|
-| `from` | The table read: `open_findings`, `backlog`, `moves` or `code_findings` (§ Tables over time) | `open_findings` |
-| `every` | The periods a time column is divided into: `column`, `unit`, and `since` or `last` (§ Tables over time); required on `backlog`, `moves` and `code_findings`, and on `open_findings` dividing `opened_at` alone (§ Opened over time) | Nothing divided |
+| `from` | The table read: `open_findings`, `backlog`, `moves`, `code_findings` or `code_moves` (§ Tables over time) | `open_findings` |
+| `every` | The periods a time column is divided into: `column`, `unit`, and `since` or `last` (§ Tables over time); required on `backlog`, `moves`, `code_findings` and `code_moves`, and on `open_findings` dividing `opened_at` alone (§ Opened over time) | Nothing divided |
 | `measures` | One or more measure names; each becomes a column after the breakdowns | Refused |
 | `by` | Breakdown names, in the order the answer's columns take | One row of totals |
 | `where` | Conditions, one per field: `field`, a filter name, and `values`, the values kept. A finding holding any value passes; every condition holds | Nothing filtered |
@@ -163,7 +163,7 @@ columns   = { name , "," } , aggregate , { "," , aggregate } ;
 aggregate = "COUNT" , "(" , ( "*" | "DISTINCT" , name , { "," , name } ) , ")" ;
 condition = name , ( "=" , literal | "IN" , "(" , literal , { "," , literal } , ")" ) ;
 key       = name | aggregate ;
-table     = "open_findings" | "backlog" | "moves" | "code_findings" ;
+table     = "open_findings" | "backlog" | "moves" | "code_findings" | "code_moves" ;
 every     = "EVERY" , name , unit ,
             [ "SINCE" , "DATE" , string | "LAST" , integer , units ] ;
 unit      = "DAY" | "WEEK" ;
@@ -202,21 +202,21 @@ reader would hold it.
 An enumeration orders by its declared order, as a SQL enumerated type does.
 Text compares regardless of capitals, as under a case-insensitive collation.
 
-`backlog`, `moves` and `code_findings` are read only through `EVERY`; their
-columns are in § Tables over time.
+`backlog`, `moves`, `code_findings` and `code_moves` are read only through
+`EVERY`; their columns are in § Tables over time.
 
 ### Keywords
 
 | Keyword | Meaning here | Same as SQL |
 |---|---|---|
 | `SELECT` | The answer's columns: the grouped columns, then the aggregates, in the order written | Yes |
-| `FROM` | The one table read: `open_findings`, `backlog`, `moves` or `code_findings` | Yes |
+| `FROM` | The one table read: `open_findings`, `backlog`, `moves`, `code_findings` or `code_moves` | Yes |
 | `WHERE` | Keeps the rows every condition holds for, before grouping | Yes |
 | `AND` | Both conditions hold | Yes |
 | `=` | The column equals the literal | Yes |
 | `IN (…)` | The column equals one of the literals | Yes |
 | `GROUP BY` | One group per distinct combination of the named columns | Yes |
-| `COUNT(*)` | The rows in a group: findings, issues at components on `backlog`, moves on `moves`, code findings on `code_findings` | Yes |
+| `COUNT(*)` | The rows in a group: findings, issues at components on `backlog`, moves on `moves`, code findings on `code_findings`, their moves on `code_moves` | Yes |
 | `COUNT(DISTINCT issue)` | The distinct issues in a group | Yes |
 | `COUNT(DISTINCT component)` | The distinct components in a group | Yes |
 | `COUNT(DISTINCT product, issue, component)` | The distinct issues at components, per product | Yes, in MySQL's and MariaDB's spelling; standard SQL has no several-column form |
@@ -242,15 +242,15 @@ columns are in § Tables over time.
 | `EVERY`'s column may be selected, needs no `GROUP BY`, and grouping by it as well changes nothing; it comes back first, selected or not | EVERY groups by it |
 | `EVERY` with `ORDER BY` or `LIMIT` is refused | An answer over time comes in period order, and its period bounds it |
 | `LAST` counts periods of EVERY's own unit, singular or plural | `LAST 12 WEEKS` under `EVERY … DAY` would say two things |
-| `COUNT(DISTINCT …)` on `backlog`, `moves` or `code_findings` is refused | A row is already one of what the table counts |
+| `COUNT(DISTINCT …)` on a table over time is refused | A row is already one of what the table counts |
 
 ### Tree mapping
 
 | Text | Tree |
 |---|---|
 | Grouped columns in `SELECT`, in order | `by` |
-| `FROM backlog`, `FROM moves`, `FROM code_findings` | `from`; `FROM open_findings` writes none |
-| `COUNT(*)` | `findings` in `measures`; `issues_at_components` on `backlog`, `moves` on `moves`, `code_findings` on `code_findings` |
+| `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves` | `from`; `FROM open_findings` writes none |
+| `COUNT(*)` | `findings` in `measures`; `issues_at_components` on `backlog`, `moves` on `moves`, `code_findings` on `code_findings`, `code_moves` on `code_moves` |
 | `COUNT(DISTINCT issue)` | `issues` |
 | `COUNT(DISTINCT component)` | `components` |
 | `COUNT(DISTINCT product, issue, component)` | `issues_at_components` |
@@ -396,11 +396,12 @@ the API.
 
 ## Tables over time
 
-`backlog`, `moves` and `code_findings` are virtual tables: never stored, and
-answered by a computation of their own. `backlog` and `moves` are the
-burndown's, with its identity and dismissal rules
-(`design-docs/analytics-program.md` § Burndown); `code_findings` is the code
-finding trend's (`design-docs/analysis-statistics.md`). A query reads one of
+`backlog`, `moves`, `code_findings` and `code_moves` are virtual tables: never
+stored, and answered by a computation of their own. `backlog` and `moves` are
+the burndown's, with its identity and dismissal rules
+(`design-docs/analytics-program.md` § Burndown); `code_findings` and
+`code_moves` are the code finding computation's
+(`design-docs/analysis-statistics.md` § Code findings over time). A query reads one of
 them through `EVERY`, which no SQL clause matches; the server recognizes the
 query, runs that computation, and refuses by name a combination it cannot
 compute.
@@ -426,25 +427,29 @@ compute.
 | `backlog` | Each issue at a component open at a snapshot, a dismissed one included | `issues_at_components` |
 | `moves` | Each move of an issue at a component into or out of the backlog no dismissal answers | `moves` |
 | `code_findings` | Each code finding not fixed at a snapshot, once however many builds hold it | `code_findings` |
+| `code_moves` | Each code finding opened or fixed | `code_moves` |
 
 | Column | Tables | Holds | Use |
 |---|---|---|---|
 | `as_of` | `backlog`, `code_findings` | The snapshot: each day's end, midnight UTC, through today's coming one | Time column, snapshot |
 | `built_at` | `backlog` | The snapshot at the newest build by build date in a period: each build as its newest upload by that date left it | Time column, snapshot |
-| `moved_at` | `moves` | The day the move happened | Time column, event |
+| `moved_at` | `moves`, `code_moves` | The day the move happened | Time column, event |
 | `built_at` | `moves` | The build date of the upload the move came with | Time column, event |
 | `severity` | `backlog`, `moves` | The band the issue at the component held, unrated as medium | Group; filter on both, a band and every worse one |
 | `fix_released` | `backlog` | Whether an open finding of it held a fixed version at the snapshot | Group; filter on one value |
 | `dismissed` | `backlog` | Whether a dismissal in force, or a statement that it is not affected, answered it at the snapshot | Group; filter on one value |
 | `move` | `moves` | `new`, `returned`, `fixed`, `dismissed`, `baseline`, `returned_after_gap` | Group; filter on any of them |
+| `move` | `code_moves` | `opened`, `fixed` | Group; filter on either |
 | `tier` | `code_findings` | The tier of the rule's weaknesses as rated now | Group |
-| `series`, `method` | `code_findings` | The analyzer series, by name; the testing method | Group; filter on one value |
-| `product` | All three | The product, by name | Filter on one value; required on `code_findings` |
-| `branch_or_tag`, `variant` | All three | By name | Filter on one value, beside one product |
+| `series`, `method` | `code_findings`, `code_moves` | The analyzer series, by name; the testing method | Group on `code_findings`; filter on one value |
+| `product` | All four | The product, by name | Filter on one value; left out on a code finding table, every product whose security testing material the asker reads |
+| `branch_or_tag`, `variant` | All four | By name | Filter on one value, beside one product |
+| `component`, `component_version` | `code_findings`, `code_moves` | A source package, by name or by a binary built from it; its version | Filter on one value; the version beside the name |
 | `ecosystem` | `backlog`, `moves` | The type a package identifier names | Filter on one value |
 | `component`, `purl` | `backlog`, `moves` | A component's name; a package identifier prefix | Filter on one value |
-| `beneath`, `beneath_purl` | `backlog`, `moves` | What sits at a component, or at a package, or under it | Filter on one value, beside one product, branch or tag and variant |
-| `beneath_version`, `beneath_ecosystem`, `beneath_namespace` | `backlog`, `moves` | Refines `beneath` | Filter on one value, beside `beneath` |
+| `beneath` | All four | What sits at a component or under it | Filter on one value, beside one product, branch or tag and variant |
+| `beneath_purl` | `backlog`, `moves` | What sits at a package or under it | Filter on one value, beside one product, branch or tag and variant |
+| `beneath_version`, `beneath_ecosystem`, `beneath_namespace` | All four | Refines `beneath` | Filter on one value, beside `beneath` |
 
 | Move | Direction | Counted as |
 |---|---|---|
@@ -485,10 +490,12 @@ compute.
 
 | Rule | Reason |
 |---|---|
-| `code_findings` is read only beside a `product` filter naming one value and a `since` or `last` | The code finding trend answers one product's window |
-| A reader of the product holding no security testing material in it is refused with 403, saying so; a product the asker cannot read at all, or nobody declared, holds no rows | A refusal tells the reader why nothing is drawn, and the code finding trend endpoint refuses the same reader alike; an unread product answers as every query answers it (REQ-42) |
-| It breaks down one way at a time: `tier`, `series` or `method` | The trend splits its count each way, never by two at once |
+| `code_findings` and `code_moves` are read only with a `since` or `last` | With neither, day 0 would be the oldest code finding's opening |
+| A product named is read in alone; none named reads every product in use whose security testing material the asker reads | Home's figures read every product in one query (`design-docs/analysis-figures.md` § Figures across products) |
+| A reader of a product named holding no security testing material in it is refused with 403, saying so; a product the asker cannot read at all, or nobody declared, holds no rows | A refusal tells the reader why nothing is drawn; an unread product answers as every query answers it (REQ-42) |
+| `code_findings` breaks down one way at a time: `tier`, `series` or `method`; `code_moves` by `move` alone | The computation splits what is not fixed each way, never by two at once, and never what moved |
 | A code finding is not fixed from when it opened until a person closes it as fixed | Absence closes nothing, and a decision answers it without closing it (`design-docs/analysis-statistics.md`) |
+| The notes of both carry the analyzer changes in the periods and how many are no longer detected now | Neither is a row (`design-docs/analysis-statistics.md` § Analyzer markers) |
 
 ### Every
 
@@ -523,6 +530,8 @@ compute.
 |---|---|---|
 | `day_0` | Every answer over time | The day the first period starts, as used |
 | `chosen`, `more_chosen` | Every answer over `backlog` or `moves` | The packages a name or a prefix chose, at most 20, and whether it chose more |
+| `analyzer_changes` | Every answer over `code_findings` or `code_moves` | The runs in the periods that changed what is compared, each naming its day, product, series, change and builds |
+| `no_longer_detected` | As `analyzer_changes` | How many code findings in the selection a comparable run did not see, now |
 | `start`, `start_no_fix` | A daily `backlog` count by `as_of` filtered to `dismissed` false, with no `fix_released` filter | What was in the backlog at day 0's start, and how much of it had no fix released |
 | `rate` | As `start` | The days the pace is read over, the fixed and dismissed and the new and returned in them, the pace a day, and whether it converges |
 | `toward` | As `start` | Each target the pace is projected to, the no-fix floor then zero: the count it stands for today, and the day it is reached where it is |
@@ -539,7 +548,7 @@ compute.
 
 | Rule | Reason |
 |---|---|
-| `backlog` and `moves` by `as_of` and `moved_at` call the burndown computation; by `built_at`, the build date trend's; `code_findings`, the code finding trend's. The translator writes none of their SQL | Their shapes were chosen by measurement (`design-docs/analytics-measurements.md`), and one function keeps one answer |
+| `backlog` and `moves` by `as_of` and `moved_at` call the burndown computation; by `built_at`, the build date trend's; `code_findings` and `code_moves`, the code finding computation's. The translator writes none of their SQL | Their shapes were chosen by measurement (`design-docs/analytics-measurements.md`), and one function keeps one answer |
 | A `backlog` and a `moves` query each work their computation out once over their selection | The burndown sheet and the trend charts ask both, so each works it out twice; unmeasured |
 | By `built_at`, every period's end is a snapshot of every build in the selection | Unmeasured across two years of weeks |
 | The selection is resolved after the asker is authorized and the query checked, through the scope every read resolves | `design-docs/access-enforcement.md` § Enforcement sites |
@@ -590,7 +599,8 @@ A query is checked against the catalog before anything is read. A refusal is
 | `every` on `open_findings` naming any column but `opened_at`, or a table over time without it | To send `opened_at`, or to add it |
 | A column `every` names that is no time column of the table, or a unit the column is not divided by | The table's time columns, or its units |
 | A field a time column does not offer, such as `dismissed` over `built_at` | To leave the field out, or to read the other time column |
-| `code_findings` without one product, without `since` or `last`, or broken down two ways | What to add, or one breakdown |
+| `code_findings` or `code_moves` without `since` or `last`, `code_findings` broken down two ways, `code_moves` broken down by anything but `move` | What to add, or the breakdown it takes |
+| A subtree on a code finding table with no product named | Conditions on product, branch or tag and variant |
 | `since` and `last` together, a `since` that is no date or is after today, a `last` past its bound | One of them, a date, or the bound |
 | A breakdown the table does not group by, or a time column in `by` or `where`, `opened_at` included | The table's breakdowns, or that `every` groups and bounds it |
 | A filter the table does not take, more or fewer than one value in a selection field, a refinement of `beneath` without it, `ecosystem` beside `purl` or as `none` | The filters the table takes, or one value |
@@ -652,9 +662,12 @@ readers of each visibility, of one product, of every product and of nothing,
 and their files, and fails on any count reaching an undisclosed finding; an
 unseen product and one never declared answer byte for byte alike. Another
 counts open findings by `opened_at` as a reader of every visibility, of one
-issue and of nothing. Another asks `code_findings` and its file as each role,
-and fails unless a reader of the product holding no security testing material
-is refused with 403 and a reader outside the product is answered no rows.
+issue and of nothing. Another asks `code_findings` and `code_moves` and their
+files as each role, with a product named and with none, and fails unless a
+reader of the product holding no security testing material is refused with
+403 before a subtree's name is resolved, a reader outside the product is
+answered no rows, and a reader of security testing material nowhere is
+answered zeros across products.
 
 ## Bounds
 
@@ -672,7 +685,7 @@ on every query and by the catalog.
 | A query asking past a bound is refused | A silently smaller answer reads as complete |
 | An answer matching more groups than its limit is cut at the limit and says so | |
 | Measures and filters on different fields are bounded by the catalog's size | Each name appears once |
-| An answer over `backlog`, `moves` or `code_findings` is bounded by its periods, never by `query.max-groups` | 730 days by four bands by two values at most, or one series each |
+| An answer over a table over time is bounded by its periods, never by `query.max-groups` | 730 days by four bands by two values at most, or one series each |
 | An answer over `opened_at` holds at most `query.max-groups` values of its breakdowns, each in every period | Its breakdowns are open sets, such as products |
 
 ## The answer table
@@ -707,18 +720,18 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | An empty or absent parameter is refused | A file answers a stated query |
 | The operation's declaration refuses a caller before the parameter is read | Authorization comes before any name is resolved (REQ-42) |
 | A file states its query, as JSON, the text where it was sent as text, and whether the limit cut it | What narrowed a file is stated in it |
-| A file over time also states day 0, said as the day the earliest finding opened or as moved from the day asked where either is true; on a daily backlog, what was in it and had no fix released at day 0's start, and each target the pace reaches; and the packages a name chose | A file read later says what its line aimed at |
+| A file over time also states day 0, said as the day the earliest finding opened or as moved from the day asked where either is true; on a daily backlog, what was in it and had no fix released at day 0's start, and each target the pace reaches; the packages a name chose; and on a code finding table, how many are no longer detected and each analyzer change | A file read later says what its line aimed at |
 | The answer is read whole before the first byte | It is bounded by the groups setting |
 
 ## Limits
 
 | Limit | Detail |
 |---|---|
-| Tables over time | `backlog` and `moves` are the burndown's and the build date trend's, `code_findings` the code finding trend's. Time to fix and triage latency are their screens' own reads |
+| Tables over time | `backlog` and `moves` are the burndown's and the build date trend's, `code_findings` and `code_moves` the code finding computation's. Time to fix and triage latency are their screens' own reads |
 | Trend flows beside dismissed issues | The trend charts draw the backlog with dismissed issues in it beside the moves of the backlog without them: a dismissal is no bar, the fix of a dismissed issue is in no bar, and a dismissal that lapses is drawn as a return |
 | A first scan bringing nothing | A first scan is marked where its baseline holds something; one bringing nothing new to the selection is no mark, since no move counts builds first scanned |
 | Release counts a component per version | `issues_at_components` on `release` counts an issue at each component it was found at, so a release shipping a package renamed by its version at two versions counts its issue twice |
-| Charts reading endpoints | The findings burndown, the trend charts on the home page, the component page and the backlog sheet, and release over release are drawn from queries; the code finding trend and every other chart read their own analytics endpoints through an adapter into the result |
+| Charts reading endpoints | The findings burndown, the trend charts and code findings over time on the home page, the component page and their sheets, and release over release are drawn from queries; the other security testing figures and the remaining analytics screens read their own endpoints |
 | No decision state | Whether a group is undecided, waiting, agreed or lapsed is defined over every occurrence of an issue at a component (`design-docs/findings-queries.md` § Decision state filters), and no field reads it |
 | No builder screen | The catalog endpoint offers what one reads |
 | No conversion | No operation turns a text into a tree without running it, or a tree into a text; a file states the tree its text wrote, beside the answer |

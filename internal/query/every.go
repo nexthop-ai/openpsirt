@@ -93,18 +93,8 @@ func checkEvery(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
 		return out, refusal.Errorf("%s is split one way at a time: break it down by one of %s",
 			table.Name, tableBreakdowns(table))
 	}
-	if table.needsProduct {
-		named := false
-		for _, c := range t.Where {
-			named = named || (c.Field == fieldProduct && len(c.Values) == 1)
-		}
-		if !named {
-			return out, refusal.Errorf("%s is read in one product at a time: add a condition on %s naming one",
-				table.Name, fieldProduct)
-		}
-		if t.Every.Since == "" && t.Every.Last == nil {
-			return out, refusal.Errorf("%s is read over the periods SINCE or LAST names: add one", table.Name)
-		}
+	if table.codeFindings && t.Every.Since == "" && t.Every.Last == nil {
+		return out, refusal.Errorf("%s is read over the periods SINCE or LAST names: add one", table.Name)
 	}
 	lacked := func(name string) error {
 		if slices.Contains(e.column.lacks, name) {
@@ -255,7 +245,7 @@ func (e *everyChecked) checkWhere(table *VirtualTable, where []Condition, lim Li
 			if err != nil {
 				return err
 			}
-			for _, m := range moveValues {
+			for _, m := range f.Values {
 				if slices.Contains(values, any(m)) {
 					e.moves = append(e.moves, m)
 				}
@@ -323,6 +313,8 @@ func (e *everyChecked) narrow(field, value string) error {
 		n.Purl = graph.ParsePurlPrefix("pkg:" + value + "/")
 	case fieldComponent:
 		n.Component = value
+	case fieldComponentVersion:
+		n.ComponentVersion = value
 	case fieldPurl:
 		if n.Purl = graph.ParsePurlPrefix(value); n.Purl.Empty() {
 			return refusal.Errorf("purl is a package identifier prefix, such as pkg:github/sonic-net/ or pkg:deb/debian/curl")

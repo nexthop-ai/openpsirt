@@ -64,7 +64,7 @@ EVERY opened_at WEEK LAST 12 WEEKS GROUP BY severity
 
 ## Over time
 
-Three more tables answer over time. None is stored: the server works each out
+Four more tables answer over time. None is stored: the server works each out
 from the history when asked, `backlog` and `moves` with the burndown's rules.
 
 | Table | One row for | `COUNT(*)` counts |
@@ -72,6 +72,7 @@ from the history when asked, `backlog` and `moves` with the burndown's rules.
 | `backlog` | Each issue at a component open at a snapshot; `dismissed` says whether a dismissal answered it | `issues_at_components` |
 | `moves` | Each move of an issue at a component into or out of the backlog no dismissal answers | `moves` |
 | `code_findings` | Each code finding not fixed at a snapshot | `code_findings` |
+| `code_moves` | Each code finding opened or fixed | `code_moves` |
 
 A query over one names `every`, which divides a time column into days or
 weeks. Each period comes back as a row, and each value of a breakdown in it,
@@ -79,7 +80,7 @@ with nothing in it as zero; the time column comes first.
 
 | Key of `every` | Holds | Left out |
 |---|---|---|
-| `column` | `as_of` or `built_at` on `backlog`, `moved_at` or `built_at` on `moves`, `as_of` on `code_findings` | Refused |
+| `column` | `as_of` or `built_at` on `backlog`, `moved_at` or `built_at` on `moves`, `as_of` on `code_findings`, `moved_at` on `code_moves` | Refused |
 | `unit` | `day` or `week`; a week is dated by its last day, the last one today | Refused |
 | `since` | The day the first period starts, today or earlier | The day the earliest finding opened, or by `built_at` the earliest build date |
 | `last` | How many periods, the last ending today: up to 730 days or 104 weeks | |
@@ -92,9 +93,9 @@ with nothing in it as zero; the time column comes first.
 | `severity` | `critical`, `high`, `medium`, `low` | Break down `backlog` and `moves`; filter either as a band and every worse one: `["critical", "high"]` |
 | `fix_released` | `true` where a fixed version was out | Break down or filter `backlog` |
 | `dismissed` | `true` where a dismissal answered the issue at the component | Break down or filter `backlog` |
-| `move` | `new`, `returned`, `fixed`, `dismissed`, `baseline` (a first scan's), `returned_after_gap` | Break down or filter `moves` |
-| `tier`, `series`, `method` | The rule's tier, the analyzer series, the testing method | Break down `code_findings`, one at a time; filter on `series` or `method` |
-| `product`, `branch_or_tag`, `variant`, `ecosystem`, `component`, `purl`, `beneath` and its refinements | One value each | Filter |
+| `move` | `new`, `returned`, `fixed`, `dismissed`, `baseline` (a first scan's), `returned_after_gap` on `moves`; `opened`, `fixed` on `code_moves` | Break down or filter `moves` and `code_moves` |
+| `tier`, `series`, `method` | The rule's tier, the analyzer series, the testing method | Break down `code_findings`, one at a time; filter either code finding table on `series` or `method` |
+| `product`, `branch_or_tag`, `variant`, `ecosystem`, `component`, `purl`, `beneath` and its refinements | One value each | Filter; the code finding tables take `component`, `component_version`, `beneath` and its refinements but `beneath_purl` |
 
 The burndown reads `backlog` with `dismissed = false`; the trend charts read it
 with no filter, every open issue at a component.
@@ -152,9 +153,9 @@ no-fix floor, what has no fixed version today, then zero, each with
 
 | Rule | Detail |
 |---|---|
-| Breakdowns | `severity`, `fix_released` and `dismissed` on `backlog`; `move` and `severity` on `moves`; one of `tier`, `series` and `method` on `code_findings` |
+| Breakdowns | `severity`, `fix_released` and `dismissed` on `backlog`; `move` and `severity` on `moves`; one of `tier`, `series` and `method` on `code_findings`; `move` on `code_moves` |
 | By `built_at` | `fix_released` and `dismissed` are refused, and `severity` on `moves` |
-| `code_findings` | Needs a `product` filter naming one and a `since` or `last`; a reader of the product who does not read its security testing material is refused with 403 |
+| `code_findings`, `code_moves` | Need a `since` or `last`. With a `product` filter, a reader of the product who does not read its security testing material is refused with 403; with none, every product whose security testing material you read is counted. `notes` carries `analyzer_changes`, each run that changed what is compared, and `no_longer_detected`, how many a comparable run did not see now |
 | `sort`, `limit` | Refused; rows come in the order of the periods |
 | A product you cannot read | No rows, as one never declared |
 | Running totals | Added and done since day 0 are running sums of `moves`: add `new` and `returned`, and `fixed` and `dismissed` |
@@ -190,8 +191,8 @@ are compared trimmed and in lower case.
 ## The query as text
 
 The same query, written as SQL over one table: `open_findings`, one row per
-open finding you may read, or `backlog`, `moves` or `code_findings` with an
-`EVERY` clause.
+open finding you may read, or `backlog`, `moves`, `code_findings` or
+`code_moves` with an `EVERY` clause.
 
 ```sql
 SELECT ecosystem, fix_state, COUNT(DISTINCT issue)
@@ -214,11 +215,11 @@ naming the character it starts at.
 | Text | Does | JSON |
 |---|---|---|
 | `SELECT` columns, then aggregates | The answer's columns, in that order | `by`, then `measures` |
-| `COUNT(*)` | Counts findings; on `backlog` issues at components, on `moves` moves, on `code_findings` code findings | `findings`, `issues_at_components`, `moves`, `code_findings` |
+| `COUNT(*)` | Counts findings; on `backlog` issues at components, on `moves` moves, on `code_findings` code findings, on `code_moves` their moves | `findings`, `issues_at_components`, `moves`, `code_findings`, `code_moves` |
 | `COUNT(DISTINCT issue)` | Counts distinct issues | `issues` |
 | `COUNT(DISTINCT component)` | Counts distinct components | `components` |
 | `COUNT(DISTINCT product, issue, component)` | Counts issues at components, once in each product | `issues_at_components` |
-| `FROM open_findings`, `FROM backlog`, `FROM moves`, `FROM code_findings` | The one table | `from` |
+| `FROM open_findings`, `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves` | The one table | `from` |
 | `EVERY as_of DAY`, `EVERY moved_at WEEK`, `EVERY opened_at WEEK` | Divides the time column into periods; this product's own, not SQL | `every` |
 | `SINCE DATE '2026-03-01'` | The first period starts that day | `every.since` |
 | `LAST 12 WEEKS` | The last 12 periods, in EVERY's unit | `every.last` |
@@ -433,13 +434,13 @@ syntax.
 | Text without `LIMIT` matching more groups than the deployment's bound | A `LIMIT`, or narrower conditions |
 | Text longer than 4,096 characters | Fewer filter values |
 | `text` beside `measures` or another key of the object | The text alone, or the object without it |
-| `backlog`, `moves` or `code_findings` without `every`, or `every` on `open_findings` naming anything but `opened_at` | `every` on those tables, or `opened_at` |
+| `backlog`, `moves`, `code_findings` or `code_moves` without `every`, or `every` on `open_findings` naming anything but `opened_at` | `every` on those tables, or `opened_at` |
 | A column `every` does not divide, a unit other than `day` or `week`, or `since` beside `last` | The table's time column, `day` or `week`, one bound |
 | A field its time column does not offer, such as `dismissed` by `built_at` | The field left out, or the other time column |
-| `code_findings` without one product, without `since` or `last`, or broken down two ways | What the refusal names |
+| `code_findings` or `code_moves` without `since` or `last`, `code_findings` broken down two ways, `code_moves` broken down by anything but `move`, or `beneath` on either with no product | What the refusal names |
 | A severity filter over time that skips a band | Every band from `critical` down to the least kept |
 | A breakdown over time the table does not offer, `sort` or `limit` over time, `opened_at` included | The table's breakdowns; rows come in period order |
-| `COUNT(DISTINCT …)` on `backlog`, `moves` or `code_findings` | `COUNT(*)` |
+| `COUNT(DISTINCT …)` on `backlog`, `moves`, `code_findings` or `code_moves` | `COUNT(*)` |
 
 A product you cannot read holds nothing for you: naming it answers exactly as
 naming one never declared: zero, or no groups. A pipeline's key is refused with 403.
