@@ -102,7 +102,8 @@ alike; § Burndown adds what a dismissal answers.
 | Rates stay on calendar | Between releases they measure how far apart they were cut |
 | Release over release names a product and needs two releases | Tags across products interleave; one bar reads as broken |
 | Release over release reads the twelve latest tags with something open, in the order they went out | A tag holding nothing open is no group of a count |
-| Release over release counts each issue at a component open against the release, at the component it was found at | The query language's unit (`design-docs/analytics-queries.md` § The catalog) |
+| The query asks every tag by severity, newest first, and the chart keeps the twelve latest | A limit counts groups of every breakdown, so a limit would cut a release's bands apart; the newest come first, so the groups bound cuts the oldest |
+| Release over release counts each issue at a component open against the release, a component by its identifying name at any version | One identity per issue at a component, as every trend counts (REQ-54 and REQ-89) |
 | A fixed issue counts at the severity it held while open, at the end of the day before | |
 
 ## Build date axis
@@ -116,7 +117,7 @@ inside one step. The query language reads it as `backlog` and `moves` every
 | Rule | Reason |
 |---|---|
 | Any selection: every product, a product, a branch or tag, or one build, on products the reader may read | The same question at every scope Home offers |
-| A period is a day or a week ending at midnight UTC, the last at the coming one, as on the calendar; every period from the one holding the earliest build time through today is a point, each dated by its last day; Home asks weeks | A chart's axis has every period, and a week with no build reads as the one before |
+| A period is a day or a week ending at midnight UTC, the last at the coming one, as on the calendar; every period from the one holding the earliest build time through today is a point unless `last` or `since` bounds them, each dated by its last day; Home asks the last twelve weeks | A chart's axis has every period, and a week with no build reads as the one before; each period reads every build, so the cost follows the window, and twelve weeks read in under two thirds of a second on every engine (`design-docs/analytics-measurements.md` § Build date axis) |
 | At a point, each build is read as its newest upload built by the step's end; a build with none by then adds nothing | Builds are released at different dates, and each counts as what it shipped then |
 | An inventory is current from its arrival until the next applied one arrives | The replaced-inventory check reads currency the same way (`design-docs/findings-closure.md` § Replaced inventories) |
 | A replaced inventory is read at the start of the last successful scan of its build, other than a check, that started while it was current | What was known of it then; dating it today would cost a scan each (REQ-54) |

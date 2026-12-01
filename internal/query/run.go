@@ -13,6 +13,7 @@ import (
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
 
 // Column is one column of an answer: a breakdown or a measure, by its
@@ -119,26 +120,60 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 // filter it holds; the second joining what the rest read, grouped by the
 // breakdowns and counting each measure. Over time, both also group by the
 // period each finding opened in, and carry the earliest day one opened on.
+//
+// A trend (Checked.byIdentity) groups the first level by each component's
+// identifying name in place of its row, so one package at two versions in
+// one release is one issue at a component (REQ-54 and REQ-89). A field read
+// from the component row is then carried from the first level, because no
+// one row stands for the name.
 func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *bun.SelectQuery {
+	identity := q.byIdentity()
+	// fromRow is a field the first level carries in a trend: one whose value
+	// reads the component row.
+	fromRow := func(f *Field) bool {
+		if !identity {
+			return false
+		}
+		for _, j := range f.joins {
+			if j.alias == joinComponent.alias {
+				return true
+			}
+		}
+		return false
+	}
+	carriedOf := func(f *Field) string {
+		if fromRow(f) {
+			return f.value(s.db)
+		}
+		return f.carried
+	}
 	for _, f := range q.by {
-		if f.carried != "" {
-			first = first.ColumnExpr(f.carried + ` AS "k_` + f.Name + `"`).GroupExpr(f.carried)
+		if c := carriedOf(f); c != "" {
+			first = first.ColumnExpr(c + ` AS "k_` + f.Name + `"`).GroupExpr(c)
 		}
 	}
 	for _, c := range q.where {
 		switch {
 		case c.field.named != nil:
 			first = first.Where(c.field.named.filter(), bun.List(c.values))
-		case c.field.carried != "":
-			first = first.Where(c.field.carried+` IN (?)`, bun.List(c.values))
+		case carriedOf(c.field) != "":
+			first = first.Where(carriedOf(c.field)+` IN (?)`, bun.List(c.values))
 		}
 	}
 	first = first.
 		ColumnExpr(`"st"."product_id" AS "product_id"`).
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
-		ColumnExpr(`"f"."component_id" AS "component_id"`).
 		ColumnExpr(`COUNT(*) AS "occurrences"`).
-		GroupExpr(`"st"."product_id", "f"."vulnerability_id", "f"."component_id"`)
+		GroupExpr(`"st"."product_id", "f"."vulnerability_id"`)
+	if identity {
+		key := graph.IdentifyingExpr(joinComponent.alias)
+		first = first.
+			Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
+			ColumnExpr(key + ` AS "component_key"`).GroupExpr(key)
+	} else {
+		first = first.
+			ColumnExpr(`"f"."component_id" AS "component_id"`).GroupExpr(`"f"."component_id"`)
+	}
 
 	if over != nil {
 		first = first.
@@ -161,21 +196,28 @@ func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *
 		}
 	}
 	for _, f := range q.by {
-		joinFor(f)
-		value := f.value(s.db)
+		value := carriedValue(f.Name)(s.db)
+		if !fromRow(f) {
+			joinFor(f)
+			value = f.value(s.db)
+		}
 		second = second.ColumnExpr(value + ` AS "` + breakdownColumn(f) + `"`).GroupExpr(value)
 		if f.order != "" {
 			second = second.ColumnExpr(f.order + ` AS "` + orderColumn(f) + `"`).GroupExpr(f.order)
 		}
 	}
 	for _, c := range q.where {
-		if c.field.carried == "" && c.field.named == nil {
+		if c.field.carried == "" && c.field.named == nil && !fromRow(c.field) {
 			joinFor(c.field)
 			second = second.Where(c.field.value(s.db)+` IN (?)`, bun.List(c.values))
 		}
 	}
 	for _, m := range q.measures {
-		second = second.ColumnExpr(m.counted + ` AS "` + measureColumn(m) + `"`)
+		counted := m.counted
+		if identity && m.identified != "" {
+			counted = m.identified
+		}
+		second = second.ColumnExpr(counted + ` AS "` + measureColumn(m) + `"`)
 	}
 
 	return second

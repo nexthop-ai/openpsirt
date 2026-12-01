@@ -31,7 +31,7 @@ curl -H "Authorization: Bearer $OPENPSIRT_TOKEN" "$OPENPSIRT/v1/query/catalog"
 | Measure | Counts |
 |---|---|
 | `findings` | Open findings: one component at one occurrence in one build |
-| `issues_at_components` | Open issues at components, each once however many occurrences, once in each product |
+| `issues_at_components` | Open issues at components, each once however many occurrences, once in each product; by `release` or `opened_at`, a component at two versions is one |
 | `issues` | Distinct issues with an open finding |
 | `components` | Distinct components with an open finding |
 

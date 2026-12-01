@@ -87,6 +87,22 @@ type Checked struct {
 // Limit is the most groups the answer holds.
 func (c Checked) Limit() int { return c.limit }
 
+// byIdentity is whether the query is a trend over open_findings, divided by
+// opened_at or broken down by release, which counts a component as its
+// identifying name at any version (REQ-54); a count of what is open now
+// counts each component row.
+func (c Checked) byIdentity() bool {
+	if c.opened != nil {
+		return true
+	}
+	for _, f := range c.by {
+		if f.Name == fieldRelease {
+			return true
+		}
+	}
+	return false
+}
+
 // OverTime is whether the query is answered a period a row: over a table
 // read over time, or over open_findings divided by its time column.
 func (c Checked) OverTime() bool { return c.every != nil || c.opened != nil }

@@ -46,6 +46,9 @@ type Measure struct {
 	// counted is the aggregate over the first level's rows, read as
 	// "grouped".
 	counted string
+	// identified is the aggregate where the first level groups components
+	// by identifying name, empty where it is counted's.
+	identified string
 }
 
 // Field is a fact about a finding a query may break down by, filter on, or
@@ -323,8 +326,9 @@ func Current() Catalog {
 		},
 		{
 			Name: measureIssuesAtComponents, Label: "Issues at components",
-			Description: "Open issues at components, each counted once however many occurrences it has, and once in each product",
-			counted:     `COUNT(*)`,
+			Description: "Open issues at components, each counted once however many occurrences it has, and once in each product. " +
+				"Broken down by release or divided by opened_at, a component is its identifying name at any version",
+			counted: `COUNT(*)`,
 		},
 		{
 			Name: measureIssues, Label: "Issues",
@@ -335,6 +339,7 @@ func Current() Catalog {
 			Name: measureComponents, Label: "Components",
 			Description: "Distinct components with an open finding",
 			counted:     `COUNT(DISTINCT "grouped"."component_id")`,
+			identified:  `COUNT(DISTINCT "grouped"."component_key")`,
 		},
 	}
 	for i := range measures {

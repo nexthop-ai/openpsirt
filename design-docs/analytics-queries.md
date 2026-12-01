@@ -369,6 +369,14 @@ the API.
 | `issues` | Distinct issues with an open finding |
 | `components` | Distinct components with an open finding |
 
+| Query | A component is |
+|---|---|
+| A trend: broken down by `release`, or divided by `opened_at` (§ Opened over time) | Its identifying name, at any version (REQ-54 and REQ-89): a package at two versions in one release is one issue at a component |
+| Any other query over `open_findings` | Its row: a component at its version (REQ-17) |
+
+A trend's `ecosystem` is read with the identifying name, so a name at two
+ecosystems is one group in each.
+
 | Field | Values | Breakdown | Filter |
 |---|---|---|---|
 | `severity` | The four bands of the rating in force, worst first; an unrated issue counts as medium | Yes | Yes |
@@ -392,7 +400,7 @@ the API.
 | A closed field's values are the domain's own lists: the severity bands, and the fix states but mixed | Mixed is a group's disagreement, never one finding's state |
 | `release` holds tags alone; a finding on a branch is in no group of it, and a filter naming a branch keeps nothing | Release over release is a question about what went out (REQ-54) |
 | `release` sorts in the order the tags went out, by the day a person stated and the day it was declared otherwise, in both directions; the group answered is the tag's name | Releases read alphabetically put `v10.0` before `v9.0` |
-| An issue at a component on a release is counted at the component it was found at | The `issues_at_components` measure's one unit; a release shipping a renamed package at two versions counts its issue at each |
+| A breakdown by `release` counts a component by its identifying name | Release over release is a trend, and a trend counts each issue at a component as one identity (REQ-54) |
 
 ## Tables over time
 
@@ -569,6 +577,7 @@ SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at WEEK LAS
 | Rule | Reason |
 |---|---|
 | A period counts the open findings that opened in it; a finding closed since is in no period | `open_findings` holds what is open now |
+| A component is its identifying name, at any version | A count by the day each opened is a trend (REQ-54) |
 | The day a finding opened is its moment in UTC, cut to its day by the database (`design-docs/database.md` § Engine-specific code) | Each engine spells a day differently, and the statement groups by it |
 | The day is a whole number of days since 1970-01-01, and a period is the number of the day it ends on | A number groups, compares and sorts alike on every engine |
 | Every period from the first through today comes back, and every value of a breakdown met in any period, nothing as zero | A chart's axis has every period |
@@ -730,7 +739,6 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | Tables over time | `backlog` and `moves` are the burndown's and the build date trend's, `code_findings` and `code_moves` the code finding computation's. Time to fix and triage latency are their screens' own reads |
 | Trend flows beside dismissed issues | The trend charts draw the backlog with dismissed issues in it beside the moves of the backlog without them: a dismissal is no bar, the fix of a dismissed issue is in no bar, and a dismissal that lapses is drawn as a return |
 | A first scan bringing nothing | A first scan is marked where its baseline holds something; one bringing nothing new to the selection is no mark, since no move counts builds first scanned |
-| Release counts a component per version | `issues_at_components` on `release` counts an issue at each component it was found at, so a release shipping a package renamed by its version at two versions counts its issue twice |
 | Charts reading endpoints | The findings burndown, the trend charts and code findings over time on the home page, the component page and their sheets, and release over release are drawn from queries; the other security testing figures and the remaining analytics screens read their own endpoints |
 | No decision state | Whether a group is undecided, waiting, agreed or lapsed is defined over every occurrence of an issue at a component (`design-docs/findings-queries.md` § Decision state filters), and no field reads it |
 | No builder screen | The catalog endpoint offers what one reads |

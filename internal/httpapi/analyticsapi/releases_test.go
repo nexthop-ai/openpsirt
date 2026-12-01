@@ -60,7 +60,7 @@ func TestTheReleasesListAnswersAnUnreadableProductAsUndeclared(t *testing.T) {
 // A query by release counts what is open against each tagged release of one
 // product, in the order the releases went out, and nothing on a branch.
 func TestAQueryByReleaseCountsTagsInTheOrderTheyWentOut(t *testing.T) {
-	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		r.Scanned(t)
 		// Named so their alphabetical order is the reverse of the order they
 		// went out in.
@@ -100,6 +100,38 @@ func TestAQueryByReleaseCountsTagsInTheOrderTheyWentOut(t *testing.T) {
 			`{"measures":["findings"],"by":["release"]}`)
 		if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), "needs exactly one product") {
 			t.Errorf("a query by release naming no product answered %d: %s", got.Code, got.Body.String())
+		}
+	})
+}
+
+// A trend over open findings, by release or by the day each opened, counts a
+// package at two versions in one release as one issue at a component, by its
+// identifying name; what is open now counts each component row.
+func TestATrendCountsAComponentAtTwoVersionsOnce(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTag(t, "v1.0", "3.7.0")
+		r.ScannedTagAlso(t, "v1.0", "arm", "3.8.0")
+		mine := `{"field":"product","values":["mine"]}`
+		for query, want := range map[string]string{
+			`{"measures":["issues_at_components","components"],"by":["release"],"where":[` + mine + `]}`: `[["v1.0",1,1]]`,
+			`{"measures":["issues_at_components"],"by":["release","ecosystem"],"where":[` + mine + `]}`:  `[["v1.0","deb",1]]`,
+			`{"measures":["issues_at_components"],"every":{"column":"opened_at","unit":"week","last":1},` +
+				`"where":[` + mine + `]}`: `1]]`,
+			`{"measures":["issues_at_components","components"],"where":[` + mine + `]}`: `[[2,2]]`,
+		} {
+			got := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/query", query)
+			if got.Code != http.StatusOK {
+				t.Fatalf("%s answered %d: %s", query, got.Code, got.Body.String())
+			}
+			var answer struct {
+				Rows json.RawMessage `json:"rows"`
+			}
+			if err := json.Unmarshal(got.Body.Bytes(), &answer); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasSuffix(string(answer.Rows), want) {
+				t.Errorf("%s answered %s, want %s", query, answer.Rows, want)
+			}
 		}
 	})
 }

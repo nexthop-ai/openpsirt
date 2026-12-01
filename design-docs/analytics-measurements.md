@@ -384,7 +384,10 @@ on throwaway servers on the shared development machine, one engine at a time.
 | Decision record, a page of 200 | 200 promises, each on one package at a new version on each of 24 release lines, three issues under four containers: 57,600 findings, 43,800 decision occurrences | 0.53 to 1.53 s on PostgreSQL, 2.75 to 3.03 s on MySQL, over three runs | 1.25 to 1.30 s and 2.73 to 2.88 s, one run | 0.76 to 0.93 s and 1.60 to 3.24 s, over three runs |
 
 The release chart sends every issue at a component to be folded, so folding in
-Go scales with the open findings of every tag. The decision record's spread
+Go scales with the open findings of every tag. The release chart is a chart
+query grouped first by product, issue and stored identifying name
+(`design-docs/analytics-queries.md` § The catalog); the test reads it so, by
+release and severity, and that statement is unmeasured. The decision record's spread
 between runs of the same code exceeds any difference between the three.
 
 ## Many builds
