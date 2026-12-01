@@ -93,15 +93,19 @@ adding it finishes.
 
 ## The v0.16.0 upgrade
 
-Migration 50. No table changes; one column's rows do.
+Migration 50. One index is made again, holding one more column, and one
+column's rows change.
 
-| Table | Rows |
+| Table | Change |
 |---|---|
 | `finding` | A fix state that is absent or empty is written as `unknown`, except on a code finding, where what upstream did does not apply. A flaw recorded here stored none, which no fix state filter matched (`design-docs/findings-flaws.md` § Builds and occurrences) |
+| `finding` | The group index holds the deadline, last, so deadline compliance reads a build's findings from it alone (`design-docs/analytics.md` § Computed on demand) |
 
 | Check, on each engine | What it holds |
 |---|---|
 | A v0.15.0 database holding findings with no fix state, an empty one and `fixed`, and a code finding with none | The first two read `unknown`, the third `fixed`, and the code finding still none |
+| A v0.15.0 database | Upgraded, the table built as declared |
+| The same, upgraded and run again with its version unrecorded | Upgraded the same |
 
 ## Limits
 
