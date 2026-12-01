@@ -58,13 +58,14 @@ func TestADecisionFiledUnderANameThatMergedReadsAlikeFromTheDecisionSide(t *test
 			if err != nil {
 				t.Fatal(err)
 			}
-			return fmt.Sprintf("reach %d in %v; queued %v; described in builds %v; %d components; %d audited",
+			return fmt.Sprintf("reach %d in %v; queued %v, %v on its release; described in builds %v; %d components; %d audited",
 				whole.Reach.Findings, whole.Builds, f.listed(t, f.reviewer, triage.QueueFilter{}),
+				f.listed(t, f.reviewer, triage.QueueFilter{BranchOrTag: "2026.03"}),
 				builds, components, len(audited))
 		}
 		before := read()
-		if want := fmt.Sprintf("reach 2 in [2026.03 · broadcom 2026.06 · broadcom]; queued [%d]; "+
-			"described in builds [%d]; 1 components; 1 audited", decision.DecisionID, released.build); before != want {
+		if want := fmt.Sprintf("reach 2 in [2026.03 · broadcom 2026.06 · broadcom]; queued [%d], [%d] on its release; "+
+			"described in builds [%d]; 1 components; 1 audited", decision.DecisionID, decision.DecisionID, released.build); before != want {
 			t.Fatalf("under the issue itself the decision reads %q, want %q", before, want)
 		}
 

@@ -23,7 +23,7 @@ func upV0160(ctx context.Context, sqldb *sql.DB) error {
 	return releaseUpgrade(ctx, sqldb, 50, upgradeV0160)
 }
 
-// upgradeV0160 changes what v0.15.0 stored into what v0.16.0 stores.
+// upgradeV0160 changes the schema and rows v0.15.0 stored into v0.16.0's.
 //
 //   - A finding whose fix state is absent states unknown, a code finding
 //     excepted.

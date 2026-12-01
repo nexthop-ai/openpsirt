@@ -254,14 +254,14 @@ func (s *Store) movedUnder(ctx context.Context, rows []DecisionOccurrence) (map[
 	if err := s.db.NewSelect().Model((*DecisionOccurrence)(nil)).
 		ColumnExpr(`"de"."id"`).
 		Where(`"de"."id" IN (?)`, bun.List(ids)).
-		Where(`EXISTS (SELECT 1 FROM "finding" AS "f"`+
+		Where(`EXISTS (SELECT 1 FROM `+finding.IssueFindings("f")+
 			` JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`+
 			` LEFT JOIN "component" AS "uc" ON "uc"."id" = "f"."consumer_id"`+
 			` JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`+
 			` JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`+
 			` WHERE "st"."product_id" = "de"."product_id" AND "f"."closed_at" IS NULL`+
 			` AND `+kinds+
-			` AND `+finding.DecisionOccurrenceFiledAt("de", "f")+` AND `+finding.VersionsMatch+`)`, args...).
+			` AND `+finding.FoundAt("de", "f")+` AND `+finding.VersionsMatch+`)`, args...).
 		Scan(ctx, &still); err != nil {
 		return nil, fmt.Errorf("read which of these the code moved under: %w", err)
 	}
