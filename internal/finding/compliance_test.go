@@ -19,9 +19,10 @@ func TestComplianceJudgesEachPieceOfWorkByEveryOccurrence(t *testing.T) {
 	// builds: a piece of work open in one build and closed in the other, closed
 	// late in one and on time in the other, closed with no deadline, closed as
 	// never present, deferred at some of its open occurrences, deferred at all
-	// of them, twice at one, and deferred in another product. The rate reads only the rows a
-	// figure needs and asks about deferrals from the decision side, and these
-	// are the answers it gives either way.
+	// of them, twice at one, deferred in another product, and deferred at an
+	// occurrence closed, private or outside the selection in another build.
+	// The rate reads only the rows a figure needs and asks about deferrals from
+	// the decision side, and these are the answers it gives either way.
 	each(t, func(t *testing.T, f *fixture) {
 		ctx := t.Context()
 		now := time.Now().UTC()
@@ -43,6 +44,8 @@ func TestComplianceJudgesEachPieceOfWorkByEveryOccurrence(t *testing.T) {
 			rated("CVE-2026-14", "low", swss),      // closed late, as never present
 			rated("CVE-2026-15", "medium", libnl),  // deferred at one consumer of two
 			rated("CVE-2026-16", "medium", libnl),  // deferred at both consumers
+			rated("CVE-2026-17", "low", libnl),     // deferred, open in one build and fixed in the other
+			rated("CVE-2026-18", "low", libnl),     // deferred, open in both builds, private in one
 		}
 		for _, build := range builds {
 			if build != f.build {
@@ -87,6 +90,15 @@ func TestComplianceJudgesEachPieceOfWorkByEveryOccurrence(t *testing.T) {
 		for _, build := range builds {
 			set("CVE-2026-15", build, at(-3), nil, "")
 			set("CVE-2026-16", build, at(-3), nil, "")
+			set("CVE-2026-18", build, at(-3), nil, "")
+		}
+		set("CVE-2026-17", f.build, at(-3), nil, "")
+		set("CVE-2026-17", second, at(-30), at(-40), "fixed")
+		if _, err := f.db.DB.NewUpdate().TableExpr(`"finding"`).
+			Set(`"visibility" = ?`, access.Private).
+			Where(`"vulnerability_id" = ?`, f.issueID(t, "CVE-2026-18")).
+			Where(`"build_id" = ?`, second).Exec(ctx); err != nil {
+			t.Fatal(err)
 		}
 
 		// A deferral in force until next month at each occurrence named, keyed
@@ -139,31 +151,50 @@ func TestComplianceJudgesEachPieceOfWorkByEveryOccurrence(t *testing.T) {
 		defer_("CVE-2026-16", teamd.Name, f.productID)
 		// Two deferrals at one occurrence cover it once.
 		defer_("CVE-2026-16", teamd.Name, f.productID)
+		// A deferral reaches an occurrence in every build. It covers only the
+		// open findings the rate counts: not one closed in another build, not
+		// one the reader may not see, and not one outside the selection.
+		for _, identifier := range []string{"CVE-2026-17", "CVE-2026-18"} {
+			defer_(identifier, swss.Name, f.productID)
+			defer_(identifier, teamd.Name, f.productID)
+		}
 
 		reader := f.holding(t, access.PublicRead)
 		for _, c := range []struct {
 			name  string
+			scope finding.Scope
 			since time.Time
 			want  map[string]finding.Rate
 		}{{
-			name: "over everything held",
+			name:  "over everything held",
+			scope: f.wholeProduct(),
 			want: map[string]finding.Rate{
 				"critical": {Overdue: 1, Open: 1},
 				"high":     {Closed: 2, Met: 1, Late: 1},
 				"medium":   {Deferred: 1, Overdue: 1, Open: 2},
-				"low":      {},
+				"low":      {Deferred: 2, Open: 2},
 			},
 		}, {
 			name:  "over the last week",
+			scope: f.wholeProduct(),
 			since: days(-7),
 			want: map[string]finding.Rate{
 				"critical": {Overdue: 1, Open: 1},
 				"high":     {Closed: 1, Late: 1},
 				"medium":   {Deferred: 1, Overdue: 1, Open: 2},
-				"low":      {},
+				"low":      {Deferred: 2, Open: 2},
+			},
+		}, {
+			name:  "in one build",
+			scope: f.scopeOf(t, f.build),
+			want: map[string]finding.Rate{
+				"critical": {Overdue: 1, Open: 1},
+				"high":     {Closed: 2, Met: 1, Late: 1},
+				"medium":   {Deferred: 1, Overdue: 1, Open: 2},
+				"low":      {Deferred: 2, Open: 2},
 			},
 		}} {
-			rates, err := f.store.Compliance(ctx, reader, f.wholeProduct(), c.since, time.Time{})
+			rates, err := f.store.Compliance(ctx, reader, c.scope, c.since, time.Time{})
 			if err != nil {
 				t.Fatal(err)
 			}
