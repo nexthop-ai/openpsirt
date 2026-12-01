@@ -136,8 +136,6 @@ func (s *Store) Compliance(ctx context.Context, subject access.Subject,
 	// is asked of the deferrals once rather than of every open occurrence in
 	// turn: asked per occurrence it is one lookup for each of 440,440 open
 	// findings (design-docs/analytics-measurements.md § Deadline compliance).
-	// The decision occurrence is outermost through CROSS JOIN ... WHERE, because
-	// SQLite left to choose starts from every open finding.
 	//
 	// Correlated by product as well as by occurrence, because an occurrence
 	// identity carries none — without it a deferral made in another product
@@ -147,8 +145,7 @@ func (s *Store) Compliance(ctx context.Context, subject access.Subject,
 		TableExpr(`"decision_occurrence" AS "de"`).
 		Join(DecisionOccurrenceIssue).
 		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
-		Join(`CROSS JOIN "finding" AS "f2"`).
-		Where(DecisionOccurrenceOf("f2")).
+		Join(`JOIN "finding" AS "f2" ON `+DecisionOccurrenceOf("f2")).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f2"."component_id"`).
 		Join(`LEFT JOIN "component" AS "uc" ON "uc"."id" = "f2"."consumer_id"`).
 		ColumnExpr(`"f2"."id" AS "finding_id"`).

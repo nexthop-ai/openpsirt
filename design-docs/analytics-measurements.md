@@ -601,4 +601,5 @@ Every read answered the same figures before and after, on every engine.
 | Grouping first takes out the sort and the lookups | PostgreSQL 1,628 ms against 348 ms, MySQL 4,199 ms against 526 ms, from the table both times |
 | A memory-backed volume hides the disk | No read here waits on one, so the index shows little; on a disk it touches a quarter of the buffers (§ Large shape) |
 | SQLite reads a period through the issue index | A bound on when a row closed makes it scan `finding_vulnerability_idx` and take each row from the table: 829 ms against 727 ms for the lifetime, and 1,778 ms before |
+| The deferrals join the finding in the order the planner picks | SQLite, in one run: 767 ms for the lifetime and 852 ms for 90 days, against 873 ms and 898 ms with the decision occurrence forced outermost |
 
