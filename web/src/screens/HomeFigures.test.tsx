@@ -67,6 +67,7 @@ function codeAnswered(
       {
         as_of: at,
         moved_at: at,
+        built_at: at,
         tier: "memory-safety",
         count: notFixed,
         not_fixed: notFixed,
@@ -407,59 +408,113 @@ describe("the Security testing figures", () => {
 });
 
 describe("the Dependencies trend", () => {
-  type Asked = {
-    from?: string;
-    by?: string[];
-    every?: { column: string; unit: string; last?: number };
+  // The name each move's count is given in the trend's moves query.
+  const MOVE_NAMES: Record<string, string> = {
+    new: "new",
+    returned: "returned",
+    fixed: "corrected",
+    baseline: "first_scan",
+    returned_after_gap: "returned_after_a_gap",
   };
   // The chart queries the screen sent, each answered from rows by what it
   // reads: the backlog by period and band, the moves by period and move, open
-  // findings by release and band.
-  const queried = (rows: { backlog?: unknown[][]; moves?: unknown[][]; releases?: unknown[][] }) =>
+  // findings by release and band, the most recent release first. The lookup
+  // of which releases to draw is a query tree; every chart's query is text.
+  const queried = (
+    rows: { backlog?: unknown[][]; moves?: unknown[][]; releases?: unknown[][] },
+    labels: Record<string, string> = {},
+  ) =>
     answer("POST", (path, init) => {
       if (path !== "/v1/query") return undefined;
-      const query = (init as { body: Asked }).body;
-      const held =
-        query.from === "moves"
-          ? rows.moves
-          : query.from === "backlog"
-            ? query.every?.last === 1
-              ? []
-              : rows.backlog
-            : rows.releases;
-      const names =
-        query.from === "moves"
-          ? ["at", "move", "moves"]
-          : query.from === "backlog"
-            ? ["at", "severity", "issues_at_components"]
-            : ["release", "severity", "issues_at_components"];
-      const columns = names.map((name) => ({ name, kind: "count" }));
-      return { data: { columns, rows: held ?? [], truncated: false, notes: {} } };
+      const text = sentText(init);
+      if (!text) {
+        const columns = ["release", "severity", "issues_at_components"].map((name) => ({
+          name,
+          kind: "count",
+        }));
+        return { data: { columns, rows: rows.releases ?? [], truncated: false, notes: {} } };
+      }
+      const from = tableOf(text);
+      const grouped = (held: unknown[][], key: (row: unknown[]) => string) => {
+        const out = new Map<string, Record<string, unknown>>();
+        for (const row of held) {
+          const at = key(row);
+          out.set(at, { ...(out.get(at) ?? {}) });
+        }
+        return out;
+      };
+      if (from === "moves") {
+        const out = grouped(rows.moves ?? [], (row) => String(row[0]));
+        for (const [at, move, n] of rows.moves ?? []) {
+          const day = out.get(String(at)) ?? {};
+          const name = MOVE_NAMES[String(move)] ?? String(move);
+          Object.assign(day, { moved_at: at, built_at: at, [name]: n });
+        }
+        return { data: answerTo(text, [...out.values()]) };
+      }
+      if (from === "backlog") {
+        if (text.includes("LAST 1 DAY")) return { data: answerTo(text, []) };
+        if (text.includes("GROUP BY severity")) {
+          return {
+            data: answerTo(
+              text,
+              (rows.backlog ?? []).map(([at, severity, n]) => ({
+                as_of: at,
+                built_at: at,
+                severity,
+                count: n,
+              })),
+            ),
+          };
+        }
+        const out = grouped(rows.backlog ?? [], (row) => String(row[0]));
+        for (const [at, , n] of rows.backlog ?? []) {
+          const day = out.get(String(at)) ?? {};
+          Object.assign(day, {
+            as_of: at,
+            built_at: at,
+            open_issues: Number(day.open_issues ?? 0) + Number(n),
+          });
+        }
+        return { data: answerTo(text, [...out.values()]) };
+      }
+      const releases = [...(rows.releases ?? [])].reverse();
+      const answered = text.includes("GROUP BY release, severity")
+        ? releases.map(([release, severity, n]) => ({ release, severity, open_issues: n }))
+        : [...grouped(releases, (row) => String(row[0])).keys()].map((release) => ({
+            release,
+            open_issues: releases
+              .filter((row) => row[0] === release)
+              .reduce((sum, row) => sum + Number(row[2]), 0),
+          }));
+      return { data: answerTo(text, answered, {}, { release: labels }) };
     });
+  // The trends asked: each backlog query's period, the ring's day left out.
   const trendsAsked = (sent: () => [string, unknown][]) =>
     sent()
-      .map(([, init]) => (init as { body: Asked }).body)
-      .filter((query) => query.from === "backlog" && query.every?.last !== 1)
-      .map((query) => query.every);
+      .map(([, init]) => sentText(init))
+      .filter((text) => text.includes("FROM backlog") && !text.includes("LAST 1 DAY"))
+      .filter((text) => !text.includes("GROUP BY"))
+      .map((text) => / EVERY (.*)$/.exec(text)?.[1]);
 
   it("asks twelve weeks by build date, thirty days by scan date and twelve weeks once switched", async () => {
     serveEmpty();
     const sent = queried({});
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
-    expect(trendsAsked(sent)[0]).toEqual({ column: "built_at", unit: "week", last: 12 });
+    expect(trendsAsked(sent)[0]).toBe("built_at WEEK LAST 12 WEEKS");
     const scanned = [...mount.host().querySelectorAll("button")].find(
       (each) => each.textContent === "Scan date",
     );
     await act(async () => scanned?.click());
     await settle();
-    expect(trendsAsked(sent).at(-1)).toEqual({ column: "as_of", unit: "day", last: 30 });
+    expect(trendsAsked(sent).at(-1)).toBe("as_of DAY LAST 30 DAYS");
     const weekly = [...mount.host().querySelectorAll("button")].find(
       (each) => each.textContent === "Weekly",
     );
     await act(async () => weekly?.click());
     await settle();
-    expect(trendsAsked(sent).at(-1)).toEqual({ column: "as_of", unit: "week", last: 12 });
+    expect(trendsAsked(sent).at(-1)).toBe("as_of WEEK LAST 12 WEEKS");
   });
 
   it("asks months on the catalog's window by scan date once monthly is picked, and opens the builder on them", async () => {
@@ -476,7 +531,7 @@ describe("the Dependencies trend", () => {
       await act(async () => button?.click());
       await settle();
     }
-    expect(trendsAsked(sent).at(-1)).toEqual({ column: "as_of", unit: "month", last: 9 });
+    expect(trendsAsked(sent).at(-1)).toBe("as_of MONTH LAST 9 MONTHS");
     expect(mount.host().textContent).toContain("9 months");
     const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
       .filter((link) => link.textContent === "Open in builder")
@@ -505,7 +560,7 @@ describe("the Dependencies trend", () => {
     expect(text).toContain("Critical 4 → 2");
     expect(text).not.toContain("The trend could not be read.");
     const releases = sent()
-      .map(([, init]) => (init as { body: Asked & { sort?: object } }).body)
+      .map(([, init]) => (init as { body: { by?: string[]; sort?: object } }).body)
       .find((query) => query.by?.includes("release"));
     expect(releases?.sort).toEqual({ by: "release", descending: true });
     // The builder opens on the releases the chart draws, by name, so a
@@ -517,22 +572,22 @@ describe("the Dependencies trend", () => {
     expect(byRelease.length).toBeGreaterThan(0);
     for (const text of byRelease) {
       expect(text).toContain("release IN ('v1', 'v2')");
+      expect(text).toContain("ORDER BY release");
       expect(text).not.toContain("LIMIT");
     }
   });
 
   it("labels each release by the name its tag is shown as", async () => {
-    serve((path) =>
-      path === "/v1/products/{product}/branches-and-tags"
-        ? { data: { items: [{ name: "202411", display_name: "November", kind: "tag" }] } }
-        : { data: { items: [], total: 0 } },
+    serveEmpty();
+    queried(
+      {
+        releases: [
+          ["202411", "low", 3],
+          ["202405", "low", 5],
+        ],
+      },
+      { "202411": "November" },
     );
-    queried({
-      releases: [
-        ["202411", "low", 3],
-        ["202405", "low", 5],
-      ],
-    });
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
     await settle();
     expect(mount.host().textContent ?? "").toContain("202405November");
@@ -549,7 +604,7 @@ describe("the Dependencies trend", () => {
     );
     await settle();
     const releases = sent()
-      .map(([, init]) => (init as { body: Asked & { where?: { field: string }[] } }).body)
+      .map(([, init]) => (init as { body: { by?: string[]; where?: { field: string }[] } }).body)
       .find((query) => query.by?.includes("release"));
     expect(releases?.where?.map((each) => each.field)).toEqual([
       "product",
@@ -570,7 +625,7 @@ describe("the Dependencies trend", () => {
     await settle();
     const text = mount.host().textContent ?? "";
     expect(text).toContain("Nothing open or moving in 30 days.");
-    expect(text).not.toContain("First scan or gap");
+    expect(text).not.toContain("First scan or returned after a gap");
   });
 
   it("plots by build date by default, offering Daily and Weekly only by scan date", async () => {

@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { type ChartOption, type Paint, encoded, frame } from "./chartbase";
-import { type Result, counts, result, values } from "./result";
-import { folded } from "./severities";
+import { type Result, counts, values } from "./result";
 import { SEVERITY_PARTS, type StackPart } from "./stack";
 
 // The open count right now, by severity band, as a ring. A ring on its own
@@ -11,31 +10,6 @@ import { SEVERITY_PARTS, type StackPart } from "./stack";
 // band's count.
 
 export type RingResult = Result<Record<string, never>>;
-
-// The bands something is open in, folded the way the server ranks them, each
-// with its count.
-export function ringResult(bySeverity: Record<string, number>): RingResult {
-  const bands = folded(bySeverity);
-  return result(
-    [{ name: "band", type: "text" }],
-    [{ name: "open", type: "count" }],
-    SEVERITY_PARTS.filter((part) => (bands[part.key] ?? 0) > 0).map((part) => [
-      part.label,
-      bands[part.key] ?? 0,
-    ]),
-    {},
-  );
-}
-
-// What the chart shows, for a screen reader: each band and its count.
-export function ringLabel(ring: RingResult): string {
-  const open = counts(ring, "open");
-  return `Open issues by severity: ${values(ring, "band")
-    .map((band, i) => `${String(band)} ${(open[i] ?? 0).toLocaleString()}`)
-    .join(", ")}`;
-}
-
-export const RING_HEIGHT = 150;
 
 // The most characters of a name the legend's column holds.
 const LEGEND_NAME = 11;

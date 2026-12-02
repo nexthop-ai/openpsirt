@@ -8,6 +8,11 @@ import { BANDS } from "./severities";
 import pairs from "./queryTexts.json";
 import { queryText } from "./queryText";
 import {
+  countedFields,
+  countsOf,
+  projectable,
+  withCounts,
+  withProject,
   breakdowns,
   columnsOf,
   fromOf,
@@ -30,7 +35,6 @@ import {
   scoped,
   withBy,
   withEvery,
-  withMeasure,
   withTable,
   withValue,
   withoutValue,
@@ -132,10 +136,6 @@ describe("the builder's form", () => {
       measures: ["findings"],
       by: ["product"],
       every: { column: "opened_at", unit: "week", last: 12 },
-    });
-    expect(withMeasure(CATALOG, tree, "issues_at_components")).toEqual({
-      ...tree,
-      measures: ["issues_at_components"],
     });
   });
 
@@ -486,5 +486,62 @@ describe("From", () => {
     expect(withFrom(CATALOG, withNow(CATALOG, moves), "open_findings")).toEqual({
       measures: ["findings"],
     });
+  });
+});
+
+describe("the counts and the projection", () => {
+  const backlog: ChartQuery = {
+    from: "backlog",
+    measures: ["issues_at_components"],
+    every: { column: "as_of", unit: "day", last: 30 },
+  };
+
+  it("reads a count's condition and name, and holds a bare count as its measure", () => {
+    const tree = withCounts(CATALOG, backlog, [
+      { measure: "issues_at_components", field: "", value: "", as: "open" },
+      { measure: "issues_at_components", field: "fix_released", value: "false", as: "no_fix_yet" },
+      { measure: "issues_at_components", field: "", value: "", as: "" },
+    ]);
+    expect(tree.measures).toEqual([
+      { measure: "issues_at_components", as: "open" },
+      {
+        measure: "issues_at_components",
+        where: [{ field: "fix_released", values: [false] }],
+        as: "no_fix_yet",
+      },
+      "issues_at_components",
+    ]);
+    expect(countsOf(tree)[1]).toEqual({
+      measure: "issues_at_components",
+      field: "fix_released",
+      value: "false",
+      as: "no_fix_yet",
+    });
+  });
+
+  it("offers a condition on the fields the table counts by", () => {
+    expect(countedFields(CATALOG, backlog).map((field) => field.name)).toEqual([
+      "severity",
+      "fix_released",
+      "dismissed",
+    ]);
+  });
+
+  it("projects only by scan date with no breakdown, and drops a projection whose count goes", () => {
+    const named = withCounts(CATALOG, backlog, [
+      { measure: "issues_at_components", field: "", value: "", as: "open" },
+      { measure: "issues_at_components", field: "fix_released", value: "false", as: "no_fix_yet" },
+    ]);
+    expect(projectable(named)).toBe(true);
+    expect(projectable({ ...named, by: ["severity"] })).toBe(false);
+    expect(projectable({ ...named, every: { column: "built_at", unit: "day" } })).toBe(false);
+    const projected = withProject(named, {
+      measure: "open",
+      toward: [{ measure: "no_fix_yet" }, { count: 0 }],
+    });
+    expect(withBy(CATALOG, projected, ["severity"]).project).toBeUndefined();
+    const left = withCounts(CATALOG, projected, countsOf(projected).slice(0, 1));
+    expect(left.project).toBeUndefined();
+    expect(withProject(projected, undefined).project).toBeUndefined();
   });
 });

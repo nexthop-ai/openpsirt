@@ -70,6 +70,7 @@ export function answerTo(
     truncated: false,
     query: {
       from: tableOf(text),
+      measures: measuresOf(text),
       where: [...text.slice(text.indexOf(" FROM ")).matchAll(/(\w+) = '([^']*)'/g)].map(
         ([, field, value]) => ({ field: field ?? "", values: [value ?? ""] }),
       ),
@@ -77,6 +78,18 @@ export function answerTo(
     },
     notes,
   };
+}
+
+// Each count a query's text selects, a filtered count with its condition.
+function measuresOf(text: string): NonNullable<Answer["query"]>["measures"] {
+  const selected = text.slice(0, text.indexOf(" FROM "));
+  return [...selected.matchAll(/COUNT\([^)]*\)(?: WHERE (\w+) = '([^']*)')?(?: AS (\w+))?/g)].map(
+    ([, field, value, as]) => ({
+      measure: "count",
+      ...(field ? { where: [{ field, values: [value ?? ""] }] } : {}),
+      ...(as ? { as } : {}),
+    }),
+  );
 }
 
 // The text a request sent.

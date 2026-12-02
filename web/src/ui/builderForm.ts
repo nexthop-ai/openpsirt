@@ -172,6 +172,7 @@ function kept(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
   const sortable = [...keptBy, ...(tree.measures ?? []).map(columnOf)];
   if (out.every || (out.sort && !sortable.includes(out.sort.by))) delete out.sort;
   if (out.every) delete out.limit;
+  if (out.project && !projectable(out)) delete out.project;
   return out;
 }
 
@@ -339,11 +340,6 @@ export function leftOut(catalog: QueryCatalog, before: ChartQuery, after: ChartQ
   return [...counted, ...[...new Set([...by, ...where])].map(labelOf)];
 }
 
-// A tree counting another measure.
-export function withMeasure(catalog: QueryCatalog, tree: ChartQuery, measure: string): ChartQuery {
-  return kept(catalog, { ...tree, measures: [measure] });
-}
-
 // A tree divided into other periods, or into none where the table allows it.
 export function withEvery(
   catalog: QueryCatalog,
@@ -485,4 +481,84 @@ export function nextLayer(catalog: QueryCatalog, first: ChartQuery): ChartQuery 
   };
   const byMove = table.fields.some((field) => field.name === "move" && field.breakdown);
   return kept(catalog, byMove ? { ...tree, by: ["move"] } : tree);
+}
+
+// One count as the form edits it: its measure, the one condition of its own
+// the form offers, and its name.
+export type CountForm = { measure: string; field: string; value: string; as: string };
+
+// A tree's counts as the form edits them.
+export function countsOf(tree: ChartQuery): CountForm[] {
+  return (tree.measures ?? []).map((measure) => {
+    const { measure: name, where, as } = measureOf(measure);
+    const condition = where[0];
+    return {
+      measure: name,
+      field: condition?.field ?? "",
+      value: String(condition?.values?.[0] ?? ""),
+      as,
+    };
+  });
+}
+
+// The fields a count may hold a condition of its own on: those the table's
+// catalog marks counted.
+export function countedFields(catalog: QueryCatalog, tree: ChartQuery): Field[] {
+  return offered(catalog, tree.from).fields.filter((field) => field.counted);
+}
+
+// A tree with its counts replaced, each held as a bare measure where it has
+// no condition and no name. A projection naming a count no longer asked is
+// dropped with it.
+export function withCounts(
+  catalog: QueryCatalog,
+  tree: ChartQuery,
+  counts: CountForm[],
+): ChartQuery {
+  const fields = countedFields(catalog, tree);
+  // A boolean field's value is a boolean, which the form holds as its words.
+  const valueOf = (count: CountForm): unknown =>
+    fields.find((field) => field.name === count.field)?.kind === "boolean"
+      ? count.value === "true"
+      : count.value;
+  const measures = counts.map((count) =>
+    !count.field && !count.as
+      ? count.measure
+      : {
+          measure: count.measure,
+          ...(count.field && count.value
+            ? { where: [{ field: count.field, values: [valueOf(count)] }] }
+            : {}),
+          ...(count.as ? { as: count.as } : {}),
+        },
+  );
+  const next = kept(catalog, { ...tree, measures });
+  const names = measures.map(columnOf);
+  const project = next.project;
+  if (
+    project &&
+    (!names.includes(project.measure) ||
+      (project.toward ?? []).some((target) => target.measure && !names.includes(target.measure)))
+  ) {
+    delete next.project;
+  }
+  return next;
+}
+
+// Whether a tree may project a count: a table the server projects on, by
+// scan date, with no breakdown.
+export function projectable(tree: ChartQuery): boolean {
+  return (
+    (tree.from === "backlog" || tree.from === "code_findings") &&
+    tree.every?.column === "as_of" &&
+    (tree.by ?? []).length === 0
+  );
+}
+
+// A tree projecting one of its counts, or none.
+export function withProject(tree: ChartQuery, project: ChartQuery["project"]): ChartQuery {
+  const next: ChartQuery = { ...tree };
+  if (project) next.project = project;
+  else delete next.project;
+  return next;
 }

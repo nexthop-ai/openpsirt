@@ -708,14 +708,16 @@ function barsOf(answer: Answer, display: Display): BarResult {
   const breakdowns = columns.flatMap((column, i) =>
     column.kind === "count" || (i === 0 && answer.query?.every) ? [] : [i],
   );
-  const first = breakdowns[0];
-  const second = breakdowns[1];
+  // Every breakdown but the last names a step, joined; the last, where there
+  // are two or more, names its parts.
+  const stepBy = breakdowns.length > 1 ? breakdowns.slice(0, -1) : breakdowns;
+  const first = stepBy[0];
+  const second = breakdowns.length > 1 ? breakdowns.at(-1) : undefined;
   const steps: string[] = [];
   const parts: (StackPart & { name: string })[] = [];
   const cells = new Map<string, number>();
   for (const row of answer.rows ?? []) {
-    const raw = first === undefined ? "" : words(row?.[first]);
-    const step = valueLabel(columns[first ?? -1], raw);
+    const step = stepBy.map((at) => valueLabel(columns[at], words(row?.[at]))).join(" · ");
     if (!steps.includes(step)) steps.push(step);
     for (const m of measures) {
       const column = columns[m];

@@ -40,7 +40,7 @@ export const CATALOG: QueryCatalog = {
     },
   ],
   fields: [
-    field("severity", { values: BANDS }),
+    field("severity", { values: BANDS, counted: true }),
     field("product"),
     field("branch_or_tag", { needs_product: true }),
     field("variant", { needs_product: true }),
@@ -73,9 +73,9 @@ export const CATALOG: QueryCatalog = {
         },
       ],
       fields: [
-        field("severity", { values: BANDS, and_worse: true }),
-        field("fix_released", { kind: "boolean", one: true }),
-        field("dismissed", { kind: "boolean", one: true }),
+        field("severity", { values: BANDS, and_worse: true, counted: true }),
+        field("fix_released", { kind: "boolean", one: true, counted: true }),
+        field("dismissed", { kind: "boolean", one: true, counted: true }),
         field("product", { breakdown: false, one: true }),
         field("branch_or_tag", { breakdown: false, one: true, needs_product: true }),
         field("beneath", { breakdown: false, one: true }),
@@ -112,8 +112,8 @@ export const CATALOG: QueryCatalog = {
         { name: "moves", label: "Moves", description: "", breakdowns: ["move", "severity"] },
       ],
       fields: [
-        field("move", { values: ["new", "returned", "fixed", "dismissed"] }),
-        field("severity", { values: BANDS, and_worse: true }),
+        field("move", { values: ["new", "returned", "fixed", "dismissed"], counted: true }),
+        field("severity", { values: BANDS, and_worse: true, counted: true }),
         field("product", { breakdown: false, one: true }),
       ],
       one_breakdown: false,

@@ -15,7 +15,9 @@ import { Unread } from "../ui/Reading";
 import { Outcome } from "../ui/Outcome";
 import { drawn, said } from "../ui/states";
 import { Severity } from "../ui/Severity";
-import { Across } from "../ui/Charts";
+import { acrossChart } from "../ui/chart/builtins";
+import { Charted } from "../ui/chart/Chart";
+import { OpenInBuilder } from "../ui/OpenInBuilder";
 import { PickPair, useBuildPair } from "../ui/PickBuild";
 import { inventoryComparisonAt, runAt, type Build } from "../app/routes";
 import { fileAt } from "../api/links";
@@ -106,6 +108,8 @@ export function Compare() {
       unwrap(await api.GET("/v1/products/{product}/releases", { params: { path: { product } } })),
   });
 
+  const across = acrossChart([{ field: "product", values: [product] }]);
+
   return (
     <>
       <div className="screen-head">
@@ -122,8 +126,11 @@ export function Compare() {
         <div className="card">
           <header>
             <h3>Open findings by release</h3>
+            <span style={{ marginLeft: "auto" }}>
+              <OpenInBuilder definition={across} />
+            </span>
           </header>
-          <Across releases={releases.data?.items ?? []} />
+          <Charted definition={across} what="The releases could not be read." />
           <p className="hint">Every open finding at each build, before any minimum severity.</p>
         </div>
       )}

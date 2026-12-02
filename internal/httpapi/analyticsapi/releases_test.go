@@ -194,3 +194,59 @@ func TestReleaseNotesLeadWithWhatTheLaterBuildWasMeasuredWith(t *testing.T) {
 		}
 	})
 }
+
+// Release comparison's chart, open findings by release, variant and severity,
+// counts each tagged build as the releases list does, tags in the order they
+// went out.
+func TestReleaseComparisonsChartCountsEachTagAsTheReleasesListDoes(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTag(t, "v10.0", "3.7.0")
+		r.ScannedTagAlso(t, "v10.0", "arm", "3.8.0")
+		r.ScannedTag(t, "v9.0", "3.6.0")
+		for name, day := range map[string]string{"v9.0": "2026-01-05", "v10.0": "2026-02-05"} {
+			if _, err := r.DB.DB.NewUpdate().Table("branch_or_tag").Set(`"released_on" = ?`, day).
+				Where(`"name" = ?`, name).Exec(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var listed struct {
+			Items []struct {
+				BranchOrTag string         `json:"branch_or_tag"`
+				Variant     string         `json:"variant"`
+				BySeverity  map[string]int `json:"by_severity"`
+			} `json:"items"`
+		}
+		httpapitest.Read(t, r, "triager", "/v1/products/mine/releases", &listed)
+		var want [][]any
+		for _, tag := range []string{"v9.0", "v10.0"} {
+			for _, item := range listed.Items {
+				if item.BranchOrTag != tag {
+					continue
+				}
+				for band, n := range item.BySeverity {
+					want = append(want, []any{tag, item.Variant, band, float64(n)})
+				}
+			}
+		}
+		got := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/query",
+			`{"text":"SELECT release, variant, severity, COUNT(DISTINCT product, issue, component) AS open_issues `+
+				`FROM open_findings WHERE product = 'mine' GROUP BY release, variant, severity ORDER BY release"}`)
+		if got.Code != http.StatusOK {
+			t.Fatalf("answered %d: %s", got.Code, got.Body.String())
+		}
+		var answer struct {
+			Rows [][]any `json:"rows"`
+		}
+		if err := json.Unmarshal(got.Body.Bytes(), &answer); err != nil {
+			t.Fatal(err)
+		}
+		if len(want) != 3 {
+			t.Fatalf("the releases list holds %v, want three tagged builds", want)
+		}
+		gotJSON, _ := json.Marshal(answer.Rows)
+		wantJSON, _ := json.Marshal(want)
+		if string(gotJSON) != string(wantJSON) {
+			t.Errorf("the chart's query answered %s, want the releases list's %s", gotJSON, wantJSON)
+		}
+	})
+}

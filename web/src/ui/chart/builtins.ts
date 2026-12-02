@@ -110,7 +110,7 @@ const MOVED: Record<"as_of" | "built_at", string> = { as_of: "moved_at", built_a
 // The trend of what is open, dismissed issues included, with what moved it
 // beneath: new and returned above a zero line and corrected below, first
 // scans and returns after a gap marked rather than counted.
-export function trendQueries(
+function trendQueries(
   where: Where,
   column: "as_of" | "built_at",
   window: Window,
@@ -312,5 +312,87 @@ export function codeDaysChart(
       ...split.layers,
     ],
     display: { ...split.display, title: "Period by period", changes: true, marksColumn: true },
+  };
+}
+// What is open now by severity, as a ring.
+export function openNowChart(where: Where): Definition {
+  const now: ChartQuery = {
+    from: "backlog",
+    measures: ["issues_at_components"],
+    by: ["severity"],
+    ...(where && where.length > 0 ? { where } : {}),
+    every: { column: "as_of", unit: "day", last: 1 },
+  };
+  return { layers: [{ q: queryText(now), show: "ring" }], display: { title: "Open issues now" } };
+}
+
+// What each release of a product holds open, the releases named, oldest
+// first in release order: in all, or by severity stacked.
+export function releasesChart(where: Where, releases: string[], bySeverity: boolean): Definition {
+  const asked: ChartQuery = {
+    measures: [{ measure: "issues_at_components", as: "open_issues" }],
+    by: bySeverity ? ["release", "severity"] : ["release"],
+    where: [...(where ?? []), { field: "release", values: releases }],
+    sort: { by: "release" },
+  };
+  return {
+    layers: [{ q: queryText(asked), show: bySeverity ? "stacked" : "bars" }],
+    display: { title: bySeverity ? "Open issues by severity" : "Open issues in each release" },
+  };
+}
+
+// The code findings each release of a product shipped not fixed, oldest
+// first in release order: in all as bars, or as a table with each tier and
+// each state, a state's count linked to its list.
+export function codeReleasesChart(where: Where, table: boolean): Definition {
+  const counted = (field: string, value: string, as: string): Count => ({
+    measure: "code_findings",
+    where: [{ field, values: [value] }],
+    as,
+  });
+  const releases: ChartQuery = table
+    ? {
+        from: "code_releases",
+        measures: [
+          { measure: "code_findings", as: "not_fixed" },
+          counted("tier", "memory-safety", "memory_safety"),
+          counted("tier", "input", "input"),
+          counted("tier", "resource", "resource"),
+          counted("tier", "other", "other"),
+          counted("state", "open", "open"),
+          counted("state", "dismissed", "dismissed"),
+          counted("state", "not_security", "not_security"),
+          counted("state", "no_longer_detected", "no_longer_detected"),
+        ],
+        by: ["release", "released_on"],
+        ...(where && where.length > 0 ? { where } : {}),
+        sort: { by: "release" },
+      }
+    : {
+        from: "code_releases",
+        measures: [{ measure: "code_findings", as: "code_findings_not_fixed" }],
+        by: ["release"],
+        ...(where && where.length > 0 ? { where } : {}),
+        sort: { by: "release" },
+      };
+  return {
+    layers: [{ q: queryText(releases), show: table ? "table" : "bars" }],
+    display: table
+      ? { title: "Release by release", links: true }
+      : { title: "Not fixed in each release" },
+  };
+}
+
+// What each build compared holds open, by severity, in build order.
+export function acrossChart(where: Where): Definition {
+  const open: ChartQuery = {
+    measures: [{ measure: "issues_at_components", as: "open_issues" }],
+    by: ["release", "variant", "severity"],
+    ...(where && where.length > 0 ? { where } : {}),
+    sort: { by: "release" },
+  };
+  return {
+    layers: [{ q: queryText(open), show: "stacked" }],
+    display: { title: "Open findings by release" },
   };
 }

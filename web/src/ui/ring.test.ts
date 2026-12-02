@@ -2,22 +2,30 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from "vitest";
-import { BAND_WORDS } from "./severities";
-import { ringLabel, ringOption, ringResult } from "./ring";
+import { type RingResult, ringOption } from "./ring";
+import { result } from "./result";
+import { folded } from "./severities";
+import { SEVERITY_PARTS } from "./stack";
 
 const paint = (token: string) => token;
 
-describe("the open issues by severity as a ring", () => {
-  it("holds only the bands something is in, folded as the server ranks", () => {
-    const ring = ringResult({ critical: 2, negligible: 1 });
-    expect(ring.rows).toEqual([
-      [BAND_WORDS.critical, 2],
-      [BAND_WORDS.low, 1],
-    ]);
-    expect(ringLabel(ring)).toBe("Open issues by severity: Critical 2, Low 1");
-    expect(ringResult({}).rows).toEqual([]);
-  });
+// The result ringOption draws, built as the renderer builds it.
+// The bands something is open in, folded the way the server ranks them, each
+// with its count.
+function ringResult(bySeverity: Record<string, number>): RingResult {
+  const bands = folded(bySeverity);
+  return result(
+    [{ name: "band", type: "text" }],
+    [{ name: "open", type: "count" }],
+    SEVERITY_PARTS.filter((part) => (bands[part.key] ?? 0) > 0).map((part) => [
+      part.label,
+      bands[part.key] ?? 0,
+    ]),
+    {},
+  );
+}
 
+describe("the open issues by severity as a ring", () => {
   it("writes each band's count beside it in the legend, and reads a slice on hover", () => {
     const option = ringOption(ringResult({ critical: 1200, low: 1 }), paint);
     const legend = option.legend as { formatter: (band: string) => string };

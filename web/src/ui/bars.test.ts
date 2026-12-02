@@ -3,7 +3,11 @@
 
 import { describe, expect, it } from "vitest";
 import { BANDS, BAND_WORDS } from "./severities";
-import { acrossResult, barsLabel, barsOption, releasesResult } from "./bars";
+import type { Body } from "../api/client";
+import { type BarResult, barsOption } from "./bars";
+import { result } from "./result";
+import { folded } from "./severities";
+import { SEVERITY_PARTS } from "./stack";
 import type { ChartOption } from "./chartbase";
 
 type Drawn = { name?: string; stack?: string; barMinHeight?: number; data?: number[] };
@@ -12,6 +16,40 @@ const paint = (token: string) => token;
 
 function series(option: ChartOption): Drawn[] {
   return option.series as Drawn[];
+}
+
+// The results barsOption draws, built as the renderer builds them.
+// The server's own shape of a release in a product's comparison.
+type Release = Body<"ReleaseBody">;
+
+// Releases as a result: the name, then the one count each shipped with.
+function releasesResult(
+  points: { branch_or_tag?: string; branch_or_tag_name?: string; open?: number }[],
+  counted: string,
+): BarResult {
+  return result(
+    [{ name: "release", type: "text" }],
+    [{ name: "open", type: "count" }],
+    points.map((point) => [point.branch_or_tag_name || point.branch_or_tag || "", point.open ?? 0]),
+    { parts: [{ key: "open", label: counted, color: "var(--accent)" }] },
+  );
+}
+
+// Builds as a result: the build by its branch or tag and variant, then open
+// by severity band, folded the way the server ranks it.
+function acrossResult(releases: Release[]): BarResult {
+  return result(
+    [{ name: "release", type: "text" }],
+    SEVERITY_PARTS.map((part) => ({ name: part.key, type: "count" as const })),
+    releases.map((release) => {
+      const bands = folded(release.by_severity ?? {});
+      return [
+        [release.branch_or_tag, release.variant].filter(Boolean).join(" · "),
+        ...SEVERITY_PARTS.map((part) => bands[part.key] ?? 0),
+      ];
+    }),
+    { parts: SEVERITY_PARTS },
+  );
 }
 
 describe("the count in each release", () => {
@@ -29,9 +67,6 @@ describe("the count in each release", () => {
       data: ["202305", "November"],
       axisLabel: { interval: 0 },
     });
-    expect(barsLabel(releases, "Open issues")).toBe(
-      "Open issues in each release: 202305 4, November 0",
-    );
   });
 
   it("draws a sliver for a release with nothing open, so it is visibly there", () => {

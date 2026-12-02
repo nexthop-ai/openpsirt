@@ -1,6 +1,7 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { Counts, Project } from "./BuilderCounts";
 import { useState } from "react";
 import type { ChartQuery, QueryCatalog } from "../../api/chartQuery";
 import {
@@ -35,18 +36,19 @@ import {
   withColumn,
   withEvery,
   withFrom,
-  withMeasure,
   withNow,
   withPeriod,
   withValue,
   withoutValue,
 } from "../../ui/builderForm";
-import { measureOf, queryText } from "../../ui/queryText";
+import { queryText } from "../../ui/queryText";
 
 // What each row of the form does, said on hover over its name.
 export const ROW_HELP = {
   From: "What to count: open findings, new and fixed ones, or code findings",
-  Count: "Count findings, issues at components, issues or components",
+  Count:
+    "Count findings, issues at components, issues or components. Add another count, say only the critical ones",
+  Project: "Where the latest pace takes one count over time, and the day it reaches each target",
   Over: "Now, or a line over time: every day, week or month",
   By: "Split it up, say one line or bar per severity",
   Where: "Only count what matches, say one product, or critical and high",
@@ -153,21 +155,16 @@ export function LayerForm({
             ))}
           </select>
         </label>
-        <label>
-          <RowName row="Count" />
-          <select
-            value={tree.measures?.[0] === undefined ? "" : measureOf(tree.measures[0]).measure}
-            onChange={(event) => change(withMeasure(catalog, tree, event.target.value))}
-          >
-            {table.measures.map((measure) => (
-              <option key={measure.name} value={measure.name} title={OPTION_HINTS[measure.name]}>
-                {measure.label}
-              </option>
-            ))}
-          </select>
-        </label>
         <Over catalog={catalog} tree={tree} onTree={change} />
       </div>
+      <Counts
+        catalog={catalog}
+        tree={tree}
+        name={<RowName row="Count" />}
+        hints={OPTION_HINTS}
+        onTree={(next) => change(next)}
+      />
+      {!layer && <Project tree={tree} name={<RowName row="Project" />} onTree={plain} />}
       <p className="hint builder-summary">{summaryOf(catalog, tree)}.</p>
       <div className="controls builder-row">
         <RowName row="By" />

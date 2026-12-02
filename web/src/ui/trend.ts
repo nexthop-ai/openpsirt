@@ -51,7 +51,7 @@ function moved(p: Step): boolean {
 // Leading empty steps are dropped and the rest are kept. An empty step in the
 // middle is real: nothing opened and nothing closed is something that
 // happened. A leading one is only the absence of us.
-export function began(points: Step[]): number {
+function began(points: Step[]): number {
   const at = points.findIndex(moved);
   return at < 0 ? points.length : at;
 }
@@ -63,7 +63,7 @@ export function settled<T extends Step>(points: T[]): T[] {
 
 // Whether what arrived in a step outran what was corrected: new and returned
 // alike are work arriving.
-export function outran(p: Step): boolean {
+function outran(p: Step): boolean {
   return (p.new ?? 0) + (p.returned ?? 0) > (p.corrected ?? 0);
 }
 

@@ -45,23 +45,6 @@ export function datesWritten(days: number[], besides: number[] = []): number[] {
   return [...days.filter((_, i) => labelled(i, last, every)), ...besides];
 }
 
-// What a step holds that a mark explains.
-type ScanCounts = { first_scans?: number; baseline?: number; restored?: number };
-
-// What a mark says of one step: a first scan's baseline, and what came back
-// after an upload lost most of a build. Neither is a move. One copy, so the
-// trend and the burndown agree on what counts as either.
-export function scanMarks(p: ScanCounts): string[] {
-  const marks: string[] = [];
-  if ((p.first_scans ?? 0) > 0 || (p.baseline ?? 0) > 0) {
-    marks.push(`First scan: ${(p.baseline ?? 0).toLocaleString()}`);
-  }
-  if ((p.restored ?? 0) > 0) {
-    marks.push(`Returned after a gap: ${(p.restored ?? 0).toLocaleString()}`);
-  }
-  return marks;
-}
-
 // A day as YYYY-MM-DD, from the start of that day in UTC.
 function dayWords(at: number): string {
   return new Date(at).toISOString().slice(0, 10);

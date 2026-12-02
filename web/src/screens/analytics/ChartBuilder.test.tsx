@@ -444,7 +444,9 @@ describe("the chart builder", () => {
     );
     await settle();
     const names = [...mount.host().querySelectorAll<HTMLElement>(".builder-name")];
-    for (const [row, help] of Object.entries(ROW_HELP)) {
+    // Project is a row only where the query may project, which the burndown
+    // test below opens.
+    for (const [row, help] of Object.entries(ROW_HELP).filter(([row]) => row !== "Project")) {
       expect(names.find((each) => each.textContent === row)?.title, row).toBe(help);
     }
     expect(mount.host().querySelector(`a[href="${QUERIES_GUIDE}"]`)?.textContent).toBe(
@@ -602,5 +604,40 @@ describe("the chart builder", () => {
     await settle();
     expect(sentTexts(sent)).toContain(queryText(BY_SEVERITY));
     expect(mount.host().textContent).not.toContain("Dropped");
+  });
+
+  it("opens the burndown example's counts and projection in the form, and writes what it changes", async () => {
+    const burndown = EXAMPLES.find((example) => example.name === "Burndown");
+    if (!burndown) throw new Error("no burndown example");
+    const sent = server(...burndown.layers.map((layer) => layer.tree));
+    mount.render(
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(
+          linkOf(burndown.layers.map((layer) => ({ text: layer.text, show: layer.show }))),
+        ),
+      ),
+    );
+    await settle();
+    const select = (label: string) =>
+      mount.host().querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`);
+    const input = (label: string) =>
+      mount.host().querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+    expect(input("Count 1 name")?.value).toBe("open");
+    expect(select("Count 2 only where")?.value).toBe("severity");
+    expect(select("Count 2 value")?.value).toBe("critical");
+    expect(select("Project")?.value).toBe("open");
+    const targets = [...mount.host().querySelectorAll(".chip[aria-pressed]")].map(
+      (chip) => chip.textContent,
+    );
+    expect(targets).toEqual(expect.arrayContaining(["no_fix_yet×", "0×"]));
+    expect(mount.host().querySelector(".builder-name[title]")).not.toBeNull();
+    change(select("Pace"), "4 week");
+    await settle();
+    expect(textarea().value).toContain("PACE LAST 4 WEEKS");
+    change(select("Project"), "");
+    await settle();
+    expect(textarea().value).not.toContain("PROJECT");
+    expect(sentTexts(sent)).toContain(burndown.layers[0]?.text);
   });
 });

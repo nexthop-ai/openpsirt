@@ -1,7 +1,6 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import type { Body } from "../api/client";
 import {
   type ChartOption,
   type Paint,
@@ -12,9 +11,8 @@ import {
   namedAxis,
   zoom,
 } from "./chartbase";
-import { type Result, counts, result, values } from "./result";
-import { folded } from "./severities";
-import { SEVERITY_PARTS, type StackPart } from "./stack";
+import { type Result, counts, values } from "./result";
+import type { StackPart } from "./stack";
 
 // A count at each release or build, side by side, every one named under the
 // axis. Bars rather than a line: a release is a frozen point, and a line
@@ -26,52 +24,8 @@ type BarNotes = { parts: StackPart[] };
 
 export type BarResult = Result<BarNotes>;
 
-// The server's own shape of a release in a product's comparison.
-type Release = Body<"ReleaseBody">;
-
-// Releases as a result: the name, then the one count each shipped with.
-export function releasesResult(
-  points: { branch_or_tag?: string; branch_or_tag_name?: string; open?: number }[],
-  counted: string,
-): BarResult {
-  return result(
-    [{ name: "release", type: "text" }],
-    [{ name: "open", type: "count" }],
-    points.map((point) => [point.branch_or_tag_name || point.branch_or_tag || "", point.open ?? 0]),
-    { parts: [{ key: "open", label: counted, color: "var(--accent)" }] },
-  );
-}
-
-// Builds as a result: the build by its branch or tag and variant, then open
-// by severity band, folded the way the server ranks it.
-export function acrossResult(releases: Release[]): BarResult {
-  return result(
-    [{ name: "release", type: "text" }],
-    SEVERITY_PARTS.map((part) => ({ name: part.key, type: "count" as const })),
-    releases.map((release) => {
-      const bands = folded(release.by_severity ?? {});
-      return [
-        [release.branch_or_tag, release.variant].filter(Boolean).join(" · "),
-        ...SEVERITY_PARTS.map((part) => bands[part.key] ?? 0),
-      ];
-    }),
-    { parts: SEVERITY_PARTS },
-  );
-}
-
-// What the chart shows, for a screen reader: each release and its total.
-export function barsLabel(bars: BarResult, what: string): string {
-  const names = values(bars, bars.columns[0]?.name ?? "");
-  const totals = names.map((_, i) =>
-    bars.notes.parts.reduce((sum, part) => sum + (counts(bars, part.key)[i] ?? 0), 0),
-  );
-  return `${what} in each release: ${names
-    .map((name, i) => `${String(name)} ${(totals[i] ?? 0).toLocaleString()}`)
-    .join(", ")}`;
-}
-
 // The plot and where its slider sits, in pixels.
-export const BARS = { top: 30, plot: 130, slider: 196, height: 226 } as const;
+const BARS = { top: 30, plot: 130, slider: 196, height: 226 } as const;
 
 // The chart's option, from the result, the page's token values and whether
 // it is drawn for paper. A part stacks on the one before it, or stands beside

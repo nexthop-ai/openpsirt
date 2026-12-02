@@ -58,18 +58,32 @@ function withMark(display: Display, key: string, marked: boolean): Display {
   return next;
 }
 
-// A display with one panel's title or axis name changed.
+// A display with one series moved a place earlier in the order series are
+// drawn, stacked and listed in.
+function withEarlier(display: Display, keys: string[], key: string): Display {
+  const order = [
+    ...(display.order ?? []).filter((each) => keys.includes(each)),
+    ...keys.filter((each) => !(display.order ?? []).includes(each)),
+  ];
+  const at = order.indexOf(key);
+  if (at > 0) [order[at - 1], order[at]] = [order[at] ?? key, order[at - 1] ?? key];
+  return { ...display, order };
+}
+
+// A display with one panel's title, axis name or fit changed.
 function withPanel(
   display: Display,
   at: number,
-  change: { title?: string; axis?: string },
+  change: { title?: string; axis?: string; fit?: boolean },
 ): Display {
   const panels = Array.from({ length: Math.max(at + 1, display.panels?.length ?? 0) }, (_, i) => ({
     ...(display.panels?.[i] ?? {}),
     ...(i === at ? change : {}),
   })).map((panel) =>
     Object.fromEntries(
-      Object.entries(panel).filter(([, value]) => value !== "" && value !== undefined),
+      Object.entries(panel).filter(
+        ([, value]) => value !== "" && value !== undefined && value !== false,
+      ),
     ),
   );
   const next: Display = { ...display, panels };
@@ -144,6 +158,30 @@ export function DisplayForm({
             Marks column
           </label>
         )}
+        {overTime && (
+          <label title="Start at the first period anything is counted in">
+            <input
+              type="checkbox"
+              checked={!!display.fromFirst}
+              onChange={(event) =>
+                onDisplay({ ...display, fromFirst: event.target.checked || undefined })
+              }
+            />{" "}
+            From the first count
+          </label>
+        )}
+        {overTime && (
+          <label title="A rule where an analyzer changed, from code findings answers">
+            <input
+              type="checkbox"
+              checked={!!display.changes}
+              onChange={(event) =>
+                onDisplay({ ...display, changes: event.target.checked || undefined })
+              }
+            />{" "}
+            Analyzer changes
+          </label>
+        )}
         <label title="Each count in the table links to the list of what it counts, where there is one">
           <input
             type="checkbox"
@@ -194,6 +232,16 @@ export function DisplayForm({
                   }
                 />
               </label>
+              <label title="The axis spans the panel's counts, not zero up">
+                <input
+                  type="checkbox"
+                  checked={!!display.panels?.[at]?.fit}
+                  onChange={(event) =>
+                    onDisplay(withPanel(display, at, { fit: event.target.checked }))
+                  }
+                />{" "}
+                Fit
+              </label>
             </span>
           ))}
         </div>
@@ -213,7 +261,26 @@ export function DisplayForm({
               const marked = (display.marks ?? []).includes(each.key);
               return (
                 <tr key={`${each.layer}:${each.key}`}>
-                  <td>{each.label}</td>
+                  <td>
+                    {each.label}{" "}
+                    <button
+                      type="button"
+                      className="ghost"
+                      title="Draw and list this series a place earlier"
+                      aria-label={`${each.label} earlier`}
+                      onClick={() =>
+                        onDisplay(
+                          withEarlier(
+                            display,
+                            series.map((one) => one.key),
+                            each.key,
+                          ),
+                        )
+                      }
+                    >
+                      ↑
+                    </button>
+                  </td>
                   <td>
                     <select
                       aria-label={`${each.label} color`}

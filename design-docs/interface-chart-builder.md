@@ -53,10 +53,12 @@ the time columns each table over time offers, counted as those tables count.
 
 | Chart | Opens as |
 |---|---|
-| Home trend, scan or build date | The backlog by severity as lines, its moves by move as bars |
-| Home trend, release over release | Open findings by release and severity as stacked bars, filtered to the releases Home draws, the newest 12 at most, by name |
+| Home trend, scan or build date | As Backlog over time's first chart |
+| Home trend, release over release | Open issues in each release as bars, filtered to the releases Home draws, the newest 12 at most, by name, in the order they went out, each named as its tag is shown |
 | Severity over time | The backlog by severity as a stacked area, or release over release as stacked bars |
 | Open issues by severity | The backlog's last day by severity as a ring |
+| Open findings by release, on Release comparison | Open findings by release, variant and severity as stacked bars, in the order the releases went out; a build on a branch is in no release |
+| Code findings by release | Not fixed in each release as bars; release by release as one table of filtered counts by tier and by state, a state's count linked to its list |
 | Findings burndown | Its definition whole: the backlog's counts and projection as lines, its moves as bars in a panel beneath, added and done as running totals in a third |
 | Backlog over time | Open issues as an area fitted to what it spans, new and returned above a zero line and corrected below it in a panel beneath, first scans and returns after a gap marked; open by severity as a stacked area; arrivals and departures by band as one table of filtered counts |
 | Code findings over time, on its sheet, on Home and on a component | Not fixed as an area with new code findings above a zero line and fixed below it beneath, analyzer changes marked; not fixed by its split as a stacked area, tiers highest first in the bands' colors; on the sheet, period by period as one table of three queries joined on the period, with a column of analyzer changes |
@@ -78,7 +80,8 @@ for the table chosen.
 | Control | Offers |
 |---|---|
 | From | Open findings, then each table read over time but the one counting open findings over time, by the catalog's labels; under it, the catalog's summary of the table read |
-| Count | The table's measures |
+| Count | A row of counts: each a measure of the table, a condition of its own on one field the catalog marks counted, and a name; "+ Count" adds one, a chip removes one |
+| Project | On the first query, where it is read by scan date with no breakdown on a table that projects: the count projected, the targets in order as chips, zero or another count, the pace from the last 7, 14 or 28 days or 4 or 13 weeks, and the line's name |
 | Over | Now on open findings, and each unit the table's time columns divide by, by the catalog's unit labels; over a period, the time column where more than one counts it, then Last so many periods up to the unit's most, Since a day, or From the start where the table is not read over a window only |
 | By | A chip per breakdown, and the breakdowns every measure asked supports, up to the catalog's bound, or one on a table split one way |
 | Where | A chip per value kept, and every field the table filters on that the form keeps on adding it; a closed field offers its values, a boolean Yes and No, an open field a typed value |
@@ -110,12 +113,17 @@ for the table chosen.
 | A time column's lacking fields are neither offered nor kept over it | The catalog lists them on the column; the checker refuses them |
 | A field taking one value replaces its value; any other field adds one | As the catalog states each field |
 | A sort or limit the text wrote is kept and has no control | The form offers what charts need; the text says the rest |
+| A count with no condition and no name is held as its measure alone | The text stays as short as the query |
+| A count's condition takes one value | The burndown's counts each name one band, one move or one fix state; text names several |
+| A projection goes when its count or a target is no longer asked, or the query stops being projectable | The checker refuses it |
+| The pace of 14 days is written as no PACE | The server's default |
 
 ## Help on the screen
 
 | Where | Says |
 |---|---|
-| Each row's name: From, Count, Over, By, Where, Show | On hover, what the row does, in one sentence |
+| Each row's name: From, Count, Over, By, Where, Project, Show | On hover, what the row does, in one sentence |
+| A count's condition, its name, a target and the pace | On hover, what each sets |
 | Under From | The catalog's summary of the table read |
 | Issues at components, and each date counted by | On hover, a short hint of the screen's own |
 | Now | On hover, "What's open today" |
@@ -270,6 +278,10 @@ display never adds a count. The Display section beneath the queries edits it.
 | Line | Solid, dashed or dotted |
 | Panel, per series | A series moved to another panel than its query's |
 | Marks column | A column in the table saying each period's marks, and the analyzer changes a code findings answer notes |
+| Fit, per panel | The panel's y axis spans its counts, not zero up |
+| Changes | A rule on each period a code findings answer notes an analyzer change in, named by product where the query names no one product |
+| From the first | The chart starts at the first period any series counts anything in |
+| Order | The order series are drawn, stacked and listed in, by key |
 | Link counts to the list | Each count in the table links to the list it counts, where there is one: a release's code findings in a state |
 
 | Rule | Reason |
@@ -292,6 +304,10 @@ its display. A screen holds no drawing code of its own.
 | A screen asks its chart's queries as text | The builder opens exactly what the screen drew |
 | Open in builder opens the queries and the display | The builder draws an identical chart |
 | A screen's sentences, such as the burndown's projection in words, are read from the answers the chart draws | One answer for the chart and its words |
+| A chart starting at the first period counting anything does so by its display | A trend whose window opens before the first scan starts where history does |
+| A chart's upper panel may be fitted to the span of its counts, by its display | A backlog of thousands moving by tens reads as flat from zero |
+| A display may order series and mark analyzer changes noted by a code findings answer | Tiers read highest first; a change in an analyzer explains a step |
+| A test opens every built-in definition through its link and draws it, and a source test fails a file outside the renderer mounting a chart | Nothing drawn on a screen escapes the builder |
 
 ## The link
 
@@ -369,8 +385,13 @@ descriptions define names for the API and are never a hover here.
 | "a layer over the first query" | Each refusal |
 | "a chart's link" | The definition written and read back; a missing type and panel; a display edited by hand keeping only what the form offers; the bound in characters |
 | "the burndown written as a query and a display" | The burndown drawn from its definition is the option the screen drew before it, every projection case, with the series names its query gives |
+| "a built-in chart opened in the builder" | Every built-in definition read back from its link draws the option and the table its screen draws |
+| "a chart on a screen" | No file outside the renderer mounts a chart; one input mounting its own chart is reported and one drawing a definition is not |
+| `TestAReleaseBreakdownLabelsEachTagAsItIsShown` | A release breakdown labels a tag by its shown spelling, on every engine |
+| `TestReleaseComparisonsChartCountsEachTagAsTheReleasesListDoes` | Release comparison's query counts each tagged build as the releases list does, in release order, on every engine |
 | "the burndown chart" | The panels, axes, flows, running totals, marks, readout, dates and paper of the burndown drawn by the renderer |
 | "small multiples", "an answer over time", "an answer without time" | Small multiples moving pointer, zoom and date range together; series named as the query names them; layers on their own axes and in their own panels; no two series of a layered chart in one color in either look; the projection drawn through the server's points; a null as a gap and a dash; each display setting; one period read as now |
+| "the counts and the projection" | A count's condition and name read and written, a bare count held as its measure, the fields offered, where a query may project, and a projection dropped with its count or a breakdown |
 | "the chart builder" | Opening on the scope, names and the period bound from the catalog, the form writing the text, Run filling the form, a refusal, layers, blank text, the bound with no run, file or link; Over moving to a period and back with the summary under From; no option's hover a catalog description or summary; hover help on every row and the guide's link; an example replacing every query; Show listing every type, a dimmed one's note, and the one-press Over change; no one-press change whose query would not draw the type; one period widened to its first window for Lines; the form kept after an example already on screen; the left-out note gone once another query is on screen; no Now on a table of moves, and its ring's note |
 
 ## Limits
@@ -385,5 +406,6 @@ descriptions define names for the API and are never a hover here.
 | No total over a window | A table read over time has no chart of one window's total, such as a ring of a quarter's moves; its query runs over periods |
 | The link as a whole | Each text is bounded; several near the bound percent-encode past what a load balancer commonly takes in one request line |
 | Sort and limit | The form has no control for them; the text sets them |
+| A count's conditions | The form offers one condition per count, on one value; the text sets several |
 | One period | A query over one period draws as what is open now, its date left off |
 | The projection in words | The builder draws the projected line and names no day; the sentence saying where the pace takes the backlog is the burndown sheet's |
