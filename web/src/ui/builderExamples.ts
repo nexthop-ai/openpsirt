@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { ChartQuery } from "../api/chartQuery";
-import type { ChartType, Linked } from "./builder";
+import type { ChartType } from "./builder";
+import type { Definition, Display } from "./chart/definition";
 import { scoped } from "./builderForm";
 import { queryText } from "./queryText";
 import written from "./builderExamples.json";
@@ -14,19 +15,24 @@ import written from "./builderExamples.json";
 type Example = {
   name: string;
   says: string;
-  layers: { tree: ChartQuery; text: string; show: ChartType }[];
+  layers: { tree: ChartQuery; text: string; show: ChartType; panel?: number }[];
+  display?: Display;
 };
 
 export const EXAMPLES = written as Example[];
 
-// An example's queries as a chart's link carries them, narrowed to the scope
-// picked as the builder's first query is.
-export function exampleLayers(
+// An example as a chart, its queries narrowed to the scope picked as the
+// builder's first query is.
+export function exampleChart(
   example: Example,
   scope: Record<string, string | undefined>,
-): Linked[] {
-  return example.layers.map((layer) => ({
-    text: queryText(scoped(layer.tree, scope)),
-    show: layer.show,
-  }));
+): Definition {
+  return {
+    layers: example.layers.map((layer) => ({
+      q: queryText(scoped(layer.tree, scope)),
+      show: layer.show,
+      ...(layer.panel ? { panel: layer.panel } : {}),
+    })),
+    display: example.display ?? {},
+  };
 }

@@ -8,7 +8,11 @@
           "from": "backlog",
           "measures": ["issues_at_components"],
           "by": ["severity"],
-          "every": { "column": "as_of", "unit": "week", "last": 12 }
+          "every": {
+            "column": "as_of",
+            "unit": "week",
+            "last": 12
+          }
         },
         "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of WEEK LAST 12 WEEKS GROUP BY severity",
         "show": "lines"
@@ -24,8 +28,17 @@
           "from": "moves",
           "measures": ["moves"],
           "by": ["move"],
-          "where": [{ "field": "move", "values": ["new", "fixed"] }],
-          "every": { "column": "moved_at", "unit": "week", "last": 12 }
+          "where": [
+            {
+              "field": "move",
+              "values": ["new", "fixed"]
+            }
+          ],
+          "every": {
+            "column": "moved_at",
+            "unit": "week",
+            "last": 12
+          }
         },
         "text": "SELECT moved_at, move, COUNT(*) FROM moves WHERE move IN ('new', 'fixed') EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move",
         "show": "bars"
@@ -40,8 +53,17 @@
         "tree": {
           "from": "moves",
           "measures": ["moves"],
-          "where": [{ "field": "move", "values": ["fixed"] }],
-          "every": { "column": "moved_at", "unit": "month", "last": 12 }
+          "where": [
+            {
+              "field": "move",
+              "values": ["fixed"]
+            }
+          ],
+          "every": {
+            "column": "moved_at",
+            "unit": "month",
+            "last": 12
+          }
         },
         "text": "SELECT moved_at, COUNT(*) FROM moves WHERE move = 'fixed' EVERY moved_at MONTH LAST 12 MONTHS",
         "show": "bars"
@@ -56,7 +78,10 @@
         "tree": {
           "measures": ["issues_at_components"],
           "by": ["ecosystem"],
-          "sort": { "by": "issues_at_components", "descending": true },
+          "sort": {
+            "by": "issues_at_components",
+            "descending": true
+          },
           "limit": 20
         },
         "text": "SELECT ecosystem, COUNT(DISTINCT product, issue, component) FROM open_findings GROUP BY ecosystem ORDER BY COUNT(DISTINCT product, issue, component) DESC LIMIT 20",
@@ -66,31 +91,233 @@
   },
   {
     "name": "Burndown",
-    "says": "Open and not dismissed, each day for 90 days, with what came in and went out",
+    "says": "Open and not dismissed, each day for 90 days, projected at this pace, with what came in and went out",
     "layers": [
       {
         "tree": {
           "from": "backlog",
-          "measures": ["issues_at_components"],
-          "by": ["severity"],
-          "where": [{ "field": "dismissed", "values": [false] }],
-          "every": { "column": "as_of", "unit": "day", "last": 90 }
+          "measures": [
+            {
+              "measure": "issues_at_components",
+              "as": "open"
+            },
+            {
+              "measure": "issues_at_components",
+              "where": [
+                {
+                  "field": "severity",
+                  "values": ["critical"]
+                }
+              ],
+              "as": "critical"
+            },
+            {
+              "measure": "issues_at_components",
+              "where": [
+                {
+                  "field": "severity",
+                  "values": ["high"]
+                }
+              ],
+              "as": "high"
+            },
+            {
+              "measure": "issues_at_components",
+              "where": [
+                {
+                  "field": "severity",
+                  "values": ["medium"]
+                }
+              ],
+              "as": "medium"
+            },
+            {
+              "measure": "issues_at_components",
+              "where": [
+                {
+                  "field": "severity",
+                  "values": ["low"]
+                }
+              ],
+              "as": "low"
+            },
+            {
+              "measure": "issues_at_components",
+              "where": [
+                {
+                  "field": "fix_released",
+                  "values": [false]
+                }
+              ],
+              "as": "no_fix_yet"
+            }
+          ],
+          "where": [
+            {
+              "field": "dismissed",
+              "values": [false]
+            }
+          ],
+          "every": {
+            "column": "as_of",
+            "unit": "day",
+            "last": 90
+          },
+          "project": {
+            "measure": "open",
+            "toward": [
+              {
+                "measure": "no_fix_yet"
+              },
+              {
+                "count": 0
+              }
+            ],
+            "pace": {
+              "last": 14,
+              "unit": "day"
+            },
+            "as": "at_this_pace"
+          }
         },
-        "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE dismissed = FALSE EVERY as_of DAY LAST 90 DAYS GROUP BY severity",
+        "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) WHERE severity = 'critical' AS critical, COUNT(*) WHERE severity = 'high' AS high, COUNT(*) WHERE severity = 'medium' AS medium, COUNT(*) WHERE severity = 'low' AS low, COUNT(*) WHERE fix_released = FALSE AS no_fix_yet FROM backlog WHERE dismissed = FALSE EVERY as_of DAY LAST 90 DAYS PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace",
         "show": "lines"
       },
       {
         "tree": {
           "from": "moves",
-          "measures": ["moves"],
-          "by": ["move"],
-          "where": [{ "field": "move", "values": ["new", "returned", "fixed", "dismissed"] }],
-          "every": { "column": "moved_at", "unit": "day", "last": 90 }
+          "measures": [
+            {
+              "measure": "moves",
+              "where": [
+                {
+                  "field": "move",
+                  "values": ["new"]
+                }
+              ],
+              "as": "new"
+            },
+            {
+              "measure": "moves",
+              "where": [
+                {
+                  "field": "move",
+                  "values": ["returned"]
+                }
+              ],
+              "as": "returned"
+            },
+            {
+              "measure": "moves",
+              "where": [
+                {
+                  "field": "move",
+                  "values": ["fixed"]
+                }
+              ],
+              "as": "fixed"
+            },
+            {
+              "measure": "moves",
+              "where": [
+                {
+                  "field": "move",
+                  "values": ["dismissed"]
+                }
+              ],
+              "as": "dismissed"
+            },
+            {
+              "measure": "moves",
+              "where": [
+                {
+                  "field": "move",
+                  "values": ["baseline"]
+                }
+              ],
+              "as": "first_scan"
+            },
+            {
+              "measure": "moves",
+              "where": [
+                {
+                  "field": "move",
+                  "values": ["returned_after_gap"]
+                }
+              ],
+              "as": "returned_after_a_gap"
+            },
+            {
+              "measure": "moves",
+              "where": [
+                {
+                  "field": "move",
+                  "values": ["new", "returned"]
+                }
+              ],
+              "as": "added"
+            },
+            {
+              "measure": "moves",
+              "where": [
+                {
+                  "field": "move",
+                  "values": ["fixed", "dismissed"]
+                }
+              ],
+              "as": "done"
+            }
+          ],
+          "every": {
+            "column": "moved_at",
+            "unit": "day",
+            "last": 90
+          }
         },
-        "text": "SELECT moved_at, move, COUNT(*) FROM moves WHERE move IN ('new', 'returned', 'fixed', 'dismissed') EVERY moved_at DAY LAST 90 DAYS GROUP BY move",
-        "show": "bars"
+        "text": "SELECT moved_at, COUNT(*) WHERE move = 'new' AS new, COUNT(*) WHERE move = 'returned' AS returned, COUNT(*) WHERE move = 'fixed' AS fixed, COUNT(*) WHERE move = 'dismissed' AS dismissed, COUNT(*) WHERE move = 'baseline' AS first_scan, COUNT(*) WHERE move = 'returned_after_gap' AS returned_after_a_gap, COUNT(*) WHERE move IN ('new', 'returned') AS added, COUNT(*) WHERE move IN ('fixed', 'dismissed') AS done FROM moves EVERY moved_at DAY LAST 90 DAYS",
+        "show": "bars",
+        "panel": 1
       }
-    ]
+    ],
+    "display": {
+      "panels": [
+        {},
+        {},
+        {
+          "title": "Added and done since day 0"
+        }
+      ],
+      "series": {
+        "open": {
+          "color": "accent",
+          "end": true
+        },
+        "no_fix_yet": {
+          "color": "muted",
+          "line": "dashed",
+          "end": true
+        },
+        "fixed": {
+          "below": true
+        },
+        "dismissed": {
+          "below": true
+        },
+        "added": {
+          "color": "sev-high",
+          "running": true,
+          "end": true,
+          "panel": 2
+        },
+        "done": {
+          "color": "ok",
+          "running": true,
+          "end": true,
+          "panel": 2
+        }
+      },
+      "marks": ["first_scan", "returned_after_a_gap"]
+    }
   },
   {
     "name": "Open by build date",
@@ -101,7 +328,11 @@
           "from": "backlog",
           "measures": ["issues_at_components"],
           "by": ["severity"],
-          "every": { "column": "built_at", "unit": "week", "last": 12 }
+          "every": {
+            "column": "built_at",
+            "unit": "week",
+            "last": 12
+          }
         },
         "text": "SELECT built_at, severity, COUNT(*) FROM backlog EVERY built_at WEEK LAST 12 WEEKS GROUP BY severity",
         "show": "lines"
@@ -117,7 +348,11 @@
           "from": "code_findings",
           "measures": ["code_findings"],
           "by": ["tier"],
-          "every": { "column": "as_of", "unit": "week", "last": 12 }
+          "every": {
+            "column": "as_of",
+            "unit": "week",
+            "last": 12
+          }
         },
         "text": "SELECT as_of, tier, COUNT(*) FROM code_findings EVERY as_of WEEK LAST 12 WEEKS GROUP BY tier",
         "show": "area"

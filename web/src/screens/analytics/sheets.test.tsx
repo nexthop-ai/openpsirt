@@ -400,7 +400,7 @@ describe("the backlog over time", () => {
 describe("the findings burndown", () => {
   // The backlog a day, whole, with no fix and by band, and the moves a day.
   const backlogDay = (at: string, left: number) => [at, left, 3, 0, left - 3, 0, 3];
-  const movesDay = (at: string) => [at, 1, 0, 2, 1, 0, 0];
+  const movesDay = (at: string) => [at, 1, 0, 2, 1, 0, 0, 1, 3];
   type Pace = {
     per_day?: number;
     converging?: boolean;
@@ -416,6 +416,7 @@ describe("the findings burndown", () => {
     ],
     rows: [backlogDay("2026-10-01", 10), backlogDay("2026-10-02", 8)],
     truncated: false,
+    query: { from: "backlog", every: { column: "as_of", unit: "day" } },
     notes: { day_0: "2026-10-01", chosen, more_chosen: more },
     projection: {
       measure: "open",
@@ -448,42 +449,42 @@ describe("the findings burndown", () => {
   const moves = {
     columns: [
       { name: "moved_at", kind: "date", label: "Date moved" },
-      ...["new", "returned", "fixed", "dismissed", "first_scan", "returned_after_gap"].map(count),
+      ...[
+        "new",
+        "returned",
+        "fixed",
+        "dismissed",
+        "first_scan",
+        "returned_after_a_gap",
+        "added",
+        "done",
+      ].map(count),
     ],
     rows: [movesDay("2026-10-01"), movesDay("2026-10-02")],
     truncated: false,
+    query: { from: "moves", every: { column: "moved_at", unit: "day" } },
     notes: {},
   };
-  type Query = {
-    from?: string;
-    where?: { field: string; values: (string | boolean)[] }[];
-    every?: object;
-    project?: { toward: { measure?: string }[] };
-  };
+  const textOf = (init: unknown) => (init as { body: { text?: string } }).body.text ?? "";
   const answered =
     (pace: Pace, chosen: object[] = [], more = false) =>
     (path: string, init: unknown) => {
       if (path !== "/v1/query") return undefined;
-      const query = (init as { body: Query }).body;
-      const toFloor = !!query.project?.toward.some((target) => target.measure);
-      return { data: query.from === "moves" ? moves : backlog(pace, chosen, more, toFloor) };
+      const text = textOf(init);
+      const toFloor = text.includes("TOWARD no_fix_yet");
+      return { data: text.includes("FROM moves") ? moves : backlog(pace, chosen, more, toFloor) };
     };
-  // The backlog queries the screen asked for, in order: its selection and
-  // period, beside the dismissed issues every one leaves out.
+  // The backlog queries the screen asked for, in order: each one's conditions
+  // and period, beside the dismissed issues every one leaves out.
   const burnsAsked = (sent: () => [string, unknown][]) =>
     sent()
-      .map(([, init]) => (init as { body: Query }).body)
-      .filter((query) => query.from === "backlog")
-      .map((query) => {
-        const where = query.where ?? [];
-        expect(where).toContainEqual({ field: "dismissed", values: [false] });
+      .map(([, init]) => textOf(init))
+      .filter((text) => text.includes("FROM backlog"))
+      .map((text) => {
+        expect(text).toContain("dismissed = FALSE");
         return {
-          where: Object.fromEntries(
-            where
-              .filter((each) => each.field !== "dismissed")
-              .map((each) => [each.field, each.values]),
-          ),
-          every: query.every,
+          where: /FROM backlog WHERE (.*?) AND dismissed = FALSE/.exec(text)?.[1] ?? "",
+          every: / (EVERY as_of DAY.*?) PROJECT/.exec(text)?.[1] ?? "",
         };
       });
 
@@ -495,15 +496,17 @@ describe("the findings burndown", () => {
     );
     await settle();
     expect(burnsAsked(sent)[0]).toEqual({
-      where: { product: ["sonic"], severity: BANDS.slice(0, 2) },
-      every: { column: "as_of", unit: "day", since: "2026-10-01" },
+      where: `product = 'sonic' AND severity IN (${BANDS.slice(0, 2)
+        .map((band) => `'${band}'`)
+        .join(", ")})`,
+      every: "EVERY as_of DAY SINCE DATE '2026-10-01'",
     });
     expect(sent().map(([path]) => path)).toEqual(["/v1/query", "/v1/query"]);
     expect(text()).toContain("Only the 3 with no fix left by 2026-11-10 at this pace.");
     expect(text()).toContain("Added and done since day 0");
     const file = decodeURIComponent(links("CSV")[0] ?? "");
-    expect(file).toContain("/v1/query.csv?query=");
-    expect(file.replace(/\+/g, " ")).toContain(`"values":${JSON.stringify(BANDS.slice(0, 2))}`);
+    expect(file).toContain("/v1/query.csv?text=");
+    expect(file.replace(/\+/g, " ")).toContain("severity IN ('critical', 'high')");
   });
 
   it("opens in the builder with the queries it draws, written out whole", async () => {
@@ -542,8 +545,8 @@ describe("the findings burndown", () => {
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
     await settle();
     expect(burnsAsked(sent)[0]).toEqual({
-      where: { product: ["sonic"] },
-      every: { column: "as_of", unit: "day" },
+      where: "product = 'sonic'",
+      every: "EVERY as_of DAY",
     });
     expect(text()).toContain("Only the 3 with no fix left by 2026-10-05 at this pace.");
     const box = mount.host().querySelector<HTMLInputElement>('input[type="checkbox"]');
@@ -583,9 +586,9 @@ describe("the findings burndown", () => {
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
     await settle();
     await typed("pkg:github/sonic-net/");
-    expect(burnsAsked(sent).at(-1)?.where).toEqual({ purl: ["pkg:github/sonic-net/"] });
+    expect(burnsAsked(sent).at(-1)?.where).toEqual("purl = 'pkg:github/sonic-net/'");
     await typed("swss");
-    expect(burnsAsked(sent).at(-1)?.where).toEqual({ component: ["swss"] });
+    expect(burnsAsked(sent).at(-1)?.where).toEqual("component = 'swss'");
   });
 
   it("empties the box when Everything clears the choice", async () => {
@@ -603,7 +606,7 @@ describe("the findings burndown", () => {
     const sent = posts("POST", answered({}));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown?purl=&component=libnl"));
     await settle();
-    expect(burnsAsked(sent)[0]?.where).toEqual({ component: ["libnl"] });
+    expect(burnsAsked(sent)[0]?.where).toEqual("component = 'libnl'");
     expect(chooser()?.value).toBe("libnl");
   });
 

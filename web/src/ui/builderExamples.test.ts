@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { shapeOf, typesFor } from "./builder";
 import { CATALOG } from "../test/queryCatalog";
-import { EXAMPLES, exampleLayers } from "./builderExamples";
+import { EXAMPLES, exampleChart } from "./builderExamples";
 import { eventColumn, nowAt } from "./builderForm";
 import { queryText } from "./queryText";
 
@@ -29,7 +29,7 @@ describe("the builder's examples", () => {
   it("narrows each query to the scope picked", () => {
     const [first] = EXAMPLES;
     if (!first) throw new Error("no example");
-    expect(exampleLayers(first, { product: "sonic" })[0]?.text).toBe(
+    expect(exampleChart(first, { product: "sonic" }).layers[0]?.q).toBe(
       "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' EVERY as_of WEEK LAST 12 WEEKS GROUP BY severity",
     );
   });

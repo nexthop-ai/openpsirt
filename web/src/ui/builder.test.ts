@@ -5,10 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { ChartQuery } from "../api/chartQuery";
 import {
   type Shape,
-  chartParams,
   defaultType,
   layerRefusal,
-  linkedLayers,
   TYPES,
   lacking,
   overFor,
@@ -282,29 +280,7 @@ describe("a layer over the first query", () => {
   });
 });
 
-describe("a chart's link", () => {
-  it("carries each query's text and type, in order, and reads back the same", () => {
-    const layers = [
-      {
-        text: "SELECT severity, COUNT(*) FROM open_findings WHERE product = 'a&b=c?d#e' GROUP BY severity",
-        show: "ring",
-      },
-      {
-        text: "SELECT moved_at, move, COUNT(*) FROM moves EVERY moved_at DAY GROUP BY move",
-        show: "bars",
-      },
-    ];
-    const params = chartParams(layers);
-    expect(params.getAll("q")).toHaveLength(2);
-    expect(linkedLayers(new URLSearchParams(params.toString()))).toEqual(layers);
-  });
-
-  it("leaves a missing type to the shape", () => {
-    expect(linkedLayers(new URLSearchParams("q=SELECT+COUNT(*)+FROM+open_findings"))).toEqual([
-      { text: "SELECT COUNT(*) FROM open_findings", show: "" },
-    ]);
-  });
-
+describe("a chart's text", () => {
   it("holds a text to the server's limit in characters, not in code units", () => {
     expect(tooLong("x".repeat(TEXT_LIMIT))).toBe(false);
     expect(tooLong("x".repeat(TEXT_LIMIT + 1))).toBe(true);

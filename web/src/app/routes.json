@@ -186,7 +186,7 @@
     "query": ["alone", "from", "in_force", "outcome", "product", "to"]
   },
   "analytics": { "path": "/analytics" },
-  "chartBuilder": { "path": "/analytics/chart", "query": ["q", "show"] },
+  "chartBuilder": { "path": "/analytics/chart", "query": ["q", "show", "panel", "display"] },
   "analyticsReport": {
     "path": "/analytics/:report",
     "query": [
