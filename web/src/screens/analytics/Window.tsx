@@ -294,11 +294,15 @@ export function useTrendWindow(params: URLSearchParams) {
   const step = stepAsked(params);
   const days = boundedAsked(params.get("days"), MOST_DAYS, FIRST_DAYS);
   const weeks = boundedAsked(params.get("weeks"), MOST_WEEKS, FIRST_WEEKS);
-  const months = boundedAsked(params.get("months"), MOST_MONTHS, stepLast("month", units));
+  const months = boundedAsked(
+    params.get("months"),
+    MOST_MONTHS,
+    stepLast("month", units) ?? MOST_MONTHS,
+  );
   const last = step === "day" ? days : step === "week" ? weeks : months;
   const said =
     step === "day" ? wordsFor(days) : step === "week" ? weeksWords(weeks) : monthsWords(months);
-  return { step, days, weeks, months, last, said, ready: stepReady(step, units) };
+  return { step, days, weeks, months, last, said, ready: step !== "month" || stepReady(units) };
 }
 
 // The step the sheet is drawn in, carried in the address.

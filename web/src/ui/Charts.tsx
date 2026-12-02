@@ -35,9 +35,6 @@ import {
 export type TrendStep = "day" | "week" | "month";
 const STEPS: readonly TrendStep[] = ["day", "week", "month"];
 
-// The window each step starts on where the catalog has not answered: the
-// catalog's own windows.
-const FIRST_LAST: Readonly<Record<TrendStep, number>> = { day: 30, week: 12, month: 12 };
 const STEP_WORDS: Readonly<
   Record<TrendStep, { label: string; plural: string; column: string; table: string }>
 > = {
@@ -61,21 +58,22 @@ export function useStepUnits(): StepUnits {
   return catalog.data?.units ?? (catalog.isPending ? undefined : []);
 }
 
-// Whether a step's window is known. A month's waits for the catalog, so a
-// monthly chart is asked once on its window; a day's and a week's start on
-// the windows the catalog states.
-export function stepReady(step: TrendStep, units: StepUnits): boolean {
-  return step !== "month" || units !== undefined;
+// Whether the windows are known: a trend waits for the catalog, so it is
+// asked once, on the catalog's window.
+export function stepReady(units: StepUnits): boolean {
+  return units !== undefined;
 }
 
-// The periods a step asks a chart query for: the catalog's window for its unit.
-export function stepLast(step: TrendStep, units?: StepUnits): number {
-  return (units ?? []).find((unit) => unit.name === step)?.window ?? FIRST_LAST[step];
+// The periods a step asks a chart query for: the catalog's window for its
+// unit. None where the catalog could not be read, which asks every period.
+export function stepLast(step: TrendStep, units: StepUnits): number | undefined {
+  return (units ?? []).find((unit) => unit.name === step)?.window;
 }
 
 // The window as a heading names it.
-export function stepSaid(step: TrendStep, units?: StepUnits): string {
-  return `${stepLast(step, units)} ${STEP_WORDS[step].plural}`;
+export function stepSaid(step: TrendStep, units: StepUnits): string {
+  const last = stepLast(step, units);
+  return last === undefined ? `every ${step}` : `${last} ${STEP_WORDS[step].plural}`;
 }
 
 // The step's plural, as a reading counts steps.

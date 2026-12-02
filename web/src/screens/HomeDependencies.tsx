@@ -125,8 +125,8 @@ export function DependencyFigures({
       ? trendQueries(where, "built_at", "week", BUILT_WEEKS)
       : trendQueries(where, "as_of", step, stepLast(step, units));
   const plotted = useQuery({
-    queryKey: ["home", "trend", scope, axis, step],
-    enabled: figures && stepReady(step, units),
+    queryKey: ["home", "trend", scope, axis, step, asked],
+    enabled: figures && (axis === "built" || stepReady(units)),
     queryFn: async () => {
       const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
       return stepsOf(backlog, moves);

@@ -197,7 +197,7 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 
 | Rule | Reason |
 |---|---|
-| Every trend panel on calendar steps offers Daily, Weekly and Monthly, daily first | A month's window is the query catalog's for the unit, so a panel and the chart builder start on one window |
+| Every trend panel on calendar steps offers Daily, Weekly and Monthly, daily first, each over the query catalog's window for its unit, asked once the catalog is read | A panel and the chart builder start on one window, and a window the server changes reaches both |
 | Home's trend panel offers Build date and Scan date, build date first; Daily, Weekly and Monthly appear by scan date alone | Each says on hover what a point is; a point by build date is a week, placed to scale |
 | A dated chart's x axis is a time axis; by build date its weeks fall to scale, and a date is written where it clears the date after it on a chart 560 pixels wide, the library hiding one that still overlaps | Two years of weeks read as the time between them |
 | On a day axis carrying bars, the trend's and the burndown's, a bar is as wide as the closest two days leave room for, and the axis runs half that gap past the first and last steps; the burndown's dotted line may run it further. Areas run from the first step to the last, and a lone step across a day | A bar centered on an end step stays whole however few steps there are |

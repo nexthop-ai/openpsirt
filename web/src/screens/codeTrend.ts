@@ -106,7 +106,7 @@ type CodeNarrowing = {
 export function codeQueries(
   narrowing: CodeNarrowing,
   unit: TrendStep,
-  last: number,
+  last: number | undefined,
   by: TrendSplit,
 ): { findings: ChartQuery; moves: ChartQuery } {
   const where = whereOf(narrowing);
@@ -116,14 +116,14 @@ export function codeQueries(
       measures: ["code_findings"],
       by: [by],
       where,
-      every: { column: "as_of", unit, last },
+      every: { column: "as_of", unit, ...(last ? { last } : {}) },
     },
     moves: {
       from: "code_moves",
       measures: ["code_moves"],
       by: ["move"],
       where,
-      every: { column: "moved_at", unit, last },
+      every: { column: "moved_at", unit, ...(last ? { last } : {}) },
     },
   };
 }
@@ -184,7 +184,7 @@ export function codeStepsOf(findings: Answer, moves: Answer): CodePoint[] {
 export function useCodeTrend(
   narrowing: CodeNarrowing,
   unit: TrendStep,
-  last: number,
+  last: number | undefined,
   by: TrendSplit,
   enabled: boolean,
 ): UseQueryResult<CodeTrend> {

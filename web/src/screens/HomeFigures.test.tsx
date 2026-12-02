@@ -9,10 +9,16 @@ import { charts, marksSaid } from "../test/charts";
 import { answer, location, mounted, screen, serve, settle } from "../test/mount";
 import { on } from "../ui/when";
 import { reaching, readingDependencies } from "../test/reach";
-import { monthWindow } from "../test/queryCatalog";
+import { CATALOG, monthWindow } from "../test/queryCatalog";
 import { api } from "../api/client";
 
 const mount = mounted();
+
+// Every read answered as an empty list, and the query catalog as itself.
+const serveEmpty = () =>
+  serve((path) =>
+    path === "/v1/query/catalog" ? { data: CATALOG } : { data: { items: [], total: 0 } },
+  );
 
 // A product picked in one test is the tab's remembered scope in the next.
 beforeEach(() => window.sessionStorage.clear());
@@ -144,6 +150,8 @@ async function home(
         return coverage(product ?? "");
       case "/v1/analysis-coverage":
         return coverage("sonic");
+      case "/v1/query/catalog":
+        return { data: CATALOG };
     }
     return { data: { items: [], total: 0 } };
   });
@@ -456,7 +464,7 @@ describe("the Dependencies trend", () => {
       .map((query) => query.every);
 
   it("asks twelve weeks by build date, thirty days by scan date and twelve weeks once switched", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     const sent = queried({});
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
@@ -500,7 +508,7 @@ describe("the Dependencies trend", () => {
   });
 
   it("plots severity release over release at a product with releases, whatever the axis", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     // The most recent release first, as the query sorts it.
     const sent = queried({
       releases: [
@@ -552,7 +560,7 @@ describe("the Dependencies trend", () => {
   });
 
   it("asks release over release of the branch and variant picked", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     const sent = queried({});
     mount.render(
       screen(
@@ -572,7 +580,7 @@ describe("the Dependencies trend", () => {
   });
 
   it("says nothing is open or moving, with no legend, where every step is empty", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     queried({ backlog: [["2026-01-04", "critical", 0]] });
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
@@ -587,7 +595,7 @@ describe("the Dependencies trend", () => {
   });
 
   it("plots by build date by default, offering Daily and Weekly only by scan date", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     const sent = queried({});
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
@@ -604,7 +612,7 @@ describe("the Dependencies trend", () => {
   });
 
   it("reads two weeks by build date as a direction", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     queried({
       backlog: [
         ["2026-09-09", "critical", 740],

@@ -145,7 +145,7 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
     step,
     stepLast(step, units),
     "tier",
-    reads && stepReady(step, units),
+    reads && stepReady(units),
   );
   // The queue's oldest code finding, which the time to judge answers beside
   // its ages. Its window is the shortest, since only the queue is read here.

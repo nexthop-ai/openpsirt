@@ -879,6 +879,7 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
     queryKey: [
       "component-trend",
       step,
+      asked,
       product,
       component,
       here.branch_or_tag,
@@ -887,7 +888,7 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
       here.ecosystem,
       pkg.namespace,
     ],
-    enabled: stepReady(step, units),
+    enabled: stepReady(units),
     queryFn: async () => {
       const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
       return stepsOf(backlog, moves);

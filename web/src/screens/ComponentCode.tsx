@@ -246,7 +246,7 @@ export function CodeHistory({
     step,
     stepLast(step, units),
     "tier",
-    !!at.branch_or_tag && !!at.variant && stepReady(step, units),
+    !!at.branch_or_tag && !!at.variant && stepReady(units),
   );
   const held = refusedAt(code, trend.error, product);
   const points = (trend.data?.points ?? []).map((each) => ({

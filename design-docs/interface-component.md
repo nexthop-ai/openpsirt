@@ -45,7 +45,7 @@ carries) and the act hangs off it.
 | Where it could go carries two counts: what a release fixed (open issues naming that exact version) and what reaching it closes (that plus everything fixed before) | Sorted on the first, the version worth taking sinks: on the demo kernel the release closing all 158 fixed 2 of its own, and the one fixing 49 led |
 | Furthest along first where versions order; unranked where any comparison refuses, the two counts then equal and the screen saying so | An ordering is per ecosystem |
 | The second count is consumers; occurrences are the row's title | The ceiling on one action is in occurrences |
-| It carries where the component sits: what pulls it in, what it pulls in, and the trend of what opened and closed under it, thirty days, twelve weeks or twelve months | Arriving from the tree is a question about the graph |
+| It carries where the component sits: what pulls it in, what it pulls in, and the trend of what opened and closed under it, the query catalog's window of days, weeks or months | Arriving from the tree is a question about the graph |
 | The trend's card links to the findings burndown twice: at or under the component on the graph's build, and the component's name at any version across the product | Two of the narrowings a burndown takes (`design-docs/analytics-program.md` § Narrowing) |
 | The trend follows the component by name on the graph's build: a finding on a version a rescan replaced counts at the present version, so the steps before a bump keep what was open and the bump's closures count as corrected (`design-docs/analytics-program.md` § Subtree trends) | A finding keeps the component it opened on |
 | The graph answers for one build, picked from the rows; a link naming a build arrives on it | An edge is a fact about one build |
@@ -82,7 +82,7 @@ links here, and what the analyzers hold on it sits beside the issues
 |---|---|
 | The Security testing card, under the heading | Open code findings over every build, opening the queue on the source package; a row per analyzer series with a count per state, each opening the queue at that series and state; the open ones on the build itself, named as unplaced, with a link to Repositories |
 | A code findings column on each build row | The open ones that build places on the source package at the row's version, opening the queue at that build and version |
-| A second panel of thirty days, or the query catalog's window of weeks or months once switched | Code findings at the package and under it on the graph's build not fixed at the end of each step, with new and fixed in each step, a mark at each step an analyzer changed, and a link to Code findings over time narrowed beneath the package on that build; its own panel beside the issues' (`design-docs/analysis-statistics.md` § The page) |
+| A second panel over the query catalog's window of days, or of weeks or months once switched | Code findings at the package and under it on the graph's build not fixed at the end of each step, with new and fixed in each step, a mark at each step an analyzer changed, and a link to Code findings over time narrowed beneath the package on that build; its own panel beside the issues' (`design-docs/analysis-statistics.md` § The page) |
 
 | Rule | Reason |
 |---|---|
