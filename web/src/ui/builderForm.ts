@@ -316,12 +316,14 @@ export function withColumn(
   return withTable(catalog, { ...tree, every: { ...every, column } }, table);
 }
 
-// What a change left out, by the labels each had: a measure it no longer
-// counts, then its breakdowns and filters.
+// What a change left out, by the labels each had: a measure the new table
+// does not count, then its breakdowns and filters. A count picked in place
+// of another is a choice, and left out of it.
 export function leftOut(catalog: QueryCatalog, before: ChartQuery, after: ChartQuery): string[] {
   const table = offered(catalog, before.from);
+  const takes = offered(catalog, after.from).measures;
   const counted = (before.measures ?? [])
-    .filter((name) => !(after.measures ?? []).includes(name))
+    .filter((name) => !takes.some((measure) => measure.name === name))
     .map((name) => table.measures.find((measure) => measure.name === name)?.label ?? name);
   const fields = table.fields;
   const labelOf = (name: string) => fields.find((field) => field.name === name)?.label ?? name;

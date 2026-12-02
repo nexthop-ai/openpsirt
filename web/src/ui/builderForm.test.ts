@@ -370,6 +370,13 @@ describe("Over, whatever From says", () => {
     expect(leftOut(CATALOG, findings, moved)).toEqual(["Findings"]);
   });
 
+  it("names no count where another is picked on the same table", () => {
+    const findings: ChartQuery = { ...now, measures: ["findings"] };
+    expect(leftOut(CATALOG, findings, { ...findings, measures: ["issues_at_components"] })).toEqual(
+      [],
+    );
+  });
+
   it("starts each unit's window in one place", () => {
     expect(firstLast("day")).toBe(30);
     expect(firstLast("week")).toBe(12);

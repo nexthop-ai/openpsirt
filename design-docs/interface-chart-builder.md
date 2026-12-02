@@ -97,7 +97,7 @@ for the table chosen.
 | A table over time opened from another keeps the window the query had, or starts on the last 12 weeks | Every table over time requires EVERY |
 | A table read over a window only is opened over the unit's first window where the query had no window | The checker refuses EVERY over it with neither SINCE nor LAST |
 | A change of table keeps each breakdown and filter the new table offers, and drops the rest | The checker refuses a name the table does not hold |
-| A change of From, Count, Over or its column that drops a count, breakdown or filter names them, with Undo | The reader sees what the new table cannot take, and takes it back in one step |
+| A change of From, Count, Over or its column that drops a count, breakdown or filter the new table does not take names them, with Undo; a count picked in place of another is no drop | The reader sees what the new table cannot take, and takes it back in one step |
 | The note and its Undo show only while the query they were made for is on screen | Undo never throws away a query run since |
 | EVERY drops a sort and a limit | The checker refuses both over time |
 | A filter keeping a band and every worse one is one chip, named for its least band in the ladder's order, and is removed whole | The table refuses any other set of bands; text may name them in any order |
