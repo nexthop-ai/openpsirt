@@ -452,9 +452,8 @@ ecosystems is one group in each.
 ## Counts
 
 A count is a measure, the conditions it alone counts under, and the name of its
-column. Two counts of one measure under different conditions answer, in one
-row, what two queries answered before: the burndown's backlog and the part of
-it with no fix released.
+column. Two counts of one measure under different conditions answer in one
+row: the burndown's backlog and the part of it with no fix released.
 
 ```json
 {"measure": "issues_at_components", "where": [{"field": "fix_released", "values": [false]}], "as": "no_fix_yet"}
@@ -936,7 +935,7 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | Tables over time | `backlog` and `moves` are the burndown's and the build date trend's, `code_findings` and `code_moves` the code finding computation's. Time to fix and triage latency are their screens' own reads |
 | Trend flows beside dismissed issues | The trend charts draw the backlog with dismissed issues in it beside the moves of the backlog without them: a dismissal is no bar, the fix of a dismissed issue is in no bar, and a dismissal that lapses is drawn as a return |
 | A first scan bringing nothing | A first scan is marked where its baseline holds something; one bringing nothing new to the selection is no mark, since no move counts builds first scanned |
-| Charts reading endpoints | The findings burndown, the trend charts and code findings over time on the home page, the component page and their sheets, and release over release are drawn from queries; the other security testing figures and the remaining analytics screens read their own endpoints |
+| Charts reading endpoints | The other security testing figures and the remaining analytics screens read their own endpoints |
 | No decision state | Whether a group is undecided, waiting, agreed or lapsed is defined over every occurrence of an issue at a component (`design-docs/findings-queries.md` § Decision state filters), and no field reads it |
 | No conversion | No operation turns a text into a tree without running it, or a tree into a text; an answer and a file state the tree its text wrote. The chart builder writes a tree's text itself, held to the parser by a shared fixture (`design-docs/interface-chart-builder.md` § Tests) |
 | Unmeasured at full size | The statement has not been timed against the full-size fixture; the analytics measurements cover the trend and burndown shapes, not this one, nor a period by `opened_at` or a snapshot by `built_at` |

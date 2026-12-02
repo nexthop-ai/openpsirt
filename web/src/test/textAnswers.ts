@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Answer } from "../api/chartQuery";
+import { BANDS } from "../ui/severities";
 
 // A server's answer to a chart query sent as text, for a screen's tests: the
 // columns its SELECT names, and rows a test gives by column name.
@@ -62,6 +63,7 @@ export function answerTo(
     labels[column.name] ? { ...column, labels: labels[column.name] } : column,
   );
   const every = / EVERY (\w+) (DAY|WEEK|MONTH)/.exec(text);
+  const last = / LAST (\d+) (?:DAY|WEEK|MONTH)S?\b/.exec(text.slice(text.indexOf(" EVERY ")));
   return {
     columns,
     rows: rows.map((row) =>
@@ -74,7 +76,15 @@ export function answerTo(
       where: [...text.slice(text.indexOf(" FROM ")).matchAll(/(\w+) = '([^']*)'/g)].map(
         ([, field, value]) => ({ field: field ?? "", values: [value ?? ""] }),
       ),
-      ...(every ? { every: { column: every[1] ?? "", unit: (every[2] ?? "").toLowerCase() } } : {}),
+      ...(every
+        ? {
+            every: {
+              column: every[1] ?? "",
+              unit: (every[2] ?? "").toLowerCase(),
+              ...(last ? { last: Number(last[1]) } : {}),
+            },
+          }
+        : {}),
     },
     notes,
   };
@@ -97,4 +107,32 @@ function measuresOf(text: string): NonNullable<Answer["query"]>["measures"] {
 // The text a request sent.
 export function sentText(init: unknown): string {
   return (init as { body?: { text?: string } }).body?.text ?? "";
+}
+
+const PERIODS = ["2026-01-04", "2026-01-11", "2026-01-18"];
+
+// Two values of a breakdown: the ends of the ladder, so a band's color is set.
+const TWO_VALUES = [BANDS[0], BANDS[BANDS.length - 1]].map(String);
+
+// An answer to a query's text with every column filled: each period, two
+// values of each breakdown, and a different count in every cell.
+export function filledAnswer(text: string): Answer {
+  const columns = columnsOf(text);
+  let rows: Record<string, unknown>[] = [{}];
+  for (const column of columns.filter((each) => each.kind !== "count")) {
+    // One period where the text asks for the last one alone.
+    const periods = / LAST 1 (DAY|WEEK|MONTH)\b/.test(text) ? PERIODS.slice(-1) : PERIODS;
+    const values = column.kind === "date" ? periods : TWO_VALUES;
+    rows = rows.flatMap((row) => values.map((value) => ({ ...row, [column.name]: value })));
+  }
+  let n = 0;
+  return answerTo(
+    text,
+    rows.map((row) => ({
+      ...row,
+      ...Object.fromEntries(
+        columns.filter((each) => each.kind === "count").map((each) => [each.name, (n += 3)]),
+      ),
+    })),
+  );
 }

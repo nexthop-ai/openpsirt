@@ -116,6 +116,7 @@ for the table chosen.
 | A count with no condition and no name is held as its measure alone | The text stays as short as the query |
 | A count's condition holds every value the text gives, and the form writes back every value it holds; a condition left with no value counts everything | The burndown's added and done each count two moves |
 | A projection goes when its count or a target is no longer asked, or the query stops being projectable | The checker refuses it |
+| A count's conditions past its first, written in the text, are kept through an edit of the form and shown as how many more | The form edits one condition a count; the text edits the rest |
 | The pace of 14 days is written as no PACE | The server's default |
 
 ## Help on the screen
@@ -215,6 +216,7 @@ to change: the change nearest its shape, as one or two steps joined by "and".
 | A type the link names is drawn where the shape takes it, and the default otherwise | A link written for another query still opens |
 | The answer is drawn as a table beneath every chart, its first 500 rows, saying how many more the files hold | An answer over time runs to 730 periods by every value |
 | A cut answer says it was cut and at how many groups | |
+| A definition naming stacked area without time draws the parts as areas stacked between the first breakdown's values, evenly spaced; the form still dims it there | Home's severity release over release reads as one shape across releases |
 
 ## Series and panels
 
@@ -229,6 +231,7 @@ to change: the change nearest its shape, as one or two steps joined by "and".
 |---|---|
 | Small multiples draw 12 panels at most, and say the table and its files hold the rest | A product breakdown can run to the groups bound; the table shows its first 500 rows |
 | A value keeps one color in every panel, and its legend entry switches it in all of them | |
+| The table beneath small multiples lists the answer's own rows, each breakdown its own column | A table of one column per panel and value is wider than a page |
 | The severity bands and the moves take their own colors; any other value takes the series tokens in the order the answer gives them | `design-docs/interface-look.md` § Charts |
 | A layer after the first takes the series tokens no earlier layer drew, never its values' own colors | A move shares its color with a band: "new" is drawn as high |
 | Charts use the ECharts base: tokens, both looks, paper, the hover readout written as characters, zoom and image export | `design-docs/interface-look.md` § Charts drawn with ECharts |
@@ -273,12 +276,12 @@ display never adds a count. The Display section beneath the queries edits it.
 | Below zero | The series drawn downward from the zero line; a panel holding one is a panel of flows, in and out sharing each period's place |
 | Running total | Each period adds the ones before it, drawn as a line; the legend and the table call it a running total |
 | End label | Its last count written at its end, with its name in lower case |
-| Table only | Listed in the table, not drawn |
+| Table only | Listed in the table alone; lines, areas and bars leave it out |
 | Mark | A dashed rule on each period the series counts anything, named in the legend, its count in the hover readout |
 | Line | Solid, dashed or dotted |
 | Panel, per series | A series moved to another panel than its query's |
 | Marks column | A column in the table saying each period's marks, and the analyzer changes a code findings answer notes |
-| Fit, per panel | The panel's y axis spans its counts, not zero up |
+| Fit, per panel | The panel's y axis spans its counts |
 | Changes | A rule on each period a code findings answer notes an analyzer change in, named by product where the query names no one product |
 | From the first | The chart starts at the first period any series counts anything in |
 | Order | The order series are drawn, stacked and listed in, by key |
@@ -290,6 +293,9 @@ display never adds a count. The Display section beneath the queries edits it.
 | Every series name, legend entry and table heading comes from the query: a count's AS name made readable, the catalog's label, or a breakdown value's label | A chart says what its query counts, nothing the screen invents |
 | A color is a token name, never a color value | Both looks and paper redraw from the tokens |
 | A display read from a link keeps only what this form offers, and is dropped past 4,096 characters | A hand-edited link cannot style the page |
+| An edit taking the display past 4,096 characters is refused, and says to clear a series' settings to change another | A link holds no more |
+| A series key is any spelling to 200 characters, spaces kept, read only as the display's own key | A key is a breakdown value from a scan, and a name such as constructor is a value like any other |
+| An area colored accent fills with the soft accent, as a lone total | Home's trend read so as a line over a tint |
 | A null count is drawn as a gap and written as "—" | The server answers null where it cannot compare; nothing is counted there |
 | A series counting zero in every period is left off a lines panel, except the panel's first | An empty band adds a legend entry and nothing else |
 
@@ -308,6 +314,9 @@ its display. A screen holds no drawing code of its own.
 | A chart's upper panel may be fitted to the span of its counts, by its display | A backlog of thousands moving by tens reads as flat from zero |
 | A display may order series and mark analyzer changes noted by a code findings answer | Tiers read highest first; a change in an analyzer explains a step |
 | A test opens every built-in definition through its link and draws it, and a source test fails a file outside the renderer mounting a chart | Nothing drawn on a screen escapes the builder |
+| A screen asks one text per query it draws: the trend's backlog text carries the bands and its moves text the flows by band, so the trend, Severity over time and the arrivals table read two texts | A count another view draws is a column of the same answer |
+| A count one view draws and another lists is table only in the first | One text draws both: home's release totals and their bands |
+| Home's panels read and draw what they did as their own components: the open trend over weeks by build date, or days by scan date, with its moves; open by severity over the same periods; the ring of what is open now; at a product with two releases, the open count of each release and its bands in the first two places | A definition carries a panel's meaning; its drawing is the renderer's |
 
 ## The link
 
@@ -384,7 +393,12 @@ descriptions define names for the API and are never a hover here.
 | `TestTheQueryCatalogListsEveryTableOverTime` | A label and summary for every table, a summary of open findings, and `over_time` |
 | "a layer over the first query" | Each refusal |
 | "a chart's link" | The definition written and read back; a missing type and panel; a display edited by hand keeping only what the form offers; the bound in characters |
-| "the burndown written as a query and a display" | The burndown drawn from its definition is the option the screen drew before it, every projection case, with the series names its query gives |
+| "the burndown written as a query and a display" | The burndown drawn from its definition in every projection case, with the series names its query gives |
+| "draws each panel as it was drawn before its charts were definitions", "draws each panel as it was drawn before, at a product with releases" | Each home panel by its heading and place: the table, the time column and window or the breakdown, and each series drawn with its kind, pinned from the components home drew before; a release chart in the trend's place fails it |
+| "a chart's link" keys and bound | A series key or a value of any spelling read as the display's own, a trailing space kept, and the bound a link holds |
+| "keeps a count's further conditions through an edit of another count" | A count's conditions past the first, kept |
+| "give their table the answer's own rows, each breakdown its own column" | The table beneath small multiples |
+| "leaves a count the display keeps to the table out of the bars", "draws an area over a breakdown as parts stacked between evenly spaced steps" | Table only in bars; an area without time |
 | "a built-in chart opened in the builder" | Every built-in definition read back from its link draws the option and the table its screen draws |
 | "a chart on a screen" | No file outside the renderer mounts a chart; one input mounting its own chart is reported and one drawing a definition is not |
 | `TestAReleaseBreakdownLabelsEachTagAsItIsShown` | A release breakdown labels a tag by its shown spelling, on every engine |

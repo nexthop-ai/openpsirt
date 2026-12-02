@@ -350,7 +350,7 @@ export function releasesChart(where: Where, releases: string[], bySeverity: bool
   };
   const hidden = bySeverity ? ["open_issues"] : [...BANDS];
   return {
-    layers: [{ q: queryText(asked), show: bySeverity ? "stacked" : "bars" }],
+    layers: [{ q: queryText(asked), show: bySeverity ? "area" : "bars" }],
     display: {
       title: bySeverity ? "Open issues by severity" : "Open issues in each release",
       series: Object.fromEntries(hidden.map((key) => [key, { hidden: true }])),

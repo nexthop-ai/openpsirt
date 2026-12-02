@@ -447,8 +447,8 @@ describe("an answer without time", () => {
       [
         { name: "release", kind: "text" },
         { name: "open_issues", kind: "count", label: "Open issues" },
-        { name: critical, kind: "count", label: "Critical" },
-        { name: low, kind: "count", label: "Low" },
+        { name: "no_fix_yet", kind: "count", label: "No fix yet" },
+        { name: "fixable", kind: "count", label: "Fixable" },
       ],
       [
         ["v1", 4, 3, 1],
@@ -462,15 +462,23 @@ describe("an answer without time", () => {
       paint,
     );
     expect(seriesIn(stacked).map((each) => [each.name, each.data])).toEqual([
-      ["Critical", [3, 2]],
-      ["Low", [1, 0]],
+      ["No fix yet", [3, 2]],
+      ["Fixable", [1, 0]],
     ]);
     const totals = optionOf(
-      chart(["bars"], { series: { [critical]: { hidden: true }, [low]: { hidden: true } } }),
+      chart(["bars"], { series: { no_fix_yet: { hidden: true }, fixable: { hidden: true } } }),
       [counted],
       paint,
     );
     expect(seriesIn(totals).map((each) => each.name)).toEqual(["Open issues"]);
+  });
+
+  it("draws an area over a breakdown as parts stacked between evenly spaced steps", () => {
+    const option = optionOf(chart(["area"]), [byTwo], paint);
+    expect(seriesIn(option).map((each) => [each.type, each.name, each.data])).toEqual([
+      ["line", high, [3, 2]],
+      ["line", low, [1, 0]],
+    ]);
   });
 
   it("draws a heatmap cell per pair", () => {

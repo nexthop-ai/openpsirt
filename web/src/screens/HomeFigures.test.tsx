@@ -10,7 +10,9 @@ import { answer, location, mounted, screen, serve, settle } from "../test/mount"
 import { on } from "../ui/when";
 import { reaching, readingDependencies } from "../test/reach";
 import { CATALOG, monthWindow } from "../test/queryCatalog";
-import { answerTo, sentText, tableOf } from "../test/textAnswers";
+import { answerTo, filledAnswer, sentText, tableOf } from "../test/textAnswers";
+import { linkedDefinition } from "../ui/chart/definition";
+import { optionOf } from "../ui/chart/draw";
 import { api } from "../api/client";
 
 const mount = mounted();
@@ -645,6 +647,110 @@ describe("the Dependencies trend", () => {
     await act(async () => scanned?.click());
     await settle();
     expect(buttons()).toContain("Weekly");
+  });
+
+  // What each panel reads and draws, by its heading: the table, the time
+  // column and window or the breakdown, and each series drawn with its kind.
+  // Read from the definition its Open in builder link carries, drawn over an
+  // answer with every column filled.
+  const panelsRead = () =>
+    [...mount.host().querySelectorAll(".panel")].flatMap((panel) => {
+      const heading = panel.querySelector("h3")?.textContent?.trim();
+      const link = [...panel.querySelectorAll<HTMLAnchorElement>("a")].find(
+        (each) => each.textContent === "Open in builder",
+      );
+      if (!heading || !link) return [];
+      const definition = linkedDefinition(new URL(link.href, "http://here").searchParams);
+      const option = optionOf(
+        definition,
+        definition.layers.map((layer) => filledAnswer(layer.q)),
+        (token) => token,
+      );
+      const series = (option?.series ?? []) as {
+        type?: string;
+        name?: string;
+        stack?: string;
+        markLine?: unknown;
+        data?: { name?: string }[];
+      }[];
+      const drawn = series
+        .filter((each) => !each.markLine)
+        .flatMap((each) =>
+          each.type === "pie"
+            ? (each.data ?? []).map((part) => `ring ${part.name}`)
+            : [`${each.stack ? "stacked " : ""}${each.type} ${each.name}`],
+        );
+      const read = definition.layers.map((layer) =>
+        [
+          / FROM (\w+)/.exec(layer.q)?.[1] ?? "open_findings",
+          / EVERY (.*?)(?: GROUP BY|$)/.exec(layer.q)?.[1],
+          / GROUP BY (.*?)(?: ORDER BY|$)/.exec(layer.q)?.[1],
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+      return [{ heading, read, drawn }];
+    });
+
+  // Each panel as the screen drew it from its own components, read from
+  // their code at the last commit before the charts were definitions: what
+  // is open over the weeks by build date, with what moved it, then by
+  // severity, then the ring of what is open now. A panel in another place,
+  // or reading another table, time column or breakdown, fails here.
+  const BAND_AREAS = ["Critical", "High", "Medium", "Low"].map((band) => `stacked line ${band}`);
+  const RING = ["ring critical", "ring low"];
+  const RING_PANEL = {
+    heading: "Open issues by severity",
+    read: ["backlog as_of DAY LAST 1 DAY severity"],
+    drawn: RING,
+  };
+
+  it("draws each panel as it was drawn before its charts were definitions", async () => {
+    serveEmpty();
+    queried({});
+    mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
+    await settle();
+    expect(panelsRead()).toEqual([
+      {
+        heading: "Trend: open, new and corrected issues",
+        read: ["backlog built_at WEEK LAST 12 WEEKS", "moves built_at WEEK LAST 12 WEEKS"],
+        drawn: [
+          "stacked line Open issues",
+          "stacked bar New",
+          "stacked bar Returned",
+          "stacked bar Corrected",
+        ],
+      },
+      {
+        heading: "Severity over time",
+        read: ["backlog built_at WEEK LAST 12 WEEKS"],
+        drawn: BAND_AREAS,
+      },
+      RING_PANEL,
+    ]);
+  });
+
+  it("draws each panel as it was drawn before, at a product with releases", async () => {
+    serveEmpty();
+    queried({
+      releases: [
+        ["v2", "critical", 2],
+        ["v1", "low", 5],
+      ],
+    });
+    mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
+    await settle();
+    // Release over release in the trend's place, as the screen drew it where
+    // a product has two releases: the open count of each, then its bands.
+    expect(panelsRead()).toEqual([
+      {
+        heading: "Open issues in each release",
+        read: ["open_findings release"],
+        drawn: ["bar Open issues"],
+      },
+      { heading: "Severity over time", read: ["open_findings release"], drawn: BAND_AREAS },
+      RING_PANEL,
+    ]);
   });
 
   it("reads two weeks by build date as a direction", async () => {

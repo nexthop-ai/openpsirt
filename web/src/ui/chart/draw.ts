@@ -513,7 +513,16 @@ function timeOption(
         name: drawn.label,
         ...placedOn,
         ...(panel === 0 && style.end && !style.line ? { z: 3 } : {}),
-        ...(stacked ? { stack: `layer${drawn.layer}`, areaStyle: { color, opacity: 0.5 } } : {}),
+        // The accent fills with its own soft tint, as a lone total reads.
+        ...(stacked
+          ? {
+              stack: `layer${drawn.layer}`,
+              areaStyle:
+                style.color === "accent"
+                  ? { color: paint("var(--accent-soft)"), opacity: 1 }
+                  : { color, opacity: 0.5 },
+            }
+          : {}),
         data,
         ...endLabel,
       } as Series);
@@ -857,7 +866,13 @@ export function optionOf(
     case "multiples":
       return multiplesOption(first, show || "lines", definition.display, paint, paper);
     case "bars":
-      return barsOption(barsOf(first, definition.display), paint, paper, show === "bars");
+      return barsOption(
+        barsOf(first, definition.display),
+        paint,
+        paper,
+        show === "bars",
+        show === "area",
+      );
     case "ring": {
       const { ring, parts } = ringOf(first, definition.display);
       return ringOption(ring, paint, paper, parts);
