@@ -11,6 +11,7 @@ import {
   breakdowns,
   columnsOf,
   fromOf,
+  firstLast,
   leftOut,
   nowOffered,
   periodOf,
@@ -360,6 +361,19 @@ describe("Over, whatever From says", () => {
     expect(moved).toEqual(weekly);
     expect(leftOut(CATALOG, wider, moved)).toEqual(["ecosystem", "exploited"]);
     expect(leftOut(CATALOG, now, withPeriod(CATALOG, now, "week"))).toEqual([]);
+  });
+
+  it("names a count the backlog does not take among what it left out", () => {
+    const findings: ChartQuery = { ...now, measures: ["findings"] };
+    const moved = withPeriod(CATALOG, findings, "week");
+    expect(moved.measures).toEqual(["issues_at_components"]);
+    expect(leftOut(CATALOG, findings, moved)).toEqual(["Findings"]);
+  });
+
+  it("starts each unit's window in one place", () => {
+    expect(firstLast("day")).toBe(30);
+    expect(firstLast("week")).toBe(12);
+    expect(withPeriod(CATALOG, now, "week").every?.last).toBe(firstLast("week"));
   });
 
   it("changes the unit of a trend and keeps its window, bounded by the unit's most", () => {

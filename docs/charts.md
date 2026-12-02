@@ -39,7 +39,7 @@ EVERY as_of WEEK LAST 12 WEEKS GROUP BY severity
 | `FROM backlog` | The table: open findings over time |
 | `EVERY as_of WEEK` | One row per week, by calendar date, a week dated by its last day |
 | `LAST 12 WEEKS` | The last 12 of them, the last ending today |
-| `GROUP BY severity` | One series per band; the same columns as `SELECT` before `COUNT` |
+| `GROUP BY severity` | One series per band; the columns `SELECT` names before `COUNT`, but the `EVERY` column |
 
 Narrowed to one product, critical and high only, by day:
 

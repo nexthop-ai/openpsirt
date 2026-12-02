@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import { shapeOf, typesFor } from "./builder";
+import { CATALOG } from "../test/queryCatalog";
 import { EXAMPLES, exampleLayers } from "./builderExamples";
+import { eventColumn, nowAt } from "./builderForm";
 import { queryText } from "./queryText";
 
 // Each example's text is what the form writes for its tree. The server's own
@@ -18,12 +20,10 @@ describe("the builder's examples", () => {
     EXAMPLES.flatMap((example) => example.layers.map((layer) => [layer.text, layer] as const)),
   )("%s", (text, layer) => {
     expect(queryText(layer.tree)).toBe(text);
-    // A type the shape takes, whether its time column is an event column
-    // or not.
-    expect([
-      ...typesFor(shapeOf(layer.tree, false, true)),
-      ...typesFor(shapeOf(layer.tree, true, true)),
-    ]).toContain(layer.show);
+    // A type the shape takes, read with the example's own time column and
+    // table.
+    const shape = shapeOf(layer.tree, eventColumn(CATALOG, layer.tree), nowAt(CATALOG, layer.tree));
+    expect(typesFor(shape)).toContain(layer.show);
   });
 
   it("narrows each query to the scope picked", () => {

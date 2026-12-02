@@ -23,7 +23,7 @@ import {
   tooLong,
   typeDrawn,
 } from "../../ui/builder";
-import { eventColumn, firstTree, nextLayer, nowOffered } from "../../ui/builderForm";
+import { eventColumn, firstTree, nextLayer, nowAt } from "../../ui/builderForm";
 import { EXAMPLES, exampleLayers } from "../../ui/builderExamples";
 import { Downloads } from "../../ui/Downloads";
 import { Failed } from "../../ui/Failed";
@@ -59,8 +59,9 @@ export function ChartBuilder() {
     staleTime: Infinity,
   });
 
-  // Opened with no chart in its address, the builder starts from the issues
-  // open now in the scope picked, each level a filter that can be removed.
+  // Opened with no chart in its address, the builder starts from open
+  // findings by severity every week of the last 12, in the scope picked,
+  // each level a filter that can be removed.
   const opened = linked.length === 0;
   const scope = JSON.stringify(scopeQuery(at));
   useEffect(() => {
@@ -114,8 +115,10 @@ export function ChartBuilder() {
     );
   };
   // An example in place of every query on the screen.
+  // The held key is emptied too: an example already on screen answers from
+  // the cache under the same key, and only a moved key refills the form.
   const start = (layers: Linked[]) => {
-    setTrees(() => []);
+    setHeld({ key: "", trees: [] });
     setDrafts([]);
     write(layers);
   };
@@ -147,7 +150,7 @@ export function ChartBuilder() {
   const first = trees[0];
   const shapes = linked.map((_, i) => {
     const tree = trees[i];
-    return tree ? shapeOf(tree, eventColumn(cat, tree), nowOffered(cat, tree)) : undefined;
+    return tree ? shapeOf(tree, eventColumn(cat, tree), nowAt(cat, tree)) : undefined;
   });
   const shows = linked.map((layer, i) => {
     const shape = shapes[i];
@@ -172,7 +175,7 @@ export function ChartBuilder() {
   // one's shape: a count by band on a time axis.
   const headQuery = answers[0]?.data?.query;
   const headShape = headQuery
-    ? shapeOf(headQuery, eventColumn(cat, headQuery), nowOffered(cat, headQuery))
+    ? shapeOf(headQuery, eventColumn(cat, headQuery), nowAt(cat, headQuery))
     : undefined;
   const canLayer = !!first && !!shapes[0]?.overTime && (first.by?.length ?? 0) < 2;
   const longest = linked.some((layer) => tooLong(layer.text));
@@ -271,7 +274,7 @@ export function ChartBuilder() {
               </button>
             </form>
             <p className="hint builder-grammar">
-              <code>SELECT … FROM table WHERE … EVERY column WEEK LAST 12 GROUP BY …</code>{" "}
+              <code>SELECT … FROM table WHERE … EVERY column WEEK LAST 12 WEEKS GROUP BY …</code>{" "}
               Ctrl+Enter runs it.
             </p>
             {tooLong(draft) && (

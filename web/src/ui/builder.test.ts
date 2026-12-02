@@ -21,8 +21,9 @@ import {
 import { TEXT_LIMIT } from "./queryText";
 
 const shape = (over: Partial<Shape>): Shape => ({
-  now: true,
+  now: "here",
   overTime: false,
+  onePeriod: false,
   event: false,
   breakdowns: 0,
   measures: 1,
@@ -82,11 +83,19 @@ describe("the types a query's shape takes", () => {
       by: ["severity"],
       every: { column: "as_of", unit: "day", last: 1 },
     };
-    expect(shapeOf(now, false, true).overTime).toBe(false);
-    expect(typeDrawn("ring", shapeOf(now, false, true))).toBe("ring");
+    expect(shapeOf(now, false, "here").overTime).toBe(false);
+    expect(shapeOf(now, false, "here").onePeriod).toBe(true);
+    expect(typeDrawn("ring", shapeOf(now, false, "here"))).toBe("ring");
     expect(
-      shapeOf({ ...now, every: { column: "as_of", unit: "day", last: 30 } }, false, true),
-    ).toEqual({ overTime: true, event: false, breakdowns: 1, measures: 1, now: true });
+      shapeOf({ ...now, every: { column: "as_of", unit: "day", last: 30 } }, false, "here"),
+    ).toEqual({
+      overTime: true,
+      onePeriod: false,
+      event: false,
+      breakdowns: 1,
+      measures: 1,
+      now: "here",
+    });
   });
 });
 
@@ -94,13 +103,13 @@ describe("what a type needs of a shape", () => {
   // Every shape a query can take: with or without time, over an event column
   // or not, none to three breakdowns, one or two measures.
   // Over offers Now on open findings alone, so a table read over time is
-  // always over periods.
+  // over periods, or one period where its text says so.
   const shapes = [false, true].flatMap((overTime) =>
     [false, true].flatMap((event) =>
       [0, 1, 2, 3].flatMap((breakdowns) =>
         [1, 2].flatMap((measures) =>
-          [true, false]
-            .filter((now) => now || overTime)
+          (["here", "open", "none"] as const)
+            .filter((now) => now === "here" || overTime)
             .map((now) => shape({ overTime, event, breakdowns, measures, now })),
         ),
       ),
@@ -125,7 +134,12 @@ describe("what a type needs of a shape", () => {
         const lack = lacking(type, given);
         if (lack.length === 0) continue;
         noted++;
-        const made = lack.reduce((at, need) => need.made(at), given);
+        const made = lack.reduce<Shape | null>((at, need) => (at ? need.made(at) : null), given);
+        if (!made) {
+          // Nothing on this table draws it, and the note says so alone.
+          expect(typeNote(type, given)).toMatch(/: not for code findings, [^,]*only$/);
+          continue;
+        }
         expect(typesFor(made), `${typeNote(type, given)} from ${JSON.stringify(given)}`).toContain(
           type,
         );
@@ -152,19 +166,40 @@ describe("what a type needs of a shape", () => {
   });
 
   it("never says to set Over to Now on a table that offers no Now", () => {
-    const moves = shape({ overTime: true, event: true, breakdowns: 1, now: false });
+    const moves = shape({ overTime: true, event: true, breakdowns: 1, now: "open" });
     expect(typeNote("ring", moves)).toBe("Ring: set From to Open findings and Over to Now");
     expect(typeNote("heatmap", moves)).toBe(
       "Heatmap: set From to Open findings and Over to Now and add a second breakdown",
     );
     expect(overFor("ring", moves)).toBeNull();
-    for (const given of shapes.filter((each) => !each.now)) {
+    for (const given of shapes.filter((each) => each.now !== "here")) {
       for (const type of TYPES) {
         expect(typeNote(type, given) ?? "").not.toMatch(/^[^:]*: set Over to Now/);
         expect(typeNote(type, given) ?? "").not.toMatch(/ and set Over to Now/);
         expect(overFor(type, given)).not.toBe("now");
       }
     }
+  });
+
+  it("keeps a code finding table's notes on code findings", () => {
+    const code = shape({ overTime: true, breakdowns: 1, now: "none" });
+    expect(typeNote("ring", code)).toBe(
+      "Ring: not for code findings, which are counted over time only",
+    );
+    expect(typeNote("heatmap", code)).toBe(
+      "Heatmap: not for code findings, which are counted over time only",
+    );
+    expect(typeNote("bars", code)).toBe("Bars: count new and fixed code findings");
+    for (const given of shapes.filter((each) => each.now === "none")) {
+      for (const type of TYPES) {
+        expect(typeNote(type, given) ?? "").not.toMatch(/Open findings|open findings/);
+      }
+    }
+  });
+
+  it("asks for more than one period where Over already reads a period", () => {
+    const lastDay = shape({ onePeriod: true, breakdowns: 1 });
+    expect(typeNote("lines", lastDay)).toBe("Lines: set Last above 1");
   });
 
   it("makes the change itself only where Over alone is the change", () => {

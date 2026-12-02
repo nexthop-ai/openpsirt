@@ -10,17 +10,22 @@ import {
   type ChartType,
   type Shape,
   overFor,
+  shapeOf,
   typeNote,
+  typesFor,
 } from "../../ui/builder";
 import {
   type Every,
   NOW,
   chips,
   columnsOf,
+  eventColumn,
+  firstLast,
   fromOf,
   leftOut,
   moreFilters,
   moreBreakdowns,
+  nowAt,
   nowOffered,
   offered,
   periodOf,
@@ -36,6 +41,7 @@ import {
   withValue,
   withoutValue,
 } from "../../ui/builderForm";
+import { queryText } from "../../ui/queryText";
 
 // What each row of the form does, said on hover over its name.
 export const ROW_HELP = {
@@ -97,11 +103,35 @@ export function LayerForm({
     table.fields.find((field) => field.name === name)?.label ?? name;
   // What the last change of table or periods left out, and the tree before
   // it, so it can be taken back.
-  const [lost, setLost] = useState<{ names: string[]; before: ChartQuery } | null>(null);
+  // The note holds the text of the tree it was made for, and shows only
+  // while that tree is on screen, so Undo never throws away a later query.
+  const [lost, setLost] = useState<{
+    names: string[];
+    before: ChartQuery;
+    after: string;
+  } | null>(null);
   const change = (next: ChartQuery, drawn?: ChartType) => {
     const names = leftOut(catalog, tree, next);
-    setLost(names.length > 0 ? { names, before: tree } : null);
+    setLost(names.length > 0 ? { names, before: tree, after: queryText(next) } : null);
     onTree(next, drawn);
+  };
+  // The tree an Over change makes: Now; or a period, which on one period
+  // alone is its first window rather than another unit.
+  const overTree = (over: "now" | "every"): ChartQuery => {
+    if (over === "now") return withNow(catalog, tree);
+    const every = tree.every;
+    if (every?.last === 1)
+      return withEvery(catalog, tree, { ...every, last: firstLast(every.unit) });
+    return withPeriod(catalog, tree, "week");
+  };
+  // The Over change that draws a type, where one does: the tree it makes,
+  // with whatever that leaves out, has to take the type.
+  const oneClick = (type: ChartType): "now" | "every" | null => {
+    const over = shape ? overFor(type, shape) : null;
+    if (!over) return null;
+    const next = overTree(over);
+    const made = shapeOf(next, eventColumn(catalog, next), nowAt(catalog, next));
+    return typesFor(made).includes(type) ? over : null;
   };
   const plain = (next: ChartQuery) => {
     setLost(null);
@@ -197,15 +227,11 @@ export function LayerForm({
           shape={shape}
           show={show}
           onShow={onShow}
-          onOver={(over, type) =>
-            change(
-              over === "now" ? withNow(catalog, tree) : withPeriod(catalog, tree, "week"),
-              type,
-            )
-          }
+          oneClick={oneClick}
+          onOver={(over, type) => change(overTree(over), type)}
         />
       )}
-      {lost && (
+      {lost && lost.after === queryText(tree) && (
         <p className="hint" role="status">
           Dropped {lost.names.join(" and ")}: not available here.{" "}
           <button
@@ -232,11 +258,13 @@ function Show({
   shape,
   show,
   onShow,
+  oneClick,
   onOver,
 }: {
   shape: Shape | undefined;
   show: ChartType;
   onShow: (show: ChartType) => void;
+  oneClick: (type: ChartType) => "now" | "every" | null;
   onOver: (over: "now" | "every", type: ChartType) => void;
 }) {
   const [said, setSaid] = useState<string | null>(null);
@@ -246,7 +274,7 @@ function Show({
         <RowName row="Show" />
         {TYPES.map((type) => {
           const note = shape ? typeNote(type, shape) : null;
-          const over = shape && note ? overFor(type, shape) : null;
+          const over = note ? oneClick(type) : null;
           return (
             <button
               key={type}
@@ -335,7 +363,7 @@ function Over({
         <>
           {columns.length > 1 && (
             <label>
-              <span className="builder-name">by</span>
+              <span className="hint">by</span>
               <select
                 aria-label="Counted by"
                 title={OPTION_HINTS[every.column]}
@@ -363,7 +391,7 @@ function Over({
             onChange={(event) => {
               const { column: name, unit } = every;
               if (event.target.value === "last") {
-                set({ column: name, unit, last: unit === "week" ? 12 : 30 });
+                set({ column: name, unit, last: firstLast(unit) });
               } else if (event.target.value === "since") {
                 set({ column: name, unit, since: daysAgo(30) });
               } else set({ column: name, unit });

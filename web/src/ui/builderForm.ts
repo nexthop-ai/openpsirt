@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { ChartQuery, QueryCatalog } from "../api/chartQuery";
+import type { NowAt } from "./builder";
 import { OPEN_FINDINGS } from "./queryText";
 
 // The chart builder's form over a query tree: what the catalog offers for the
@@ -180,6 +181,11 @@ const FIRST_WINDOW = { unit: "week", last: 12 } as const;
 // eslint-disable-next-line no-restricted-syntax -- keyed on the query catalog's unit names, which have no generated union
 const FIRST_LAST: Record<string, number> = { day: 30, week: 12 };
 
+// How many periods of a unit a window starts with.
+export function firstLast(unit: string): number {
+  return FIRST_LAST[unit] ?? FIRST_WINDOW.last;
+}
+
 // A tree reading another table: its measure, and a time column where the
 // table is read over time, keeping the window asked where there was one.
 export function withTable(catalog: QueryCatalog, tree: ChartQuery, from: string): ChartQuery {
@@ -200,9 +206,7 @@ export function withTable(catalog: QueryCatalog, tree: ChartQuery, from: string)
     // A table read over a window only takes no window from the start.
     const held = windowOf(window);
     next.every = {
-      ...(table.windowed && !held.since && !held.last
-        ? { last: FIRST_LAST[unit] ?? FIRST_WINDOW.last }
-        : held),
+      ...(table.windowed && !held.since && !held.last ? { last: firstLast(unit) } : held),
       column: column.name,
       unit,
     };
@@ -242,6 +246,17 @@ export function nowOffered(catalog: QueryCatalog, tree: ChartQuery): boolean {
   return from === OPEN_FINDINGS || from === catalog.over_time;
 }
 
+// The table of open findings' moves, whose Now is open findings.
+const MOVES = "moves";
+
+// Where a tree's table counts what holds now: on the table itself where Over
+// offers Now, on open findings for their moves, and nowhere for the code
+// finding tables.
+export function nowAt(catalog: QueryCatalog, tree: ChartQuery): NowAt {
+  if (nowOffered(catalog, tree)) return "here";
+  return tree.from === MOVES ? "open" : "none";
+}
+
 // A tree counting what is open now: open findings with no periods.
 export function withNow(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
   const rest: ChartQuery = { ...tree };
@@ -253,7 +268,7 @@ export function withNow(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
 // them over time, keeping what it offers; a window held is kept, and a tree
 // that held none starts on the unit's first window.
 export function withPeriod(catalog: QueryCatalog, tree: ChartQuery, unit: string): ChartQuery {
-  const last = FIRST_LAST[unit] ?? FIRST_WINDOW.last;
+  const last = firstLast(unit);
   if (periodOf(tree) === NOW) {
     const from = tree.from || OPEN_FINDINGS;
     const to = from === OPEN_FINDINGS ? catalog.over_time : from;
@@ -301,16 +316,21 @@ export function withColumn(
   return withTable(catalog, { ...tree, every: { ...every, column } }, table);
 }
 
-// The breakdowns and filters a change left out, by the labels they had.
+// What a change left out, by the labels each had: a measure it no longer
+// counts, then its breakdowns and filters.
 export function leftOut(catalog: QueryCatalog, before: ChartQuery, after: ChartQuery): string[] {
-  const fields = offered(catalog, before.from).fields;
+  const table = offered(catalog, before.from);
+  const counted = (before.measures ?? [])
+    .filter((name) => !(after.measures ?? []).includes(name))
+    .map((name) => table.measures.find((measure) => measure.name === name)?.label ?? name);
+  const fields = table.fields;
   const labelOf = (name: string) => fields.find((field) => field.name === name)?.label ?? name;
   const by = (before.by ?? []).filter((name) => !(after.by ?? []).includes(name));
   const kept = new Set((after.where ?? []).map((condition) => condition.field));
   const where = (before.where ?? [])
     .map((condition) => condition.field)
     .filter((name) => !kept.has(name));
-  return [...new Set([...by, ...where])].map(labelOf);
+  return [...counted, ...[...new Set([...by, ...where])].map(labelOf)];
 }
 
 // A tree counting another measure.
@@ -441,7 +461,11 @@ export function firstTree(scope: Record<string, string | undefined>): ChartQuery
 export function nextLayer(catalog: QueryCatalog, first: ChartQuery): ChartQuery {
   const every = first.every;
   const from =
-    first.from === "backlog" ? "moves" : first.from === "code_findings" ? "code_moves" : first.from;
+    first.from === catalog.over_time
+      ? MOVES
+      : first.from === "code_findings"
+        ? "code_moves"
+        : first.from;
   const table = offered(catalog, from);
   const column =
     table.time.find((time) => time.name === every?.column) ??
