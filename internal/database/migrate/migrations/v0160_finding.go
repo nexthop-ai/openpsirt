@@ -12,7 +12,7 @@ import (
 // findingV0160 is v0.16.0's declaration of the finding table, and the indexes
 // it makes.
 //
-// v0.14.0's, with the group index holding the deadline, last, so it holds
+// v0.14.0's, with the group index holding the deadline, so it holds
 // every column deadline compliance groups a build's findings by, and
 // PostgreSQL answers the rate from the index alone: for 7.9 million findings
 // in 22 builds, 66,445 buffers of the index against 263,188 of the table
@@ -29,8 +29,8 @@ import (
 //
 // The occurrence index holds the visibility and the component after the row,
 // so the effort report reads the findings at each decided occurrence from the
-// index alone, and the range of one build after a given row is the range it
-// was (design-docs/analytics-measurements.md § A twenty-two build estate).
+// index alone, and the columns after the row leave one build's rows after a
+// given row a single range (design-docs/analytics-measurements.md § A twenty-two build estate).
 //
 // It also makes an index on the occurrence identity, the issue and when the
 // finding closed. On PostgreSQL and SQLite a read from a decision's
