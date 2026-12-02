@@ -236,7 +236,7 @@ var keywords = map[string]bool{
 // tables is every table a query reads FROM, in capitals, with its name.
 var tables = map[string]string{
 	"OPEN_FINDINGS": OpenFindings, "BACKLOG": Backlog, "MOVES": Moves, "CODE_FINDINGS": CodeFindings,
-	"CODE_MOVES": CodeMoves,
+	"CODE_MOVES": CodeMoves, "CODE_RELEASES": CodeReleases,
 }
 
 // units is every unit EVERY divides by, in capitals, and LAST's plural of it.
@@ -638,7 +638,7 @@ func counted(t *Tree, distinct *placed) error {
 		row = measureIssuesAtComponents
 	case Moves:
 		row = measureMoves
-	case CodeFindings:
+	case CodeFindings, CodeReleases:
 		row = measureCodeFindings
 	case CodeMoves:
 		row = measureCodeMoves
@@ -650,7 +650,7 @@ func counted(t *Tree, distinct *placed) error {
 		switch t.From {
 		case Moves:
 			what = "one move"
-		case CodeFindings:
+		case CodeFindings, CodeReleases:
 			what = "one code finding"
 		case CodeMoves:
 			what = "one move of code findings"

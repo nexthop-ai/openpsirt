@@ -83,6 +83,7 @@ export const CATALOG: QueryCatalog = {
       ],
       one_breakdown: false,
       windowed: false,
+      now: false,
       time: [
         {
           name: "as_of",
@@ -117,6 +118,7 @@ export const CATALOG: QueryCatalog = {
       ],
       one_breakdown: false,
       windowed: false,
+      now: false,
       time: [
         {
           name: "moved_at",
@@ -144,6 +146,7 @@ export const CATALOG: QueryCatalog = {
       fields: [field("tier"), field("series"), field("product", { breakdown: false, one: true })],
       one_breakdown: true,
       windowed: true,
+      now: false,
       time: [
         {
           name: "as_of",
@@ -154,6 +157,30 @@ export const CATALOG: QueryCatalog = {
           lacks: [],
         },
       ],
+    },
+    {
+      name: "code_releases",
+      label: "Code findings by release",
+      summary: "Code findings not fixed in each tagged release of one product, counted now",
+      description: "",
+      measures: [
+        {
+          name: "code_findings",
+          label: "Code findings",
+          description: "",
+          breakdowns: ["release", "released_on", "tier"],
+        },
+      ],
+      fields: [
+        field("release", { leads: true }),
+        field("released_on", { kind: "date" }),
+        field("tier", { counted: true }),
+        field("product", { breakdown: false, one: true }),
+      ],
+      one_breakdown: false,
+      windowed: false,
+      now: true,
+      time: [],
     },
   ],
   limits: { groups: 500, filter_values: 50, breakdowns: 3 },

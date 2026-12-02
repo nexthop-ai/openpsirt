@@ -28,6 +28,7 @@ count with a condition of its own (§ Counts), and its projection is the
 - [Counts](#counts)
 - [Tables over time](#tables-over-time)
 - [Projection](#projection)
+- [Releases now](#releases-now)
 - [Opened over time](#opened-over-time)
 - [Checking](#checking)
 - [The statement](#the-statement)
@@ -59,7 +60,7 @@ which writes the same object.
 
 | Key | Holds | Absent |
 |---|---|---|
-| `from` | The table read: `open_findings`, `backlog`, `moves`, `code_findings` or `code_moves` (§ Tables over time) | `open_findings` |
+| `from` | The table read: `open_findings`, `backlog`, `moves`, `code_findings`, `code_moves` (§ Tables over time) or `code_releases` (§ Releases now) | `open_findings` |
 | `every` | The periods a time column is divided into: `column`, `unit`, and `since` or `last` (§ Tables over time); required on `backlog`, `moves`, `code_findings` and `code_moves`, and on `open_findings` dividing `opened_at` alone (§ Opened over time) | Nothing divided |
 | `measures` | One or more counts, each a measure's name or an object holding `measure`, its own `where` and `as` (§ Counts); each becomes a column after the breakdowns | Refused |
 | `by` | Breakdown names, in the order the answer's columns take | One row of totals |
@@ -174,7 +175,7 @@ project   = "PROJECT" , name , "TOWARD" , target , { "," , target } ,
             [ "PACE" , "LAST" , integer , ( "DAY" | "DAYS" | "WEEK" | "WEEKS" ) ] ,
             [ "AS" , name ] ;
 target    = name | integer ;
-table     = "open_findings" | "backlog" | "moves" | "code_findings" | "code_moves" ;
+table     = "open_findings" | "backlog" | "moves" | "code_findings" | "code_moves" | "code_releases" ;
 every     = "EVERY" , name , unit ,
             [ "SINCE" , "DATE" , string | "LAST" , integer , units ] ;
 unit      = "DAY" | "WEEK" | "MONTH" ;
@@ -221,13 +222,13 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | Keyword | Meaning here | Same as SQL |
 |---|---|---|
 | `SELECT` | The answer's columns: the grouped columns, then the aggregates, in the order written | Yes |
-| `FROM` | The one table read: `open_findings`, `backlog`, `moves`, `code_findings` or `code_moves` | Yes |
+| `FROM` | The one table read: `open_findings`, `backlog`, `moves`, `code_findings`, `code_moves` or `code_releases` | Yes |
 | `WHERE` | Keeps the rows every condition holds for, before grouping | Yes |
 | `AND` | Both conditions hold | Yes |
 | `=` | The column equals the literal | Yes |
 | `IN (…)` | The column equals one of the literals | Yes |
 | `GROUP BY` | One group per distinct combination of the named columns | Yes |
-| `COUNT(*)` | The rows in a group: findings, issues at components on `backlog`, moves on `moves`, code findings on `code_findings`, their moves on `code_moves` | Yes |
+| `COUNT(*)` | The rows in a group: findings, issues at components on `backlog`, moves on `moves`, code findings on `code_findings` and `code_releases`, their moves on `code_moves` | Yes |
 | `COUNT(DISTINCT issue)` | The distinct issues in a group | Yes |
 | `COUNT(DISTINCT component)` | The distinct components in a group | Yes |
 | `COUNT(DISTINCT product, issue, component)` | The distinct issues at components, per product | Yes, in MySQL's and MariaDB's spelling; standard SQL has no several-column form |
@@ -269,7 +270,7 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 |---|---|
 | Grouped columns in `SELECT`, in order | `by` |
 | `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves` | `from`; `FROM open_findings` writes none |
-| `COUNT(*)` | `findings` in `measures`; `issues_at_components` on `backlog`, `moves` on `moves`, `code_findings` on `code_findings`, `code_moves` on `code_moves` |
+| `COUNT(*)` | `findings` in `measures`; `issues_at_components` on `backlog`, `moves` on `moves`, `code_findings` on `code_findings` and `code_releases`, `code_moves` on `code_moves` |
 | `COUNT(*) WHERE … AS name` | An object in `measures`: `measure`, `where` as the query's conditions write it, `as` |
 | `COUNT(*)` with neither | The measure's name alone |
 | `COUNT(DISTINCT issue)` | `issues` |
@@ -466,6 +467,7 @@ it with no fix released.
 | `moves` | `move`, `severity` |
 | `code_findings` | Nothing |
 | `code_moves` | `move` |
+| `code_releases` | `tier`; `state`, one value |
 
 | Rule | Reason |
 |---|---|
@@ -699,6 +701,38 @@ PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
 | `pace` | The days read, what left and what joined the level over them, the pace a day, and whether it converges |
 | `targets` | Each target in order: its count's name, its value today, its start on `backlog`, and the day it is reached |
 | `points` | The line, a day and a count each, from today |
+
+## Releases now
+
+`code_releases` is the code findings each tagged release of one product holds
+now, answered by the release line's own computation: the one the code
+findings by release figure reads. It is read now, never over time, and only by a
+reader of security testing material in the product.
+
+```sql
+SELECT release, released_on, COUNT(*) AS not_fixed,
+       COUNT(*) WHERE state = 'open' AS open
+FROM code_releases WHERE product = 'sonic'
+GROUP BY release, released_on ORDER BY release
+```
+
+| Column | Holds | Use |
+|---|---|---|
+| `release` | The tag, by name; its column's `labels` give the name a person reads where it differs | Group, first |
+| `released_on` | The day it went out, where somebody said, and the day it was declared otherwise | Group |
+| `tier` | The tier of the rule's weaknesses as rated now | Group; a count's own `where` |
+| `state` | `open`, `dismissed`, `not_security`, `no_longer_detected` | A count's own `where`, one value |
+| `product`, `variant`, `series`, `method`, `component`, `component_version` | The selection the code finding tables take, without a branch or a subtree | Filter on one value; `product` required |
+
+| Rule | Reason |
+|---|---|
+| `GROUP BY release` comes first | A row is a release, or a release and a tier |
+| `product` names exactly one | A release line is one product's tags |
+| No `EVERY` and no `PROJECT` | A tag is one frozen point, answered today |
+| A count names one `state`, and no `tier` beside it | A code finding on two builds in two states counts in both, and the computation splits states by release alone |
+| Releases come in the order each went out; `ORDER BY release` or `released_on` states it, `DESC` reverses it, and `ORDER BY` a count orders by it | The axis is the sequence |
+| `LIMIT n` keeps the newest n releases; without it, the most a chart plots | The releases somebody compares are the recent ones |
+| A release is listed once a run of a series in the selection was applied to one of its builds | A release never analyzed is absent, and one analyzed with nothing open is a row at zero |
 
 ## Opened over time
 

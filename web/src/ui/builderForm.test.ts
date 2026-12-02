@@ -83,6 +83,22 @@ describe("the builder's form", () => {
     });
   });
 
+  it("reads a table read now with no periods, broken down by its leading field first", () => {
+    const tree: ChartQuery = {
+      from: "code_findings",
+      measures: ["code_findings"],
+      by: ["tier"],
+      where: [{ field: "product", values: ["sonic"] }],
+      every: { column: "as_of", unit: "week", last: 12 },
+    };
+    expect(withTable(CATALOG, tree, "code_releases")).toEqual({
+      from: "code_releases",
+      measures: ["code_findings"],
+      by: ["release", "tier"],
+      where: [{ field: "product", values: ["sonic"] }],
+    });
+  });
+
   it("keeps the window asked when the table changes", () => {
     const tree: ChartQuery = {
       from: "backlog",
@@ -448,6 +464,7 @@ describe("From", () => {
       "open_findings",
       "moves",
       "code_findings",
+      "code_releases",
     ]);
     expect(tables(CATALOG).every((table) => table.summary !== "")).toBe(true);
     expect(fromOf(CATALOG, { from: "backlog" })).toBe("open_findings");

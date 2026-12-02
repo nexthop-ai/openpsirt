@@ -45,7 +45,7 @@ export function offered(catalog: QueryCatalog, from: string | undefined): Offere
     measures: table?.measures ?? [],
     fields: table?.fields ?? [],
     time: table?.time ?? [],
-    overTime: true,
+    overTime: !(table?.now ?? false),
     oneBreakdown: table?.one_breakdown ?? false,
     windowed: table?.windowed ?? false,
   };
@@ -196,6 +196,12 @@ export function withTable(catalog: QueryCatalog, tree: ChartQuery, from: string)
   };
   if (from === OPEN_FINDINGS) delete next.from;
   else next.from = from;
+  // A table read now whose rows are its first breakdown's values, as
+  // code_releases is a row a release, starts broken down by it.
+  const lead = table.overTime ? undefined : table.fields.find((field) => field.leads);
+  if (lead && next.by?.[0] !== lead.name) {
+    next.by = [lead.name, ...(next.by ?? []).filter((name) => name !== lead.name)];
+  }
   const column = table.time.find((time) => time.name === tree.every?.column) ?? table.time[0];
   if (table.overTime && column) {
     const window = tree.every ?? FIRST_WINDOW;
@@ -240,7 +246,7 @@ export function periodOf(tree: ChartQuery): string {
 // a period that Now there would mislead.
 export function nowOffered(catalog: QueryCatalog, tree: ChartQuery): boolean {
   const from = tree.from || OPEN_FINDINGS;
-  return from === OPEN_FINDINGS || from === catalog.over_time;
+  return from === OPEN_FINDINGS || from === catalog.over_time || !offered(catalog, from).overTime;
 }
 
 // The table of open findings' moves, whose Now is open findings.

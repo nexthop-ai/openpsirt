@@ -86,6 +86,8 @@ type Checked struct {
 	opened *period
 	// project is PROJECT checked, nil for none.
 	project *projectChecked
+	// releases is a query over code_releases, nil for any other.
+	releases *releasesChecked
 }
 
 // Limit is the most groups the answer holds.
@@ -128,6 +130,9 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 		table := cat.table(t.From)
 		if table == nil {
 			return out, refusal.Errorf("no table is called %q: read FROM one of %s", t.From, tableNames(cat))
+		}
+		if table.current {
+			return checkReleases(table, t, lim)
 		}
 		return checkEvery(table, t, lim)
 	}

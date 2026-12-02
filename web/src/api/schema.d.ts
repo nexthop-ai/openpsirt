@@ -14042,6 +14042,8 @@ export interface components {
             labels?: {
                 [key: string]: string;
             };
+            /** @description Whether every query of the table breaks down by it first */
+            leads?: boolean;
             /** @description The name a query uses */
             name: string;
             /** @description The field a filter on it refines, which the query also filters on */
@@ -14213,6 +14215,8 @@ export interface components {
             measures: components["schemas"]["QueryMeasureBody"][] | null;
             /** @description The name a query reads FROM */
             name: string;
+            /** @description Whether it is read now, never over time, so a query of it names no EVERY */
+            now: boolean;
             /** @description Whether a query of it breaks down one way at most */
             one_breakdown: boolean;
             /** @description One line saying what the table answers, as a screen shows it beside the label */

@@ -21,6 +21,10 @@ func TestEveryColumnOfATableOverTimeIsOneACheckedQueryTakes(t *testing.T) {
 	checked := 0
 	one := 1
 	for _, table := range cat.Tables {
+		// A table read now has no time column, and its own test checks it.
+		if table.current {
+			continue
+		}
 		for _, column := range table.Time {
 			for _, unit := range column.Units {
 				for _, m := range table.Measures {

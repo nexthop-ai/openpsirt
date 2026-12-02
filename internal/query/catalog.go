@@ -112,6 +112,8 @@ type Field struct {
 	// fixed for each thing the table counts, so a condition on it picks
 	// whole rows of the count.
 	Counted bool
+	// Leads is a field every query of its table breaks down by first.
+	Leads bool
 	// Labels is the words a screen shows each value by, keyed by the value
 	// as the answer writes it, true and false included; empty for a field
 	// whose values are names.

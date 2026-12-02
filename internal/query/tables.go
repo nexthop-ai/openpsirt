@@ -92,6 +92,8 @@ type VirtualTable struct {
 	// oneBreakdown one broken down one way at a time.
 	codeFindings bool
 	oneBreakdown bool
+	// current is a table read now, never over time.
+	current bool
 }
 
 // OneBreakdown is whether a query of the table breaks it down one way at
@@ -99,7 +101,10 @@ type VirtualTable struct {
 func (t *VirtualTable) OneBreakdown() bool { return t.oneBreakdown }
 
 // Windowed is whether EVERY over the table names SINCE or LAST.
-func (t *VirtualTable) Windowed() bool { return t.codeFindings }
+func (t *VirtualTable) Windowed() bool { return t.codeFindings && !t.current }
+
+// Current is whether the table is read now, never over time.
+func (t *VirtualTable) Current() bool { return t.current }
 
 // measure is the table's measure of this name, or nil.
 func (t *VirtualTable) measure(name string) *Measure {
@@ -324,7 +329,7 @@ func Tables() []VirtualTable {
 			},
 		},
 	}
-	return append([]VirtualTable{backlog, moves}, codeFindingsTables()...)
+	return append(append([]VirtualTable{backlog, moves}, codeFindingsTables()...), codeReleasesTable())
 }
 
 // Narrowing is the selection a query over a table of the burndown names,

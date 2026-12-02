@@ -327,5 +327,22 @@
       }
     },
     "text": "SELECT as_of, COUNT(*) FROM code_findings WHERE product = 'mine' EVERY as_of DAY LAST 30 DAYS PROJECT code_findings TOWARD 0"
+  },
+  {
+    "tree": {
+      "from": "code_releases",
+      "measures": [
+        "code_findings",
+        {
+          "measure": "code_findings",
+          "where": [{ "field": "state", "values": ["open"] }],
+          "as": "open"
+        }
+      ],
+      "by": ["release", "released_on"],
+      "where": [{ "field": "product", "values": ["mine"] }],
+      "sort": { "by": "release" }
+    },
+    "text": "SELECT release, released_on, COUNT(*), COUNT(*) WHERE state = 'open' AS open FROM code_releases WHERE product = 'mine' GROUP BY release, released_on ORDER BY release"
   }
 ]

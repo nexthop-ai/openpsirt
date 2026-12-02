@@ -241,6 +241,7 @@ type QueryFieldBody struct {
 	Needs        string            `json:"needs,omitempty" doc:"The field a filter on it refines, which the query also filters on"`
 	AndWorse     bool              `json:"and_worse,omitempty" doc:"Whether a filter on it keeps a band and every worse one, its values the bands from critical down to the least kept"`
 	Counted      bool              `json:"counted,omitempty" doc:"Whether a count's own where may name it"`
+	Leads        bool              `json:"leads,omitempty" doc:"Whether every query of the table breaks down by it first"`
 	Labels       map[string]string `json:"labels,omitempty" doc:"The words a screen shows each value by, keyed by the value as a row writes it, true and false as text. Absent where values are shown as written"`
 }
 
@@ -265,6 +266,7 @@ type QueryTableBody struct {
 	Fields       []QueryFieldBody   `json:"fields" doc:"Every column it breaks down by or filters on"`
 	OneBreakdown bool               `json:"one_breakdown" doc:"Whether a query of it breaks down one way at most"`
 	Windowed     bool               `json:"windowed" doc:"Whether EVERY over it names SINCE or LAST"`
+	Now          bool               `json:"now" doc:"Whether it is read now, never over time, so a query of it names no EVERY"`
 }
 
 // QueryLimitsBody is how large a query may be.
@@ -492,6 +494,9 @@ func (b QueryBody) read(ctx context.Context, in core.Deps) (*queryAsked, error) 
 // alike, so a query is no directory.
 func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, error) {
 	store := query.NewStore(in.DB.DB)
+	if narrowing, series, method, ok := a.checked.Releases(); ok {
+		return a.codeReleases(ctx, in, narrowing, series, method)
+	}
 	narrowing, every := a.checked.Every()
 	if !every {
 		table, err := store.Run(ctx, a.subject, a.checked)
@@ -856,7 +861,7 @@ func registerQuery(api huma.API, in core.Deps) {
 			out.Tables = append(out.Tables, QueryTableBody{
 				Name: table.Name, Label: table.Label, Summary: table.Summary, Description: table.Description,
 				Measures: measuresBody(table.Measures), Fields: fieldsBody(table.Fields), Time: timesBody(table.Time),
-				OneBreakdown: table.OneBreakdown(), Windowed: table.Windowed(),
+				OneBreakdown: table.OneBreakdown(), Windowed: table.Windowed(), Now: table.Current(),
 			})
 		}
 		return &struct{ Body QueryCatalogBody }{Body: out}, nil
@@ -895,7 +900,7 @@ func fieldsBody(fields []query.Field) []QueryFieldBody {
 		out = append(out, QueryFieldBody{
 			Name: f.Name, Label: f.Label, Description: f.Description, Kind: core.QueryValue(f.Kind),
 			Values: f.Values, Breakdown: f.Breakdown, Filter: f.Filter, NeedsProduct: f.NeedsProduct,
-			One: f.One, Needs: f.Needs, AndWorse: f.AndWorse, Counted: f.Counted, Labels: f.Labels,
+			One: f.One, Needs: f.Needs, AndWorse: f.AndWorse, Counted: f.Counted, Leads: f.Leads, Labels: f.Labels,
 		})
 	}
 	return out

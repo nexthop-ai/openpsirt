@@ -11151,6 +11151,9 @@ components:
             type: string
           description: The words a screen shows each value by, keyed by the value as a row writes it, true and false as text. Absent where values are shown as written
           type: object
+        leads:
+          description: Whether every query of the table breaks down by it first
+          type: boolean
         name:
           description: The name a query uses
           type: string
@@ -11439,6 +11442,9 @@ components:
         name:
           description: The name a query reads FROM
           type: string
+        now:
+          description: Whether it is read now, never over time, so a query of it names no EVERY
+          type: boolean
         one_breakdown:
           description: Whether a query of it breaks down one way at most
           type: boolean
@@ -11465,6 +11471,7 @@ components:
         - fields
         - one_breakdown
         - windowed
+        - now
       type: object
     QueryTarget:
       additionalProperties: false
