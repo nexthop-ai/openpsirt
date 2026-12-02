@@ -166,6 +166,7 @@ type QueryTimeBody struct {
 type QueryTableBody struct {
 	Name         string             `json:"name" doc:"The name a query reads FROM"`
 	Label        string             `json:"label" doc:"The name a screen shows"`
+	Summary      string             `json:"summary" doc:"One line saying what the table answers, as a screen shows it beside the label"`
 	Description  string             `json:"description" doc:"What one row is"`
 	Time         []QueryTimeBody    `json:"time" doc:"Its time columns, one of which EVERY divides"`
 	Measures     []QueryMeasureBody `json:"measures" doc:"Its measures: COUNT(*) of its rows"`
@@ -192,6 +193,8 @@ type QueryUnitBody struct {
 // QueryCatalogBody is every name a query may use.
 type QueryCatalogBody struct {
 	Label    string             `json:"label" doc:"The name a screen shows open_findings by"`
+	Summary  string             `json:"summary" doc:"One line saying what open_findings answers, as a screen shows it beside the label"`
+	OverTime string             `json:"over_time" doc:"The table read over time that counts what open_findings counts now, as each day or build date left it"`
 	Measures []QueryMeasureBody `json:"measures" doc:"Every measure of open_findings, what is open now"`
 	Fields   []QueryFieldBody   `json:"fields" doc:"Every field a query of open_findings breaks down by or filters on"`
 	Time     []QueryTimeBody    `json:"time" doc:"The time columns of open_findings, one of which EVERY may divide"`
@@ -681,7 +684,7 @@ func registerQuery(api huma.API, in core.Deps) {
 		}
 		cat := query.Shipped()
 		out := QueryCatalogBody{
-			Label: cat.Label, Measures: measuresBody(cat.Measures), Fields: fieldsBody(cat.Fields),
+			Label: cat.Label, Summary: cat.Summary, OverTime: cat.OverTime, Measures: measuresBody(cat.Measures), Fields: fieldsBody(cat.Fields),
 			Time: timesBody(cat.Time), Tables: make([]QueryTableBody, 0, len(cat.Tables)),
 			Limits: QueryLimitsBody{Groups: lim.Groups, FilterValues: lim.FilterValues, Breakdowns: lim.Breakdowns},
 		}
@@ -691,7 +694,7 @@ func registerQuery(api huma.API, in core.Deps) {
 		for i := range cat.Tables {
 			table := &cat.Tables[i]
 			out.Tables = append(out.Tables, QueryTableBody{
-				Name: table.Name, Label: table.Label, Description: table.Description,
+				Name: table.Name, Label: table.Label, Summary: table.Summary, Description: table.Description,
 				Measures: measuresBody(table.Measures), Fields: fieldsBody(table.Fields), Time: timesBody(table.Time),
 				OneBreakdown: table.OneBreakdown(), Windowed: table.Windowed(),
 			})

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -332,6 +334,57 @@ func TestAnAnswerStatesItsQueryAsMembers(t *testing.T) {
 			`"where":[{"field":"held","values":[true,false]}],"sort":{"by":"severity","descending":true},"limit":2}`
 		if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), want) {
 			t.Errorf("%s answered %d: %s", opened, got.Code, got.Body.String())
+		}
+	})
+}
+
+// builderExamples is the chart builder's starter charts, read by the
+// interface and by this test alike.
+const builderExamples = "../../../web/src/ui/builderExamples.json"
+
+func TestEveryChartBuilderExampleRunsAsItsTree(t *testing.T) {
+	raw, err := os.ReadFile(builderExamples)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var examples []struct {
+		Name   string `json:"name"`
+		Layers []struct {
+			Tree json.RawMessage `json:"tree"`
+			Text string          `json:"text"`
+		} `json:"layers"`
+	}
+	if err := json.Unmarshal(raw, &examples); err != nil {
+		t.Fatal(err)
+	}
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queried(t, r)
+		ran := 0
+		for _, example := range examples {
+			for _, layer := range example.Layers {
+				got := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", textBody(layer.Text))
+				if got.Code != http.StatusOK {
+					t.Errorf("%s: %s answered %d: %s", example.Name, layer.Text, got.Code, got.Body.String())
+					continue
+				}
+				ran++
+				var stated struct {
+					Query any `json:"query"`
+				}
+				var want any
+				if err := json.Unmarshal(got.Body.Bytes(), &stated); err != nil {
+					t.Fatal(err)
+				}
+				if err := json.Unmarshal(layer.Tree, &want); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(stated.Query, want) {
+					t.Errorf("%s: %s stated its query as %v, want %v", example.Name, layer.Text, stated.Query, want)
+				}
+			}
+		}
+		if ran == 0 {
+			t.Fatal("no example ran, so this checked nothing")
 		}
 	})
 }

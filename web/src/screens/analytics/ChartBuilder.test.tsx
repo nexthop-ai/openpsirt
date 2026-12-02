@@ -15,7 +15,9 @@ import { charts } from "../../test/charts";
 import { change, press } from "../../test/controls";
 import { CATALOG } from "../../test/queryCatalog";
 import { accept, location, mounted, screen, serve, settle } from "../../test/mount";
-import { ChartBuilder } from "./ChartBuilder";
+import { EXAMPLES } from "../../ui/builderExamples";
+import { ROW_HELP } from "./BuilderLayer";
+import { ChartBuilder, QUERIES_GUIDE } from "./ChartBuilder";
 
 const mount = mounted();
 
@@ -114,16 +116,18 @@ function textarea(at: number = 0): HTMLTextAreaElement {
 }
 
 function chipsSaid(): string[] {
-  return [...mount.host().querySelectorAll(".chip")].map((chip) =>
-    (chip.textContent ?? "").replace("×", "").trim(),
-  );
+  return [...mount.host().querySelectorAll<HTMLElement>(".chip")]
+    .filter((chip) => chip.title.startsWith("Remove"))
+    .map((chip) => (chip.textContent ?? "").replace("×", "").trim());
 }
 
 describe("the chart builder", () => {
-  it("opens with no link on what is open now in the scope, each level a chip", async () => {
+  it("opens with no link on open findings every week in the scope, each level a chip", async () => {
     remember({ product: "sonic", branch_or_tag: "master" });
     const scoped: ChartQuery = {
+      from: "backlog",
       ...BY_SEVERITY,
+      every: { column: "as_of", unit: "week", last: 12 },
       where: [
         { field: "product", values: ["sonic"] },
         { field: "branch_or_tag", values: ["master"] },
@@ -204,7 +208,7 @@ describe("the chart builder", () => {
       ),
     );
     await settle();
-    expect(mount.host().textContent).toContain("A layer counts every day, like the first query.");
+    expect(mount.host().textContent).toContain("Use every day here, like the first query.");
     const drawn = charts(mount.host())[0]?.option.series ?? [];
     expect(drawn.map((each) => each.name)).toEqual([high]);
   });
@@ -262,7 +266,7 @@ describe("the chart builder", () => {
     expect(mount.host().querySelector('option[value="open_findings"]')?.textContent).toBe(
       "Open now",
     );
-    expect(said("Period")).toEqual(["Each day", "Each week"]);
+    expect(said("Over")).toEqual(["Now", "Each day", "Each week"]);
     const count = mount.host().querySelector<HTMLInputElement>('input[aria-label="Day count"]');
     expect(count?.max).toBe("9");
     // A filter the form would drop on adding it is never offered.
@@ -282,5 +286,231 @@ describe("the chart builder", () => {
     expect(mount.host().textContent).toContain("Write a query and run it.");
     expect(mount.host().textContent).not.toContain("Fix the text");
     expect(mount.host().querySelector(".loading")).toBeNull();
+  });
+
+  it("moves open findings now to their trend when Over turns to a period, and back on Now", async () => {
+    const scoped: ChartQuery = {
+      ...BY_SEVERITY,
+      where: [{ field: "product", values: ["sonic"] }],
+    };
+    const weekly: ChartQuery = {
+      from: "backlog",
+      ...scoped,
+      every: { column: "as_of", unit: "week", last: 12 },
+    };
+    const sent = server(scoped, weekly);
+    mount.render(screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(scoped), show: "" }])));
+    await settle();
+    const over = () => mount.host().querySelector<HTMLSelectElement>('select[aria-label="Over"]');
+    change(over(), "week");
+    await settle();
+    expect(textarea().value).toBe(queryText(weekly));
+    expect(sentTexts(sent)).toContain(queryText(weekly));
+    expect(over()?.value).toBe("week");
+    // From still says open findings, and the line under it says what is counted.
+    expect(mount.host().querySelector<HTMLSelectElement>("select")?.value).toBe("open_findings");
+    expect(mount.host().querySelector(".builder-summary")?.textContent).toBe(
+      `${CATALOG.tables?.[0]?.summary}.`,
+    );
+    change(over(), "now");
+    await settle();
+    expect(textarea().value).toBe(queryText(scoped));
+  });
+
+  it("offers no Now on a table read over time, and says to change From for a ring", async () => {
+    server(MOVES_WEEKLY);
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(MOVES_WEEKLY), show: "" }])),
+    );
+    await settle();
+    const over = [...mount.host().querySelectorAll('select[aria-label="Over"] option')].map(
+      (option) => option.getAttribute("value"),
+    );
+    expect(over).toEqual(["day", "week"]);
+    const ring = [
+      ...mount.host().querySelectorAll<HTMLButtonElement>('[aria-label="Show"] .chip'),
+    ].find((each) => each.textContent === "Ring");
+    expect(ring?.title).toBe("Ring: set From to Open findings and Over to Now");
+    await act(async () => ring?.click());
+    expect(textarea().value).toBe(queryText(MOVES_WEEKLY));
+  });
+
+  it("never shows the catalog's own descriptions as an option's hover", async () => {
+    // Every description and summary made distinct, so a hover showing one is
+    // seen whichever it is.
+    let n = 0;
+    const said = (): string => `catalog text ${++n}`;
+    const described = JSON.parse(JSON.stringify(CATALOG), (key: string, value: unknown) =>
+      key === "description" || key === "summary" ? said() : value,
+    ) as typeof CATALOG;
+    const definitions = new Set(JSON.stringify(described).match(/catalog text \d+/g) ?? []);
+    serve((path) => (path === "/v1/query/catalog" ? { data: described } : undefined));
+    accept((path) => (path === "/v1/query" ? { data: answered(BACKLOG) } : undefined));
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(BACKLOG), show: "" }])),
+    );
+    await settle();
+    const hovers = [...mount.host().querySelectorAll<HTMLElement>("option, select")].map(
+      (each) => each.title,
+    );
+    expect(hovers.length).toBeGreaterThan(0);
+    expect(hovers.filter((title) => definitions.has(title))).toEqual([]);
+    // The summary is shown once, under From.
+    expect(definitions.size).toBeGreaterThan(0);
+  });
+
+  it("says what each row does on hover, and links the guide", async () => {
+    server(BY_SEVERITY);
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(BY_SEVERITY), show: "" }])),
+    );
+    await settle();
+    const names = [...mount.host().querySelectorAll<HTMLElement>(".builder-name")];
+    for (const [row, help] of Object.entries(ROW_HELP)) {
+      expect(names.find((each) => each.textContent === row)?.title, row).toBe(help);
+    }
+    expect(mount.host().querySelector(`a[href="${QUERIES_GUIDE}"]`)?.textContent).toBe(
+      "How queries work",
+    );
+    // The head says nothing every screen already means.
+    expect(mount.host().querySelector(".screen-head")?.textContent).toBe(
+      "Build a chartHow queries work",
+    );
+    expect(textarea().placeholder).toContain("EVERY");
+  });
+
+  it("starts from an example in place of every query, in the scope picked", async () => {
+    remember({ product: "sonic" });
+    const example = EXAMPLES.find((each) => each.layers.length === 1 && each.layers[0]?.tree.every);
+    const tree = example?.layers[0]?.tree;
+    if (!example || !tree) throw new Error("no example over time");
+    const narrowed = { ...tree, where: [{ field: "product", values: ["sonic"] }] };
+    server(BACKLOG, MOVES_WEEKLY, narrowed);
+    mount.render(
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt([
+          { text: queryText(BACKLOG), show: "lines" },
+          { text: queryText(MOVES_WEEKLY), show: "bars" },
+        ]),
+      ),
+    );
+    await settle();
+    await press(mount.host(), example.name);
+    await settle();
+    expect(location()).toBe(
+      chartBuilderAt([{ text: queryText(narrowed), show: example.layers[0]?.show ?? "" }]),
+    );
+    expect(mount.host().querySelectorAll("textarea")).toHaveLength(1);
+  });
+
+  it("lists every type, dims those the query cannot draw with what to change, and makes an Over change", async () => {
+    const now: ChartQuery = { ...BY_SEVERITY };
+    const weekly: ChartQuery = {
+      from: "backlog",
+      ...BY_SEVERITY,
+      every: { column: "as_of", unit: "week", last: 12 },
+    };
+    server(now, weekly);
+    mount.render(screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(weekly), show: "" }])));
+    await settle();
+    const types = () => [
+      ...mount.host().querySelectorAll<HTMLButtonElement>('[aria-label="Show"] .chip'),
+    ];
+    expect(types().map((each) => each.textContent)).toEqual([
+      "Lines",
+      "Stacked area",
+      "Bars",
+      "Stacked bars",
+      "Ring",
+      "Heatmap",
+      "Number",
+      "Table only",
+    ]);
+    const heatmap = types().find((each) => each.textContent === "Heatmap");
+    expect(heatmap?.getAttribute("aria-disabled")).toBe("true");
+    expect(heatmap?.title).toBe("Heatmap: set Over to Now and add a second breakdown");
+    // Heatmap needs more than Over: pressing it says what, and changes nothing.
+    await act(async () => heatmap?.click());
+    expect(mount.host().textContent).toContain(
+      "Heatmap: set Over to Now and add a second breakdown.",
+    );
+    expect(textarea().value).toBe(queryText(weekly));
+    // Ring needs Over alone, so pressing it makes the change and draws a ring.
+    await press(mount.host(), "Ring");
+    await settle();
+    expect(location()).toBe(chartBuilderAt([{ text: queryText(now), show: "ring" }]));
+  });
+
+  it("makes no Over change that would not draw the type pressed", async () => {
+    // The backlog keeps no ecosystem, so a period leaves no breakdown to stack.
+    server(BY_ECOSYSTEM);
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(BY_ECOSYSTEM), show: "" }])),
+    );
+    await settle();
+    const area = [
+      ...mount.host().querySelectorAll<HTMLButtonElement>('[aria-label="Show"] .chip'),
+    ].find((each) => each.textContent === "Stacked area");
+    expect(area?.title).toBe("Stacked area: set Over to Every day or Every week");
+    await act(async () => area?.click());
+    expect(textarea().value).toBe(queryText(BY_ECOSYSTEM));
+  });
+
+  it("widens one period to its first window for a line", async () => {
+    const lastDay: ChartQuery = { ...BACKLOG, every: { column: "as_of", unit: "day", last: 1 } };
+    const month: ChartQuery = { ...BACKLOG, every: { column: "as_of", unit: "day", last: 30 } };
+    server(lastDay, month);
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(lastDay), show: "ring" }])),
+    );
+    await settle();
+    const lines = [
+      ...mount.host().querySelectorAll<HTMLButtonElement>('[aria-label="Show"] .chip'),
+    ].find((each) => each.textContent === "Lines");
+    expect(lines?.title).toBe("Lines: set Last above 1. Click to change it");
+    await press(mount.host(), "Lines");
+    await settle();
+    expect(location()).toBe(chartBuilderAt([{ text: queryText(month), show: "lines" }]));
+  });
+
+  it("keeps the form after starting from the example already on screen", async () => {
+    const [example] = EXAMPLES;
+    const layer = example?.layers[0];
+    if (!example || !layer) throw new Error("no example");
+    server(layer.tree);
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: layer.text, show: layer.show }])),
+    );
+    await settle();
+    await press(mount.host(), example.name);
+    await settle();
+    expect(mount.host().querySelector('select[aria-label="Over"]')).not.toBeNull();
+    expect(mount.host().textContent).not.toContain("Fix the text");
+  });
+
+  it("drops the left-out note, and its Undo, once another query is on screen", async () => {
+    const wider: ChartQuery = { ...BY_SEVERITY, by: ["ecosystem"] };
+    const weekly: ChartQuery = {
+      from: "backlog",
+      measures: ["issues_at_components"],
+      every: { column: "as_of", unit: "week", last: 12 },
+    };
+    const sent = server(wider, weekly, BY_SEVERITY);
+    mount.render(screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(wider), show: "" }])));
+    await settle();
+    change(mount.host().querySelector<HTMLSelectElement>('select[aria-label="Over"]'), "week");
+    await settle();
+    expect(mount.host().textContent).toContain("Dropped ecosystem");
+    await act(async () => {
+      const text = textarea();
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+      set?.call(text, queryText(BY_SEVERITY));
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press(mount.host(), "Run");
+    await settle();
+    expect(sentTexts(sent)).toContain(queryText(BY_SEVERITY));
+    expect(mount.host().textContent).not.toContain("Dropped");
   });
 });

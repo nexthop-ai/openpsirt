@@ -43,8 +43,8 @@ type Unit struct {
 // weeks inside them.
 func Units() []Unit {
 	return []Unit{
-		{Name: UnitDay, Label: "Daily", Periods: "Days", Most: finding.MostBurndownDays},
-		{Name: UnitWeek, Label: "Weekly", Periods: "Weeks", Most: finding.MostBurndownDays / 7},
+		{Name: UnitDay, Label: "Every day", Periods: "Days", Most: finding.MostBurndownDays},
+		{Name: UnitWeek, Label: "Every week", Periods: "Weeks", Most: finding.MostBurndownDays / 7},
 	}
 }
 

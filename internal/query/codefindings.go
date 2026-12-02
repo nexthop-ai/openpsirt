@@ -98,6 +98,7 @@ func codeSelection() []Field {
 func codeFindingsTables() []VirtualTable {
 	findings := VirtualTable{
 		Name: CodeFindings, Label: "Code findings",
+		Summary: "Code findings from security testing not fixed yet, as they stood each day",
 		Description: "One row for each code finding not fixed at a snapshot moment, counted once however many builds " +
 			"hold it. A decision answers a code finding without fixing it, and a run missing it fixes nothing. Read " +
 			"only over time, by a reader of security testing material; a product named whose security testing " +
@@ -114,7 +115,7 @@ func codeFindingsTables() []VirtualTable {
 			Description: "The tier of the rule's weaknesses as rated now",
 		}}, codeSelection()...),
 		Time: []TimeColumn{{
-			Name: fieldAsOf, Label: "As of", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
+			Name: fieldAsOf, Label: "Scan date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
 			Description: "The moment the code findings are read at: each day's end, midnight UTC, through today's " +
 				"coming one. A code finding is dated by when the run that opened it was applied. A period holds its " +
 				"last snapshot",
@@ -127,7 +128,8 @@ func codeFindingsTables() []VirtualTable {
 		selected[i].Breakdown = false
 	}
 	moves := VirtualTable{
-		Name: CodeMoves, Label: "Code finding moves",
+		Name: CodeMoves, Label: "New and fixed code findings",
+		Summary: "Code findings opened or fixed, by the day it happened",
 		Description: "One row for each move of a code finding into or out of the set code_findings counts, on the " +
 			"day it moved. Read only over time, refused as code_findings is",
 		codeFindings: true,
@@ -143,7 +145,7 @@ func codeFindingsTables() []VirtualTable {
 				"in the day. The first day has nothing before it, so nothing moves in it",
 		}}, selected...),
 		Time: []TimeColumn{{
-			Name: fieldMovedAt, Label: "Moved at", Kind: Event, Units: []string{UnitDay, UnitWeek},
+			Name: fieldMovedAt, Label: "Date moved", Kind: Event, Units: []string{UnitDay, UnitWeek},
 			Description: "The day the move happened, midnight UTC to midnight UTC. A period holds every move in it",
 		}},
 	}

@@ -5,14 +5,29 @@ import { describe, expect, it } from "vitest";
 import type { ChartQuery } from "../api/chartQuery";
 import { CATALOG } from "../test/queryCatalog";
 import { BANDS } from "./severities";
+import pairs from "./queryTexts.json";
+import { queryText } from "./queryText";
 import {
   breakdowns,
+  columnsOf,
+  fromOf,
+  firstLast,
+  leftOut,
+  nowOffered,
+  periodOf,
+  summaryOf,
+  tables,
+  withColumn,
+  withFrom,
+  withNow,
+  withPeriod,
   chips,
   moreBreakdowns,
   moreFilters,
   eventColumn,
   firstTree,
   nextLayer,
+  scoped,
   withBy,
   withEvery,
   withMeasure,
@@ -21,17 +36,23 @@ import {
   withoutValue,
 } from "./builderForm";
 
+// What is open now by severity, narrowed to a scope.
+const openNow = (scope: Record<string, string>): ChartQuery =>
+  scoped({ measures: ["issues_at_components"], by: ["severity"] }, scope);
+
 describe("the builder's form", () => {
-  it("opens on what is open now in the scope, each level a filter", () => {
+  it("opens on open findings every week of the last twelve, each level of the scope a filter", () => {
     expect(firstTree({ product: "sonic", branch_or_tag: "master" })).toEqual({
+      from: "backlog",
       measures: ["issues_at_components"],
       by: ["severity"],
       where: [
         { field: "product", values: ["sonic"] },
         { field: "branch_or_tag", values: ["master"] },
       ],
+      every: { column: "as_of", unit: "week", last: 12 },
     });
-    expect(firstTree({})).toEqual({ measures: ["issues_at_components"], by: ["severity"] });
+    expect(firstTree({}).where).toBeUndefined();
   });
 
   it("moves to a table over time with its measure and a window, keeping what it offers", () => {
@@ -50,12 +71,12 @@ describe("the builder's form", () => {
       measures: ["issues_at_components"],
       by: ["severity"],
       where: [{ field: "product", values: ["sonic"] }],
-      every: { column: "as_of", unit: "day", last: 30 },
+      every: { column: "as_of", unit: "week", last: 12 },
     });
   });
 
   it("moves back to open findings with no time and no table named", () => {
-    const backlog = withTable(CATALOG, firstTree({}), "backlog");
+    const backlog = withTable(CATALOG, openNow({}), "backlog");
     expect(withTable(CATALOG, backlog, "open_findings")).toEqual({
       measures: ["issues_at_components"],
       by: ["severity"],
@@ -115,7 +136,7 @@ describe("the builder's form", () => {
   });
 
   it("keeps a band and every worse one where the table filters so", () => {
-    const backlog = withTable(CATALOG, firstTree({}), "backlog");
+    const backlog = withTable(CATALOG, openNow({}), "backlog");
     const high = withValue(CATALOG, backlog, "severity", "high");
     expect(high.where).toEqual([{ field: "severity", values: BANDS.slice(0, 2) }]);
     expect(chips(CATALOG, high)).toEqual([
@@ -125,7 +146,7 @@ describe("the builder's form", () => {
   });
 
   it("draws a chip per value and removes one value at a time", () => {
-    const tree = firstTree({ product: "sonic", branch_or_tag: "master", variant: "broadcom" });
+    const tree = openNow({ product: "sonic", branch_or_tag: "master", variant: "broadcom" });
     const both = withValue(CATALOG, tree, "severity", "high");
     const said = chips(CATALOG, withValue(CATALOG, both, "severity", "low"));
     expect(said.map((chip) => `${chip.label}: ${chip.said}`)).toEqual([
@@ -199,8 +220,8 @@ describe("the builder's form", () => {
   });
 
   it("drops what needs one product with the product, and offers it only beside one", () => {
-    const scoped = firstTree({ product: "sonic", branch_or_tag: "master", variant: "broadcom" });
-    const withRelease = withBy(CATALOG, scoped, ["severity", "release"]);
+    const narrowed = openNow({ product: "sonic", branch_or_tag: "master", variant: "broadcom" });
+    const withRelease = withBy(CATALOG, narrowed, ["severity", "release"]);
     expect(withRelease.by).toEqual(["severity", "release"]);
     const without = withoutValue(CATALOG, withRelease, "product", "sonic");
     expect(without.where).toBeUndefined();
@@ -209,7 +230,7 @@ describe("the builder's form", () => {
       "product",
       "ecosystem",
     ]);
-    expect(moreBreakdowns(CATALOG, scoped).map((field) => field.name)).toContain("release");
+    expect(moreBreakdowns(CATALOG, narrowed).map((field) => field.name)).toContain("release");
   });
 
   it("offers a table split one way no second breakdown, and keeps its first", () => {
@@ -289,6 +310,152 @@ describe("the builder's form", () => {
     expect(withTable(CATALOG, fromStart, "moves").every).toEqual({
       column: "moved_at",
       unit: "day",
+    });
+  });
+});
+
+describe("Over, whatever From says", () => {
+  // Open findings now in one product with one more filter the backlog does
+  // not take, and the same over time as the backlog answers it.
+  const now: ChartQuery = {
+    measures: ["issues_at_components"],
+    by: ["severity"],
+    where: [{ field: "product", values: ["sonic"] }],
+  };
+  const weekly: ChartQuery = {
+    from: "backlog",
+    measures: ["issues_at_components"],
+    by: ["severity"],
+    where: [{ field: "product", values: ["sonic"] }],
+    every: { column: "as_of", unit: "week", last: 12 },
+  };
+
+  it("moves open findings now to the backlog on a period, and back on Now", () => {
+    expect(periodOf(now)).toBe("now");
+    expect(withPeriod(CATALOG, now, "week")).toEqual(weekly);
+    expect(periodOf(weekly)).toBe("week");
+    expect(withNow(CATALOG, weekly)).toEqual(now);
+    expect(withPeriod(CATALOG, now, "day").every).toEqual({
+      column: "as_of",
+      unit: "day",
+      last: 30,
+    });
+  });
+
+  it("writes each side as a text the server reads back to it", () => {
+    // Each text is in the shared fixture, which the server's own test parses
+    // back to its tree, so the switch round-trips form to text and back.
+    const held = new Map(pairs.map((pair) => [pair.text, pair.tree]));
+    for (const tree of [now, weekly]) {
+      expect(held.get(queryText(tree)), queryText(tree)).toEqual(tree);
+    }
+  });
+
+  it("keeps every breakdown and filter the backlog takes, and says which it left out", () => {
+    const wider: ChartQuery = {
+      ...now,
+      by: ["severity", "ecosystem"],
+      where: [...(now.where ?? []), { field: "exploited", values: [true] }],
+    };
+    const moved = withPeriod(CATALOG, wider, "week");
+    expect(moved).toEqual(weekly);
+    expect(leftOut(CATALOG, wider, moved)).toEqual(["ecosystem", "exploited"]);
+    expect(leftOut(CATALOG, now, withPeriod(CATALOG, now, "week"))).toEqual([]);
+  });
+
+  it("names a count the backlog does not take among what it left out", () => {
+    const findings: ChartQuery = { ...now, measures: ["findings"] };
+    const moved = withPeriod(CATALOG, findings, "week");
+    expect(moved.measures).toEqual(["issues_at_components"]);
+    expect(leftOut(CATALOG, findings, moved)).toEqual(["Findings"]);
+  });
+
+  it("names no count where another is picked on the same table", () => {
+    const findings: ChartQuery = { ...now, measures: ["findings"] };
+    expect(leftOut(CATALOG, findings, { ...findings, measures: ["issues_at_components"] })).toEqual(
+      [],
+    );
+  });
+
+  it("starts each unit's window in one place", () => {
+    expect(firstLast("day")).toBe(30);
+    expect(firstLast("week")).toBe(12);
+    expect(withPeriod(CATALOG, now, "week").every?.last).toBe(firstLast("week"));
+  });
+
+  it("changes the unit of a trend and keeps its window, bounded by the unit's most", () => {
+    const days = { ...weekly, every: { column: "as_of", unit: "day", last: 400 } };
+    expect(withPeriod(CATALOG, days, "week").every).toEqual({
+      column: "as_of",
+      unit: "week",
+      last: 104,
+    });
+    expect(withPeriod(CATALOG, weekly, "day").every).toEqual({
+      column: "as_of",
+      unit: "day",
+      last: 12,
+    });
+  });
+
+  it("offers Now on open findings alone, and reads one day on another table as a period", () => {
+    const moves: ChartQuery = {
+      from: "moves",
+      measures: ["moves"],
+      by: ["move"],
+      every: { column: "moved_at", unit: "day", last: 1 },
+    };
+    expect(nowOffered(CATALOG, now)).toBe(true);
+    expect(nowOffered(CATALOG, weekly)).toBe(true);
+    expect(nowOffered(CATALOG, moves)).toBe(false);
+    expect(nowOffered(CATALOG, { from: "code_findings" })).toBe(false);
+    expect(periodOf(moves)).toBe("day");
+    expect(periodOf({ ...weekly, every: { column: "as_of", unit: "day", last: 1 } })).toBe("day");
+  });
+
+  it("counts open findings by the date each opened beside the backlog's columns", () => {
+    expect(columnsOf(CATALOG, weekly).map((time) => `${time.table}.${time.name}`)).toEqual([
+      "backlog.as_of",
+      "backlog.built_at",
+      "open_findings.opened_at",
+    ]);
+    const opened = withColumn(CATALOG, weekly, "open_findings", "opened_at");
+    expect(opened).toEqual({
+      measures: ["issues_at_components"],
+      by: ["severity"],
+      where: [{ field: "product", values: ["sonic"] }],
+      every: { column: "opened_at", unit: "week", last: 12 },
+    });
+    expect(fromOf(CATALOG, opened)).toBe("open_findings");
+    expect(withColumn(CATALOG, opened, "backlog", "as_of")).toEqual(weekly);
+  });
+});
+
+describe("From", () => {
+  it("offers open findings once, and says what each table answers", () => {
+    expect(tables(CATALOG).map((table) => table.name)).toEqual([
+      "open_findings",
+      "moves",
+      "code_findings",
+    ]);
+    expect(tables(CATALOG).every((table) => table.summary !== "")).toBe(true);
+    expect(fromOf(CATALOG, { from: "backlog" })).toBe("open_findings");
+    expect(summaryOf(CATALOG, { from: "backlog" })).toBe(CATALOG.tables?.[0]?.summary);
+    expect(summaryOf(CATALOG, {})).toBe(CATALOG.summary);
+  });
+
+  it("keeps a trend a trend on moving to open findings, and what holds now now", () => {
+    const moves: ChartQuery = {
+      from: "moves",
+      measures: ["moves"],
+      every: { column: "moved_at", unit: "week", last: 12 },
+    };
+    expect(withFrom(CATALOG, moves, "open_findings")).toEqual({
+      from: "backlog",
+      measures: ["issues_at_components"],
+      every: { column: "as_of", unit: "week", last: 12 },
+    });
+    expect(withFrom(CATALOG, withNow(CATALOG, moves), "open_findings")).toEqual({
+      measures: ["findings"],
     });
   });
 });

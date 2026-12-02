@@ -107,5 +107,23 @@
       "every": { "column": "moved_at", "unit": "week", "last": 12 }
     },
     "text": "SELECT moved_at, move, COUNT(*) FROM code_moves EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move"
+  },
+  {
+    "tree": {
+      "measures": ["issues_at_components"],
+      "by": ["severity"],
+      "where": [{ "field": "product", "values": ["sonic"] }]
+    },
+    "text": "SELECT severity, COUNT(DISTINCT product, issue, component) FROM open_findings WHERE product = 'sonic' GROUP BY severity"
+  },
+  {
+    "tree": {
+      "from": "backlog",
+      "measures": ["issues_at_components"],
+      "by": ["severity"],
+      "where": [{ "field": "product", "values": ["sonic"] }],
+      "every": { "column": "as_of", "unit": "week", "last": 12 }
+    },
+    "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' EVERY as_of WEEK LAST 12 WEEKS GROUP BY severity"
   }
 ]

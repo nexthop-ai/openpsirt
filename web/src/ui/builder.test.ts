@@ -9,15 +9,21 @@ import {
   defaultType,
   layerRefusal,
   linkedLayers,
+  TYPES,
+  lacking,
+  overFor,
   shapeOf,
   tooLong,
   typeDrawn,
+  typeNote,
   typesFor,
 } from "./builder";
 import { TEXT_LIMIT } from "./queryText";
 
 const shape = (over: Partial<Shape>): Shape => ({
+  now: "here",
   overTime: false,
+  onePeriod: false,
   event: false,
   breakdowns: 0,
   measures: 1,
@@ -77,14 +83,130 @@ describe("the types a query's shape takes", () => {
       by: ["severity"],
       every: { column: "as_of", unit: "day", last: 1 },
     };
-    expect(shapeOf(now, false).overTime).toBe(false);
-    expect(typeDrawn("ring", shapeOf(now, false))).toBe("ring");
-    expect(shapeOf({ ...now, every: { column: "as_of", unit: "day", last: 30 } }, false)).toEqual({
+    expect(shapeOf(now, false, "here").overTime).toBe(false);
+    expect(shapeOf(now, false, "here").onePeriod).toBe(true);
+    expect(typeDrawn("ring", shapeOf(now, false, "here"))).toBe("ring");
+    expect(
+      shapeOf({ ...now, every: { column: "as_of", unit: "day", last: 30 } }, false, "here"),
+    ).toEqual({
       overTime: true,
+      onePeriod: false,
       event: false,
       breakdowns: 1,
       measures: 1,
+      now: "here",
     });
+  });
+});
+
+describe("what a type needs of a shape", () => {
+  // Every shape a query can take: with or without time, over an event column
+  // or not, none to three breakdowns, one or two measures.
+  // Over offers Now on open findings alone, so a table read over time is
+  // over periods, or one period where its text says so.
+  const shapes = [false, true].flatMap((overTime) =>
+    [false, true].flatMap((event) =>
+      [0, 1, 2, 3].flatMap((breakdowns) =>
+        [1, 2].flatMap((measures) =>
+          (["here", "open", "none"] as const)
+            .filter((now) => now === "here" || overTime)
+            .map((now) => shape({ overTime, event, breakdowns, measures, now })),
+        ),
+      ),
+    ),
+  );
+
+  it("lists every type, and says nothing of one the shape takes", () => {
+    expect(TYPES).toHaveLength(8);
+    for (const given of shapes) {
+      for (const type of TYPES) {
+        expect(typeNote(type, given) === null, `${type} ${JSON.stringify(given)}`).toBe(
+          typesFor(given).includes(type),
+        );
+      }
+    }
+  });
+
+  it("names changes that, made, draw the type", () => {
+    let noted = 0;
+    for (const given of shapes) {
+      for (const type of TYPES) {
+        const lack = lacking(type, given);
+        if (lack.length === 0) continue;
+        noted++;
+        const made = lack.reduce<Shape | null>((at, need) => (at ? need.made(at) : null), given);
+        if (!made) {
+          // Nothing on this table draws it, and the note says so alone.
+          expect(typeNote(type, given)).toMatch(/: not for code findings, [^,]*only$/);
+          continue;
+        }
+        expect(typesFor(made), `${typeNote(type, given)} from ${JSON.stringify(given)}`).toContain(
+          type,
+        );
+      }
+    }
+    expect(noted).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [
+      "heatmap",
+      shape({ overTime: true, breakdowns: 1 }),
+      "Heatmap: set Over to Now and add a second breakdown",
+    ],
+    ["ring", shape({ overTime: true, breakdowns: 1 }), "Ring: set Over to Now"],
+    ["ring", shape({}), "Ring: add a breakdown"],
+    ["lines", shape({ breakdowns: 1 }), "Lines: set Over to Every day or Every week"],
+    ["area", shape({}), "Stacked area: set Over to Every day or Every week and add a breakdown"],
+    ["number", shape({ breakdowns: 2 }), "Number: remove the breakdowns"],
+    ["lines", shape({ overTime: true, breakdowns: 3 }), "Lines: remove a breakdown"],
+    ["bars", shape({ overTime: true, breakdowns: 1 }), "Bars: set Over to Now"],
+  ] as const)("says what %s needs", (type, given, said) => {
+    expect(typeNote(type, given)).toBe(said);
+  });
+
+  it("never says to set Over to Now on a table that offers no Now", () => {
+    const moves = shape({ overTime: true, event: true, breakdowns: 1, now: "open" });
+    expect(typeNote("ring", moves)).toBe("Ring: set From to Open findings and Over to Now");
+    expect(typeNote("heatmap", moves)).toBe(
+      "Heatmap: set From to Open findings and Over to Now and add a second breakdown",
+    );
+    expect(overFor("ring", moves)).toBeNull();
+    for (const given of shapes.filter((each) => each.now !== "here")) {
+      for (const type of TYPES) {
+        expect(typeNote(type, given) ?? "").not.toMatch(/^[^:]*: set Over to Now/);
+        expect(typeNote(type, given) ?? "").not.toMatch(/ and set Over to Now/);
+        expect(overFor(type, given)).not.toBe("now");
+      }
+    }
+  });
+
+  it("keeps a code finding table's notes on code findings", () => {
+    const code = shape({ overTime: true, breakdowns: 1, now: "none" });
+    expect(typeNote("ring", code)).toBe(
+      "Ring: not for code findings, which are counted over time only",
+    );
+    expect(typeNote("heatmap", code)).toBe(
+      "Heatmap: not for code findings, which are counted over time only",
+    );
+    expect(typeNote("bars", code)).toBe("Bars: count new and fixed code findings");
+    for (const given of shapes.filter((each) => each.now === "none")) {
+      for (const type of TYPES) {
+        expect(typeNote(type, given) ?? "").not.toMatch(/Open findings|open findings/);
+      }
+    }
+  });
+
+  it("asks for more than one period where Over already reads a period", () => {
+    const lastDay = shape({ onePeriod: true, breakdowns: 1 });
+    expect(typeNote("lines", lastDay)).toBe("Lines: set Last above 1");
+  });
+
+  it("makes the change itself only where Over alone is the change", () => {
+    expect(overFor("ring", shape({ overTime: true, breakdowns: 1 }))).toBe("now");
+    expect(overFor("lines", shape({ breakdowns: 1 }))).toBe("every");
+    expect(overFor("heatmap", shape({ overTime: true, breakdowns: 1 }))).toBeNull();
+    expect(overFor("ring", shape({ breakdowns: 1 }))).toBeNull();
   });
 });
 
@@ -123,37 +245,37 @@ describe("a layer over the first query", () => {
       "a layer with no time",
       backlog,
       { measures: ["findings"], by: ["severity"] },
-      "A layer needs Over, like the first query.",
+      "Set Over on this layer too.",
     ],
     [
       "another unit",
       backlog,
       { ...moves, every: { column: "moved_at", unit: "week", last: 30 } },
-      "A layer counts every day, like the first query.",
+      "Use every day here, like the first query.",
     ],
     [
       "another window",
       backlog,
       { ...moves, every: { column: "moved_at", unit: "day", last: 12 } },
-      "A layer covers the same window as the first query.",
+      "Use the same date range as the first query.",
     ],
     [
       "a window from a day against one of so many days",
       backlog,
       { ...moves, every: { column: "moved_at", unit: "day", since: "2026-11-01" } },
-      "A layer covers the same window as the first query.",
+      "Use the same date range as the first query.",
     ],
     [
       "a first query of panels",
       { ...backlog, by: ["severity", "fix_released"] },
       moves,
-      "A chart of panels takes no layer.",
+      "Can't add layers to a chart split into panels.",
     ],
     [
       "a layer of two breakdowns",
       backlog,
       { ...moves, by: ["move", "severity"] },
-      "A layer takes one breakdown at most.",
+      "A layer can have one breakdown at most.",
     ],
   ])("is refused for %s", (_, first, layer, said) => {
     expect(layerRefusal(first, layer)).toBe(said);

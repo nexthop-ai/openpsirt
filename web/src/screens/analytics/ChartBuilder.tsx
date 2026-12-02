@@ -22,15 +22,23 @@ import {
   shapeOf,
   tooLong,
   typeDrawn,
-  typesFor,
 } from "../../ui/builder";
-import { eventColumn, firstTree, nextLayer } from "../../ui/builderForm";
+import { eventColumn, firstTree, nextLayer, nowAt } from "../../ui/builderForm";
+import { EXAMPLES, exampleLayers } from "../../ui/builderExamples";
 import { Downloads } from "../../ui/Downloads";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
 import { TEXT_LIMIT, queryText } from "../../ui/queryText";
 import { LayerForm } from "./BuilderLayer";
 import { AnswerTable, Drawn } from "./BuilderDrawn";
+
+// The published guide to chart queries: the tables, the grammar, and worked
+// examples from nothing to a trend.
+export const QUERIES_GUIDE = "https://nexthop-ai.github.io/openpsirt/latest/charts/";
+
+// The shape of a query's text, shown in an empty editor.
+const TEXT_SHAPE =
+  "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'mine' EVERY as_of WEEK LAST 12 WEEKS GROUP BY severity";
 
 // Whether a query's text holds nothing to run.
 function blank(text: string): boolean {
@@ -51,8 +59,9 @@ export function ChartBuilder() {
     staleTime: Infinity,
   });
 
-  // Opened with no chart in its address, the builder starts from the issues
-  // open now in the scope picked, each level a filter that can be removed.
+  // Opened with no chart in its address, the builder starts from open
+  // findings by severity every week of the last 12, in the scope picked,
+  // each level a filter that can be removed.
   const opened = linked.length === 0;
   const scope = JSON.stringify(scopeQuery(at));
   useEffect(() => {
@@ -96,10 +105,22 @@ export function ChartBuilder() {
     setCopied(false);
     setParams(chartParams(next), { replace: true });
   };
-  const setTree = (i: number, tree: ChartQuery) => {
+  const setTree = (i: number, tree: ChartQuery, show?: ChartType) => {
     setTrees((held) => held.map((each, at) => (at === i ? tree : each)));
     setDrafts((held) => held.map((each, at) => (at === i ? undefined : each)));
-    write(linked.map((layer, at) => (at === i ? { ...layer, text: queryText(tree) } : layer)));
+    write(
+      linked.map((layer, at) =>
+        at === i ? { text: queryText(tree), show: show ?? layer.show } : layer,
+      ),
+    );
+  };
+  // An example in place of every query on the screen.
+  // The held key is emptied too: an example already on screen answers from
+  // the cache under the same key, and only a moved key refills the form.
+  const start = (layers: Linked[]) => {
+    setHeld({ key: "", trees: [] });
+    setDrafts([]);
+    write(layers);
   };
   const run = (i: number) => {
     const text = drafts[i];
@@ -117,7 +138,7 @@ export function ChartBuilder() {
   };
 
   if (catalog.isError)
-    return <Failed error={catalog.error} what="The query catalog could not be read." />;
+    return <Failed error={catalog.error} what="Couldn't load the chart options." />;
   if (catalog.isPending || opened) return <Loading />;
   const cat = catalog.data;
   const labels = Object.fromEntries(
@@ -129,12 +150,7 @@ export function ChartBuilder() {
   const first = trees[0];
   const shapes = linked.map((_, i) => {
     const tree = trees[i];
-    return tree ? shapeOf(tree, eventColumn(cat, tree)) : undefined;
-  });
-  const types = linked.map((_, i) => {
-    const shape = shapes[i];
-    if (!shape) return [] as ChartType[];
-    return i === 0 ? typesFor(shape) : [...LAYER_TYPES];
+    return tree ? shapeOf(tree, eventColumn(cat, tree), nowAt(cat, tree)) : undefined;
   });
   const shows = linked.map((layer, i) => {
     const shape = shapes[i];
@@ -154,6 +170,13 @@ export function ChartBuilder() {
         : [];
     },
   );
+  // The first chart is drawn in the shape of the query its answer states, so
+  // an answer kept while the next one is read is never drawn in the next
+  // one's shape: a count by band on a time axis.
+  const headQuery = answers[0]?.data?.query;
+  const headShape = headQuery
+    ? shapeOf(headQuery, eventColumn(cat, headQuery), nowAt(cat, headQuery))
+    : undefined;
   const canLayer = !!first && !!shapes[0]?.overTime && (first.by?.length ?? 0) < 2;
   const longest = linked.some((layer) => tooLong(layer.text));
   const head = answers[0];
@@ -162,7 +185,28 @@ export function ChartBuilder() {
     <>
       <div className="screen-head">
         <h2>Build a chart</h2>
-        <p>Counted with your own visibility.</p>
+        <a className="linkish" href={QUERIES_GUIDE} target="_blank" rel="noreferrer noopener">
+          How queries work
+        </a>
+      </div>
+
+      <div className="controls builder-examples noprint" role="group" aria-label="Examples">
+        <span className="builder-name" title="Replaces the chart">
+          Start from
+        </span>
+        {EXAMPLES.map((example) => (
+          <button
+            key={example.name}
+            type="button"
+            className="chip"
+            title={example.says}
+            onClick={() =>
+              start(exampleLayers(example, JSON.parse(scope) as Record<string, string>))
+            }
+          >
+            {example.name}
+          </button>
+        ))}
       </div>
 
       {linked.map((layer, i) => {
@@ -189,8 +233,9 @@ export function ChartBuilder() {
                 catalog={cat}
                 tree={tree}
                 show={shows[i] ?? "table"}
-                types={types[i] ?? []}
-                onTree={(next) => setTree(i, next)}
+                shape={shapes[i]}
+                layer={i > 0}
+                onTree={(next, show) => setTree(i, next, show)}
                 onShow={(show) => setShow(i, show)}
               />
             ) : (
@@ -206,6 +251,7 @@ export function ChartBuilder() {
             >
               <textarea
                 aria-label="Query text"
+                placeholder={TEXT_SHAPE}
                 spellCheck={false}
                 rows={3}
                 value={draft}
@@ -223,14 +269,17 @@ export function ChartBuilder() {
                   }
                 }}
               />
-              <button type="submit" className="btn" title="Run the text and fill the form from it">
+              <button type="submit" className="btn" title="Run the query and update the form">
                 Run
               </button>
             </form>
+            <p className="hint builder-grammar">
+              <code>SELECT … FROM table WHERE … EVERY column WEEK LAST 12 WEEKS GROUP BY …</code>{" "}
+              Ctrl+Enter runs it.
+            </p>
             {tooLong(draft) && (
               <p className="hint" role="alert">
-                Over {TEXT_LIMIT.toLocaleString()} characters, so it can&rsquo;t run or travel in a
-                link.
+                Over {TEXT_LIMIT.toLocaleString()} characters: too long to run or share as a link.
               </p>
             )}
             {answer?.isError && <Failed error={answer.error} what="The query was refused." />}
@@ -250,8 +299,8 @@ export function ChartBuilder() {
           disabled={!canLayer}
           title={
             canLayer
-              ? "A further query on the same time axis"
-              : "Layers need a chart over time with one breakdown at most"
+              ? "Add another query to this chart"
+              : "Only on a chart over time, with one breakdown at most"
           }
           onClick={() =>
             first && write([...linked, { text: queryText(nextLayer(cat, first)), show: "bars" }])
@@ -266,7 +315,7 @@ export function ChartBuilder() {
             disabled={longest}
             title={
               longest
-                ? `A query over ${TEXT_LIMIT.toLocaleString()} characters can't travel in a link`
+                ? `Over ${TEXT_LIMIT.toLocaleString()} characters: too long for a link`
                 : "Copy a link to this chart"
             }
             onClick={async () => {
@@ -286,12 +335,12 @@ export function ChartBuilder() {
           tooLong(linked[0]?.text ?? "") ? null : (
             <Loading />
           )
-        ) : head.isError || !head.data || !shapes[0] ? null : (
+        ) : head.isError || !head.data || !headShape ? null : (
           <>
             <Drawn
               first={head.data}
-              show={shows[0] ?? "table"}
-              shape={shapes[0]}
+              show={typeDrawn(linked[0]?.show, headShape)}
+              shape={headShape}
               layers={layersDrawn}
               labels={labels}
             />
