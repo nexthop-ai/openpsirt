@@ -324,8 +324,9 @@ func (s *Store) momentsOf(ctx context.Context, narrow trendNarrowing, within Wit
 // are its own. With fixes, each moment counts its findings that had a fixed
 // version throughout and reads the earliest day one of the rest had one.
 //
-// The fix columns are outside the group index, so with fixes each finding is
-// read from the table (design-docs/analytics-measurements.md § No-fix floor).
+// The group index holds the fix columns, so with fixes the moments are still
+// read from the index alone (design-docs/analytics-measurements.md § A
+// twenty-two build estate).
 func (s *Store) buildMoments(builds []int64, byBuild, fixes bool) *bun.SelectQuery {
 	group := `"f"."vulnerability_id", "f"."component_id", "f"."opened_at", "f"."opened_run_id", "f"."closed_at", "f"."closed_because", "st"."product_id"`
 	build := `MIN("f"."build_id") AS "build_id"`
