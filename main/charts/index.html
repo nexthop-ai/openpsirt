@@ -1151,6 +1151,17 @@ with no filter, every open issue at a component.</p>
 }
 </code></pre>
 <pre><code class="language-json">{
+  &quot;query&quot;: {
+    &quot;from&quot;: &quot;backlog&quot;,
+    &quot;every&quot;: {&quot;column&quot;: &quot;as_of&quot;, &quot;unit&quot;: &quot;day&quot;, &quot;since&quot;: &quot;2026-03-01&quot;},
+    &quot;measures&quot;: [&quot;issues_at_components&quot;],
+    &quot;by&quot;: [&quot;severity&quot;, &quot;fix_released&quot;],
+    &quot;where&quot;: [
+      {&quot;field&quot;: &quot;product&quot;, &quot;values&quot;: [&quot;mine&quot;]},
+      {&quot;field&quot;: &quot;severity&quot;, &quot;values&quot;: [&quot;critical&quot;, &quot;high&quot;]},
+      {&quot;field&quot;: &quot;dismissed&quot;, &quot;values&quot;: [false]}
+    ]
+  },
   &quot;columns&quot;: [
     {&quot;name&quot;: &quot;as_of&quot;, &quot;kind&quot;: &quot;date&quot;},
     {&quot;name&quot;: &quot;severity&quot;, &quot;kind&quot;: &quot;text&quot;},
@@ -1197,6 +1208,22 @@ no-fix floor, what has no fixed version today, then zero, each with
 <tr>
 <td>By <code>built_at</code></td>
 <td><code>fix_released</code> and <code>dismissed</code> are refused, and <code>severity</code> on <code>moves</code></td>
+</tr>
+<tr>
+<td>The catalog's <code>label</code></td>
+<td>The name a screen shows <code>open_findings</code> by, as each table states its own</td>
+</tr>
+<tr>
+<td>The catalog's time columns</td>
+<td>Each states <code>lacks</code>, the fields of its table a query over it may neither break down by nor filter on</td>
+</tr>
+<tr>
+<td>The catalog's units</td>
+<td>Each unit <code>every</code> divides by, with <code>label</code> for a series by it, <code>periods</code> for a count of it, and <code>most</code>, the largest <code>last</code> it takes</td>
+</tr>
+<tr>
+<td>The catalog's tables</td>
+<td>Each states <code>one_breakdown</code>, whether a query of it breaks down one way at most, and <code>windowed</code>, whether <code>every</code> names <code>since</code> or <code>last</code></td>
 </tr>
 <tr>
 <td><code>code_findings</code>, <code>code_moves</code></td>
@@ -1424,6 +1451,7 @@ other than <code>COUNT</code>, a second <code>ORDER BY</code> key, double-quoted
 comments, and a second statement.</p>
 <h2 id="the-answer">The answer<a class="headerlink" href="#the-answer" title="Permanent link">&para;</a></h2>
 <pre><code class="language-json">{
+  &quot;query&quot;: {&quot;measures&quot;: [&quot;findings&quot;], &quot;by&quot;: [&quot;severity&quot;]},
   &quot;columns&quot;: [{&quot;name&quot;: &quot;severity&quot;, &quot;kind&quot;: &quot;text&quot;}, {&quot;name&quot;: &quot;findings&quot;, &quot;kind&quot;: &quot;count&quot;}],
   &quot;rows&quot;: [[&quot;high&quot;, 3], [&quot;low&quot;, 3], [&quot;critical&quot;, 1]],
   &quot;truncated&quot;: false,
@@ -1453,6 +1481,10 @@ comments, and a second statement.</p>
 <tr>
 <td><code>notes.limit</code></td>
 <td>The limit in force: the one asked for, or the deployment's bound. Not over time</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>The query answered, as JSON members: the one its text wrote where it was sent as text</td>
 </tr>
 </tbody>
 </table>
@@ -1501,6 +1533,7 @@ as text; both answer the same.</p>
 <pre><code class="language-sql">SELECT severity, COUNT(*) FROM open_findings GROUP BY severity
 </code></pre>
 <pre><code class="language-json">{
+  &quot;query&quot;: {&quot;measures&quot;: [&quot;findings&quot;], &quot;by&quot;: [&quot;severity&quot;]},
   &quot;columns&quot;: [{&quot;name&quot;: &quot;severity&quot;, &quot;kind&quot;: &quot;text&quot;}, {&quot;name&quot;: &quot;findings&quot;, &quot;kind&quot;: &quot;count&quot;}],
   &quot;rows&quot;: [[&quot;high&quot;, 3], [&quot;low&quot;, 3], [&quot;critical&quot;, 1]],
   &quot;truncated&quot;: false,
@@ -1529,6 +1562,17 @@ ORDER BY COUNT(DISTINCT issue) DESC
 LIMIT 10
 </code></pre>
 <pre><code class="language-json">{
+  &quot;query&quot;: {
+    &quot;measures&quot;: [&quot;issues&quot;],
+    &quot;by&quot;: [&quot;ecosystem&quot;, &quot;fix_state&quot;],
+    &quot;where&quot;: [
+      {&quot;field&quot;: &quot;severity&quot;, &quot;values&quot;: [&quot;critical&quot;, &quot;high&quot;]},
+      {&quot;field&quot;: &quot;product&quot;, &quot;values&quot;: [&quot;mine&quot;]},
+      {&quot;field&quot;: &quot;branch_or_tag&quot;, &quot;values&quot;: [&quot;master&quot;]}
+    ],
+    &quot;sort&quot;: {&quot;by&quot;: &quot;issues&quot;, &quot;descending&quot;: true},
+    &quot;limit&quot;: 10
+  },
   &quot;columns&quot;: [
     {&quot;name&quot;: &quot;ecosystem&quot;, &quot;kind&quot;: &quot;text&quot;},
     {&quot;name&quot;: &quot;fix_state&quot;, &quot;kind&quot;: &quot;text&quot;},
@@ -1545,6 +1589,7 @@ LIMIT 10
 <pre><code class="language-sql">SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product
 </code></pre>
 <pre><code class="language-json">{
+  &quot;query&quot;: {&quot;measures&quot;: [&quot;components&quot;], &quot;by&quot;: [&quot;product&quot;], &quot;where&quot;: [{&quot;field&quot;: &quot;exploited&quot;, &quot;values&quot;: [true]}]},
   &quot;columns&quot;: [{&quot;name&quot;: &quot;product&quot;, &quot;kind&quot;: &quot;text&quot;}, {&quot;name&quot;: &quot;components&quot;, &quot;kind&quot;: &quot;count&quot;}],
   &quot;rows&quot;: [[&quot;mine&quot;, 1]],
   &quot;truncated&quot;: false,
