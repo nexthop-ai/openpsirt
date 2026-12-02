@@ -68,7 +68,7 @@ export function Counts({
       {counts.map((count, at) => {
         const field = fields.find((each) => each.name === count.field);
         return (
-          <span key={at} className="builder-count">
+          <span key={at} className="builder-measure">
             <select
               aria-label={at === 0 ? "Count" : `Count ${at + 1}`}
               value={count.measure}
