@@ -27,7 +27,8 @@ const JUDGE = "/v1/products/{product}/code-finding-time-to-judge";
 const FIX = "/v1/products/{product}/code-finding-time-to-fix";
 const PRECISION = "/v1/products/{product}/code-finding-precision";
 const COVERAGE = "/v1/products/{product}/analysis-coverage";
-const RELEASES = "/v1/products/{product}/code-findings-by-release";
+// Code findings by release reads chart queries, so its file is the query's.
+const RELEASES = "/v1/query";
 
 const ANSWERS: Record<string, object> = {
   [JUDGE]: {
@@ -127,32 +128,6 @@ const ANSWERS: Record<string, object> = {
       },
     ],
   },
-  [RELEASES]: {
-    releases: [
-      {
-        branch_or_tag: "v1.1",
-        branch_or_tag_name: "v1.1",
-        cut: "2026-06-01",
-        not_fixed: 9,
-        by_tier: { "memory-safety": 4 },
-        open: 6,
-        dismissed: 2,
-        not_security: 7,
-        no_longer_detected: 1,
-      },
-      {
-        branch_or_tag: "v1.2",
-        branch_or_tag_name: "v1.2",
-        cut: "2026-09-01",
-        not_fixed: 3,
-        by_tier: {},
-        open: 3,
-        dismissed: 0,
-        not_security: 0,
-        no_longer_detected: 0,
-      },
-    ],
-  },
 };
 
 // The releases code_releases answers, each count by the name its query gives it.
@@ -240,7 +215,11 @@ describe.each(PAGES)("the %s page", (slug, path, page) => {
     await drawn(page, `/analytics/${slug}?series=cppcheck/default`, true);
     const csv = link("CSV");
     expect(csv.pathname).toBe(`${path.replace("{product}", "sonic")}.csv`);
-    expect(csv.searchParams.get("series")).toBe("cppcheck/default");
+    // An endpoint's file narrows by parameter; a query's file by its text.
+    const series =
+      csv.searchParams.get("series") ??
+      /series = '([^']*)'/.exec(csv.searchParams.get("text") ?? "")?.[1];
+    expect(series).toBe("cppcheck/default");
   });
 
   it("names every branch and variant where the address names them empty", async () => {

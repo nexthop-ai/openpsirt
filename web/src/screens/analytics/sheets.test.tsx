@@ -287,10 +287,15 @@ describe("the backlog over time", () => {
     );
     mount.render(screen(<Backlog />, "/analytics/backlog"));
     await settle();
-    // Dismissed issues are open, so the backlog drawn keeps them.
-    expect(queriesAsked(sent, "backlog")[0]).toBe(
-      "SELECT as_of, COUNT(*) AS open_issues FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 30 DAYS",
-    );
+    // Dismissed issues are open, so the backlog drawn keeps them. The trend,
+    // the bands and the arrivals are drawn from one backlog text and one
+    // moves text, each the same text wherever it is drawn.
+    expect([...new Set(queriesAsked(sent, "backlog"))]).toEqual([
+      "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) WHERE severity = 'critical' AS critical, " +
+        "COUNT(*) WHERE severity = 'high' AS high, COUNT(*) WHERE severity = 'medium' AS medium, " +
+        "COUNT(*) WHERE severity = 'low' AS low FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 30 DAYS",
+    ]);
+    expect(new Set(queriesAsked(sent, "moves")).size).toBe(1);
     expect(queriesAsked(sent, "moves").some((asked) => asked.includes("AS new_critical"))).toBe(
       true,
     );
@@ -370,43 +375,43 @@ describe("the findings burndown", () => {
     zeroOn?: string;
   };
   const count = (name: string) => ({ name, kind: "count", label: name });
-  const backlog = (pace: Pace, chosen: object[], more: boolean, toFloor: boolean) => ({
-    columns: [
-      { name: "as_of", kind: "date", label: "Scan date" },
-      ...["open", "no_fix_yet", ...BANDS].map(count),
-    ],
-    rows: [backlogDay("2026-10-01", 10), backlogDay("2026-10-02", 8)],
-    truncated: false,
-    query: { from: "backlog", every: { column: "as_of", unit: "day" } },
-    notes: { day_0: "2026-10-01", chosen, more_chosen: more },
-    projection: {
-      measure: "open",
-      name: "at_this_pace",
-      label: "At this pace",
-      start: 12,
-      pace: {
-        days: 2,
-        done: 6,
-        added: 2,
-        per_day: pace.per_day ?? 2,
-        converging: pace.converging ?? true,
-      },
-      targets: [
-        ...(toFloor
-          ? [
-              {
-                measure: "no_fix_yet",
-                start: 3,
-                count: pace.floor ?? 3,
-                ...(pace.floorOn ? { reached_on: pace.floorOn } : {}),
-              },
-            ]
-          : []),
-        { count: 0, ...(pace.zeroOn ? { reached_on: pace.zeroOn } : {}) },
+  // The targets as the text names them, in its order; the line reaches the
+  // first alone.
+  const backlog = (pace: Pace, chosen: object[], more: boolean, toward: string[]) => {
+    const toFloor = toward[0] === "no_fix_yet";
+    const floor = {
+      measure: "no_fix_yet",
+      start: 3,
+      count: pace.floor ?? 3,
+      ...(toFloor && pace.floorOn ? { reached_on: pace.floorOn } : {}),
+    };
+    const zero = { count: 0, ...(pace.zeroOn ? { reached_on: pace.zeroOn } : {}) };
+    return {
+      columns: [
+        { name: "as_of", kind: "date", label: "Scan date" },
+        ...["open", "no_fix_yet", ...BANDS].map(count),
       ],
-      points: [],
-    },
-  });
+      rows: [backlogDay("2026-10-01", 10), backlogDay("2026-10-02", 8)],
+      truncated: false,
+      query: { from: "backlog", every: { column: "as_of", unit: "day" } },
+      notes: { day_0: "2026-10-01", chosen, more_chosen: more },
+      projection: {
+        measure: "open",
+        name: "at_this_pace",
+        label: "At this pace",
+        start: 12,
+        pace: {
+          days: 2,
+          done: 6,
+          added: 2,
+          per_day: pace.per_day ?? 2,
+          converging: pace.converging ?? true,
+        },
+        targets: toward.map((each) => (each === "no_fix_yet" ? floor : zero)),
+        points: [],
+      },
+    };
+  };
   const moves = {
     columns: [
       { name: "moved_at", kind: "date", label: "Date moved" },
@@ -432,8 +437,8 @@ describe("the findings burndown", () => {
     (path: string, init: unknown) => {
       if (path !== "/v1/query") return undefined;
       const text = textOf(init);
-      const toFloor = text.includes("TOWARD no_fix_yet");
-      return { data: text.includes("FROM moves") ? moves : backlog(pace, chosen, more, toFloor) };
+      const toward = (/TOWARD (.*?) PACE/.exec(text)?.[1] ?? "").split(", ");
+      return { data: text.includes("FROM moves") ? moves : backlog(pace, chosen, more, toward) };
     };
   // The backlog queries the screen asked for, in order: each one's conditions
   // and period, beside the dismissed issues every one leaves out.
@@ -514,9 +519,11 @@ describe("the findings burndown", () => {
     expect(box?.checked).toBe(true);
     await act(async () => box?.click());
     await settle();
-    // Off, the backlog is projected toward zero alone, so it is asked again.
+    // Off, the backlog is projected toward zero first, so it is asked again,
+    // and what had no fix at day 0 is still said.
     expect(burnsAsked(sent)).toHaveLength(2);
     expect(text()).toContain("Zero by 2026-10-09 at this pace.");
+    expect(text()).toContain("12 at the start of day 0, 3 with no fix.");
     expect(location()).toContain("no_fix_floor=false");
     expect(text()).toContain("to zero");
     await act(async () => box?.click());

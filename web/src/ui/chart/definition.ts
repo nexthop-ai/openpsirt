@@ -92,13 +92,19 @@ export type Definition = { layers: Layer[]; display: Display };
 export const MOST_PANELS = 4;
 
 // The most text a display holds in a link, so a link stays a link.
-const DISPLAY_LIMIT = 4000;
+const DISPLAY_LIMIT = 4096;
 
 // A display as its link carries it: compact JSON, nothing where it holds
 // nothing.
 export function displayText(display: Display): string {
   const kept = sanitized(display);
   return Object.keys(kept).length === 0 ? "" : JSON.stringify(kept);
+}
+
+// Whether a display fits in a link. The form refuses an edit past it, since
+// a display read back past the bound is dropped whole.
+export function fitsInLink(display: Display): boolean {
+  return displayText(display).length <= DISPLAY_LIMIT;
 }
 
 // A display read back from a link. Anything it does not know is left out,
@@ -112,10 +118,34 @@ export function displayOf(text: string | null | undefined): Display {
   }
 }
 
-const NAME = /^[a-z0-9_.:-]{1,63}$/i;
+// A series is keyed by its value, which a scan or a tag may spell any way;
+// only its length is bounded.
+const MOST_KEY = 200;
 
+function named(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= MOST_KEY;
+}
+
+// Text as typed, a space at either end included, since each keystroke is
+// read back from the link; only text of spaces alone is nothing.
 function words(value: unknown, most = 120): string | undefined {
-  return typeof value === "string" && value.trim() !== "" ? value.trim().slice(0, most) : undefined;
+  return typeof value === "string" && value.trim() !== "" ? value.slice(0, most) : undefined;
+}
+
+// The style a display gives a series, nothing where it names none. Read as
+// the display's own, since a key may be any value, "constructor" included.
+export function styleOf(display: Display, key: string): SeriesDisplay {
+  return display.series && Object.hasOwn(display.series, key) ? (display.series[key] ?? {}) : {};
+}
+
+// The words a breakdown's value is shown by: its column's label, read as the
+// column's own, or the value itself.
+export function labelOf(
+  column: { labels?: Record<string, string> } | undefined,
+  value: string,
+): string {
+  const labels = column?.labels;
+  return labels && Object.hasOwn(labels, value) ? (labels[value] ?? value) : value;
 }
 
 function flag(value: unknown): true | undefined {
@@ -163,15 +193,12 @@ function sanitized(value: unknown): Display {
   const v = value as Record<string, unknown>;
   const series = Object.fromEntries(
     Object.entries(typeof v.series === "object" && v.series !== null ? v.series : {})
-      .filter(([name]) => NAME.test(name))
+      .filter(([name]) => named(name))
       .map(([name, each]) => [name, seriesOf(each)] as const)
       .filter((entry): entry is [string, SeriesDisplay] => entry[1] !== undefined),
   );
   const panels = Array.isArray(v.panels) ? v.panels.slice(0, MOST_PANELS).map(panelOf) : [];
-  const names = (list: unknown) =>
-    Array.isArray(list)
-      ? list.filter((name): name is string => typeof name === "string" && NAME.test(name))
-      : [];
+  const names = (list: unknown) => (Array.isArray(list) ? list.filter(named) : []);
   const marks = names(v.marks);
   const order = names(v.order);
   return compact<Display>({

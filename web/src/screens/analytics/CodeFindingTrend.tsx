@@ -88,7 +88,9 @@ export function CodeFindingTrend() {
           <>
             <span style={{ marginLeft: "auto" }} className="noprint">
               <Downloads
-                href={(format: "csv" | "json") => textFile(chart.layers[0]?.q ?? "", format)}
+                href={(format: "csv" | "json") =>
+                  textFile(codeSplitChart(where, periods, by).layers[0]?.q ?? "", format)
+                }
               />
             </span>
             <span className="hint noprint">

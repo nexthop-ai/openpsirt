@@ -468,25 +468,27 @@ describe("the Dependencies trend", () => {
           };
         }
         const out = grouped(rows.backlog ?? [], (row) => String(row[0]));
-        for (const [at, , n] of rows.backlog ?? []) {
+        for (const [at, severity, n] of rows.backlog ?? []) {
           const day = out.get(String(at)) ?? {};
           Object.assign(day, {
             as_of: at,
             built_at: at,
             open_issues: Number(day.open_issues ?? 0) + Number(n),
+            [String(severity)]: Number(day[String(severity)] ?? 0) + Number(n),
           });
         }
         return { data: answerTo(text, [...out.values()]) };
       }
       const releases = [...(rows.releases ?? [])].reverse();
-      const answered = text.includes("GROUP BY release, severity")
-        ? releases.map(([release, severity, n]) => ({ release, severity, open_issues: n }))
-        : [...grouped(releases, (row) => String(row[0])).keys()].map((release) => ({
-            release,
-            open_issues: releases
-              .filter((row) => row[0] === release)
-              .reduce((sum, row) => sum + Number(row[2]), 0),
-          }));
+      // The chart's text counts each release whole and by band.
+      const answered = [...grouped(releases, (row) => String(row[0])).keys()].map((release) => {
+        const held = releases.filter((row) => row[0] === release);
+        return {
+          release,
+          open_issues: held.reduce((sum, row) => sum + Number(row[2]), 0),
+          ...Object.fromEntries(held.map(([, band, n]) => [String(band), Number(n)])),
+        };
+      });
       return { data: answerTo(text, answered, {}, { release: labels }) };
     });
   // The trends asked: each backlog query's period, the ring's day left out.

@@ -15,7 +15,9 @@ import { Unread } from "../ui/Reading";
 import { Outcome } from "../ui/Outcome";
 import { drawn, said } from "../ui/states";
 import { Severity } from "../ui/Severity";
-import { acrossChart } from "../ui/chart/builtins";
+import { RELEASES_DRAWN, acrossChart } from "../ui/chart/builtins";
+import { runQuery } from "../api/chartQuery";
+import { releasesOf, releasesQuery } from "../ui/trendSteps";
 import { Charted } from "../ui/chart/Chart";
 import { OpenInBuilder } from "../ui/OpenInBuilder";
 import { PickPair, useBuildPair } from "../ui/PickBuild";
@@ -98,17 +100,16 @@ export function Compare() {
     enabled: figures && ready,
   });
 
-  // Every build, not the two being compared. The comparison answers "what
-  // changed between these two"; this answers "is it getting better or worse",
-  // which is the question a release note cannot.
+  // The latest releases with something open, by tag, as Home reads them: the
+  // chart names them, so it answers whole however many tags the product has.
+  const where = [{ field: "product", values: [product] }];
   const releases = useQuery({
-    queryKey: ["releases", product],
+    queryKey: ["query", "compare-releases", product],
     enabled: figures,
-    queryFn: async () =>
-      unwrap(await api.GET("/v1/products/{product}/releases", { params: { path: { product } } })),
+    queryFn: async () => releasesOf(await runQuery(releasesQuery(where)), RELEASES_DRAWN),
   });
-
-  const across = acrossChart([{ field: "product", values: [product] }]);
+  const tags = (releases.data ?? []).map((release) => release.branch_or_tag);
+  const across = acrossChart(where, tags);
 
   return (
     <>
@@ -122,7 +123,7 @@ export function Compare() {
 
       {figures && <HeldLine at={dependencies} />}
       <Unread of={releases} what="The releases could not be read." />
-      {figures && (releases.data?.items ?? []).some((build) => build.kind === "tag") && (
+      {figures && tags.length > 0 && (
         <div className="panel">
           <header>
             <h3>Open findings by release</h3>
@@ -132,7 +133,8 @@ export function Compare() {
           </header>
           <Charted definition={across} what="The releases could not be read." />
           <p className="hint">
-            Every open finding on each release&rsquo;s builds, before any minimum severity.
+            Every open finding on the {RELEASES_DRAWN} latest releases with something open, before
+            any minimum severity.
           </p>
         </div>
       )}

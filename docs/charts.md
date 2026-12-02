@@ -304,24 +304,14 @@ What is left in one product, critical and high, by band and fix, from 1 March:
     ["2026-03-01", "medium", true, 0]
   ],
   "truncated": false,
-  "notes": {
-    "day_0": "2026-03-01",
-    "start": 2,
-    "start_no_fix": 1,
-    "rate": {"days": 14, "done": 3, "added": 1, "per_day": 0.14, "converging": true},
-    "toward": [
-      {"target": "no_fix_floor", "count": 1, "reached_on": "2026-03-23"},
-      {"target": "zero", "count": 0, "reached_on": "2026-04-06"}
-    ]
-  }
+  "notes": {"day_0": "2026-03-01"}
 }
 ```
 
-The rows are cut here. On a daily backlog by `as_of` with `dismissed = false`, and never by week or month, `notes` carries what was in it at
-day 0's start, the latest 14 days' pace, and where that pace takes it: the
-no-fix floor, what has no fixed version today, then zero, each with
-`reached_on` where it is reached. `chosen` names the packages a `component` or
-`purl` filter matched.
+The rows are cut here. `notes` carries the day 0 the periods start from, and
+`chosen` names the packages a `component` or `purl` filter matched. The pace
+and where it takes the backlog come from `PROJECT`, in `projection` (§ The
+answer).
 
 | Rule | Detail |
 |---|---|

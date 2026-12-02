@@ -487,7 +487,15 @@ export function nextLayer(catalog: QueryCatalog, first: ChartQuery): ChartQuery 
 // the form offers, and its name.
 // A count's condition holds every value it names, as words: a boolean's are
 // "true" and "false".
-export type CountForm = { measure: string; field: string; values: string[]; as: string };
+// The form edits a count's first condition; rest is any further one the text
+// gave, carried through every edit untouched.
+export type CountForm = {
+  measure: string;
+  field: string;
+  values: string[];
+  as: string;
+  rest?: NonNullable<ChartQuery["where"]>;
+};
 
 // A tree's counts as the form edits them.
 export function countsOf(tree: ChartQuery): CountForm[] {
@@ -499,6 +507,7 @@ export function countsOf(tree: ChartQuery): CountForm[] {
       field: condition?.field ?? "",
       values: (condition?.values ?? []).map(String),
       as,
+      ...(where.length > 1 ? { rest: where.slice(1) } : {}),
     };
   });
 }
@@ -523,17 +532,21 @@ export function withCounts(
     fields.find((field) => field.name === count.field)?.kind === "boolean"
       ? count.values.map((value) => value === "true")
       : count.values;
-  const measures = counts.map((count) =>
-    !count.field && !count.as
+  const measures = counts.map((count) => {
+    const where = [
+      ...(count.field && count.values.length > 0
+        ? [{ field: count.field, values: valuesOf(count) }]
+        : []),
+      ...(count.rest ?? []).filter((condition) => condition.field !== count.field),
+    ];
+    return where.length === 0 && !count.as
       ? count.measure
       : {
           measure: count.measure,
-          ...(count.field && count.values.length > 0
-            ? { where: [{ field: count.field, values: valuesOf(count) }] }
-            : {}),
+          ...(where.length > 0 ? { where } : {}),
           ...(count.as ? { as: count.as } : {}),
-        },
-  );
+        };
+  });
   const next = kept(catalog, { ...tree, measures });
   const names = measures.map(columnOf);
   const project = next.project;

@@ -7,6 +7,7 @@ import { press, tick } from "../test/controls";
 import { answer, mounted, screen, serve, settle } from "../test/mount";
 import { answerTo, sentText } from "../test/textAnswers";
 import { readerOf } from "../test/reach";
+import { queryText } from "../ui/queryText";
 
 const mount = mounted();
 
@@ -114,22 +115,39 @@ describe("open findings by release", () => {
     { branch_or_tag: "202411", kind: "tag", variant: "broadcom" },
   ];
 
-  it("draws each release's builds in release order from one query, opening in the builder", async () => {
-    serving(BUILDS);
-    const sent = answer("POST", (path, init) =>
-      path === "/v1/query"
-        ? {
-            data: answerTo(sentText(init), [
+  // A query as sent, text or tree, written as text.
+  const asked = (init: unknown) =>
+    sentText(init) || queryText((init as { body: Parameters<typeof queryText>[0] }).body);
+
+  // The latest releases with something open, newest first, then the chart's
+  // own query for those releases by name.
+  const releasesAnswered = (tags: string[]) =>
+    answer("POST", (path, init) => {
+      if (path !== "/v1/query") return undefined;
+      const text = asked(init);
+      return {
+        data: text.includes("variant")
+          ? answerTo(text, [
               { release: "202411", variant: "broadcom", severity: "high", open_issues: 4 },
-            ]),
-          }
-        : undefined,
-    );
+            ])
+          : answerTo(
+              text,
+              tags.map((tag) => ({ release: tag, severity: "high", issues_at_components: 1 })),
+            ),
+      };
+    });
+
+  it("draws the latest releases with something open, by name, in release order, opening in the builder", async () => {
+    serving(BUILDS);
+    const sent = releasesAnswered(["202411", "202405"]);
     mount.render(screen(<Compare />, `/products/sonic/compare?${PAIR}`, PATTERN));
     await settle();
-    expect(sent().map(([, init]) => sentText(init))).toEqual([
+    expect(sent().map(([, init]) => asked(init))).toEqual([
+      "SELECT release, severity, COUNT(DISTINCT product, issue, component) FROM open_findings " +
+        "WHERE product = 'sonic' GROUP BY release, severity ORDER BY release DESC",
       "SELECT release, variant, severity, COUNT(DISTINCT product, issue, component) AS open_issues " +
-        "FROM open_findings WHERE product = 'sonic' GROUP BY release, variant, severity ORDER BY release",
+        "FROM open_findings WHERE product = 'sonic' AND release IN ('202405', '202411') " +
+        "GROUP BY release, variant, severity ORDER BY release",
     ]);
     expect(mount.host().textContent).toContain("Open findings by release");
     const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")].find(
@@ -140,11 +158,9 @@ describe("open findings by release", () => {
     );
   });
 
-  it("is not drawn for a product with no tag, which has no release", async () => {
-    serving([
-      { branch_or_tag: "master", kind: "branch", variant: "broadcom" },
-      { branch_or_tag: "master", kind: "branch", variant: "mellanox" },
-    ]);
+  it("is not drawn for a product with no release holding anything open", async () => {
+    serving(BUILDS);
+    releasesAnswered([]);
     mount.render(screen(<Compare />, `/products/sonic/compare?${PAIR}`, PATTERN));
     await settle();
     expect(mount.host().textContent).not.toContain("Open findings by release");

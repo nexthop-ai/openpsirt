@@ -124,7 +124,8 @@ export function Burndown() {
   ]
     .filter(Boolean)
     .join(" · ");
-  // Both targets come in the notes, so switching the floor asks nothing again.
+  // The projection answers both targets whichever comes first, so the
+  // no-fix count at day 0 is read from it with the floor on or off.
   const backlog = burndown.answers?.[0];
   const since = backlog?.notes.day_0 ?? "";
   const projected = backlog?.projection;

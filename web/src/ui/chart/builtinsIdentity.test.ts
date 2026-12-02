@@ -43,7 +43,7 @@ const BUILT_IN: [string, Definition][] = [
   ["open issues in each release by severity", releasesChart(product, ["v1", "v2"], true)],
   ["code findings not fixed in each release", codeReleasesChart(product, false)],
   ["code findings release by release", codeReleasesChart(product, true)],
-  ["open findings by release", acrossChart(product)],
+  ["open findings by release", acrossChart(product, ["v1", "v2"])],
 ];
 
 const PERIODS = ["2026-01-04", "2026-01-11", "2026-01-18"];

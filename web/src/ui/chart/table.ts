@@ -4,13 +4,13 @@
 import type { Answer } from "../../api/chartQuery";
 import type { CodeFindingsAsked } from "../../api/codeFindings";
 import { codeFindingsAt } from "../../app/routes";
-import type { Definition } from "./definition";
+import { type Definition, labelOf, styleOf } from "./definition";
 import { changesAt } from "./changes";
-import { type Drawn, overTime, timeSeries } from "./draw";
+import { type Drawn, kindOf, overTime, timeSeries } from "./draw";
 
 // A chart's answers as one table: over time, a row a period with every
 // layer's series joined on it, the marks' words beside them where the display
-// asks; otherwise the first answer's own rows. Every heading comes from the
+// asks; otherwise, and for small multiples, the first answer's own rows. Every heading comes from the
 // queries: a count's name made readable, a breakdown's value by its label.
 
 type Cell = { said: string; count?: boolean; to?: string };
@@ -43,18 +43,22 @@ export function tableOf(definition: Definition, answers: Answer[]): Table {
   const first = answers[0];
   if (!first) return { headings: [], rows: [] };
   const { display } = definition;
-  if (!overTime(first)) return rowsOf(first, !!display.links);
+  // Small multiples key a series on two breakdowns, which the joined table
+  // would add together, so their table is the answer's own rows.
+  if (!overTime(first) || kindOf(definition.layers[0]?.show ?? "", first) === "multiples") {
+    return rowsOf(first, !!display.links);
+  }
   const all = timeSeries(definition, answers);
   const marks = new Set(display.marks ?? []);
   const marked = all.filter((each) => marks.has(each.key));
   const periods = [...new Set(all.flatMap((each) => each.periods))].sort();
   const changed = display.changes ? changesAt(answers, periods) : new Map<string, string[]>();
   const valuesOf = (each: Drawn) =>
-    display.series?.[each.key]?.running ? running(each.values) : each.values;
+    styleOf(display, each.key).running ? running(each.values) : each.values;
   const headings = [
     { said: first.columns?.[0]?.label || first.columns?.[0]?.name || "", count: false },
     ...all.map((each) => ({
-      said: display.series?.[each.key]?.running ? `${each.label}, running total` : each.label,
+      said: styleOf(display, each.key).running ? `${each.label}, running total` : each.label,
       count: true,
     })),
     ...(display.marksColumn
@@ -129,7 +133,7 @@ function rowsOf(answer: Answer, links: boolean): Table {
           };
         }
         const value = cell === null || cell === undefined ? "" : String(cell);
-        return { said: column.labels?.[value] ?? value };
+        return { said: labelOf(column, value) };
       }),
     ),
   };

@@ -1,6 +1,8 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { BANDS } from "./severities";
+import { labelOf } from "./chart/definition";
 import type { Answer, ChartQuery } from "../api/chartQuery";
 import type { Step } from "./trend";
 
@@ -78,7 +80,7 @@ export function stepsRead(answers: Answer[]): (PacePoint & { label?: string })[]
       const key = String(row?.[0] ?? "");
       const step = steps.get(key) ?? {
         at: key,
-        label: columns[0]?.labels?.[key] ?? key,
+        label: labelOf(columns[0], key),
         open: 0,
         by_severity: {},
       };
@@ -91,7 +93,13 @@ export function stepsRead(answers: Answer[]): (PacePoint & { label?: string })[]
           step.by_severity = { ...step.by_severity, [named]: (step.by_severity?.[named] ?? 0) + n };
           continue;
         }
-        const field = STEP_NAMES[columns[i]?.name ?? ""];
+        const name = columns[i]?.name ?? "";
+        // A band counted by a condition of its own is that band's count.
+        if ((BANDS as readonly string[]).includes(name)) {
+          step.by_severity = { ...step.by_severity, [name]: (step.by_severity?.[name] ?? 0) + n };
+          continue;
+        }
+        const field = STEP_NAMES[name];
         if (field) step[field] = (step[field] ?? 0) + n;
       }
     }

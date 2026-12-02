@@ -9,7 +9,9 @@ import { Empty } from "../../ui/Empty";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
 import { Sheet } from "./Sheet";
-import { Files, Gate, queryOf, useFigureAsked } from "./securityTesting";
+import { Gate, useFigureAsked } from "./securityTesting";
+import { Downloads } from "../../ui/Downloads";
+import { textFile } from "../../api/chartQuery";
 
 // Whether a release shipped fewer code findings than the one before: what is
 // not fixed on each tagged release now, release over release. A release is a
@@ -39,11 +41,11 @@ export function CodeFindingsByRelease() {
     >
       <div className="controls">
         {product && reads && (
-          <Files
-            path="/v1/products/{product}/code-findings-by-release.{format}"
-            product={product}
-            query={queryOf(narrowed)}
-          />
+          <span style={{ marginLeft: "auto" }} className="noprint">
+            <Downloads
+              href={(format: "csv" | "json") => textFile(table.layers[0]?.q ?? "", format)}
+            />
+          </span>
         )}
       </div>
       <Gate product={product} code={code}>

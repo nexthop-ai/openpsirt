@@ -293,7 +293,10 @@ describe("the burndown chart", () => {
         "COUNT(*) WHERE move IN ('fixed', 'dismissed') AS done " +
         "FROM moves WHERE product = 'sonic' EVERY moved_at DAY SINCE DATE '2026-10-01'",
     );
-    expect(burndownQueries(where, "", false).backlog.project?.toward).toEqual([{ count: 0 }]);
+    expect(burndownQueries(where, "", false).backlog.project?.toward).toEqual([
+      { count: 0 },
+      { measure: "no_fix_yet" },
+    ]);
     expect(burndownQueries(where, "").backlog.every).toEqual({ column: "as_of", unit: "day" });
   });
 

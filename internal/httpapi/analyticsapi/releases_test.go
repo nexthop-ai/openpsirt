@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nexthop-ai/openpsirt/internal/catalog"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
 )
 
@@ -203,7 +205,19 @@ func TestReleaseComparisonsChartCountsEachTagAsTheReleasesListDoes(t *testing.T)
 		r.ScannedTag(t, "v10.0", "3.7.0")
 		r.ScannedTagAlso(t, "v10.0", "arm", "3.8.0")
 		r.ScannedTag(t, "v9.0", "3.6.0")
-		for name, day := range map[string]string{"v9.0": "2026-01-05", "v10.0": "2026-02-05"} {
+		// A tag scanned holding nothing open: the releases list holds it at
+		// zero, and a count has no group for it.
+		names := catalog.NewStore(r.DB.DB)
+		mine, err := names.ProductByName(t.Context(), "mine")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := names.DeclareBranchOrTag(t.Context(), mine.ID, "v11.0", catalog.Tag, nil); err != nil {
+			t.Fatal(err)
+		}
+		r.ScanAt(t, httpapitest.Build{Product: "mine", BranchOrTag: "v11.0", Variant: "broadcom"}, "tag-v11.0-clean",
+			graph.Snapshot{Root: httpapitest.SeededRoot}, nil)
+		for name, day := range map[string]string{"v9.0": "2026-01-05", "v10.0": "2026-02-05", "v11.0": "2026-03-05"} {
 			if _, err := r.DB.DB.NewUpdate().Table("branch_or_tag").Set(`"released_on" = ?`, day).
 				Where(`"name" = ?`, name).Exec(t.Context()); err != nil {
 				t.Fatal(err)
@@ -212,6 +226,7 @@ func TestReleaseComparisonsChartCountsEachTagAsTheReleasesListDoes(t *testing.T)
 		var listed struct {
 			Items []struct {
 				BranchOrTag string         `json:"branch_or_tag"`
+				Open        int            `json:"open"`
 				Variant     string         `json:"variant"`
 				BySeverity  map[string]int `json:"by_severity"`
 			} `json:"items"`
@@ -241,7 +256,14 @@ func TestReleaseComparisonsChartCountsEachTagAsTheReleasesListDoes(t *testing.T)
 			t.Fatal(err)
 		}
 		if len(want) != 3 {
-			t.Fatalf("the releases list holds %v, want three tagged builds", want)
+			t.Fatalf("the releases list holds %v, want three tagged builds holding something", want)
+		}
+		clean := false
+		for _, item := range listed.Items {
+			clean = clean || (item.BranchOrTag == "v11.0" && item.Open == 0)
+		}
+		if !clean {
+			t.Fatalf("the releases list holds %+v, want v11.0 at zero", listed.Items)
 		}
 		gotJSON, _ := json.Marshal(answer.Rows)
 		wantJSON, _ := json.Marshal(want)

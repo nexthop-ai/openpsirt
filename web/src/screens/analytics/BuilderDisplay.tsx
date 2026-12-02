@@ -9,6 +9,7 @@ import {
   type Display,
   MOST_PANELS,
   type SeriesDisplay,
+  styleOf,
 } from "../../ui/chart/definition";
 import { seriesOf } from "../../ui/chart/draw";
 
@@ -257,7 +258,7 @@ export function DisplayForm({
           </thead>
           <tbody>
             {series.map((each) => {
-              const style = display.series?.[each.key] ?? {};
+              const style = styleOf(display, each.key);
               const marked = (display.marks ?? []).includes(each.key);
               return (
                 <tr key={`${each.layer}:${each.key}`}>

@@ -13,6 +13,7 @@ import {
   withProject,
 } from "../../ui/builderForm";
 import { columnOf } from "../../ui/queryText";
+import { labelOf } from "../../ui/chart/definition";
 
 // The builder's Count and Project rows: every count a query asks, each with
 // a condition of its own and a name, and where a query may, the count it
@@ -111,7 +112,7 @@ export function Counts({
                   title="Stop counting this value"
                   onClick={() => set(at, { values: count.values.filter((each) => each !== value) })}
                 >
-                  {field.labels?.[value] ?? value}
+                  {labelOf(field, value)}
                   <span aria-hidden>&times;</span>
                 </button>
               ))}
@@ -129,10 +130,18 @@ export function Counts({
                   .filter((value) => !count.values.includes(value))
                   .map((value) => (
                     <option key={value} value={value}>
-                      {field.labels?.[value] ?? value}
+                      {labelOf(field, value)}
                     </option>
                   ))}
               </select>
+            )}
+            {count.rest && count.rest.length > 0 && (
+              <span
+                className="hint"
+                title={`Also only where ${count.rest.map((each) => each.field).join(" and ")}: kept as the text writes it, and edited there`}
+              >
+                and {count.rest.length} more
+              </span>
             )}
             <input
               type="text"

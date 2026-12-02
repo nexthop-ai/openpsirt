@@ -19,7 +19,7 @@ import {
   monthsPlaced,
   zoom,
 } from "../chartbase";
-import { type Display, token } from "./definition";
+import { type Display, labelOf, styleOf, token } from "./definition";
 
 // Small multiples and heatmaps: the two drawings of two breakdowns.
 
@@ -60,7 +60,7 @@ function panelsOf(answer: Answer): { periods: string[]; panels: Panel[] } {
     panels.set(p, lines);
     const line = lines.get(v) ?? {
       key: v,
-      name: columns[first ?? -1]?.labels?.[v] ?? v,
+      name: labelOf(columns[first ?? -1], v),
       values: periods.map(() => 0),
     };
     lines.set(v, line);
@@ -72,7 +72,7 @@ function panelsOf(answer: Answer): { periods: string[]; panels: Panel[] } {
   return {
     periods,
     panels: [...panels.entries()].map(([name, lines]) => ({
-      name: columns[second ?? -1]?.labels?.[name] ?? name,
+      name: labelOf(columns[second ?? -1], name),
       lines: [...lines.values()],
     })),
   };
@@ -115,7 +115,7 @@ export function multiplesOption(
   const top = (i: number) => TOP + i * (PANEL.plot + PANEL.title) + PANEL.title;
   const keys = [...new Set(panels.flatMap((panel) => panel.lines.map((line) => line.key)))];
   const colorOf = (key: string) => {
-    const named = display.series?.[key]?.color;
+    const named = styleOf(display, key).color;
     return paint(named ? token(named) : (PALETTE[keys.indexOf(key) % PALETTE.length] ?? ""));
   };
   const series = panels.flatMap((panel, i) =>
@@ -180,8 +180,8 @@ export function heatOf(answer: Answer): { across: string[]; down: string[]; cell
   const down: string[] = [];
   const cells: number[][] = [];
   for (const row of answer.rows ?? []) {
-    const x = columns[a ?? -1]?.labels?.[words(row?.[a ?? -1])] ?? words(row?.[a ?? -1]);
-    const y = columns[b ?? -1]?.labels?.[words(row?.[b ?? -1])] ?? words(row?.[b ?? -1]);
+    const x = labelOf(columns[a ?? -1], words(row?.[a ?? -1]));
+    const y = labelOf(columns[b ?? -1], words(row?.[b ?? -1]));
     if (!across.includes(x)) across.push(x);
     if (!down.includes(y)) down.push(y);
     const n = row?.[m];

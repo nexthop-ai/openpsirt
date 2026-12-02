@@ -222,6 +222,7 @@ describe("code findings over time", () => {
     expect(asked.pathname).toBe("/v1/query.csv");
     const query = asked.searchParams.get("text") ?? "";
     expect(query).toContain("FROM code_findings");
+    expect(query).toContain("GROUP BY series");
     expect(kept(query, "series")).toBe("clang-tidy/default");
     expect(kept(query, "product")).toBe("sonic");
     const split = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]

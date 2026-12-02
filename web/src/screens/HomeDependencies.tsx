@@ -28,7 +28,13 @@ import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
 import { mixReading, paceReading, settled } from "../ui/trend";
 import { releasesOf, releasesQuery, stepsRead, whereOf } from "../ui/trendSteps";
-import { openNowChart, releasesChart, severityChart, trendChart } from "../ui/chart/builtins";
+import {
+  RELEASES_DRAWN,
+  openNowChart,
+  releasesChart,
+  severityChart,
+  trendChart,
+} from "../ui/chart/builtins";
 import { Charted, DefinedChart, useAnswers } from "../ui/chart/Chart";
 import { SOON_DAYS } from "./FindingsFilters";
 
@@ -43,7 +49,6 @@ import { SOON_DAYS } from "./FindingsFilters";
 const OVERDUE_LIMIT = 200;
 
 // The most releases release over release draws.
-const RELEASES_DRAWN = 12;
 
 // The weeks the trend by build date reads: a period each week reads every
 // build, so the cost of a longer window grows with the history.

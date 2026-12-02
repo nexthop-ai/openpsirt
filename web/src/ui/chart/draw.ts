@@ -30,7 +30,14 @@ import { result } from "../result";
 import { type RingResult, ringOption } from "../ring";
 import { COLORS as BAND_COLORS } from "../severities";
 import type { StackPart } from "../stack";
-import { type Definition, type Display, type SeriesDisplay, token } from "./definition";
+import {
+  type Definition,
+  type Display,
+  type SeriesDisplay,
+  labelOf,
+  styleOf,
+  token,
+} from "./definition";
 import {
   heatOption,
   heatHeight,
@@ -96,7 +103,7 @@ export function overTime(answer: Answer): boolean {
 
 // The words a breakdown's value is shown by.
 function valueLabel(column: Column | undefined, value: string): string {
-  return column?.labels?.[value] ?? value;
+  return labelOf(column, value);
 }
 
 // A count in an answer's last row, by its column's name; nothing where the
@@ -193,11 +200,6 @@ function runningOf(values: (number | null)[]): (number | null)[] {
     sum += value;
     return sum;
   });
-}
-
-// The style of a series the display names, nothing where it names none.
-function styleOf(display: Display, key: string): SeriesDisplay {
-  return display.series?.[key] ?? {};
 }
 
 // What a mark says on a period: each marked series counting anything there,
@@ -721,6 +723,8 @@ function barsOf(answer: Answer, display: Display): BarResult {
     if (!steps.includes(step)) steps.push(step);
     for (const m of measures) {
       const column = columns[m];
+      // A count the display keeps to the table is no part of the bars.
+      if (second === undefined && styleOf(display, column?.name ?? "").hidden) continue;
       const value = second === undefined ? null : words(row?.[second]);
       const key = value === null ? (column?.name ?? "") : value;
       const label =

@@ -9,6 +9,7 @@ import pairs from "./queryTexts.json";
 import { queryText } from "./queryText";
 import {
   countedFields,
+  type CountForm,
   countsOf,
   projectable,
   withCounts,
@@ -550,6 +551,40 @@ describe("the counts and the projection", () => {
     expect(withCounts(CATALOG, moves, [{ ...added, values: ["returned"] }]).measures).toEqual([
       { measure: "moves", where: [{ field: "move", values: ["returned"] }], as: "added" },
     ]);
+  });
+
+  it("keeps a count's further conditions through an edit of another count", () => {
+    const both: ChartQuery = {
+      ...backlog,
+      measures: [
+        { measure: "issues_at_components", as: "open" },
+        {
+          measure: "issues_at_components",
+          where: [
+            { field: "severity", values: ["critical"] },
+            { field: "fix_released", values: [true] },
+          ],
+          as: "crit_fixable",
+        },
+      ],
+    };
+    const counts = countsOf(both);
+    const renamed = withCounts(
+      CATALOG,
+      both,
+      counts.map((count, i) => (i === 0 ? { ...count, as: "left" } : count)),
+    );
+    expect(renamed.measures?.[1]).toEqual(both.measures?.[1]);
+    const [, crit] = counts;
+    if (!crit) throw new Error("no second count");
+    expect(
+      withCounts(CATALOG, both, [counts[0] as CountForm, { ...crit, field: "", values: [] }])
+        .measures?.[1],
+    ).toEqual({
+      measure: "issues_at_components",
+      where: [{ field: "fix_released", values: [true] }],
+      as: "crit_fixable",
+    });
   });
 
   it("offers a condition on the fields the table counts by", () => {

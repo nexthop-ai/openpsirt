@@ -42,7 +42,11 @@ export function burndownQueries(
       every: every("as_of"),
       project: {
         measure: "open",
-        toward: toNoFix ? [{ measure: "no_fix_yet" }, { count: 0 }] : [{ count: 0 }],
+        // The line runs to the first target; the other is still answered, so
+        // what had no fix at day 0 is said either way.
+        toward: toNoFix
+          ? [{ measure: "no_fix_yet" }, { count: 0 }]
+          : [{ count: 0 }, { measure: "no_fix_yet" }],
         pace: { last: 14, unit: "day" },
         as: "at_this_pace",
       },
@@ -116,10 +120,26 @@ function trendQueries(
   window: Window,
 ): { backlog: ChartQuery; moves: ChartQuery } {
   const moved = (moves: string[], as: string) => countWhere("moves", "move", moves, as);
+  const movedIn = (move: string, band: string, as: string): Count => ({
+    measure: "moves",
+    where: [
+      { field: "move", values: [move] },
+      { field: "severity", values: [band] },
+    ],
+    as,
+  });
+  // Each count a screen draws from the trend is in these two texts, the
+  // bands and each flow by band included, so a screen drawing the trend, the
+  // bands and the arrivals asks the server twice. By build date the moves are
+  // not counted by band, so the flows by band are by day moved alone.
+  const byBand = column === "as_of";
   return {
     backlog: {
       from: "backlog",
-      measures: [{ measure: "issues_at_components", as: "open_issues" }],
+      measures: [
+        { measure: "issues_at_components", as: "open_issues" },
+        ...BANDS.map((band) => countWhere("issues_at_components", "severity", [band], band)),
+      ],
       ...(where && where.length > 0 ? { where } : {}),
       every: everyOf(column, window),
     },
@@ -127,10 +147,12 @@ function trendQueries(
       from: "moves",
       measures: [
         moved(["new"], "new"),
+        ...(byBand ? BANDS.map((band) => movedIn("new", band, `new_${band}`)) : []),
         moved(["returned"], "returned"),
-        moved(["fixed"], "corrected"),
-        moved(["baseline"], "first_scan"),
         moved(["returned_after_gap"], "returned_after_a_gap"),
+        moved(["fixed"], "corrected"),
+        ...(byBand ? BANDS.map((band) => movedIn("fixed", band, `corrected_${band}`)) : []),
+        moved(["baseline"], "first_scan"),
       ],
       ...(where && where.length > 0 ? { where } : {}),
       every: everyOf(MOVED[column], window),
@@ -140,6 +162,13 @@ function trendQueries(
 
 // How a trend of what is open is displayed: open as an area fitted to what it
 // spans with its count at its end, the moves in a panel of flows beneath it.
+// The bands and the flows by band are table only: the severity chart and
+// the arrivals table draw them from the same texts.
+const BY_BAND = [
+  ...BANDS,
+  ...BANDS.map((band) => `new_${band}`),
+  ...BANDS.map((band) => `corrected_${band}`),
+];
 const TREND_DISPLAY: Display = {
   title: "Open issues",
   panels: [{ fit: true }],
@@ -148,6 +177,7 @@ const TREND_DISPLAY: Display = {
     new: { color: "sev-high" },
     returned: { color: "sev-critical" },
     corrected: { color: "ok", below: true },
+    ...Object.fromEntries(BY_BAND.map((key) => [key, { hidden: true }])),
   },
   marks: ["first_scan", "returned_after_a_gap"],
   fromFirst: true,
@@ -171,43 +201,21 @@ export function severityChart(
   column: "as_of" | "built_at",
   window: Window,
 ): Definition {
-  const backlog: ChartQuery = {
-    from: "backlog",
-    measures: ["issues_at_components"],
-    by: ["severity"],
-    ...(where && where.length > 0 ? { where } : {}),
-    every: everyOf(column, window),
-  };
+  const { backlog } = trendQueries(where, column, window);
   return {
     layers: [{ q: queryText(backlog), show: "area" }],
-    display: { title: "Open issues by severity", fromFirst: true },
+    display: {
+      title: "Open issues by severity",
+      series: { open_issues: { hidden: true } },
+      fromFirst: true,
+    },
   };
 }
 
 // What arrived in each period and what was corrected, each split by the band
 // the issue held, with returns and returns after a gap: one table.
 export function arrivalsChart(where: Where, window: Window): Definition {
-  const moved = (move: string, band: string | null, as: string): Count => ({
-    measure: "moves",
-    where: [
-      { field: "move", values: [move] },
-      ...(band ? [{ field: "severity", values: [band] }] : []),
-    ],
-    as,
-  });
-  const moves: ChartQuery = {
-    from: "moves",
-    measures: [
-      moved("new", null, "new"),
-      ...BANDS.map((band) => moved("new", band, `new_${band}`)),
-      moved("returned", null, "returned"),
-      moved("returned_after_gap", null, "after_a_gap"),
-      moved("fixed", null, "corrected"),
-      ...BANDS.map((band) => moved("fixed", band, `corrected_${band}`)),
-    ],
-    ...(where && where.length > 0 ? { where } : {}),
-    every: everyOf("moved_at", window),
-  };
+  const { moves } = trendQueries(where, "as_of", window);
   return {
     layers: [{ q: queryText(moves), show: "table" }],
     display: { title: "Arrivals and departures", fromFirst: true },
@@ -329,15 +337,24 @@ export function openNowChart(where: Where): Definition {
 // What each release of a product holds open, the releases named, oldest
 // first in release order: in all, or by severity stacked.
 export function releasesChart(where: Where, releases: string[], bySeverity: boolean): Definition {
+  // One text draws both charts: the total for the bars, each band for the
+  // stack, the other table only.
   const asked: ChartQuery = {
-    measures: [{ measure: "issues_at_components", as: "open_issues" }],
-    by: bySeverity ? ["release", "severity"] : ["release"],
+    measures: [
+      { measure: "issues_at_components", as: "open_issues" },
+      ...BANDS.map((band) => countWhere("issues_at_components", "severity", [band], band)),
+    ],
+    by: ["release"],
     where: [...(where ?? []), { field: "release", values: releases }],
     sort: { by: "release" },
   };
+  const hidden = bySeverity ? ["open_issues"] : [...BANDS];
   return {
     layers: [{ q: queryText(asked), show: bySeverity ? "stacked" : "bars" }],
-    display: { title: bySeverity ? "Open issues by severity" : "Open issues in each release" },
+    display: {
+      title: bySeverity ? "Open issues by severity" : "Open issues in each release",
+      series: Object.fromEntries(hidden.map((key) => [key, { hidden: true }])),
+    },
   };
 }
 
@@ -384,11 +401,18 @@ export function codeReleasesChart(where: Where, table: boolean): Definition {
 }
 
 // What each build compared holds open, by severity, in build order.
-export function acrossChart(where: Where): Definition {
+// The most releases a release chart draws: the latest, in the order they
+// went out.
+export const RELEASES_DRAWN = 12;
+
+// Open findings by release, variant and severity, for the releases named by
+// tag, so the answer stays under the groups bound however many tags a
+// product has.
+export function acrossChart(where: Where, releases: string[]): Definition {
   const open: ChartQuery = {
     measures: [{ measure: "issues_at_components", as: "open_issues" }],
     by: ["release", "variant", "severity"],
-    ...(where && where.length > 0 ? { where } : {}),
+    where: [...(where ?? []), { field: "release", values: releases }],
     sort: { by: "release" },
   };
   return {

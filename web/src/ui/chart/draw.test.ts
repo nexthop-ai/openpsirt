@@ -103,6 +103,13 @@ const twoWays = answerOf(
 );
 
 describe("small multiples", () => {
+  it("give their table the answer's own rows, each breakdown its own column", () => {
+    const table = tableOf(chart(["lines"]), [twoWays]);
+    expect(table.headings).toHaveLength(4);
+    expect(table.rows).toHaveLength(8);
+    expect(table.rows[4]?.map((cell) => cell.said)).toEqual(["2026-11-02", critical, "true", "5"]);
+  });
+
   it("draw a panel per value of the second breakdown, a line per value of the first", () => {
     const option = optionOf(chart(["lines"]), [twoWays], paint);
     expect(kindOf("lines", twoWays)).toBe("multiples");
@@ -433,6 +440,37 @@ describe("an answer without time", () => {
       [high, [3, 2]],
       [low, [1, 0]],
     ]);
+  });
+
+  it("leaves a count the display keeps to the table out of the bars", () => {
+    const counted = answerOf(
+      [
+        { name: "release", kind: "text" },
+        { name: "open_issues", kind: "count", label: "Open issues" },
+        { name: critical, kind: "count", label: "Critical" },
+        { name: low, kind: "count", label: "Low" },
+      ],
+      [
+        ["v1", 4, 3, 1],
+        ["v2", 2, 2, 0],
+      ],
+      { by: ["release"] },
+    );
+    const stacked = optionOf(
+      chart(["stacked"], { series: { open_issues: { hidden: true } } }),
+      [counted],
+      paint,
+    );
+    expect(seriesIn(stacked).map((each) => [each.name, each.data])).toEqual([
+      ["Critical", [3, 2]],
+      ["Low", [1, 0]],
+    ]);
+    const totals = optionOf(
+      chart(["bars"], { series: { [critical]: { hidden: true }, [low]: { hidden: true } } }),
+      [counted],
+      paint,
+    );
+    expect(seriesIn(totals).map((each) => each.name)).toEqual(["Open issues"]);
   });
 
   it("draws a heatmap cell per pair", () => {

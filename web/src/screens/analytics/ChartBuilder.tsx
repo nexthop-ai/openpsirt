@@ -21,6 +21,7 @@ import {
   type Layer,
   definitionParams,
   linkedDefinition,
+  fitsInLink,
 } from "../../ui/chart/definition";
 import { eventColumn, firstTree, nextLayer, nowAt } from "../../ui/builderForm";
 import { EXAMPLES, exampleChart } from "../../ui/builderExamples";
@@ -103,6 +104,9 @@ export function ChartBuilder() {
   // Text being written, by query, until it is run.
   const [drafts, setDrafts] = useState<(string | undefined)[]>([]);
   const [copied, setCopied] = useState(false);
+  // An edit the link cannot carry is refused, since a display past the bound
+  // is dropped whole when read back.
+  const [full, setFull] = useState(false);
 
   const write = (next: Layer[], shown: Display = display) => {
     setCopied(false);
@@ -331,11 +335,20 @@ export function ChartBuilder() {
           definition={chart}
           answers={drawnAnswers}
           overTime={headShape.overTime}
-          onDisplay={(next) => write(linked, next)}
+          onDisplay={(next) => {
+            const fits = fitsInLink(next);
+            setFull(!fits);
+            if (fits) write(linked, next);
+          }}
           onPanel={(i, panel) =>
             write(linked.map((layer, at) => (at === i ? { ...layer, panel } : layer)))
           }
         />
+      )}
+      {full && (
+        <p className="hint" role="status">
+          The display is as long as a link holds. Clear a series&apos; settings to change another.
+        </p>
       )}
 
       <section className="panel">
