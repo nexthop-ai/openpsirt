@@ -120,7 +120,63 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 	if len(out.Rows) > q.limit {
 		out.Rows, out.Truncated = out.Rows[:q.limit], true
 	}
+	if err := s.labelReleases(ctx, q, &out); err != nil {
+		return Table{}, err
+	}
 	return out, nil
+}
+
+// labelReleases gives a release breakdown the name each tag is shown by,
+// where it has one other than its own. A breakdown by release names one
+// product, and its rows already passed visibility, so only tags the answer
+// holds of that product are read.
+func (s *Store) labelReleases(ctx context.Context, q Checked, out *Table) error {
+	at := -1
+	for i, f := range q.by {
+		if f.Name == fieldRelease {
+			at = i
+		}
+	}
+	var product string
+	for _, c := range q.where {
+		if c.field.Name == fieldProduct && len(c.values) == 1 {
+			product, _ = c.values[0].(string)
+		}
+	}
+	if at < 0 || product == "" || len(out.Rows) == 0 {
+		return nil
+	}
+	tags := make([]string, 0, len(out.Rows))
+	for _, row := range out.Rows {
+		if tag, ok := row[at].(string); ok {
+			tags = append(tags, tag)
+		}
+	}
+	var named []struct {
+		Name  string `bun:"name"`
+		Shown string `bun:"shown"`
+	}
+	if err := s.db.NewSelect().
+		TableExpr(`"branch_or_tag" AS "st"`).
+		Join(`JOIN "product" AS "p" ON "p"."id" = "st"."product_id"`).
+		ColumnExpr(`"st"."name" AS "name"`).
+		ColumnExpr(`"st"."display_name" AS "shown"`).
+		Where(`"p"."name" = ?`, product).
+		Where(`"st"."kind" = ?`, catalog.Tag).
+		Where(`"st"."name" IN (?)`, bun.List(tags)).
+		Scan(ctx, &named); err != nil {
+		return fmt.Errorf("read the names releases are shown by: %w", err)
+	}
+	shown := map[string]string{}
+	for _, each := range named {
+		if each.Shown != "" && each.Shown != each.Name {
+			shown[each.Name] = each.Shown
+		}
+	}
+	if len(shown) > 0 {
+		out.Columns[at].Labels = shown
+	}
+	return nil
 }
 
 // levels is the first two levels of a query's statement over the open

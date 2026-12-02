@@ -900,6 +900,11 @@ day, and this month by today.
 | A count summing a move the period cannot compare is null, never a sum missing a day | Zero would say nothing came in or got fixed, which is a wrong answer |
 | A chart draws null as a gap, and a table as a dash | Nothing to compare against is said, never drawn as zero |
 
+| Value labels | From |
+|---|---|
+| A closed field's values, such as a band, a move or a tier | The catalog's words for each |
+| A `release` breakdown of open findings or of `code_releases` | The spelling each tag is shown by, where it differs from its name; a breakdown by release names one product, and only tags the answer holds are read |
+
 A breakdown value is never empty: every finding has a band, a product, a
 branch or tag, a variant, an ecosystem or `none`, and a fix state, and a
 finding on a branch is in no `release` group.
