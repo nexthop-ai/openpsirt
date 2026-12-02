@@ -86,7 +86,9 @@ export function Drawn({
     <>
       <EChart build={build} label={label} height={height} />
       {panels?.more && (
-        <p className="hint">The first {MOST_PANELS} panels. The table below has the rest.</p>
+        <p className="hint">
+          The first {MOST_PANELS} panels. The table and its files have the rest.
+        </p>
       )}
     </>
   );

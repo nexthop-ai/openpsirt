@@ -21,6 +21,17 @@ const mount = mounted();
 
 beforeEach(() => window.sessionStorage.clear());
 
+// The copy button is offered only where the browser has a clipboard.
+beforeEach(() => {
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async () => undefined },
+  });
+  return () => {
+    Reflect.deleteProperty(navigator, "clipboard");
+  };
+});
+
 const BY_SEVERITY: ChartQuery = { measures: ["issues_at_components"], by: ["severity"] };
 const BY_ECOSYSTEM: ChartQuery = { measures: ["findings"], by: ["ecosystem"] };
 const BACKLOG: ChartQuery = {
@@ -222,5 +233,20 @@ describe("the chart builder", () => {
     await settle();
     expect(sentTexts(sent)).toEqual([]);
     expect(mount.host().textContent).toContain("Over 4,096 characters");
+    expect(mount.host().querySelector('a[href*="/v1/query."]')).toBeNull();
+    const copy = [...mount.host().querySelectorAll("button")].find(
+      (button) => button.textContent === "Copy link",
+    );
+    expect(copy?.disabled).toBe(true);
+  });
+
+  it("asks for a query where the text is blank, and sends nothing", async () => {
+    const sent = server(BY_SEVERITY);
+    mount.render(screen(<ChartBuilder />, chartBuilderAt([{ text: "  ", show: "" }])));
+    await settle();
+    expect(sentTexts(sent)).toEqual([]);
+    expect(mount.host().textContent).toContain("Write a query and run it.");
+    expect(mount.host().textContent).not.toContain("Fix the text");
+    expect(mount.host().querySelector(".loading")).toBeNull();
   });
 });

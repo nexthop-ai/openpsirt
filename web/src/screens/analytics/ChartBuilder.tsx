@@ -32,6 +32,11 @@ import { TEXT_LIMIT, queryText } from "../../ui/queryText";
 import { LayerForm } from "./BuilderLayer";
 import { AnswerTable, Drawn } from "./BuilderDrawn";
 
+// Whether a query's text holds nothing to run.
+function blank(text: string): boolean {
+  return text.trim() === "";
+}
+
 // The chart builder: a query built from the catalog or written as text, drawn
 // as a chart its shape takes, with further queries over the same periods
 // layered on axes of their own. The chart travels in its address: each
@@ -60,7 +65,7 @@ export function ChartBuilder() {
     queries: linked.map((layer) => ({
       queryKey: ["query", "text", layer.text],
       queryFn: () => runText(layer.text),
-      enabled: layer.text.trim() !== "" && !tooLong(layer.text),
+      enabled: !blank(layer.text) && !tooLong(layer.text),
       retry: false,
       placeholderData: keepPreviousData,
     })),
@@ -189,7 +194,8 @@ export function ChartBuilder() {
                 onShow={(show) => setShow(i, show)}
               />
             ) : (
-              !answer?.isPending && <p className="hint">Fix the text and run it to use the form.</p>
+              !answer?.isPending &&
+              !blank(layer.text) && <p className="hint">Fix the text and run it to use the form.</p>
             )}
             <form
               className="builder-text"
@@ -274,7 +280,9 @@ export function ChartBuilder() {
       </div>
 
       <section className="panel">
-        {!head || head.isPending ? (
+        {blank(linked[0]?.text ?? "") ? (
+          <p className="hint">Write a query and run it.</p>
+        ) : !head || head.isPending ? (
           tooLong(linked[0]?.text ?? "") ? null : (
             <Loading />
           )

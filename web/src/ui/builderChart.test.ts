@@ -102,6 +102,16 @@ describe("an answer over time", () => {
     ]);
   });
 
+  it("moves the pointer, the zoom and the date range of every panel together", () => {
+    const option = multiplesOption(plotted(twoWays), "lines", paint);
+    expect(option.axisPointer).toEqual({ link: [{ xAxisIndex: "all" }] });
+    const axes = option.xAxis as { min: number; max: number }[];
+    expect(new Set(axes.map((axis) => `${axis.min}-${axis.max}`)).size).toBe(1);
+    for (const each of option.dataZoom as { xAxisIndex: number[] }[]) {
+      expect(each.xAxisIndex).toEqual([0, 1]);
+    }
+  });
+
   it("draws the first panels and says more were left to the table", () => {
     const many = answerOf(
       twoWays.columns ?? [],

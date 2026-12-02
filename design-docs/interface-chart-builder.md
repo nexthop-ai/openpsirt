@@ -138,7 +138,7 @@ period is no time axis.
 
 | Rule | Reason |
 |---|---|
-| Small multiples draw 12 panels at most, and say the table holds the rest | A product breakdown can run to the groups bound |
+| Small multiples draw 12 panels at most, and say the table and its files hold the rest | A product breakdown can run to the groups bound; the table shows its first 500 rows |
 | A value keeps one color in every panel, and its legend entry switches it in all of them | |
 | The severity bands and the moves take their own colors; any other value takes the series tokens in the order the answer gives them | `design-docs/interface-look.md` § Charts |
 | A layer after the first takes the series tokens no earlier layer drew, never its values' own colors | A move shares its color with a band: "new" is drawn as high |
@@ -182,7 +182,8 @@ by move, over the same window, where the first reads the backlog.
 | Rule | Reason |
 |---|---|
 | Each query offers CSV and JSON through `/v1/query.csv` and `/v1/query.json` with its text | One check, visibility and bound for a chart and its file (`design-docs/analytics-queries.md` § Files) |
-| A query past 4,096 characters offers no file | |
+| A query past 4,096 characters is not run, and offers no file and no link to copy | The server refuses it, and the address cannot carry it |
+| Blank text is not run, and asks for a query | |
 
 ## Screen copy
 
@@ -196,6 +197,8 @@ by move, over the same window, where the first reads the backlog.
 | Run | Running the text |
 | + Add a layer, Copy link | Below the queries |
 | Open in builder | On each chart drawn from chart queries |
+| Write a query and run it. | In place of the chart, while the text is blank |
+| The first 12 panels. The table and its files have the rest. | Under small multiples past the bound |
 
 ## Tests
 
@@ -206,8 +209,8 @@ by move, over the same window, where the first reads the backlog.
 | "the types a query's shape takes" | Every type against every shape, and the default |
 | "a layer over the first query" | Each refusal |
 | "a chart's link" | The link written and read back, and the bound in characters |
-| "an answer over time" | Small multiples, layers on their own axes, no two series of a layered chart in one color in either look, and the pace drawn from the notes |
-| "the chart builder" | Opening on the scope, the form writing the text, Run filling the form, a refusal, layers, the bound |
+| "an answer over time" | Small multiples moving pointer, zoom and date range together, layers on their own axes, no two series of a layered chart in one color in either look, and the pace drawn from the notes |
+| "the chart builder" | Opening on the scope, the form writing the text, Run filling the form, a refusal, layers, blank text, the bound with no run, file or link |
 
 ## Limits
 
