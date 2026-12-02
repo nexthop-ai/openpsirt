@@ -1068,7 +1068,7 @@ form and draws its answer. It opens on a trend: open findings by severity,
 every week of the last 12, in the scope picked.</p>
 <ol>
 <li>From picks what is counted: Open findings, New and fixed findings, Code findings, or New and fixed code findings. The line under it says what that is.</li>
-<li>Over picks when: Now, on Open findings alone, or Every day or Every week; the other tables are read over periods only. A period draws a line over time; on Open findings it counts what was open as each day or week ended. Beside a period, by picks the date counted by, such as Scan date or Build date, and Last how many periods.</li>
+<li>Over picks when: Now, on Open findings alone, or Every day, Every week or Every month; the other tables are read over periods only. A period draws a line over time; on Open findings it counts what was open as each day, week or month ended. Beside a period, by picks the date counted by, such as Scan date or Build date, and Last how many periods.</li>
 <li>By splits the count: a series, bar or slice per value, such as one per severity.</li>
 <li>Where keeps only what matches, such as one product, or critical and high.</li>
 <li>Show draws the answer. A dimmed type says what to change to get it; one that needs only Over changed is changed by pressing it.</li>
@@ -1116,6 +1116,10 @@ EVERY as_of WEEK LAST 12 WEEKS GROUP BY severity
 <pre><code class="language-sql">SELECT as_of, severity, COUNT(*) FROM backlog
 WHERE product = 'mine' AND severity IN ('critical', 'high')
 EVERY as_of DAY LAST 30 DAYS GROUP BY severity
+</code></pre>
+<p>Findings fixed each calendar month of the last year, this month to date:</p>
+<pre><code class="language-sql">SELECT moved_at, COUNT(*) FROM moves WHERE move = 'fixed'
+EVERY moved_at MONTH LAST 12 MONTHS
 </code></pre>
 <p>What is open now, with no <code>EVERY</code>, the ten largest ecosystems:</p>
 <pre><code class="language-sql">SELECT ecosystem, COUNT(*) FROM open_findings
@@ -1451,8 +1455,8 @@ from the history when asked, <code>backlog</code> and <code>moves</code> with th
 </tr>
 </tbody>
 </table>
-<p>A query over one names <code>every</code>, which divides a time column into days or
-weeks. Each period comes back as a row, and each value of a breakdown in it,
+<p>A query over one names <code>every</code>, which divides a time column into days, weeks
+or calendar months. Each period comes back as a row, and each value of a breakdown in it,
 with nothing in it as zero; the time column comes first.</p>
 <table>
 <thead>
@@ -1470,7 +1474,7 @@ with nothing in it as zero; the time column comes first.</p>
 </tr>
 <tr>
 <td><code>unit</code></td>
-<td><code>day</code> or <code>week</code>; a week is dated by its last day, the last one today</td>
+<td><code>day</code>, <code>week</code> or <code>month</code>; a week is the seven days ending on its last day, the last one today; a month is a calendar month in UTC, this one to date; each is dated by its last day, the current one today</td>
 <td>Refused</td>
 </tr>
 <tr>
@@ -1480,7 +1484,7 @@ with nothing in it as zero; the time column comes first.</p>
 </tr>
 <tr>
 <td><code>last</code></td>
-<td>How many periods, the last ending today: up to 730 days or 104 weeks</td>
+<td>How many periods, the last ending today: up to 730 days, 104 weeks or 24 months; <code>LAST 12 MONTHS</code> starts on the first of the month 11 before this one</td>
 <td></td>
 </tr>
 </tbody>
@@ -1496,7 +1500,7 @@ with nothing in it as zero; the time column comes first.</p>
 <tbody>
 <tr>
 <td><code>as_of</code></td>
-<td>The day a <code>backlog</code> or <code>code_findings</code> row was read at; a week holds its last day</td>
+<td>The day a <code>backlog</code> or <code>code_findings</code> row was read at; a week or a month holds its last day</td>
 <td><code>every</code></td>
 </tr>
 <tr>
@@ -1506,7 +1510,7 @@ with nothing in it as zero; the time column comes first.</p>
 </tr>
 <tr>
 <td><code>moved_at</code></td>
-<td>The day a move happened; a week holds every move in it</td>
+<td>The day a move happened; a week or a month holds every move in it</td>
 <td><code>every</code></td>
 </tr>
 <tr>
@@ -1594,7 +1598,7 @@ with no filter, every open issue at a component.</p>
   }
 }
 </code></pre>
-<p>The rows are cut here. On a daily backlog by <code>as_of</code> with <code>dismissed = false</code>, <code>notes</code> carries what was in it at
+<p>The rows are cut here. On a daily backlog by <code>as_of</code> with <code>dismissed = false</code>, and never by week or month, <code>notes</code> carries what was in it at
 day 0's start, the latest 14 days' pace, and where that pace takes it: the
 no-fix floor, what has no fixed version today, then zero, each with
 <code>reached_on</code> where it is reached. <code>chosen</code> names the packages a <code>component</code> or
@@ -1629,7 +1633,7 @@ no-fix floor, what has no fixed version today, then zero, each with
 </tr>
 <tr>
 <td>The catalog's units</td>
-<td>Each unit <code>every</code> divides by, with <code>label</code> for a series by it, <code>periods</code> for a count of it, and <code>most</code>, the largest <code>last</code> it takes</td>
+<td>Each unit <code>every</code> divides by, with <code>label</code> for a series by it, <code>periods</code> for a count of it, <code>most</code>, the largest <code>last</code> it takes, and <code>window</code>, the <code>last</code> a chart starts on</td>
 </tr>
 <tr>
 <td>The catalog's tables</td>
@@ -1762,7 +1766,7 @@ naming the character it starts at.</p>
 <td><code>from</code></td>
 </tr>
 <tr>
-<td><code>EVERY as_of DAY</code>, <code>EVERY moved_at WEEK</code>, <code>EVERY opened_at WEEK</code></td>
+<td><code>EVERY as_of DAY</code>, <code>EVERY moved_at WEEK</code>, <code>EVERY opened_at MONTH</code></td>
 <td>Divides the time column into periods; this product's own, not SQL</td>
 <td><code>every</code></td>
 </tr>
@@ -1773,7 +1777,7 @@ naming the character it starts at.</p>
 </tr>
 <tr>
 <td><code>LAST 12 WEEKS</code></td>
-<td>The last 12 periods, in EVERY's unit</td>
+<td>The last 12 periods, in EVERY's unit: <code>DAYS</code>, <code>WEEKS</code> or <code>MONTHS</code></td>
 <td><code>every.last</code></td>
 </tr>
 <tr>
@@ -2117,8 +2121,8 @@ syntax.</p>
 <td><code>every</code> on those tables, or <code>opened_at</code></td>
 </tr>
 <tr>
-<td>A column <code>every</code> does not divide, a unit other than <code>day</code> or <code>week</code>, or <code>since</code> beside <code>last</code></td>
-<td>The table's time column, <code>day</code> or <code>week</code>, one bound</td>
+<td>A column <code>every</code> does not divide, a unit other than <code>day</code>, <code>week</code> or <code>month</code>, or <code>since</code> beside <code>last</code></td>
+<td>The table's time column, <code>day</code>, <code>week</code> or <code>month</code>, one bound</td>
 </tr>
 <tr>
 <td>A field its time column does not offer, such as <code>dismissed</code> by <code>built_at</code></td>

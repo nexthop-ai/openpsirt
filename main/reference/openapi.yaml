@@ -11067,14 +11067,14 @@ components:
           description: "The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, moved_at on code_moves, opened_at on open_findings"
           type: string
         last:
-          description: "How many periods, the last ending today: up to 730 days or 104 weeks. Sent instead of since"
+          description: "How many periods, the last ending today: up to 730 days, 104 weeks or 24 months. Months start on the first of the earliest, except where 24 months reach 731 days, when the first starts a day late. Sent instead of since"
           format: int64
           type: integer
         since:
           description: The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened, or by built_at the day of the earliest build
           type: string
         unit:
-          description: "The period: day or week. A week ends on the day it is dated by, the last one today"
+          description: "The period: day, week or month. A week is the seven days ending on the day it is dated by, the last one today. A month is a calendar month in UTC, dated by its last day; the current month runs to today and is dated today"
           type: string
       required:
         - column
@@ -11397,11 +11397,16 @@ components:
         periods:
           description: The name a screen shows a count of the unit by
           type: string
+        window:
+          description: The periods of the unit a screen starts a chart on, as LAST names them
+          format: int64
+          type: integer
       required:
         - name
         - label
         - periods
         - most
+        - window
       type: object
     QueueOutputBody:
       additionalProperties: false
@@ -35325,7 +35330,7 @@ paths:
       description: |-
         Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters, and answers a table: the breakdown columns, then the measure columns, then a row per group.
 
-        `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot, a dismissed one included and marked `dismissed`; `moves`, each move into or out of the backlog; `code_findings`, each code finding not fixed at a snapshot; or `code_moves`, each code finding opened or fixed. These four are read only with `every`, which divides a time column into days or weeks and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A period of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by `built_at`, the backlog of the newest build by build date in it. A period of `moves` is every move in it. On `open_findings`, `every` divides `opened_at`: an issue at a component, by its identifying name, is in the period its earliest open finding opened in, with every later finding of it, and in none where that is before the first period.
+        `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot, a dismissed one included and marked `dismissed`; `moves`, each move into or out of the backlog; `code_findings`, each code finding not fixed at a snapshot; or `code_moves`, each code finding opened or fixed. These four are read only with `every`, which divides a time column into days, weeks or calendar months and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A period of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by `built_at`, the backlog of the newest build by build date in it. A period of `moves` is every move in it. On `open_findings`, `every` divides `opened_at`: an issue at a component, by its identifying name, is in the period its earliest open finding opened in, with every later finding of it, and in none where that is before the first period.
 
         `code_findings` and `code_moves` are read by a reader of security testing material, with `since` or `last`: in the product named, where anybody else reading that product is refused with 403, or with no product named, in every product whose security testing material you read. Their `notes` carry the analyzer changes in the periods and how many code findings are no longer detected now. A breakdown by `release` counts each tag of one product, in the order the tags went out. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and on a daily count of the backlog kept to `dismissed` false, what was in it then, the latest pace and the day it reaches the no-fix floor and zero.
 
