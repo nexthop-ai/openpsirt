@@ -8,6 +8,7 @@ import type { Who } from "../app/session";
 import { charts, marksSaid } from "../test/charts";
 import { answer, location, mounted, screen, serve, settle } from "../test/mount";
 import { on } from "../ui/when";
+import { BAND_WORDS, BANDS } from "../ui/severities";
 import { reaching, readingDependencies } from "../test/reach";
 import { CATALOG, monthWindow } from "../test/queryCatalog";
 import { answerTo, filledAnswer, sentText, tableOf } from "../test/textAnswers";
@@ -697,7 +698,7 @@ describe("the Dependencies trend", () => {
   // is open over the weeks by build date, with what moved it, then by
   // severity, then the ring of what is open now. A panel in another place,
   // or reading another table, time column or breakdown, fails here.
-  const BAND_AREAS = ["Critical", "High", "Medium", "Low"].map((band) => `stacked line ${band}`);
+  const BAND_AREAS = BANDS.map((band) => `stacked line ${BAND_WORDS[band]}`);
   const RING = ["ring critical", "ring low"];
   const RING_PANEL = {
     heading: "Open issues by severity",
