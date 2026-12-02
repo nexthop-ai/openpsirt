@@ -35,6 +35,9 @@ it was met. A page of the catalog's own (`design-docs/analytics-catalog.md`
 | It names the upload, its inventory, the run, the scanner, the vulnerability data and the CVE record snapshot | The audit chain runs artifact, inventory, run, scanner and database, disposition |
 | The inventory is a link, never a hash; one let go says so | A tagged release keeps its documents and a branch build does not |
 | It narrows by what stands, outcome, component, issue, and one side of the history, counting the narrowed list | Otherwise later offsets page another list |
+| Ordered by issue, the component's stated name, the occurrence and the finding | An occurrence closed and opened again holds two rows alike in the rest, and a partial order repeats one across pages and skips the other |
+| A page's findings are chosen and cut on what the order and the narrowing read, and the rest of each row is read for that page alone | Read before the cut, the decision, statement and agreements were read for every finding of the build: page and count 4.16 s against 1.17 s on PostgreSQL for a build of 1,550,000 findings among 8,069,776 (`design-docs/analytics-measurements.md` § A twenty-two build estate) |
+| The count joins only what a narrowing reads | Every other join reaches one row or none and changes no count |
 | An unrecognized state word keeps nothing, behind the route's own refusal | |
 | Provenance missing never fails the report; provenance unreadable does | No upload means no block, no finished run a block without one |
 | Current state, with no `as_of` | Rows carry their timestamps, and past deadlines are not recoverable |

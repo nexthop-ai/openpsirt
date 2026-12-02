@@ -16,6 +16,7 @@ Benchmark runs behind the analytics rules.
 - [Build date axis](#build-date-axis)
 - [No-fix floor](#no-fix-floor)
 - [Deadline compliance](#deadline-compliance)
+- [A twenty-two build estate](#a-twenty-two-build-estate)
 
 ## Early grouping
 
@@ -603,3 +604,39 @@ Every read answered the same figures before and after, on every engine.
 | SQLite reads a period through the issue index | A bound on when a row closed makes it scan `finding_vulnerability_idx` and take each row from the table: 829 ms against 727 ms for the lifetime, and 1,778 ms before |
 | The deferrals join the finding in the order the planner picks | SQLite, in one run: 767 ms for the lifetime and 852 ms for 90 days, against 873 ms and 898 ms with the decision occurrence forced outermost |
 
+## A twenty-two build estate
+
+Justifies the register's page chosen before its rows are read
+(`design-docs/analytics-controls.md` § The disposition register), the fixes'
+occurrences joined to their builds on an expression and the issues still open
+left out before grouping (`design-docs/analytics-program.md` § Remediation
+metrics), and day 0 read from the moments (`design-docs/analytics-program.md`
+§ Day 0 and steps). `TestMeasureTheEstate` builds it; its counts are divided by
+`OPENPSIRT_TEST_ESTATE_DIVISOR`, ten where unset.
+
+### Shape
+
+One product of 22 variants of one branch, each holding the full-size image
+uploaded twice, closed history at the earlier upload's versions. Three large
+builds each hold 1,550,000 findings, 190,000 open; nineteen small builds each
+hold 180,000, 62,000 open. Each piece of work sits at seven occurrences. The
+kernel's identity holds 4,000 open issues in every build, one triage decision
+standing at each, and a twenty-fifth of the closed history. Closed history is
+thirty generations of a month each, closed by upgrades, removals, revisions,
+replacements and unexplained disappearances; the last two generations fix
+2,000 issues everywhere. At divisor one: 8,069,776 findings, 1,747,896 open,
+26,000 issues.
+
+PostgreSQL 17 on a disk-backed volume, 1 GB of shared buffers, `work_mem`
+4 MB; MySQL 8.4 and MariaDB 11.4 with a 1 GB buffer pool. Each figure is the
+median of five reads.
+
+### Results
+
+| Read | PostgreSQL, divisor one, before | After | MySQL, divisor four, before | After |
+|---|--:|--:|--:|--:|
+| Register, first page and count | 4.16 s | 1.17 s | 16.6 s | 5.6 s |
+
+| Reading | Detail |
+|---|---|
+| Register | The page was read with every join for every finding of the build, then sorted; the count joined the decisions at every occurrence to count nothing |

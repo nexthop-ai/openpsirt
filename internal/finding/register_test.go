@@ -517,3 +517,64 @@ func TestTheRegisterNarrowsToAnIssueTypedInAnyCase(t *testing.T) {
 		}
 	})
 }
+
+// A page is chosen before what its rows state is read, so every page, under
+// every narrowing, has to be the slice of the walk its offset names, and the
+// count the walk's length. An occurrence closed and opened again holds two
+// rows alike in issue, component and occurrence, which only the finding
+// orders.
+func TestEveryPageOfTheRegisterIsItsSliceOfTheWalk(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		f.shipped(t, twoConsumers())
+		all := []finding.Reported{found("CVE-2026-1", libnl), found("CVE-2026-2", swss),
+			found("CVE-2026-3", teamd), found("CVE-2026-4", libnl)}
+		for _, reported := range [][]finding.Reported{all, all[1:], all} {
+			if _, err := f.store.Apply(ctx, f.build, f.run(t), reported); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.recorded(t, 1, "proposer")
+		f.recorded(t, 2, "approver")
+		open := f.open(t)
+		if len(open) == 0 {
+			t.Fatal("nothing opened to decide about")
+		}
+		f.decidedAndLapsed(t, open[0])
+		who := f.holding(t, access.PublicRead)
+
+		walked := 0
+		for _, only := range []finding.Registering{
+			{},
+			{States: []finding.DecisionStanding{finding.StandingUndecided}},
+			{States: []finding.DecisionStanding{finding.StandingLapsed}},
+			{Component: "libnl-3-200"},
+			{Issue: "cve-2026-1"},
+			{Closed: true},
+		} {
+			var whole []string
+			if err := f.store.RegisterEach(ctx, who, f.build, only, func(row finding.Disposed) error {
+				whole = append(whole, asText(row))
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			walked += len(whole)
+			for offset := range whole {
+				page, total, err := f.store.Register(ctx, who, f.build, only, 1, offset)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if total != len(whole) {
+					t.Errorf("%+v: counted %d, walked %d", only, total, len(whole))
+				}
+				if len(page) != 1 || asText(page[0]) != whole[offset] {
+					t.Errorf("%+v: page %d is %v, want\n %s", only, offset, page, whole[offset])
+				}
+			}
+		}
+		if walked == 0 {
+			t.Fatal("every narrowing walked nothing, so this compared nothing")
+		}
+	})
+}
