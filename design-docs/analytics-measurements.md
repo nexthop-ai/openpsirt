@@ -633,10 +633,36 @@ median of five reads.
 
 ### Results
 
-| Read | PostgreSQL, divisor one, before | After | MySQL, divisor four, before | After |
-|---|--:|--:|--:|--:|
-| Register, first page and count | 4.16 s | 1.17 s | 16.6 s | 5.6 s |
+PostgreSQL at divisor one, 8,069,776 findings:
+
+| Read | Before | After |
+|---|--:|--:|
+| Register, first page and count | 4.16 s | 1.18 s |
+| Remediation, 30 days | 6.35 s | 3.40 s |
+| Burndown, backlog by day | 14.7 s | 11.6 s |
+| Burndown, moves by day | 15.3 s | 12.1 s |
+
+The servers at divisor four, 2,017,318 findings, and SQLite at divisor ten,
+806,874:
+
+| Read | MySQL before | After | MariaDB before | After | SQLite before | After |
+|---|--:|--:|--:|--:|--:|--:|
+| Register, first page and count | 16.6 s | 5.5 s | 14.0 s | 2.7 s | 548 ms | 259 ms |
+| Remediation, 30 days | 161.7 s | 4.8 s | 5.1 s | 2.9 s | 1.23 s | 954 ms |
+| Burndown, backlog by day | 46.3 s | 37.2 s | 32.2 s | 5.5 s | 2.94 s | 2.71 s |
+| Burndown, moves by day | 53.1 s | 8.5 s | 35.9 s | 5.5 s | 2.85 s | 2.63 s |
+
+Every other read the estate times (effort, Home's open count, its build-date
+backlog and moves, its releases) runs no changed statement, and moved within
+run-to-run noise on every engine.
 
 | Reading | Detail |
 |---|---|
 | Register | The page was read with every join for every finding of the build, then sorted; the count joined the decisions at every occurrence to count nothing |
+| Time to fix on MySQL | InnoDB sampled 20 index pages and estimated 455 findings a build where 91,696 stood; MySQL read every finding of the product through the build index and tested each against the closing issues, 147 s for the statement. Joined on an expression, 5.0 s |
+| Time to fix | 11,144 issues closing somewhere in the month held 3,278,900 occurrences, and 424 were fixed. Left out while open, the grouping reads the rest alone |
+| Day 0 | A minimum over every finding of the selection: 1.0 s on PostgreSQL through the group index alone, 26 to 31 s on MySQL |
+| Burndown on PostgreSQL | 1,445,008 reduced moments; the moments statement is 6.7 s and their reduction in the application most of the rest |
+| Effort | 4,000 decision occurrences each joined to 85 findings at the occurrence across the builds, 340,880 rows read from the table: 2.1 s of 2.7 s on PostgreSQL |
+| Day 0 by the clock | Fixture times are relative to the run, so a run either side of midnight draws one day more or fewer |
+| MySQL burndown | 8.5 s to 53 s between runs of one statement shape, with the buffer pool smaller than the indexes it reads |
