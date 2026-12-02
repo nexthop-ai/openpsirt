@@ -31,7 +31,7 @@ import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
 import { Reading } from "../ui/Reading";
 import { Severity } from "../ui/Severity";
-import { BANDS } from "../ui/severities";
+import { BANDS, ROLLED } from "../ui/severities";
 import { mixReading, paceReading, settled } from "../ui/trend";
 import {
   openNowQuery,
@@ -138,6 +138,10 @@ export function DependencyFigures({
     enabled: figures && !!at.product,
     queryFn: async () => releasesOf(await runQuery(releasesQuery(where)), RELEASES_DRAWN),
   });
+  // The releases the chart draws, as the builder opens them: the newest
+  // twelve at most, each by every band, so the text stays under the groups
+  // bound however many tags a product has.
+  const releasesOpened = { ...releasesQuery(where), limit: RELEASES_DRAWN * ROLLED.length };
   // Two releases is the fewest that is a shape. One bar reads as broken
   // rather than as sparse, so the calendar stays until there are two.
   const byRelease = (releases.data ?? []).length >= 2;
@@ -352,7 +356,7 @@ export function DependencyFigures({
             <OpenInBuilder
               layers={
                 byRelease
-                  ? [{ tree: releasesQuery(where), show: "stacked" }]
+                  ? [{ tree: releasesOpened, show: "stacked" }]
                   : [
                       { tree: asked.backlog, show: "lines" },
                       { tree: asked.moves, show: "bars" },
@@ -404,7 +408,7 @@ export function DependencyFigures({
             <OpenInBuilder
               layers={[
                 byRelease
-                  ? { tree: releasesQuery(where), show: "stacked" }
+                  ? { tree: releasesOpened, show: "stacked" }
                   : { tree: asked.backlog, show: "area" },
               ]}
             />

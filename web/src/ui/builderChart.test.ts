@@ -180,6 +180,25 @@ describe("an answer over time", () => {
     ]);
   });
 
+  it("draws each layer on its own periods, which may start apart", () => {
+    const later = answerOf(moves.columns ?? [], [["2026-11-02", "fixed", 3]], {
+      from: "moves",
+      by: ["move"],
+      every: { column: "moved_at", unit: "day" },
+    });
+    const option = timeOption(
+      [
+        { answer: backlog, show: "lines" },
+        { answer: later, show: "bars" },
+      ],
+      paint,
+    );
+    const fixed = (option.series as { name: string; data: [number, number][] }[]).find(
+      (each) => each.name === "fixed",
+    );
+    expect(fixed?.data).toEqual([[Date.UTC(2026, 10, 2), 3]]);
+  });
+
   it("draws no two series of a layered chart in one color", () => {
     const option = timeOption(
       [

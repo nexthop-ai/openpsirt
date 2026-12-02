@@ -43,12 +43,12 @@ the time columns each table over time offers, counted as those tables count.
 |---|---|
 | `/analytics/chart` | The builder, one panel per query, the chart, and each answer as a table |
 | The analytics catalog | "Build a chart", first, above the named reports |
-| Every chart drawn from chart queries | "Open in builder", opening its own queries, each drawn as the chart draws it |
+| Every chart drawn from chart queries | "Open in builder", opening its own queries with the chart's type for each |
 
 | Chart | Opens as |
 |---|---|
 | Home trend, scan or build date | The backlog by severity as lines, its moves by move as bars |
-| Home trend, release over release | Open findings by release and severity as stacked bars |
+| Home trend, release over release | Open findings by release and severity as stacked bars, the newest 12 releases by every band at most |
 | Severity over time | The backlog by severity as a stacked area, or release over release as stacked bars |
 | Open issues by severity | The backlog's last day by severity as a ring |
 | Findings burndown | The backlog by severity as lines with its pace, its moves as bars |
@@ -59,6 +59,8 @@ the time columns each table over time offers, counted as those tables count.
 | Rule | Reason |
 |---|---|
 | The burndown and the backlog sheet open their backlog by one breakdown, and their moves by move | A second breakdown draws panels, which take no layer; the burndown's no-fix floor comes from its answer's notes |
+| The backlog's moves open as new, returned and fixed alone, unless the chart filters the move itself | A baseline is the whole inventory arriving and would set the scale; the trend draws it and a return after a gap as rules |
+| The builder draws every move as a bar above zero | Fixed is drawn below zero on the trend alone |
 | Opened with no link, the builder starts on issues at components open now by severity, with the scope picked as a filter per level | A filter the picker set is removed like any other |
 | The scope picker changes nothing on the screen once it is open | A chart's queries are its link, and a link opens on what it names |
 
@@ -141,6 +143,7 @@ period is no time axis.
 | The severity bands and the moves take their own colors; any other value takes the series tokens in the order the answer gives them | `design-docs/interface-look.md` § Charts |
 | A layer after the first takes the series tokens no earlier layer drew, never its values' own colors | A move shares its color with a band: "new" is drawn as high |
 | Charts use the ECharts base: tokens, both looks, paper, the hover readout written as characters, zoom and image export | `design-docs/interface-look.md` § Charts drawn with ECharts |
+| A ring's legend writes each name as text, its markup characters swapped for full-width ones and cut to its column, and scrolls past five parts | A name comes from a scan, and the legend's rich text reads braces and the bar as a style |
 
 ## Layers
 
@@ -161,6 +164,7 @@ by move, over the same window, where the first reads the backlog.
 |---|---|
 | A refused layer is left off the chart and says why on its own panel | The rest of the chart still reads |
 | The first query's axis is on the left, each layer's on the right | |
+| Each layer is drawn on its own periods, the axis spanning all of them | Two queries from the start each start at their own earliest row |
 | Where a layer's answer carries a pace, its total, the dotted line at that pace to the no-fix floor, and the floor are drawn on its axis; the total and its pace in ink, the floor muted | The burndown's projection aims at the floor; ink is no series token |
 | Each layer's answer is a table of its own beneath the chart | |
 
@@ -215,3 +219,4 @@ by move, over the same window, where the first reads the backlog.
 | The link as a whole | Each text is bounded; several near the bound percent-encode past what a load balancer commonly takes in one request line |
 | Sort and limit | The form has no control for them; the text sets them |
 | One period | A query over one period draws as what is open now, its date left off |
+| The pace's target | A layer's pace is drawn to the no-fix floor; "to zero" and the sentence on a backlog not converging stay on the burndown sheet |

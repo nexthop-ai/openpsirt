@@ -235,16 +235,22 @@ export type TimeLayer = { answer: Answer; show: ChartType; labels?: Record<strin
 // The room each further y axis takes on the right.
 const AXIS_ROOM = 48;
 
+// The days each layer's periods end on. Each layer is drawn on its own,
+// since two windowless queries each start at their own earliest row.
+function layerDays(layer: TimeLayer): number[] {
+  return plotted(layer.answer, layer.labels).periods.map((period) => dayOf(period));
+}
+
 // The series one layer draws on its own y axis, and the step it runs to,
 // with what is left drawn at the recent pace where its answer carries one.
 function layerSeries(
   layer: TimeLayer,
   index: number,
-  days: number[],
   horizon: number,
   paint: Paint,
   taken: Set<string>,
 ): { series: Series[]; end: number } {
+  const days = layerDays(layer);
   const { panels } = plotted(layer.answer, layer.labels);
   const plain = panels[0]?.lines ?? [];
   const lines = index === 0 ? plain : recolored(plain, taken);
@@ -335,13 +341,12 @@ function layerSeries(
 // A chart over time of one query and the layers over its periods, each on a
 // y axis of its own: the first on the left, the rest on the right.
 export function timeOption(layers: TimeLayer[], paint: Paint, paper = false): ChartOption {
-  const periods = plotted(layers[0]?.answer ?? emptyAnswer).periods;
-  const days = periods.map((period) => dayOf(period));
+  const days = [...new Set(layers.flatMap(layerDays))].sort((a, b) => a - b);
   const first = days[0] ?? 0;
   const last = days.at(-1) ?? first;
   const horizon = last + Math.max(DAY_MS, last - first);
   const taken = new Set<string>();
-  const drawn = layers.map((layer, i) => layerSeries(layer, i, days, horizon, paint, taken));
+  const drawn = layers.map((layer, i) => layerSeries(layer, i, horizon, paint, taken));
   const anyBars = layers.some((layer) => layer.show === "bars" || layer.show === "stacked");
   const span = anyBars || days.length === 1 ? barSpan(days) : { min: first, max: last };
   const max = Math.max(span.max, ...drawn.map((each) => each.end));
@@ -538,8 +543,6 @@ export function heatOption(answer: Answer, paint: Paint, paper = false): ChartOp
     ],
   };
 }
-
-const emptyAnswer: Answer = { columns: [], rows: [], truncated: false, notes: {}, query: {} };
 
 // What a chart shows, for a screen reader: how it is drawn and over what.
 export function chartLabel(type: ChartType, answer: Answer): string {

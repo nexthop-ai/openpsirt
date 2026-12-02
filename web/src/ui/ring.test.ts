@@ -52,4 +52,14 @@ describe("the ring on paper", () => {
   it("draws no controls", () => {
     expect(ringOption(ringResult({ high: 1 }), paint, true).toolbox).toMatchObject({ show: false });
   });
+
+  it("writes a name from a scan into the legend as text, never as markup", () => {
+    const option = ringOption(ringResult({ critical: 1 }), paint);
+    const legend = option.legend as { formatter: (name: string) => string };
+    const said = legend.formatter("a}{n|99999");
+    // One count, the real one, and the name's marks as characters.
+    expect(said.match(/\{n\|/g)).toHaveLength(1);
+    expect(said).toContain("a\uFF5D\uFF5Bn\uFF5C99999");
+    expect(legend.formatter("a-very-long-component-name")).toContain("a-very-lon…");
+  });
 });

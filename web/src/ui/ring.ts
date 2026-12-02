@@ -37,6 +37,20 @@ export function ringLabel(ring: RingResult): string {
 
 export const RING_HEIGHT = 150;
 
+// The most characters of a name the legend's column holds.
+const LEGEND_NAME = 11;
+
+// A name as the legend's rich text takes it, cut to its column. Braces and
+// the bar mark up a style, and a name comes from a scan, so each is swapped
+// for a full-width form that reads the same and marks up nothing.
+function plain(name: string): string {
+  const short = name.length > LEGEND_NAME ? `${name.slice(0, LEGEND_NAME - 1)}…` : name;
+  return short.replace(
+    /[{}|]/g,
+    (mark) => ({ "{": "\uFF5B", "}": "\uFF5D", "|": "\uFF5C" })[mark] ?? mark,
+  );
+}
+
 // One entry of the hover readout on a slice.
 type Hovered = { marker?: unknown; name?: string; value?: unknown; percent?: number };
 
@@ -69,7 +83,7 @@ export function ringOption(
     },
     legend: {
       ...(base.legend as object),
-      type: "plain",
+      type: bands.length > 5 ? "scroll" : "plain",
       orient: "vertical",
       top: "middle",
       left: 150,
@@ -81,7 +95,8 @@ export function ringOption(
           n: { ...text, width: 56, align: "right", fontWeight: 600 },
         },
       },
-      formatter: (band: string) => `{band|${band}}{n|${(count.get(band) ?? 0).toLocaleString()}}`,
+      formatter: (band: string) =>
+        `{band|${plain(band)}}{n|${(count.get(band) ?? 0).toLocaleString()}}`,
     },
     // Nothing to zoom, so the one control is the image.
     toolbox: {
