@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
@@ -267,6 +268,101 @@ func TestAnIssueIsFixedInThePeriodItsLastOccurrenceClosed(t *testing.T) {
 			if took < 28*24*time.Hour || took > 30*24*time.Hour {
 				t.Errorf("%s took %s, want about twenty-nine days", band, took)
 			}
+		}
+	})
+}
+
+// An issue open only in a product the scope leaves out is fixed in the
+// product asked about.
+func TestAnIssueOpenOnlyOutsideTheScopeIsFixedInIt(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		f.shipped(t, twoConsumers())
+		f.applied(t, found("CVE-2026-1", libnl))
+		now := time.Now().UTC()
+		f.aged(t, "CVE-2026-1", now.Add(-10*24*time.Hour))
+		var open []finding.Finding
+		if err := f.db.DB.NewSelect().Model(&open).
+			Where(`"vulnerability_id" = ?`, f.issueID(t, "CVE-2026-1")).Scan(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.db.DB.NewUpdate().Model((*finding.Finding)(nil)).
+			Set(`"closed_at" = ?`, now.Add(-24*time.Hour)).Set(`"closed_because" = ?`, finding.Upgraded).
+			Where(`"vulnerability_id" = ?`, f.issueID(t, "CVE-2026-1")).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		// The same issue, open in a build of another product.
+		places := catalog.NewStore(f.db.DB)
+		other, err := places.DeclareProduct(ctx, "edge-router", "Edge")
+		if err != nil {
+			t.Fatal(err)
+		}
+		branch, err := places.DeclareBranchOrTag(ctx, other.ID, "main", catalog.Branch, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		variant, err := places.DeclareVariant(ctx, other.ID, "base", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		build, err := places.BuildFor(ctx, branch.ID, variant.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		elsewhere := open[0]
+		elsewhere.ID, elsewhere.BuildID, elsewhere.ClosedAt, elsewhere.ClosedBecause = 0, build.ID, nil, ""
+		elsewhere.ClosedRunID = nil
+		if _, err := f.db.DB.NewInsert().Model(&elsewhere).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		who := f.holdingIn(t, []int64{f.productID, other.ID}, access.PublicRead)
+		for _, listed := range []bool{true, false} {
+			if !listed {
+				// Past the bound, the issues closing are asked as a subquery.
+				finding.ListClosingAtMost(t, 0)
+			}
+			got, err := f.store.Remediation(ctx, who, f.wholeProduct(), now.Add(-7*24*time.Hour), time.Time{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Fixed != 1 {
+				t.Errorf("listed %v: %d fixed in the product, want the issue open only in another product counted",
+					listed, got.Fixed)
+			}
+		}
+		if everywhere, err := f.store.Remediation(ctx, who, finding.Scope{}, now.Add(-7*24*time.Hour),
+			time.Time{}); err != nil || everywhere.Fixed != 0 {
+			t.Errorf("%v fixed across both products (%v), want none while it is open in one", everywhere, err)
+		}
+	})
+}
+
+// A product holding no build holds no fix, whatever another product fixed.
+func TestAProductWithNoBuildFixesNothing(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		f.shipped(t, twoConsumers())
+		f.applied(t, found("CVE-2026-1", libnl))
+		now := time.Now().UTC()
+		f.aged(t, "CVE-2026-1", now.Add(-10*24*time.Hour))
+		if _, err := f.db.DB.NewUpdate().Model((*finding.Finding)(nil)).
+			Set(`"closed_at" = ?`, now.Add(-24*time.Hour)).Set(`"closed_because" = ?`, finding.Upgraded).
+			Where(`"vulnerability_id" = ?`, f.issueID(t, "CVE-2026-1")).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		empty, err := catalog.NewStore(f.db.DB).DeclareProduct(ctx, "edge-router", "Edge")
+		if err != nil {
+			t.Fatal(err)
+		}
+		who := f.holdingIn(t, []int64{f.productID, empty.ID}, access.PublicRead)
+		got, err := f.store.Remediation(ctx, who, finding.Scope{ProductID: &empty.ID},
+			now.Add(-7*24*time.Hour), time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Fixed != 0 {
+			t.Errorf("%d fixed in a product with no build, want none", got.Fixed)
 		}
 	})
 }

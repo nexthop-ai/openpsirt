@@ -17,6 +17,7 @@ Benchmark runs behind the analytics rules.
 - [No-fix floor](#no-fix-floor)
 - [Deadline compliance](#deadline-compliance)
 - [A twenty-two build estate](#a-twenty-two-build-estate)
+- [Many products](#many-products)
 
 ## Early grouping
 
@@ -644,7 +645,7 @@ PostgreSQL at divisor one, 8,069,776 findings:
 | Read | Before | After |
 |---|--:|--:|
 | Register, first page and count | 4.16 s | 1.18 s |
-| Remediation, 30 days | 6.35 s | 3.40 s |
+| Remediation, 30 days | 6.35 s | 3.44 s |
 
 The servers at divisor four, 2,017,318 findings, and SQLite at divisor ten,
 806,874:
@@ -652,7 +653,7 @@ The servers at divisor four, 2,017,318 findings, and SQLite at divisor ten,
 | Read | MySQL before | After | MariaDB before | After | SQLite before | After |
 |---|--:|--:|--:|--:|--:|--:|
 | Register, first page and count | 16.6 s | 5.5 s | 14.0 s | 2.7 s | 548 ms | 259 ms |
-| Remediation, 30 days | 161.7 s, one read | 4.8 s | 5.1 s | 2.9 s | 1.23 s | 954 ms |
+| Remediation, 30 days | 161.7 s, one read | 3.7 s | 5.1 s | 3.6 s | 1.23 s | 911 ms |
 
 The moments and the indexes, from separate runs of the estate before and after
 the fix columns joined the group index, the occurrence index took the
@@ -690,3 +691,38 @@ days it can change:
 | Day 0 by the clock | Fixture times are relative to the run, so a run either side of midnight draws one day more or fewer |
 | MySQL burndown | 7.3 s to 53 s between runs of one statement shape before, with the buffer pool smaller than the indexes it reads |
 
+
+## Many products
+
+Justifies a scope's builds and the issues closing in it bound as lists in
+remediation (`design-docs/analytics-program.md` § Remediation metrics).
+`TestMeasureRemediationAcrossManyProducts` builds 200 products of five builds,
+each build 40 packages of 10 issues, beside one product of five builds of 40
+packages of 200 issues: 440,000 findings over 2,000 issues. Half of each
+build's findings closed by an upgrade in the last 30 days, on 1,000 issues
+closed everywhere; the other half open on the other 1,000. Each figure is the
+median of five reads of 30 days, each engine alone on a shared host, on the
+servers of § A twenty-two build estate.
+
+| Read | Engine | origin/main | Builds joined on an expression | Builds and closing issues listed |
+|---|---|--:|--:|--:|
+| One small product | SQLite | 195 ms | 565 ms | 11 ms |
+| | PostgreSQL 17 | 111 ms | 78 ms | 15 ms |
+| | MySQL 8.4 | 41 ms | 205 ms | 13 ms |
+| | MariaDB 11.4 | 41 ms | 295 ms | 12 ms |
+| The large product | SQLite | 258 ms | 635 ms | 109 ms |
+| | PostgreSQL 17 | 149 ms | 118 ms | 67 ms |
+| | MySQL 8.4 | 900 ms | 682 ms | 108 ms |
+| | MariaDB 11.4 | 198 ms | 378 ms | 184 ms |
+| Every product | SQLite | 1.27 s | 1.34 s | 1.53 s |
+| | PostgreSQL 17 | 445 ms | 625 ms | 480 ms |
+| | MySQL 8.4 | 1.08 s | 883 ms | 896 ms |
+| | MariaDB 11.4 | 1.12 s | 851 ms | 781 ms |
+
+| Reading | Detail |
+|---|---|
+| Joined on an expression | No engine reaches a small product's findings build by build; each reads the occurrences of every issue closing anywhere and filters after |
+| The scope's builds listed, the closing issues asked as a subquery | MySQL probes the subquery once per occurrence, through every closed occurrence of its issue across the deployment: 176 ms for one small product, and 204 ms with the subquery grouped |
+| The scope's builds listed on the occurrences alone | MySQL 38 ms, MariaDB 112 ms against 41 ms, SQLite 208 ms against 195 ms |
+| Every product | Nothing is listed; the figures are the expression join and the open issues left out, which § A twenty-two build estate justifies: 6.35 s against 3.44 s on PostgreSQL there, and 1.27 s against 1.53 s on SQLite and 445 ms against 480 ms on PostgreSQL here |
+| The estate's product | Its 11,144 issues closing in the month at divisor one pass the bound on a listed set, so they are asked as a subquery |

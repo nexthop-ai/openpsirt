@@ -99,3 +99,11 @@ func StatedAs(ctx context.Context, db bun.IDB, products []int64, all bool,
 // ChunkRows sets how many findings one chunk of builds holds, so a fixture of a
 // few findings a build spans several chunks.
 func (s *Store) ChunkRows(n int64) { s.chunkRows = n }
+
+// ListClosingAtMost bounds the issues closing in a scope that remediation binds
+// as a list, until the test ends, so a test reaches the subquery past it.
+func ListClosingAtMost(t interface{ Cleanup(func()) }, n int) {
+	was := mostClosingListed
+	mostClosingListed = n
+	t.Cleanup(func() { mostClosingListed = was })
+}

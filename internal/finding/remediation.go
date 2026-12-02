@@ -126,6 +126,10 @@ func timed() (string, []any) {
 		AND NOT (` + undatedAtClosing("cf") + `)))`, args
 }
 
+// mostClosingListed is the most issues closing in a scope bound as a list;
+// past it, the issues are asked as a subquery.
+var mostClosingListed = 10_000
+
 // resolved keeps only what counts as an issue actually going away.
 //
 // A closure is not a fix unless the issue went with it. A bump that
@@ -211,14 +215,56 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 			}
 			return q.Where(`"f"."closed_at" < ?`, until)
 		})
-	closing = resolved(closing)
+	closing = resolved(closing).GroupExpr(`"f"."vulnerability_id"`)
+	// A scope narrower than the deployment names its builds, bound as a list:
+	// the issues closing there are read build by build, and MySQL and MariaDB
+	// estimate a short list by reading the index rather than from sampled
+	// statistics. For one small product among 200, 12 ms on MariaDB where
+	// joining the builds on an expression takes 295 ms
+	// (design-docs/analytics-measurements.md § Many products).
+	inScope := func(q *bun.SelectQuery) *bun.SelectQuery { return q }
+	narrowed := false
+	if scope.ProductID != nil || scope.BranchOrTagID != nil || scope.VariantID != nil {
+		builds, err := s.readableBuilds(ctx, scope, products, all)
+		if err != nil {
+			return nil, err
+		}
+		if len(builds) <= database.BatchSize {
+			narrowed = true
+			inScope = func(q *bun.SelectQuery) *bun.SelectQuery {
+				return q.Where(`"f"."build_id" IN (?)`, bun.List(builds))
+			}
+		}
+	}
+
+	closing = inScope(closing)
+	closingIn := func(q *bun.SelectQuery) *bun.SelectQuery {
+		return q.Where(`"f"."vulnerability_id" IN (?)`, closing)
+	}
+	if narrowed {
+		// Read first and bound as a list: asked as a subquery of each of a
+		// small product's occurrences, MySQL looks each one up among every
+		// closed occurrence of its issue across the deployment, 176 ms
+		// against 13 ms.
+		var ids []int64
+		if err := closing.Scan(ctx, &ids); err != nil {
+			return nil, fmt.Errorf("read the issues closing in scope: %w", err)
+		}
+		if len(ids) <= mostClosingListed {
+			// An empty list is written as NULL, which matches nothing.
+			closingIn = func(q *bun.SelectQuery) *bun.SelectQuery {
+				return q.Where(`"f"."vulnerability_id" IN (?)`, bun.List(ids))
+			}
+		}
+	}
 
 	// One row per issue and product first, because a rating belongs to a
 	// product and every narrowing is a condition on an occurrence. Every
-	// occurrence of those issues, open ones included, so that an issue still
-	// open anywhere the reader looks is not counted as fixed. An occurrence
-	// closed for any other reason is left out: churn carried the issue to an
-	// occurrence that is open, and a record taken back was never an occurrence.
+	// occurrence of those issues closed by a fix; an issue still open
+	// anywhere the reader looks is left out through stillOpen below. An
+	// occurrence closed for any other reason is left out: churn carried the
+	// issue to an occurrence that is open, and a record taken back was never
+	// an occurrence.
 	//
 	// The build is joined on an expression, so no engine can read the
 	// findings build by build through an index: the issues closing in the
@@ -236,16 +282,10 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 		ColumnExpr(`"st"."product_id" AS "product_id"`).
 		ColumnExpr(`MAX("f"."closed_at") AS "closed_at"`).
 		ColumnExpr(`MIN("f"."opened_at") AS "opened_at"`).
-		ColumnExpr(`SUM(CASE WHEN "f"."closed_at" IS NULL THEN 1 ELSE 0 END) AS "open_places"`).
 		Where(counted, countedArgs...).
 		Where(kinds, kindArgs...).
-		Where(`"f"."vulnerability_id" IN (?)`, closing).
-		WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
-			return q.Where(`"f"."closed_at" IS NULL`).
-				WhereOr(`"f"."closed_because" IN (?)`, bun.List(Resolving()))
-		}).
 		GroupExpr(`"f"."vulnerability_id", "st"."product_id"`)
-	closed = scope.Narrow(onlyReadable(closed, subject, products, all))
+	closed = closingIn(inScope(scope.Narrow(onlyReadable(resolved(closed), subject, products, all))))
 
 	// An issue open anywhere the reader looks is no fix, so its occurrences
 	// are left out before they are grouped. Most issues closing somewhere in a
@@ -268,19 +308,18 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 
 	// Then one row per issue, in the strictest band any product it closed in
 	// gives it, so an issue rated two ways in two products is one fix, in the
-	// same unit as what opened. Counted where no occurrence of it is open in any
-	// product and the last occurrence closed in the window.
+	// same unit as what opened. Counted where the last occurrence closed in the
+	// window.
 	perIssue := s.db.NewSelect().
 		TableExpr(`(?) AS "grouped"`, closed).
 		Join(`JOIN "vulnerability" AS "v" ON "v"."id" = "grouped"."vulnerability_id"`).
 		Join(rating.For(rating.OnGrouped)).
-		ColumnExpr(`MAX(` + rankCase(rating.BandExpr, 0) + `) AS "band_rank"`).
+		ColumnExpr(`MAX(`+rankCase(rating.BandExpr, 0)+`) AS "band_rank"`).
 		ColumnExpr(`MAX("grouped"."closed_at") AS "closed_at"`).
 		ColumnExpr(`MIN("grouped"."opened_at") AS "opened_at"`).
 		ColumnExpr(`MAX("v"."published_at") AS "published_at"`).
 		GroupExpr(`"grouped"."vulnerability_id"`).
-		Having(`SUM("grouped"."open_places") = 0`)
-	perIssue = perIssue.Having(`MAX("grouped"."closed_at") < ?`, until)
+		Having(`MAX("grouped"."closed_at") < ?`, until)
 	if !since.IsZero() {
 		perIssue = perIssue.Having(`MAX("grouped"."closed_at") >= ?`, since)
 	}
