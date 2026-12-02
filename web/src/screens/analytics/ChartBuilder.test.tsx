@@ -230,6 +230,49 @@ describe("the chart builder", () => {
     expect(drawn).toHaveLength(2);
   });
 
+  it("draws small multiples by month with the month to date at its month's end", async () => {
+    const monthly: ChartQuery = {
+      from: "backlog",
+      measures: ["issues_at_components"],
+      by: ["severity", "fix_released"],
+      every: { column: "as_of", unit: "month", last: 2 },
+    };
+    serve((path) => (path === "/v1/query/catalog" ? { data: CATALOG } : undefined));
+    accept((path) =>
+      path === "/v1/query"
+        ? {
+            data: {
+              columns: [
+                { name: "as_of", kind: "date" },
+                { name: "severity", kind: "text" },
+                { name: "fix_released", kind: "boolean" },
+                { name: "issues_at_components", kind: "count" },
+              ],
+              rows: [
+                ["2026-01-31", high, true, 3],
+                ["2026-01-31", high, false, 1],
+                ["2026-02-14", high, true, 4],
+                ["2026-02-14", high, false, 2],
+              ],
+              truncated: false,
+              notes: {},
+              query: monthly,
+            },
+          }
+        : undefined,
+    );
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(monthly), show: "bars" }])),
+    );
+    await settle();
+    // The month to date is drawn at its month's end, and hover names its day.
+    const end = Date.UTC(2026, 1, 28);
+    const said = charts(mount.host()).map((chart) =>
+      chart.option.tooltip?.[0]?.formatter?.([{ axisValue: end }]),
+    );
+    expect(said).toContainEqual(expect.stringContaining("2026-02-14, to date"));
+  });
+
   it("neither runs nor offers a link for text past the server's limit", async () => {
     const sent = server(BY_SEVERITY);
     const long = `${queryText(BY_SEVERITY)} ${"x".repeat(4096)}`;

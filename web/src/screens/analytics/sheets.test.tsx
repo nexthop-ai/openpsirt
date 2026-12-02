@@ -21,6 +21,7 @@ import { BANDS } from "../../ui/severities";
 import { change } from "../../test/controls";
 import { getInstanceByDom } from "echarts/core";
 import { monthWindow } from "../../test/queryCatalog";
+import { charts } from "../../test/charts";
 
 const mount = mounted();
 
@@ -357,6 +358,12 @@ describe("the backlog over time", () => {
       last: 9,
     });
     expect(text()).toContain("Month ending");
+    // The month to date is drawn at its month's end, and hover names its day.
+    const end = Date.UTC(2026, 1, 28);
+    const said = charts(mount.host()).map((chart) =>
+      chart.option.tooltip?.[0]?.formatter?.([{ axisValue: end }]),
+    );
+    expect(said).toContainEqual(expect.stringContaining("2026-02-14, to date"));
     const opened = links("Open in builder").flatMap((href) =>
       new URL(href, "http://here").searchParams.getAll("q"),
     );
