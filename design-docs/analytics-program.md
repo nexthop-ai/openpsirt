@@ -152,6 +152,8 @@ inside one step. The query language reads it as `backlog` and `moves` every
 | Home's trend and severity panels plot by build date unless scan date is picked, in weekly periods on an axis to scale in time | A deployment sending each build more than once reads as exposure build by build; scan date answers workload, one click away |
 | The open figure and open by severity are the backlog's last day by `as_of`, at either axis | The figure beside it is today's |
 | A product with two releases plots release over release, whichever axis is picked, in both the trend and severity over time | Tags are frozen points (REQ-54) |
+| Release over release names each release as its tag is shown, from the answer's labels | The chart reads only its answer |
+| The trend's counts are named in its queries: `open_issues`, `new`, `returned`, `corrected`, `first_scan` and `returned_after_a_gap` | Each legend entry and heading is the query's |
 
 ## Subtree trends
 
@@ -309,8 +311,9 @@ The catalog's findings burndown page draws its three panels for the scope picked
 | The packages a choice matched are listed beneath the controls, each with its ecosystem where two share a name, and "and more" where the answer says it chose more | |
 | A choice matching nothing open since day 0 says so in those words | "Matches nothing" reads as a typo |
 | At or under a component arrives in a link from the dependency tree, a repository row or the component screen, and needs one build; without one the sheet asks for a build and reads nothing | The walk is one build's |
-| The sheet asks two queries through the reader's own visibility: the daily `backlog` counted whole as `open`, with no fix released as `no_fix_yet` and by band, projected toward `no_fix_yet` then zero; and the daily `moves`, a count a move (`design-docs/analytics-queries.md` § Counts) | Each line drawn is a column of the answer, named in the query |
-| The sheet adds the running totals of added and done from the moves | They are running sums, which no table holds |
+| The sheet asks two queries through the reader's own visibility: the daily `backlog` counted whole as `open`, with no fix released as `no_fix_yet` and by band, projected toward `no_fix_yet` then zero as `at_this_pace`; and the daily `moves`, a filtered count a move, `first_scan` and `returned_after_a_gap` among them, `added` counting new and returned and `done` fixed and dismissed (`design-docs/analytics-queries.md` § Counts) | Each line drawn is a column of the answer, named in the query, so "Open", "No fix yet" and "At this pace" are the query's words |
+| The display draws `added` and `done` as running totals in the third panel | A running sum is presentation, which the display holds (`design-docs/interface-chart-builder.md` § Display) |
+| The sheet draws its definition through the builder's renderer, and Open in builder carries the definition whole | The builder draws the identical chart (`design-docs/interface-chart-builder.md` § Built-in charts) |
 | Turning the floor off asks the backlog again, projected toward zero alone | The line runs to the query's first target, so a target chosen is a query written |
 | A first scan is marked on a day its baseline brought something | A count of builds first scanned is no row of `moves` |
 | The toolbar's file is the backlog query's file, and a link beside the pace line is the moves query's file | Each file is one query's answer (`design-docs/analytics-queries.md` § Files) |

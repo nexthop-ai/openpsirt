@@ -408,4 +408,5 @@ descriptions define names for the API and are never a hover here.
 | Sort and limit | The form has no control for them; the text sets them |
 | A count's conditions | The form offers one condition per count, on one value; the text sets several |
 | One period | A query over one period draws as what is open now, its date left off |
+| Builds on a branch on Release comparison | Its chart counts open findings by release, which holds tags alone; a branch has no order among releases |
 | The projection in words | The builder draws the projected line and names no day; the sentence saying where the pace takes the backlog is the burndown sheet's |
