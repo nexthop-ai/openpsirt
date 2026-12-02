@@ -31,7 +31,7 @@ import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
 import { Reading } from "../ui/Reading";
 import { Severity } from "../ui/Severity";
-import { BANDS, ROLLED } from "../ui/severities";
+import { BANDS } from "../ui/severities";
 import { mixReading, paceReading, settled } from "../ui/trend";
 import {
   openNowQuery,
@@ -138,10 +138,14 @@ export function DependencyFigures({
     enabled: figures && !!at.product,
     queryFn: async () => releasesOf(await runQuery(releasesQuery(where)), RELEASES_DRAWN),
   });
-  // The releases the chart draws, as the builder opens them: the newest
-  // twelve at most, each by every band, so the text stays under the groups
-  // bound however many tags a product has.
-  const releasesOpened = { ...releasesQuery(where), limit: RELEASES_DRAWN * ROLLED.length };
+  // The releases the chart draws, as the builder opens them: those tags by
+  // name, so the builder draws each whole and the text stays under the groups
+  // bound however many tags a product has. A limit would count rows, and a
+  // release missing a band would let an older one in, cut partway.
+  const releasesOpened = releasesQuery([
+    ...(where ?? []),
+    { field: "release", values: (releases.data ?? []).map((release) => release.branch_or_tag) },
+  ]);
   // Two releases is the fewest that is a shape. One bar reads as broken
   // rather than as sparse, so the calendar stays until there are two.
   const byRelease = (releases.data ?? []).length >= 2;

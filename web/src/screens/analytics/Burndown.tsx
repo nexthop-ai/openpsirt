@@ -21,6 +21,7 @@ import {
   burndownOf,
   burndownQueries,
   burndownOption,
+  FLOWS,
   LAYOUT,
   leftNow,
   paceWords,
@@ -257,7 +258,13 @@ export function Burndown() {
                     <OpenInBuilder
                       layers={[
                         { tree: { ...backlog, by: ["severity"] }, show: "lines" },
-                        { tree: moves, show: "bars" },
+                        {
+                          tree: {
+                            ...moves,
+                            where: [...(moves.where ?? []), { field: "move", values: [...FLOWS] }],
+                          },
+                          show: "bars",
+                        },
                       ]}
                     />
                   </span>

@@ -49,7 +49,7 @@ the time columns each table over time offers, counted as those tables count.
 | Chart | Opens as |
 |---|---|
 | Home trend, scan or build date | The backlog by severity as lines, its moves by move as bars |
-| Home trend, release over release | Open findings by release and severity as stacked bars, the newest 12 releases by every band at most |
+| Home trend, release over release | Open findings by release and severity as stacked bars, filtered to the releases Home draws, the newest 12 at most, by name |
 | Severity over time | The backlog by severity as a stacked area, or release over release as stacked bars |
 | Open issues by severity | The backlog's last day by severity as a ring |
 | Findings burndown | The backlog by severity as lines with its pace, its moves as bars |
@@ -60,8 +60,8 @@ the time columns each table over time offers, counted as those tables count.
 | Rule | Reason |
 |---|---|
 | The burndown and the backlog sheet open their backlog by one breakdown, and their moves by move | A second breakdown draws panels, which take no layer; the burndown's no-fix floor comes from its answer's notes |
-| The backlog's moves open as new, returned and fixed alone, unless the chart filters the move itself | A baseline is the whole inventory arriving and would set the scale; the trend draws it and a return after a gap as rules |
-| The builder draws every move as a bar above zero | Fixed is drawn below zero on the trend alone |
+| The backlog's moves open as the bars their chart draws, unless the chart filters the move itself: new, returned and fixed from a trend, and dismissed as well from the burndown | A baseline is the whole inventory arriving and would set the scale; both charts draw it and a return after a gap as rules |
+| The builder draws every move as a bar above zero | What leaves the backlog is drawn below zero on the trend and the burndown alone |
 | Opened with no link, the builder starts on issues at components open now by severity, with the scope picked as a filter per level | A filter the picker set is removed like any other |
 | The scope picker changes nothing on the screen once it is open | A chart's queries are its link, and a link opens on what it names |
 

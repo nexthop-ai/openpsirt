@@ -60,7 +60,8 @@ type BurnNotes = {
 
 export type Burndown = Result<BurnNotes>;
 
-const FLOWS = ["new", "returned", "fixed", "dismissed"] as const;
+// The moves drawn as bars: what joins the backlog and what leaves it.
+export const FLOWS = ["new", "returned", "fixed", "dismissed"] as const;
 const MARKS = ["baseline", "returned_after_gap"] as const;
 
 // The two queries the chart is drawn from, over one selection from one day 0:
