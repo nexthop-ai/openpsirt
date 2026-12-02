@@ -52,6 +52,14 @@ describe("the queries a trend of code findings asks", () => {
     expect(moves.every).toEqual({ column: "moved_at", unit: "week", last: 26 });
   });
 
+  it("asks from the earliest day the server answers where no window is known", () => {
+    // The code finding tables refuse a query bounded by neither LAST nor SINCE.
+    const { findings, moves } = codeQueries({ product: "sonic" }, "month", undefined, "tier");
+    const since = new Date(Date.now() - 729 * 86_400_000).toISOString().slice(0, 10);
+    expect(findings.every).toEqual({ column: "as_of", unit: "month", since });
+    expect(moves.every).toEqual({ column: "moved_at", unit: "month", since });
+  });
+
   it("reads each period's not fixed as its split's sum, and its moves", () => {
     const steps = codeStepsOf(
       {

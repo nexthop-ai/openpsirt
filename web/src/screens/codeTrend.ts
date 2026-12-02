@@ -5,6 +5,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { runQuery, type Answer, type ChartQuery } from "../api/chartQuery";
 import { analyticsReportAt } from "../app/routes";
 import type { TrendStep } from "../ui/Charts";
+import { MOST_DAYS, windowStart } from "./analytics/Window";
 import type { PaceMark, PaceWords } from "../ui/pace";
 import { whereOf } from "../ui/trendSteps";
 
@@ -101,6 +102,13 @@ type CodeNarrowing = {
   beneath_namespace?: string;
 };
 
+// The periods a code finding trend is asked over: the window, or with none,
+// every period from the earliest day the server answers. The code finding
+// tables refuse a query bounded by neither.
+function codeEvery(column: string, unit: TrendStep, last: number | undefined) {
+  return { column, unit, ...(last ? { last } : { since: windowStart(MOST_DAYS - 1) }) };
+}
+
 // The trend's two chart queries: what is not fixed, split one way, and each
 // period's moves.
 export function codeQueries(
@@ -116,14 +124,14 @@ export function codeQueries(
       measures: ["code_findings"],
       by: [by],
       where,
-      every: { column: "as_of", unit, ...(last ? { last } : {}) },
+      every: codeEvery("as_of", unit, last),
     },
     moves: {
       from: "code_moves",
       measures: ["code_moves"],
       by: ["move"],
       where,
-      every: { column: "moved_at", unit, ...(last ? { last } : {}) },
+      every: codeEvery("moved_at", unit, last),
     },
   };
 }
