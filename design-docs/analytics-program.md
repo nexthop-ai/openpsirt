@@ -371,6 +371,8 @@ Resolution is computed from scans (REQ-35), and a duration is a subtraction.
 | A check match marked publication date unknown is in no remediation figure | Its opening is the widest stretch it could have, so its duration is a guess |
 | A check match withdrawn as never exposed is in no remediation figure, as in no run's opened count | It was never present |
 | The check matches are one set each row is looked up in, never a condition asked of each row | Asked of each row, PostgreSQL compiles every figure: 1,685 ms against 170 ms at 103,095 findings (`design-docs/findings-measurements.md` § Remediation beside a check) |
+| An issue with an occurrence open where the reader looks is left out before the occurrences are grouped, the open ones read through the build | Most issues closing in a month are open elsewhere: 11,144 issues closing in a month held 3,278,900 occurrences, and 424 were fixed (`design-docs/analytics-measurements.md` § A twenty-two build estate) |
+| The fixes' occurrences are joined to their builds on an expression, so no index reads them build by build | InnoDB sampled 22 builds holding 2,017,318 findings as 455 findings a build, and MySQL read the product's findings build by build through an index: 147 s against 5.0 s (`design-docs/analytics-measurements.md` § A twenty-two build estate) |
 
 Each aging bucket carries its count by severity and how many hold no standing
 decision.

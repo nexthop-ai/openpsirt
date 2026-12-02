@@ -270,3 +270,59 @@ func TestAnIssueIsFixedInThePeriodItsLastOccurrenceClosed(t *testing.T) {
 		}
 	})
 }
+
+// An occurrence the reader may not read keeps no issue from being fixed for
+// them: an issue fixed at its disclosed occurrence and still open at an
+// undisclosed one is a fix to a reader of disclosed findings, and open to a
+// reader of both.
+func TestAnIssueOpenOnlyOutOfTheReadersReachIsFixedForThem(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		f.shipped(t, graph.Snapshot{
+			Root:       root,
+			Components: []graph.Described{swss, teamd, libnl},
+			Dependencies: []graph.Dependency{
+				{Parent: root, Child: swss}, {Parent: root, Child: teamd},
+				{Parent: swss, Child: libnl}, {Parent: teamd, Child: libnl},
+			},
+		})
+		f.applied(t, found("CVE-2026-1", libnl))
+		now := time.Now().UTC()
+		f.aged(t, "CVE-2026-1", now.Add(-10*24*time.Hour))
+		var ids []int64
+		if err := f.db.DB.NewSelect().Model((*finding.Finding)(nil)).Column("id").
+			Where(`"vulnerability_id" = ?`, f.issueID(t, "CVE-2026-1")).
+			OrderExpr(`"id"`).Scan(ctx, &ids); err != nil {
+			t.Fatal(err)
+		}
+		if len(ids) < 2 {
+			t.Fatalf("the fixture put the issue at %d occurrences, want two", len(ids))
+		}
+		if _, err := f.db.DB.NewUpdate().Model((*finding.Finding)(nil)).
+			Set(`"closed_at" = ?`, now.Add(-24*time.Hour)).Set(`"closed_because" = ?`, finding.Upgraded).
+			Where(`"id" = ?`, ids[0]).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.db.DB.NewUpdate().Model((*finding.Finding)(nil)).
+			Set(`"visibility" = ?`, access.Private).Where(`"id" = ?`, ids[1]).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, asked := range []struct {
+			roles []access.Role
+			want  int
+		}{
+			{[]access.Role{access.PublicRead}, 1},
+			{[]access.Role{access.PublicRead, access.PrivateRead}, 0},
+		} {
+			got, err := f.store.Remediation(ctx, f.holding(t, asked.roles...),
+				f.wholeProduct(), now.Add(-7*24*time.Hour), time.Time{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Fixed != asked.want {
+				t.Errorf("a reader holding %v counted %d fixes, want %d", asked.roles, got.Fixed, asked.want)
+			}
+		}
+	})
+}

@@ -219,9 +219,18 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 	// open anywhere the reader looks is not counted as fixed. An occurrence
 	// closed for any other reason is left out: churn carried the issue to an
 	// occurrence that is open, and a record taken back was never an occurrence.
+	//
+	// The build is joined on an expression, so no engine can read the
+	// findings build by build through an index: the issues closing in the
+	// window are a few thousand, a build's findings a few hundred thousand.
+	// InnoDB estimates a build's findings from a sample of index pages, which
+	// put 2,017,318 findings in 22 builds at 455 a build; MySQL 8.4 then read
+	// every finding of the product through the index and tested each against
+	// the issues closing, 147 s against 5.0 s
+	// (design-docs/analytics-measurements.md § A twenty-two build estate).
 	closed := s.db.NewSelect().
 		TableExpr(`"finding" AS "f"`).
-		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
+		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id" + 0`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
 		ColumnExpr(`"st"."product_id" AS "product_id"`).
@@ -237,6 +246,25 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 		}).
 		GroupExpr(`"f"."vulnerability_id", "st"."product_id"`)
 	closed = scope.Narrow(onlyReadable(closed, subject, products, all))
+
+	// An issue open anywhere the reader looks is no fix, so its occurrences
+	// are left out before they are grouped. Most issues closing somewhere in a
+	// month are open somewhere else: 11,144 issues closed in a month over
+	// 8,069,776 findings held 3,278,900 occurrences to group, for 424 fixes.
+	// The open occurrences are read through the build, as every list of open
+	// work is, and reduced to their issues: PostgreSQL hashes a NOT IN only
+	// where it expects the list to fit in working memory, and asked of every
+	// open occurrence it searched the list once per row, past 3 minutes.
+	stillOpen := s.db.NewSelect().
+		TableExpr(`"finding" AS "f"`).
+		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
+		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
+		ColumnExpr(`"f"."vulnerability_id"`).
+		Where(`"f"."closed_at" IS NULL`).
+		Where(kinds, kindArgs...).
+		GroupExpr(`"f"."vulnerability_id"`)
+	stillOpen = scope.Narrow(onlyReadable(stillOpen, subject, products, all))
+	closed = closed.Where(`"f"."vulnerability_id" NOT IN (?)`, stillOpen)
 
 	// Then one row per issue, in the strictest band any product it closed in
 	// gives it, so an issue rated two ways in two products is one fix, in the
