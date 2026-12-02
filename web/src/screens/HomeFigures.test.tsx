@@ -10,6 +10,7 @@ import { answer, location, mounted, screen, serve, settle } from "../test/mount"
 import { on } from "../ui/when";
 import { reaching, readingDependencies } from "../test/reach";
 import { CATALOG, monthWindow } from "../test/queryCatalog";
+import { answerTo, sentText, tableOf } from "../test/textAnswers";
 import { api } from "../api/client";
 
 const mount = mounted();
@@ -43,18 +44,11 @@ const both = (product: string) =>
 const codeOnly = (product: string) =>
   reaching(product, { may_see: true, reads_security_testing: true });
 
-// A code finding chart query as the screen sends it.
-type CodeAsked = {
-  from?: string;
-  where?: { field: string; values: unknown[] }[];
-  every?: { column: string; unit: string; last?: number };
-};
-
 // A twelve-week trend's answer to a code finding chart query, its last week
 // opening and fixing the counts given, with a marker on a product's series
 // where one is named.
 function codeAnswered(
-  query: CodeAsked,
+  asked: string,
   notFixed: number,
   marker?: { product: string; series: string },
   opened = 3,
@@ -67,41 +61,26 @@ function codeAnswered(
       : [],
     no_longer_detected: 0,
   };
-  if (query.from === "code_moves") {
-    return {
-      columns: [
-        { name: "moved_at", kind: "date" },
-        { name: "move", kind: "text" },
-        { name: "code_moves", kind: "count" },
-      ],
-      rows: weeks.flatMap((at, i) => [
-        [at, "opened", i === 11 ? opened : 0],
-        [at, "fixed", i === 11 ? fixed : 0],
-      ]),
-      truncated: false,
-      notes,
-    };
-  }
-  return {
-    columns: [
-      { name: "as_of", kind: "date" },
-      { name: "tier", kind: "text" },
-      { name: "code_findings", kind: "count" },
-    ],
-    rows: weeks.flatMap((at) => [
-      [at, "memory-safety", notFixed],
-      [at, "input", 0],
-      [at, "resource", 0],
-      [at, "other", 0],
+  return answerTo(
+    asked,
+    weeks.flatMap((at, i) => [
+      {
+        as_of: at,
+        moved_at: at,
+        tier: "memory-safety",
+        count: notFixed,
+        not_fixed: notFixed,
+        new_code_findings: i === 11 ? opened : 0,
+        fixed: i === 11 ? fixed : 0,
+      },
     ]),
-    truncated: false,
-    notes,
-  };
+    asked.includes("FROM code_moves") ? {} : notes,
+  );
 }
 
 // The product a code finding chart query names, or none across products.
-const productOf = (query: CodeAsked) =>
-  query.where?.find((each) => each.field === "product")?.values[0] as string | undefined;
+const productOf = (asked: string) =>
+  / WHERE .*?product = '([^']*)'/.exec(asked.slice(asked.indexOf(" FROM ")))?.[1];
 
 // The home page drawn for a reader at an address, the server answering the
 // security testing reads with figures and everything else with nothing. A
@@ -157,9 +136,9 @@ async function home(
   });
   answer("POST", (path, init) => {
     if (path !== "/v1/query") return undefined;
-    const query = (init as { body: CodeAsked }).body;
+    const query = sentText(init);
     const product = productOf(query);
-    asked.push(`${query.from} ${product ?? "across"}`);
+    asked.push(`${tableOf(query)} ${product ?? "across"}`);
     const said = aside?.(path, product ?? "");
     if (said) return said;
     return {
@@ -296,9 +275,10 @@ describe("the Security testing figures", () => {
     expect(shown("Today")).toBe("+6 −2");
     expect(shown("No longer detected")).toBe("4");
     expect(tile("Analyzers gone quiet")?.textContent).toContain("sonic clang-tidy on main · arm");
+    // The trend and its split by tier are a query each.
+    expect(asked.filter((path) => path === "code_findings across")).toHaveLength(2);
     for (const across of [
       "/v1/code-finding-counts",
-      "code_findings across",
       "code_moves across",
       "/v1/code-finding-time-to-judge",
       "/v1/analysis-coverage",
@@ -310,7 +290,7 @@ describe("the Security testing figures", () => {
   });
 
   it("ask months on the catalog's window once monthly is picked, naming this month", async () => {
-    const asked: CodeAsked[] = [];
+    const asked: string[] = [];
     await home(person([codeOnly("sonic"), codeOnly("edge")]), "/", true, (path) =>
       path === "/v1/query/catalog" ? { data: monthWindow(9) } : undefined,
     );
@@ -319,12 +299,11 @@ describe("the Security testing figures", () => {
     );
     await act(async () => monthly?.click());
     await settle();
-    for (const [path, init] of vi.mocked(api.POST).mock.calls as unknown as [
-      string,
-      { body: CodeAsked },
-    ][])
-      if (path === "/v1/query") asked.push(init.body);
-    expect(asked.at(-1)?.every).toEqual({ column: "moved_at", unit: "month", last: 9 });
+    for (const [path, init] of vi.mocked(api.POST).mock.calls as unknown as [string, unknown][])
+      if (path === "/v1/query") asked.push(sentText(init));
+    expect(asked.filter((each) => each.includes("FROM code_moves")).at(-1)).toContain(
+      "EVERY moved_at MONTH LAST 9 MONTHS",
+    );
     expect(shown("This month")).toBe("+6 −2");
     const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
       .filter((link) => link.textContent === "Open in builder")
@@ -387,7 +366,7 @@ describe("the Security testing figures", () => {
 
   it("say no analyzer has run where no series has and nothing is queued, rather than drawing zeros", async () => {
     answer("POST", (_path, init) => ({
-      data: codeAnswered((init as { body: CodeAsked }).body, 0),
+      data: codeAnswered(sentText(init), 0),
     }));
     serve((path) =>
       path === "/v1/analysis-coverage"

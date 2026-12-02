@@ -68,11 +68,16 @@ export type Display = {
   panels?: PanelDisplay[];
   // Each series displayed otherwise than by default.
   series?: Record<string, SeriesDisplay>;
+  // The series drawn first, in this order, before the rest in the answer's.
+  order?: string[];
   // The columns marked as a dashed rule on the period where they count
   // anything, with their count on hover, rather than drawn as a series.
   marks?: string[];
   // Whether the analyzer changes an answer notes are marked as rules.
   changes?: boolean;
+  // Whether the chart starts at the first period counting anything, rather
+  // than at the first period asked.
+  fromFirst?: boolean;
   // Whether the table of the answers carries a column of what each period's
   // marks say.
   marksColumn?: boolean;
@@ -163,15 +168,20 @@ function sanitized(value: unknown): Display {
       .filter((entry): entry is [string, SeriesDisplay] => entry[1] !== undefined),
   );
   const panels = Array.isArray(v.panels) ? v.panels.slice(0, MOST_PANELS).map(panelOf) : [];
-  const marks = Array.isArray(v.marks)
-    ? v.marks.filter((name): name is string => typeof name === "string" && NAME.test(name))
-    : [];
+  const names = (list: unknown) =>
+    Array.isArray(list)
+      ? list.filter((name): name is string => typeof name === "string" && NAME.test(name))
+      : [];
+  const marks = names(v.marks);
+  const order = names(v.order);
   return compact<Display>({
     title: words(v.title),
     panels: panels.some((panel) => Object.keys(panel).length > 0) ? panels : undefined,
     series: Object.keys(series).length > 0 ? series : undefined,
+    order: order.length > 0 ? order : undefined,
     marks: marks.length > 0 ? marks : undefined,
     changes: flag(v.changes),
+    fromFirst: flag(v.fromFirst),
     marksColumn: flag(v.marksColumn),
     links: flag(v.links),
   });

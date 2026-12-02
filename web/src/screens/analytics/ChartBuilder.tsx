@@ -4,12 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import {
-  type ChartQuery,
-  queryCatalog,
-  runText,
-  textFile,
-} from "../../api/chartQuery";
+import { type ChartQuery, queryCatalog, runText, textFile } from "../../api/chartQuery";
 import { scopeQuery, useScope } from "../../app/scope";
 import {
   type ChartType,

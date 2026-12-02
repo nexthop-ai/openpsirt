@@ -94,3 +94,223 @@ export function burndownChart(where: Where, since: string, toNoFix = true): Defi
     display: BURNDOWN_DISPLAY,
   };
 }
+
+// The periods a trend is asked over: the last so many of a unit, or every one
+// since a day.
+type Window = { unit: string; last?: number; since?: string };
+const everyOf = (column: string, window: Window) => ({
+  column,
+  unit: window.unit,
+  ...(window.last ? { last: window.last } : window.since ? { since: window.since } : {}),
+});
+
+// The moves column a backlog column pairs with.
+const MOVED: Record<"as_of" | "built_at", string> = { as_of: "moved_at", built_at: "built_at" };
+
+// The trend of what is open, dismissed issues included, with what moved it
+// beneath: new and returned above a zero line and corrected below, first
+// scans and returns after a gap marked rather than counted.
+export function trendQueries(
+  where: Where,
+  column: "as_of" | "built_at",
+  window: Window,
+): { backlog: ChartQuery; moves: ChartQuery } {
+  const moved = (moves: string[], as: string) => countWhere("moves", "move", moves, as);
+  return {
+    backlog: {
+      from: "backlog",
+      measures: [{ measure: "issues_at_components", as: "open_issues" }],
+      ...(where && where.length > 0 ? { where } : {}),
+      every: everyOf(column, window),
+    },
+    moves: {
+      from: "moves",
+      measures: [
+        moved(["new"], "new"),
+        moved(["returned"], "returned"),
+        moved(["fixed"], "corrected"),
+        moved(["baseline"], "first_scan"),
+        moved(["returned_after_gap"], "returned_after_a_gap"),
+      ],
+      ...(where && where.length > 0 ? { where } : {}),
+      every: everyOf(MOVED[column], window),
+    },
+  };
+}
+
+// How a trend of what is open is displayed: open as an area fitted to what it
+// spans with its count at its end, the moves in a panel of flows beneath it.
+const TREND_DISPLAY: Display = {
+  title: "Open issues",
+  panels: [{ fit: true }],
+  series: {
+    open_issues: { color: "accent", end: true },
+    new: { color: "sev-high" },
+    returned: { color: "sev-critical" },
+    corrected: { color: "ok", below: true },
+  },
+  marks: ["first_scan", "returned_after_a_gap"],
+  fromFirst: true,
+};
+
+// The trend of what is open as a chart.
+export function trendChart(where: Where, column: "as_of" | "built_at", window: Window): Definition {
+  const { backlog, moves } = trendQueries(where, column, window);
+  return {
+    layers: [
+      { q: queryText(backlog), show: "area" },
+      { q: queryText(moves), show: "bars", panel: 1 },
+    ],
+    display: TREND_DISPLAY,
+  };
+}
+
+// What is open by severity over the periods, as a stacked area.
+export function severityChart(
+  where: Where,
+  column: "as_of" | "built_at",
+  window: Window,
+): Definition {
+  const backlog: ChartQuery = {
+    from: "backlog",
+    measures: ["issues_at_components"],
+    by: ["severity"],
+    ...(where && where.length > 0 ? { where } : {}),
+    every: everyOf(column, window),
+  };
+  return {
+    layers: [{ q: queryText(backlog), show: "area" }],
+    display: { title: "Open issues by severity", fromFirst: true },
+  };
+}
+
+// What arrived in each period and what was corrected, each split by the band
+// the issue held, with returns and returns after a gap: one table.
+export function arrivalsChart(where: Where, window: Window): Definition {
+  const moved = (move: string, band: string | null, as: string): Count => ({
+    measure: "moves",
+    where: [
+      { field: "move", values: [move] },
+      ...(band ? [{ field: "severity", values: [band] }] : []),
+    ],
+    as,
+  });
+  const moves: ChartQuery = {
+    from: "moves",
+    measures: [
+      moved("new", null, "new"),
+      ...BANDS.map((band) => moved("new", band, `new_${band}`)),
+      moved("returned", null, "returned"),
+      moved("returned_after_gap", null, "after_a_gap"),
+      moved("fixed", null, "corrected"),
+      ...BANDS.map((band) => moved("fixed", band, `corrected_${band}`)),
+    ],
+    ...(where && where.length > 0 ? { where } : {}),
+    every: everyOf("moved_at", window),
+  };
+  return {
+    layers: [{ q: queryText(moves), show: "table" }],
+    display: { title: "Arrivals and departures", fromFirst: true },
+  };
+}
+
+// The trend of code findings not fixed, with what opened and was fixed
+// beneath, analyzer changes marked.
+function codeTrendQueries(
+  where: Where,
+  window: Window,
+): { findings: ChartQuery; moves: ChartQuery } {
+  const moved = (move: string, as: string) => countWhere("code_moves", "move", [move], as);
+  return {
+    findings: {
+      from: "code_findings",
+      measures: [{ measure: "code_findings", as: "not_fixed" }],
+      ...(where && where.length > 0 ? { where } : {}),
+      every: everyOf("as_of", window),
+    },
+    moves: {
+      from: "code_moves",
+      measures: [moved("opened", "new_code_findings"), moved("fixed", "fixed")],
+      ...(where && where.length > 0 ? { where } : {}),
+      every: everyOf("moved_at", window),
+    },
+  };
+}
+
+const CODE_DISPLAY: Display = {
+  title: "Code findings not fixed",
+  panels: [{ fit: true }],
+  series: {
+    not_fixed: { color: "accent", end: true },
+    new_code_findings: { color: "sev-high" },
+    fixed: { color: "ok", below: true },
+  },
+  changes: true,
+  fromFirst: true,
+};
+
+// The trend of code findings as a chart.
+export function codeTrendChart(where: Where, window: Window): Definition {
+  const { findings, moves } = codeTrendQueries(where, window);
+  return {
+    layers: [
+      { q: queryText(findings), show: "area" },
+      { q: queryText(moves), show: "bars", panel: 1 },
+    ],
+    display: CODE_DISPLAY,
+  };
+}
+
+// The tiers' colors, highest first.
+const TIER_COLORS: Partial<Record<"tier" | "series" | "method", Display["series"]>> = {
+  tier: {
+    "memory-safety": { color: "sev-critical" },
+    input: { color: "sev-high" },
+    resource: { color: "sev-medium" },
+    other: { color: "sev-low" },
+  },
+};
+
+// Code findings not fixed, split one way, as a stacked area: tiers highest
+// first in the bands' colors.
+export function codeSplitChart(
+  where: Where,
+  window: Window,
+  by: "tier" | "series" | "method",
+): Definition {
+  const findings: ChartQuery = {
+    from: "code_findings",
+    measures: ["code_findings"],
+    by: [by],
+    ...(where && where.length > 0 ? { where } : {}),
+    every: everyOf("as_of", window),
+  };
+  const series = TIER_COLORS[by];
+  return {
+    layers: [{ q: queryText(findings), show: "area" }],
+    display: {
+      title: `Not fixed by ${by}`,
+      ...(series ? { series, order: Object.keys(series) } : {}),
+      fromFirst: true,
+    },
+  };
+}
+
+// The code findings trend period by period: not fixed, what opened and was
+// fixed, the split, and each period's analyzer changes, as one table.
+export function codeDaysChart(
+  where: Where,
+  window: Window,
+  by: "tier" | "series" | "method",
+): Definition {
+  const { findings, moves } = codeTrendQueries(where, window);
+  const split = codeSplitChart(where, window, by);
+  return {
+    layers: [
+      { q: queryText(findings), show: "table" },
+      { q: queryText(moves), show: "bars" },
+      ...split.layers,
+    ],
+    display: { ...split.display, title: "Period by period", changes: true, marksColumn: true },
+  };
+}

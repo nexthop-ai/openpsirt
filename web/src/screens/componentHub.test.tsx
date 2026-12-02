@@ -10,6 +10,7 @@ import { CodeFindings } from "./CodeFindings";
 import { Component } from "./Component";
 import { Components } from "./Components";
 import { Dependencies } from "./Dependencies";
+import { answerTo, sentText, tableOf } from "../test/textAnswers";
 import { CATALOG } from "../test/queryCatalog";
 
 // The component as the hub both families link into: the component screen's
@@ -126,12 +127,12 @@ function servingWith(as: Who, answers: Record<string, unknown>, statuses: Record
   const tables = (answers[QUERIED] ?? {}) as Record<string, unknown>;
   answer("POST", (path, init) => {
     if (path !== QUERIED) return undefined;
-    const from = (init as { body: { from?: string } }).body.from ?? "open_findings";
+    const text = sentText(init);
+    const from = tableOf(text);
     asked.push([from, init]);
     if (from in statuses) return { status: statuses[from] };
-    return {
-      data: tables[from] ?? { columns: [], rows: [], truncated: false, notes: {} },
-    };
+    const table = tables[from] as { rows: Record<string, unknown>[]; notes?: object } | undefined;
+    return { data: answerTo(text, table?.rows ?? [], table?.notes ?? {}) };
   });
   serve((path, init) => {
     asked.push([path, init]);
@@ -169,32 +170,17 @@ async function component(
       },
       [QUERIED]: {
         code_findings: {
-          columns: [
-            { name: "as_of", kind: "date" },
-            { name: "tier", kind: "text" },
-            { name: "code_findings", kind: "count" },
-          ],
           rows: [
-            ["2026-10-15", "other", 4],
-            ["2026-10-22", "other", 3],
+            { as_of: "2026-10-15", tier: "other", not_fixed: 4, count: 4 },
+            { as_of: "2026-10-22", tier: "other", not_fixed: 3, count: 3 },
           ],
-          truncated: false,
           notes: { analyzer_changes: MARKERS, no_longer_detected: 0 },
         },
         code_moves: {
-          columns: [
-            { name: "moved_at", kind: "date" },
-            { name: "move", kind: "text" },
-            { name: "code_moves", kind: "count" },
-          ],
           rows: [
-            ["2026-10-15", "opened", 0],
-            ["2026-10-15", "fixed", 0],
-            ["2026-10-22", "opened", 0],
-            ["2026-10-22", "fixed", 1],
+            { moved_at: "2026-10-15", new_code_findings: 0, fixed: 0 },
+            { moved_at: "2026-10-22", new_code_findings: 0, fixed: 1 },
           ],
-          truncated: false,
-          notes: { analyzer_changes: MARKERS, no_longer_detected: 0 },
         },
       },
       ...more,
@@ -235,7 +221,7 @@ describe("the component screen's security testing", () => {
     await component(BOTH);
     expect(text()).toContain("Code findings · 30 days");
     expect(
-      mount.host().querySelector('.echart[aria-label^="Code findings not fixed from 4 to 3"]'),
+      mount.host().querySelector('.echart[aria-label^="Code findings not fixed: Not fixed 3"]'),
     ).not.toBeNull();
     expect(mount.host().querySelector('.echart[aria-label^="Open findings"]')).toBeNull();
     const code = charts(mount.host()).find((each) => each.label.startsWith("Code findings"));
@@ -249,36 +235,22 @@ describe("the component screen's security testing", () => {
     await component(BOTH, {
       [QUERIED]: {
         backlog: {
-          columns: [
-            { name: "as_of", kind: "date" },
-            { name: "severity", kind: "text" },
-            { name: "issues_at_components", kind: "count" },
-          ],
           rows: [
-            ["2026-10-21", "high", 0],
-            ["2026-10-22", "high", 2],
+            { as_of: "2026-10-21", open_issues: 0 },
+            { as_of: "2026-10-22", open_issues: 2 },
           ],
-          truncated: false,
-          notes: {},
         },
         moves: {
-          columns: [
-            { name: "moved_at", kind: "date" },
-            { name: "move", kind: "text" },
-            { name: "moves", kind: "count" },
-          ],
           rows: [
-            ["2026-10-21", "baseline", 0],
-            ["2026-10-22", "baseline", 2],
+            { moved_at: "2026-10-21", first_scan: 0 },
+            { moved_at: "2026-10-22", first_scan: 2 },
           ],
-          truncated: false,
-          notes: {},
         },
       },
     });
     expect(text()).not.toContain("Nothing opened or closed");
     expect(
-      mount.host().querySelector('.echart[aria-label*="first scans brought 2"]'),
+      mount.host().querySelector('.echart[aria-label^="Open issues: Open issues 2"]'),
     ).not.toBeNull();
   });
 

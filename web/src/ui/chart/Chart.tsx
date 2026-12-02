@@ -2,17 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useQueries } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { type ReactNode, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { type Answer, runText } from "../../api/chartQuery";
 import type { Paint } from "../chartbase";
 import { EChart } from "../EChart";
+import { Failed } from "../Failed";
+import { Loading } from "../Loading";
 import { Wide } from "../Wide";
 import type { Definition } from "./definition";
 import { MOST_PANELS } from "../builder";
 import { heightOf, kindOf, numbersOf, optionOf, seriesOf } from "./draw";
 import { panelCount } from "./multiples";
-import { type ChangeWords, countWords, tableOf } from "./table";
+import { countWords, tableOf } from "./table";
 
 // The one way a chart is drawn, on a screen and in the builder alike: a
 // definition's queries asked, and their answers drawn as it says.
@@ -21,7 +23,13 @@ import { type ChangeWords, countWords, tableOf } from "./table";
 export function useAnswers(
   definition: Definition,
   enabled = true,
-): { answers: Answer[] | undefined; pending: boolean; error: unknown } {
+): {
+  answers: Answer[] | undefined;
+  pending: boolean;
+  error: unknown;
+  isPending: boolean;
+  isError: boolean;
+} {
   const asked = useQueries({
     queries: definition.layers.map((layer) => ({
       queryKey: ["query", "text", layer.q],
@@ -38,6 +46,8 @@ export function useAnswers(
     answers,
     pending: asked.some((each) => each.isPending),
     error: failed?.error,
+    isPending: asked.some((each) => each.isPending),
+    isError: !!failed,
   };
 }
 
@@ -104,14 +114,12 @@ export function DefinedTable({
   definition,
   answers,
   name,
-  changes,
 }: {
   definition: Definition;
   answers: Answer[];
   name: string;
-  changes?: ChangeWords;
 }) {
-  const table = tableOf(definition, answers, changes);
+  const table = tableOf(definition, answers);
   return (
     <>
       <Wide>
@@ -152,6 +160,38 @@ export function DefinedTable({
           all.
         </p>
       )}
+    </>
+  );
+}
+
+// A definition asked and drawn where it is enabled: its chart or table, or
+// what failed, with what a screen says beneath it from the same answers.
+export function Charted({
+  definition,
+  enabled = true,
+  what,
+  table,
+  children,
+}: {
+  definition: Definition;
+  enabled?: boolean;
+  // What failed, said where a query could not be read.
+  what: string;
+  // The table's name, where the definition is shown as a table.
+  table?: string;
+  children?: (answers: Answer[]) => ReactNode;
+}) {
+  const { answers, error } = useAnswers(definition, enabled);
+  if (error) return <Failed error={error} what={what} />;
+  if (!answers) return <Loading />;
+  return (
+    <>
+      {table ? (
+        <DefinedTable definition={definition} answers={answers} name={table} />
+      ) : (
+        <DefinedChart definition={definition} answers={answers} />
+      )}
+      {children?.(answers)}
     </>
   );
 }

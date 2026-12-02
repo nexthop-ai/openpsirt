@@ -5,7 +5,8 @@ import type { Answer } from "../../api/chartQuery";
 import type { CodeFindingsAsked } from "../../api/codeFindings";
 import { codeFindingsAt } from "../../app/routes";
 import type { Definition } from "./definition";
-import { type Drawn, overTime, seriesOf } from "./draw";
+import { changesAt } from "./changes";
+import { type Drawn, overTime, timeSeries } from "./draw";
 
 // A chart's answers as one table: over time, a row a period with every
 // layer's series joined on it, the marks' words beside them where the display
@@ -37,23 +38,17 @@ function running(values: (number | null)[]): (number | null)[] {
   return values.map((value) => (value === null ? null : (sum += value)));
 }
 
-// The words of the analyzer changes an answer notes on a day.
-export type ChangeWords = (answer: Answer, period: string) => string[];
-
 // The table a definition's answers make.
-export function tableOf(
-  definition: Definition,
-  answers: Answer[],
-  changes: ChangeWords = () => [],
-): Table {
+export function tableOf(definition: Definition, answers: Answer[]): Table {
   const first = answers[0];
   if (!first) return { headings: [], rows: [] };
   const { display } = definition;
   if (!overTime(first)) return rowsOf(first, !!display.links);
-  const all = answers.flatMap((answer, i) => seriesOf(answer, i));
+  const all = timeSeries(definition, answers);
   const marks = new Set(display.marks ?? []);
   const marked = all.filter((each) => marks.has(each.key));
   const periods = [...new Set(all.flatMap((each) => each.periods))].sort();
+  const changed = display.changes ? changesAt(answers, periods) : new Map<string, string[]>();
   const valuesOf = (each: Drawn) =>
     display.series?.[each.key]?.running ? running(each.values) : each.values;
   const headings = [
@@ -63,7 +58,7 @@ export function tableOf(
       count: true,
     })),
     ...(display.marksColumn
-      ? [{ said: marked.length > 0 ? "Marks" : "Analyzer changes", count: false }]
+      ? [{ said: display.changes ? "Analyzer changes" : "Marks", count: false }]
       : []),
   ];
   const rows = periods.map((period) => [
@@ -75,10 +70,7 @@ export function tableOf(
     ...(display.marksColumn
       ? [
           {
-            said: [
-              markedWords(marked, period),
-              ...answers.flatMap((answer) => changes(answer, period)),
-            ]
+            said: [markedWords(marked, period), ...(changed.get(period) ?? [])]
               .filter(Boolean)
               .join("; "),
           },

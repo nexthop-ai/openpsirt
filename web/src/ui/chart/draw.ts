@@ -12,6 +12,7 @@ import {
   EDGES,
   barSpan,
   countAxis,
+  datesClear,
   datesWritten,
   dayAxis,
   dayOf,
@@ -19,8 +20,12 @@ import {
   frame,
   markRules,
   monthsPlaced,
+  roundTicks,
+  tickWords,
   zoom,
+  encoded,
 } from "../chartbase";
+import { CHANGED, CHANGED_SAID, changesAt } from "./changes";
 import { result } from "../result";
 import { type RingResult, ringOption } from "../ring";
 import { COLORS as BAND_COLORS } from "../severities";
@@ -92,6 +97,26 @@ export function overTime(answer: Answer): boolean {
 // The words a breakdown's value is shown by.
 function valueLabel(column: Column | undefined, value: string): string {
   return column?.labels?.[value] ?? value;
+}
+
+// A count in an answer's last row, by its column's name; nothing where the
+// answer holds no such count or no row.
+export function lastCount(answer: Answer | undefined, name: string): number | null {
+  const at = (answer?.columns ?? []).findIndex((column) => column.name === name);
+  const cell = answer?.rows?.at(-1)?.[at];
+  return at >= 0 && typeof cell === "number" ? cell : null;
+}
+
+// Whether any answer counts anything above zero.
+export function countsAnything(answers: Answer[]): boolean {
+  return answers.some((answer) => {
+    const columns = answer.columns ?? [];
+    return (answer.rows ?? []).some((row) =>
+      (row ?? []).some(
+        (cell, i) => columns[i]?.kind === "count" && typeof cell === "number" && cell > 0,
+      ),
+    );
+  });
 }
 
 // An answer's series: one a count where nothing breaks it down, and one a
@@ -244,6 +269,65 @@ function daysOf(drawn: Drawn): number[] {
   return drawn.periods.map((period) => dayOf(period));
 }
 
+// Series with those the display orders first, in its order, then the rest
+// as the answers give them.
+function ordered(all: Drawn[], order: string[] | undefined): Drawn[] {
+  if (!order || order.length === 0) return all;
+  const at = (drawn: Drawn) => {
+    const i = order.indexOf(drawn.key);
+    return i < 0 ? order.length : i;
+  };
+  return all
+    .map((drawn, i) => ({ drawn, i }))
+    .sort((a, b) => a.drawn.layer - b.drawn.layer || at(a.drawn) - at(b.drawn) || a.i - b.i)
+    .map((each) => each.drawn);
+}
+
+// The series a definition draws over time: every answer's, from the first
+// period counting anything where the display starts there.
+export function timeSeries(definition: Definition, answers: Answer[]): Drawn[] {
+  const all = ordered(
+    answers.flatMap((answer, i) => seriesOf(answer, i)),
+    definition.display.order,
+  );
+  if (!definition.display.fromFirst) return all;
+  const counting = all.flatMap((drawn) =>
+    drawn.periods.filter((_, i) => (drawn.values[i] ?? 0) !== 0),
+  );
+  const first = counting.sort()[0];
+  if (first === undefined) return all.map((drawn) => ({ ...drawn, periods: [], values: [] }));
+  return all.map((drawn) => {
+    const from = drawn.periods.findIndex((period) => period >= first);
+    const at = from < 0 ? drawn.periods.length : from;
+    return { ...drawn, periods: drawn.periods.slice(at), values: drawn.values.slice(at) };
+  });
+}
+
+// The y axis of a panel fitted to what it spans, so a flat count reads as
+// flat rather than as a line pinned to the floor: round ticks inside it.
+function fitted(values: number[], paint: Paint): object {
+  const hiAt = Math.max(1, ...values);
+  const loAt = Math.min(hiAt, ...values);
+  const pad = Math.max(1, (hiAt - loAt) * 0.15);
+  const lo = Math.max(0, loAt - pad);
+  const hi = hiAt + pad;
+  const ticks = roundTicks(lo, hi, 3);
+  const said = tickWords(ticks);
+  return {
+    min: lo,
+    max: hi,
+    axisTick: { show: false, customValues: ticks },
+    axisLabel: {
+      customValues: ticks,
+      color: paint("var(--faint)"),
+      fontFamily: paint("var(--mono)"),
+      fontSize: 9.5,
+      formatter: (value: number | string) =>
+        said[ticks.indexOf(Number(value))] ?? Number(value).toLocaleString(),
+    },
+  };
+}
+
 // A chart over time: each layer's series in the panel the layer or the
 // series' display names, the marked series as rules, the projection dotted
 // from today, each panel on its own y axis and every panel on one time axis.
@@ -255,13 +339,15 @@ function timeOption(
 ): ChartOption {
   const { display } = definition;
   const layers = definition.layers;
-  const all = answers.flatMap((answer, i) => seriesOf(answer, i));
+  const all = timeSeries(definition, answers);
   const marks = new Set(display.marks ?? []);
   const marked = all.filter((drawn) => marks.has(drawn.key));
   const shown = all.filter((drawn) => !marks.has(drawn.key) && !styleOf(display, drawn.key).hidden);
   const panelOf = (drawn: Drawn) =>
     styleOf(display, drawn.key).panel ?? layers[drawn.layer]?.panel ?? 0;
   const count = Math.max(1, ...shown.map((drawn) => panelOf(drawn) + 1));
+  const periods = [...new Set(all.flatMap((drawn) => drawn.periods))].sort();
+  const changed = display.changes ? changesAt(answers, periods) : new Map<string, string[]>();
   const months = answers.some((answer) => answer.query?.every?.unit === "month");
   const allDays = [...new Set(all.flatMap(daysOf))].sort((a, b) => a - b);
   const { at, placing } = months
@@ -449,10 +535,24 @@ function timeOption(
     if (panel === 0 && marked.length > 0) {
       series.push(markRules(markName(marked), 0, markedDays(marked).map(at), paint));
     }
+    if (panel === 0 && changed.size > 0) {
+      series.push(
+        markRules(
+          CHANGED,
+          0,
+          [...changed.keys()].map((period) => at(dayOf(period))),
+          paint,
+        ),
+      );
+    }
   }
 
-  // What hover adds on a period: what its marks say.
+  // What hover adds on a period: what its marks and changes say.
   const said = new Map<number, string[]>();
+  for (const [period, lines] of changed) {
+    const day = at(dayOf(period));
+    said.set(day, [...(said.get(day) ?? []), ...lines]);
+  }
   for (const each of marked) {
     each.periods.forEach((period, i) => {
       const lines = markWords([each], i);
@@ -488,10 +588,27 @@ function timeOption(
         : null,
     )
     .filter((each) => each !== null);
-  const dates = datesWritten(days, besides);
+  // Days placed to scale in time, as build dates are, write the dates clear
+  // of each other; calendar periods write every few.
+  const dates = answers.some((answer) => answer.query?.every?.column === "built_at")
+    ? datesClear(days, span.min, max)
+    : datesWritten(days, besides);
   const right = EDGES.right + 48 * Math.max(0, axes.length - count);
+  const base = frame(paint, ROOM.top, paper, (day) => said.get(Number(day)) ?? [], placing);
   return {
-    ...frame(paint, ROOM.top, paper, (day) => said.get(Number(day)) ?? [], placing),
+    ...base,
+    ...(changed.size > 0
+      ? {
+          legend: {
+            ...(base.legend as object),
+            tooltip: {
+              show: true,
+              formatter: (entry: { name?: string }) =>
+                encoded(entry.name === CHANGED ? CHANGED_SAID : (entry.name ?? "")),
+            },
+          },
+        }
+      : {}),
     ...(titles && titles.length > 0 ? { title: titles.length === 1 ? titles[0] : titles } : {}),
     grid: room.panels.map((panel) => ({
       top: panel.top,
@@ -510,8 +627,21 @@ function timeOption(
           : countAxis(axis.panel, paint);
       const first = axes.findIndex((each) => each.panel === axis.panel) === i;
       const name = display.panels?.[axis.panel]?.axis;
+      const fit =
+        first && kinds[axis.panel] === "plain" && display.panels?.[axis.panel]?.fit
+          ? fitted(
+              series
+                .filter((each) => each.xAxisIndex === axis.panel && each.yAxisIndex === i)
+                .flatMap((each) =>
+                  (each.data as [number, number | null][]).map((point) => point[1]),
+                )
+                .filter((value): value is number => typeof value === "number"),
+              paint,
+            )
+          : {};
       return {
         ...base,
+        ...fit,
         ...(first
           ? {}
           : {

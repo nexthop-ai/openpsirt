@@ -147,3 +147,51 @@ export function releasesOf(answer: Answer, most: number): ReleaseStep[] {
   }
   return out.slice(0, most).reverse();
 }
+
+// The column each count of a trend's answers is read into.
+const STEP_NAMES: Record<
+  // eslint-disable-next-line no-restricted-syntax -- keyed on the names the trend's queries give their counts, which have no generated union
+  string,
+  "open" | "new" | "returned" | "corrected" | "baseline" | "restored"
+> = {
+  open_issues: "open",
+  new: "new",
+  returned: "returned",
+  corrected: "corrected",
+  first_scan: "baseline",
+  returned_after_a_gap: "restored",
+};
+
+// The steps a trend's sentences read, from the answers its chart draws: a
+// step a period, or a value of the first breakdown where nothing runs over
+// time. An answer split by severity is what is open by band.
+export function stepsRead(answers: Answer[]): (PacePoint & { label?: string })[] {
+  const steps = new Map<string, PacePoint & { label?: string }>();
+  for (const answer of answers) {
+    const columns = answer.columns ?? [];
+    const band = columns.findIndex((column) => column.name === "severity");
+    const counts = columns.flatMap((column, i) => (column.kind === "count" ? [i] : []));
+    for (const row of answer.rows ?? []) {
+      const key = String(row?.[0] ?? "");
+      const step = steps.get(key) ?? {
+        at: key,
+        label: columns[0]?.labels?.[key] ?? key,
+        open: 0,
+        by_severity: {},
+      };
+      steps.set(key, step);
+      for (const i of counts) {
+        const n = typeof row?.[i] === "number" ? row[i] : 0;
+        if (band >= 0) {
+          const named = String(row?.[band] ?? "");
+          step.open = (step.open ?? 0) + n;
+          step.by_severity = { ...step.by_severity, [named]: (step.by_severity?.[named] ?? 0) + n };
+          continue;
+        }
+        const field = STEP_NAMES[columns[i]?.name ?? ""];
+        if (field) step[field] = (step[field] ?? 0) + n;
+      }
+    }
+  }
+  return [...steps.values()];
+}

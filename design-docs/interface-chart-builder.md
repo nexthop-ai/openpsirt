@@ -58,9 +58,9 @@ the time columns each table over time offers, counted as those tables count.
 | Severity over time | The backlog by severity as a stacked area, or release over release as stacked bars |
 | Open issues by severity | The backlog's last day by severity as a ring |
 | Findings burndown | Its definition whole: the backlog's counts and projection as lines, its moves as bars in a panel beneath, added and done as running totals in a third |
-| Backlog over time | The backlog as lines with its moves by move as bars; the backlog as a stacked area |
-| Code findings over time, on its sheet, on Home and on a component | Not fixed by its split as a stacked area, its moves as bars |
-| A component's history | The backlog under the component as lines, its moves as bars |
+| Backlog over time | Open issues as an area fitted to what it spans, new and returned above a zero line and corrected below it in a panel beneath, first scans and returns after a gap marked; open by severity as a stacked area; arrivals and departures by band as one table of filtered counts |
+| Code findings over time, on its sheet, on Home and on a component | Not fixed as an area with new code findings above a zero line and fixed below it beneath, analyzer changes marked; not fixed by its split as a stacked area, tiers highest first in the bands' colors; on the sheet, period by period as one table of three queries joined on the period, with a column of analyzer changes |
+| A component's history | As Backlog over time's first chart, under the component |
 
 | Rule | Reason |
 |---|---|

@@ -19,15 +19,7 @@ import {
 } from "./pace";
 import { RING_HEIGHT, ringLabel, ringOption, ringResult } from "./ring";
 import { type Step } from "./trend";
-import {
-  type StackPart,
-  type StackResult,
-  STACKED,
-  mixResult,
-  stackLabel,
-  stackOption,
-  stackResult,
-} from "./stack";
+import { type StackResult, STACKED, mixResult, stackLabel, stackOption } from "./stack";
 
 // The step a trend by scan date is drawn in, the windows each is asked over, and
 // the words a heading carries. Daily shows a team fixing dozens a day; weekly
@@ -79,14 +71,6 @@ export function stepSaid(step: TrendStep, units: StepUnits): string {
 // The step's plural, as a reading counts steps.
 export function stepUnit(step: TrendStep): string {
   return STEP_WORDS[step].plural;
-}
-
-// The heading of a table's column of periods, and of the table itself.
-export function stepColumn(step: TrendStep): string {
-  return STEP_WORDS[step].column;
-}
-export function stepTable(step: TrendStep): string {
-  return STEP_WORDS[step].table;
 }
 
 // The switch between daily, weekly and monthly steps on a trend panel.
@@ -160,8 +144,6 @@ function useResult<In, Out>(given: In, build: (given: In) => Out): Out {
 
 const paceOf = (given: { points: PacePoint[]; marks: PaceMark[] }) =>
   paceResult(given.points, given.marks);
-const stackOf = (given: { rows: Parameters<typeof stackResult>[0]; parts: StackPart[] }) =>
-  stackResult(given.rows, given.parts);
 const releasesOf = (given: { points: Parameters<typeof releasesResult>[0]; what: string }) =>
   releasesResult(given.points, given.what);
 
@@ -213,20 +195,6 @@ export function Mix({
 }) {
   const stack = useResult(points, mixResult);
   return <Stacked stack={stack} what="Open issues by severity" timed={timed} />;
-}
-
-// A total split into parts over time.
-export function Stack({
-  rows,
-  parts,
-  what = "Not fixed",
-}: {
-  rows: ({ at?: string } & Record<string, number | string | undefined>)[];
-  parts: StackPart[];
-  what?: string;
-}) {
-  const stack = useResult({ rows, parts }, stackOf);
-  return <Stacked stack={stack} what={what} timed={false} />;
 }
 
 // The open count right now, by severity band.

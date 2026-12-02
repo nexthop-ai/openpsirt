@@ -1,6 +1,7 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { sentText, tableOf } from "../test/textAnswers";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Who } from "../app/session";
 import { answer, client, mounted, screen, serve, settle, type Sent } from "../test/mount";
@@ -327,7 +328,7 @@ describe("the home page", () => {
     expect(text()).not.toContain("Severity over time");
     expect(text()).not.toContain("You don't read");
     // The code findings over time are asked; no dependency table is.
-    const tables = queried().map(([, init]) => (init as { body: { from?: string } }).body.from);
+    const tables = queried().map(([, init]) => tableOf(sentText(init)));
     expect(tables.length).toBeGreaterThan(0);
     expect(tables.every((table) => table === "code_findings" || table === "code_moves")).toBe(true);
     expect(asked(spy)).not.toContain("/v1/running-out");

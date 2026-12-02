@@ -15,21 +15,20 @@ import { Empty } from "../ui/Empty";
 import { Outward } from "../ui/Outward";
 import { on } from "../ui/when";
 import {
-  Pace,
   StepSwitch,
   stepReady,
   useStepUnits,
   type TrendStep,
   stepLast,
   stepSaid,
-  stepUnit,
 } from "../ui/Charts";
 import { ROLLED } from "../ui/severities";
 import { Incident, Severity } from "../ui/Severity";
 import { Shape } from "../ui/Shape";
 import { settled } from "../ui/trend";
-import { stepsOf, trendQueries, whereOf } from "../ui/trendSteps";
-import { runQuery } from "../api/chartQuery";
+import { stepsRead, whereOf } from "../ui/trendSteps";
+import { trendChart } from "../ui/chart/builtins";
+import { DefinedChart, useAnswers } from "../ui/chart/Chart";
 import { OpenInBuilder } from "../ui/OpenInBuilder";
 import { Wide } from "../ui/Wide";
 import { binaries, findingsAt, openIssues } from "./componentLinks";
@@ -862,7 +861,7 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
   });
   const [step, setStep] = useState<TrendStep>("day");
   const units = useStepUnits();
-  const asked = trendQueries(
+  const chart = trendChart(
     whereOf({
       product,
       branch_or_tag: here.branch_or_tag,
@@ -872,33 +871,12 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
       ...beneath,
     }),
     "as_of",
-    step,
-    stepLast(step, units),
+    { unit: step, last: stepLast(step, units) },
   );
-  const trend = useQuery({
-    queryKey: [
-      "component-trend",
-      step,
-      asked,
-      product,
-      component,
-      here.branch_or_tag,
-      here.variant,
-      pkg.version,
-      here.ecosystem,
-      pkg.namespace,
-    ],
-    enabled: stepReady(units),
-    queryFn: async () => {
-      const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
-      return stepsOf(backlog, moves);
-    },
-    retry: false,
-  });
-  const points = trend.data ?? [];
+  const trend = useAnswers(chart, stepReady(units));
   // Anything open or moving, a first scan's baseline and a return after a gap
   // included: the steps the chart draws.
-  const moved = settled(points).length > 0;
+  const moved = settled(stepsRead(trend.answers ?? [])).length > 0;
 
   return (
     <div className="card" style={{ marginTop: 12 }}>
@@ -926,22 +904,16 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
         >
           any version
         </Link>{" "}
-        ·{" "}
-        <OpenInBuilder
-          layers={[
-            { tree: asked.backlog, show: "lines" },
-            { tree: asked.moves, show: "bars" },
-          ]}
-        />
+        · <OpenInBuilder definition={chart} />
       </p>
-      {trend.isError ? (
+      {trend.error ? (
         <p className="hint">Could not be read.</p>
-      ) : trend.isPending ? (
+      ) : !trend.answers ? (
         <Loading />
       ) : !moved ? (
         <p className="hint">Nothing opened or closed in {stepSaid(step, units)}.</p>
       ) : (
-        <Pace points={points} unit={stepUnit(step)} />
+        <DefinedChart definition={chart} answers={trend.answers} />
       )}
     </div>
   );

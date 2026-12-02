@@ -1,6 +1,7 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { answerTo, sentText } from "../../test/textAnswers";
 import { act } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Backlog } from "./Backlog";
@@ -246,57 +247,33 @@ describe("deadline compliance", () => {
 });
 
 describe("the backlog over time", () => {
-  // The backlog a period by band, and the moves a period by move and band.
-  const backlogAt = (at: string, open: number) => [[at, "critical", open]];
-  const movesAt = (at: string, flowing: boolean) =>
-    flowing
-      ? [
-          [at, "new", "critical", 2],
-          [at, "fixed", "low", 1],
-        ]
-      : [];
-  type Query = {
-    from?: string;
-    by?: string[];
-    where?: { field: string; values: unknown[] }[];
-    every?: object;
-  };
+  // Each period's backlog and moves, answered for whichever query asks: what
+  // is open, by band where split, and what moved, by name.
   const answered =
     (days: { at: string; open: number; flowing: boolean }[]) => (path: string, init: unknown) => {
       if (path !== "/v1/query") return undefined;
-      const query = (init as { body: Query }).body;
-      if (query.from === "moves") {
-        return {
-          data: {
-            columns: [
-              { name: "moved_at", kind: "date" },
-              { name: "move", kind: "text" },
-              { name: "severity", kind: "text" },
-              { name: "moves", kind: "count" },
-            ],
-            rows: days.flatMap((day) => movesAt(day.at, day.flowing)),
-            truncated: false,
-            notes: {},
+      const asked = sentText(init);
+      const rows = days.flatMap((day) => {
+        const moved = day.flowing
+          ? { new: 2, new_critical: 2, corrected: 1, corrected_low: 1 }
+          : {};
+        return [
+          {
+            as_of: day.at,
+            moved_at: day.at,
+            severity: "critical",
+            open_issues: day.open,
+            count: day.open,
+            ...moved,
           },
-        };
-      }
-      return {
-        data: {
-          columns: [
-            { name: "as_of", kind: "date" },
-            { name: "severity", kind: "text" },
-            { name: "issues_at_components", kind: "count" },
-          ],
-          rows: days.flatMap((day) => backlogAt(day.at, day.open)),
-          truncated: false,
-          notes: {},
-        },
-      };
+        ];
+      });
+      return { data: answerTo(asked, rows) };
     };
   const queriesAsked = (sent: () => [string, unknown][], from: string) =>
     sent()
-      .map(([, init]) => (init as { body: Query }).body)
-      .filter((query) => query.from === from);
+      .map(([, init]) => sentText(init))
+      .filter((asked) => asked.includes(`FROM ${from} `));
 
   it("asks for days by default, weeks once picked, and lists the steps from the first scan", async () => {
     scoped({ product: "sonic" });
@@ -311,31 +288,24 @@ describe("the backlog over time", () => {
     mount.render(screen(<Backlog />, "/analytics/backlog"));
     await settle();
     // Dismissed issues are open, so the backlog drawn keeps them.
-    expect(queriesAsked(sent, "backlog")[0]).toEqual({
-      from: "backlog",
-      measures: ["issues_at_components"],
-      by: ["severity"],
-      where: [{ field: "product", values: ["sonic"] }],
-      every: { column: "as_of", unit: "day", last: 30 },
-    });
-    expect(queriesAsked(sent, "moves")[0]?.by).toEqual(["move", "severity"]);
-    expect(mount.host().querySelectorAll("tbody tr")).toHaveLength(2);
-    expect(text()).not.toContain("2026-01-03");
+    expect(queriesAsked(sent, "backlog")[0]).toBe(
+      "SELECT as_of, COUNT(*) AS open_issues FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 30 DAYS",
+    );
+    expect(queriesAsked(sent, "moves").some((asked) => asked.includes("AS new_critical"))).toBe(
+      true,
+    );
+    const arrivals = mount.host().querySelector('table[aria-label="Arrivals and departures"]');
+    expect(arrivals?.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(arrivals?.textContent).not.toContain("2026-01-03");
     await press("Weekly");
     await settle();
-    expect(queriesAsked(sent, "backlog").at(-1)?.every).toEqual({
-      column: "as_of",
-      unit: "week",
-      last: 13,
-    });
+    expect(queriesAsked(sent, "backlog").at(-1)).toContain("EVERY as_of WEEK LAST 13 WEEKS");
     await press("a year");
     await settle();
-    expect(queriesAsked(sent, "moves").at(-1)?.every).toEqual({
-      column: "moved_at",
-      unit: "week",
-      last: 52,
-    });
-    expect(decodeURIComponent(links("CSV")[0] ?? "")).toContain('"last":52');
+    expect(queriesAsked(sent, "moves").at(-1)).toContain("EVERY moved_at WEEK LAST 52 WEEKS");
+    expect(decodeURIComponent(links("CSV")[0] ?? "").replace(/\+/g, " ")).toContain(
+      "LAST 52 WEEKS",
+    );
   });
 
   it("asks for months on the catalog's window once monthly is picked, and opens the builder on them", async () => {
@@ -352,12 +322,7 @@ describe("the backlog over time", () => {
     await settle();
     await press("Monthly");
     await settle();
-    expect(queriesAsked(sent, "backlog").at(-1)?.every).toEqual({
-      column: "as_of",
-      unit: "month",
-      last: 9,
-    });
-    expect(text()).toContain("Month ending");
+    expect(queriesAsked(sent, "backlog").at(-1)).toContain("EVERY as_of MONTH LAST 9 MONTHS");
     // The month to date is drawn at its month's end, and hover names its day.
     const end = Date.UTC(2026, 1, 28);
     const said = charts(mount.host()).map((chart) =>
@@ -371,11 +336,7 @@ describe("the backlog over time", () => {
     for (const query of opened) expect(query).toContain("MONTH LAST 9 MONTHS");
     await press("a year");
     await settle();
-    expect(queriesAsked(sent, "moves").at(-1)?.every).toEqual({
-      column: "moved_at",
-      unit: "month",
-      last: 12,
-    });
+    expect(queriesAsked(sent, "moves").at(-1)).toContain("EVERY moved_at MONTH LAST 12 MONTHS");
     expect(mount.host().querySelector(".printhead p")?.textContent).toContain("a year");
   });
 

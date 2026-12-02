@@ -154,7 +154,10 @@ describe("the chart builder", () => {
   it("writes the form's change into the text at once, and runs it", async () => {
     const sent = server(BY_SEVERITY, { ...BY_SEVERITY, by: undefined });
     mount.render(
-      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "" }]))),
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "" }])),
+      ),
     );
     await settle();
     const remove = [...mount.host().querySelectorAll<HTMLButtonElement>(".chip")].find(
@@ -173,7 +176,10 @@ describe("the chart builder", () => {
   it("fills the form from the tree the server says the text wrote, on Run", async () => {
     const sent = server(BY_SEVERITY, BY_ECOSYSTEM);
     mount.render(
-      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "" }]))),
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "" }])),
+      ),
     );
     await settle();
     const written = queryText(BY_ECOSYSTEM);
@@ -196,7 +202,10 @@ describe("the chart builder", () => {
       return text === queryText(BY_SEVERITY) ? { data: answered(BY_SEVERITY) } : { status: 422 };
     });
     mount.render(
-      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "" }]))),
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "" }])),
+      ),
     );
     await settle();
     change(textarea(), "SELECT * FROM open_findings");
@@ -211,10 +220,12 @@ describe("the chart builder", () => {
     mount.render(
       screen(
         <ChartBuilder />,
-        chartBuilderAt(linkOf([
-          { text: queryText(BACKLOG), show: "lines" },
-          { text: queryText(MOVES_WEEKLY), show: "bars" },
-        ])),
+        chartBuilderAt(
+          linkOf([
+            { text: queryText(BACKLOG), show: "lines" },
+            { text: queryText(MOVES_WEEKLY), show: "bars" },
+          ]),
+        ),
       ),
     );
     await settle();
@@ -229,10 +240,12 @@ describe("the chart builder", () => {
     mount.render(
       screen(
         <ChartBuilder />,
-        chartBuilderAt(linkOf([
-          { text: queryText(BACKLOG), show: "lines" },
-          { text: queryText(moves), show: "bars" },
-        ])),
+        chartBuilderAt(
+          linkOf([
+            { text: queryText(BACKLOG), show: "lines" },
+            { text: queryText(moves), show: "bars" },
+          ]),
+        ),
       ),
     );
     await settle();
@@ -272,7 +285,10 @@ describe("the chart builder", () => {
         : undefined,
     );
     mount.render(
-      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(monthly), show: "bars" }]))),
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(monthly), show: "bars" }])),
+      ),
     );
     await settle();
     // The month to date is drawn at its month's end, and hover names its day.
@@ -353,7 +369,9 @@ describe("the chart builder", () => {
       every: { column: "as_of", unit: "week", last: 12 },
     };
     const sent = server(scoped, weekly);
-    mount.render(screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(scoped), show: "" }]))));
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(scoped), show: "" }]))),
+    );
     await settle();
     const over = () => mount.host().querySelector<HTMLSelectElement>('select[aria-label="Over"]');
     change(over(), "week");
@@ -374,7 +392,10 @@ describe("the chart builder", () => {
   it("offers no Now on a table read over time, and says to change From for a ring", async () => {
     server(MOVES_WEEKLY);
     mount.render(
-      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(MOVES_WEEKLY), show: "" }]))),
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(MOVES_WEEKLY), show: "" }])),
+      ),
     );
     await settle();
     const over = [...mount.host().querySelectorAll('select[aria-label="Over"] option')].map(
@@ -416,7 +437,10 @@ describe("the chart builder", () => {
   it("says what each row does on hover, and links the guide", async () => {
     server(BY_SEVERITY);
     mount.render(
-      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "" }]))),
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "" }])),
+      ),
     );
     await settle();
     const names = [...mount.host().querySelectorAll<HTMLElement>(".builder-name")];
@@ -443,10 +467,12 @@ describe("the chart builder", () => {
     mount.render(
       screen(
         <ChartBuilder />,
-        chartBuilderAt(linkOf([
-          { text: queryText(BACKLOG), show: "lines" },
-          { text: queryText(MOVES_WEEKLY), show: "bars" },
-        ])),
+        chartBuilderAt(
+          linkOf([
+            { text: queryText(BACKLOG), show: "lines" },
+            { text: queryText(MOVES_WEEKLY), show: "bars" },
+          ]),
+        ),
       ),
     );
     await settle();
@@ -466,7 +492,9 @@ describe("the chart builder", () => {
       every: { column: "as_of", unit: "week", last: 12 },
     };
     server(now, weekly);
-    mount.render(screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(weekly), show: "" }]))));
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(weekly), show: "" }]))),
+    );
     await settle();
     const types = () => [
       ...mount.host().querySelectorAll<HTMLButtonElement>('[aria-label="Show"] .chip'),
@@ -500,7 +528,10 @@ describe("the chart builder", () => {
     // The backlog keeps no ecosystem, so a period leaves no breakdown to stack.
     server(BY_ECOSYSTEM);
     mount.render(
-      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(BY_ECOSYSTEM), show: "" }]))),
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(BY_ECOSYSTEM), show: "" }])),
+      ),
     );
     await settle();
     const area = [
@@ -516,7 +547,10 @@ describe("the chart builder", () => {
     const month: ChartQuery = { ...BACKLOG, every: { column: "as_of", unit: "day", last: 30 } };
     server(lastDay, month);
     mount.render(
-      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(lastDay), show: "ring" }]))),
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(lastDay), show: "ring" }])),
+      ),
     );
     await settle();
     const lines = [
@@ -551,7 +585,9 @@ describe("the chart builder", () => {
       every: { column: "as_of", unit: "week", last: 12 },
     };
     const sent = server(wider, weekly, BY_SEVERITY);
-    mount.render(screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(wider), show: "" }]))));
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt(linkOf([{ text: queryText(wider), show: "" }]))),
+    );
     await settle();
     change(mount.host().querySelector<HTMLSelectElement>('select[aria-label="Over"]'), "week");
     await settle();

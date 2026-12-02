@@ -26,9 +26,7 @@ function opened(tree: ChartQuery): ChartQuery {
 // each drawn as the chart draws it, and its display. A chart given as trees
 // alone opens with no display of its own.
 export function OpenInBuilder(
-  props:
-    | { definition: Definition }
-    | { layers: { tree: ChartQuery; show: ChartType }[] },
+  props: { definition: Definition } | { layers: { tree: ChartQuery; show: ChartType }[] },
 ) {
   const definition =
     "definition" in props
