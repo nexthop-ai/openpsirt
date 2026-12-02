@@ -639,7 +639,7 @@ Each engine ran alone on a shared host.
 
 ### Results
 
-The register, remediation and day 0, origin/main against this branch.
+The register and remediation, before and after.
 PostgreSQL at divisor one, 8,069,776 findings:
 
 | Read | Before | After |
@@ -653,7 +653,7 @@ The servers at divisor four, 2,017,318 findings, and SQLite at divisor ten,
 | Read | MySQL before | After | MariaDB before | After | SQLite before | After |
 |---|--:|--:|--:|--:|--:|--:|
 | Register, first page and count | 16.6 s | 5.5 s | 14.0 s | 2.7 s | 548 ms | 259 ms |
-| Remediation, 30 days | 161.7 s, one read | 3.7 s | 5.1 s | 3.6 s | 1.23 s | 911 ms |
+| Remediation, 30 days | 161.7 s, one read | 4.3 s | 5.1 s | 3.0 s | 1.23 s | 916 ms |
 
 The moments and the indexes, from separate runs of the estate before and after
 the fix columns joined the group index, the occurrence index took the
@@ -704,7 +704,7 @@ closed everywhere; the other half open on the other 1,000. Each figure is the
 median of five reads of 30 days, each engine alone on a shared host, on the
 servers of § A twenty-two build estate.
 
-| Read | Engine | origin/main | Builds joined on an expression | Builds and closing issues listed |
+| Read | Engine | Builds joined by index | Builds joined on an expression | Builds and closing issues listed |
 |---|---|--:|--:|--:|
 | One small product | SQLite | 195 ms | 565 ms | 11 ms |
 | | PostgreSQL 17 | 111 ms | 78 ms | 15 ms |
@@ -724,5 +724,5 @@ servers of § A twenty-two build estate.
 | Joined on an expression | No engine reaches a small product's findings build by build; each reads the occurrences of every issue closing anywhere and filters after |
 | The scope's builds listed, the closing issues asked as a subquery | MySQL probes the subquery once per occurrence, through every closed occurrence of its issue across the deployment: 176 ms for one small product, and 204 ms with the subquery grouped |
 | The scope's builds listed on the occurrences alone | MySQL 38 ms, MariaDB 112 ms against 41 ms, SQLite 208 ms against 195 ms |
-| Every product | Nothing is listed; the figures are the expression join and the open issues left out, which § A twenty-two build estate justifies: 6.35 s against 3.44 s on PostgreSQL there, and 1.27 s against 1.53 s on SQLite and 445 ms against 480 ms on PostgreSQL here |
+| Every product | Nothing is listed; the figures are the expression join and the open issues left out: 1.53 s against 1.27 s on SQLite and 480 ms against 445 ms on PostgreSQL. Joined by index, MySQL read a 22-build product's findings build by build, 147 s against 5.0 s (§ A twenty-two build estate) |
 | The estate's product | Its 11,144 issues closing in the month at divisor one pass the bound on a listed set, so they are asked as a subquery |

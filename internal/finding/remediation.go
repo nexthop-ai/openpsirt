@@ -127,8 +127,10 @@ func timed() (string, []any) {
 }
 
 // mostClosingListed is the most issues closing in a scope bound as a list;
-// past it, the issues are asked as a subquery.
-var mostClosingListed = 10_000
+// past it, the issues are asked as a subquery. MySQL gives up range access
+// for a whole statement once its list of ranges passes the optimizer's
+// memory bound, at about 2,000 values, and reads the table.
+var mostClosingListed = 1_000
 
 // resolved keeps only what counts as an issue actually going away.
 //
@@ -217,9 +219,11 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 		})
 	closing = resolved(closing).GroupExpr(`"f"."vulnerability_id"`)
 	// A scope narrower than the deployment names its builds, bound as a list:
-	// the issues closing there are read build by build, and MySQL and MariaDB
-	// estimate a short list by reading the index rather than from sampled
-	// statistics. For one small product among 200, 12 ms on MariaDB where
+	// the issues closing there are read build by build. Below 200 builds,
+	// MySQL and MariaDB estimate the list by reading the index for each; from
+	// 200 to the bound they estimate from sampled statistics, and may pick a
+	// worse index, still under the expression join. For one small product
+	// among 200, 12 ms on MariaDB where
 	// joining the builds on an expression takes 295 ms
 	// (design-docs/analytics-measurements.md § Many products).
 	inScope := func(q *bun.SelectQuery) *bun.SelectQuery { return q }
@@ -266,8 +270,9 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 	// issue to an occurrence that is open, and a record taken back was never
 	// an occurrence.
 	//
-	// The build is joined on an expression, so no engine can read the
-	// findings build by build through an index: the issues closing in the
+	// Over the whole deployment, or past one batch of builds, the build is
+	// joined on an expression, so no engine can read the findings build by
+	// build through an index: the issues closing in the
 	// window are a few thousand, a build's findings a few hundred thousand.
 	// InnoDB estimates a build's findings from a sample of index pages, which
 	// put 2,017,318 findings in 22 builds at 455 a build; MySQL 8.4 then read
