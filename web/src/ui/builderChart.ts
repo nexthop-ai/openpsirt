@@ -54,6 +54,17 @@ const VALUE_COLORS: Record<string, string> = {
   opened: "var(--sev-high)",
 };
 
+// The colors of a layer after the first: the series tokens no earlier layer
+// drew, in order. A second layer's values never take their own colors, since
+// a move shares its color with a severity band ("new" is drawn as high).
+function recolored(lines: Line[], taken: Set<string>): Line[] {
+  const free = PALETTE.filter((color) => !taken.has(color));
+  return lines.map((line, i) => ({
+    ...line,
+    color: free[i % Math.max(1, free.length)] ?? line.color,
+  }));
+}
+
 // The color the nth value of a split is drawn in.
 function colorOf(value: string, at: number): string {
   return VALUE_COLORS[value] ?? PALETTE[at % PALETTE.length] ?? "var(--accent)";
@@ -232,9 +243,12 @@ function layerSeries(
   days: number[],
   horizon: number,
   paint: Paint,
+  taken: Set<string>,
 ): { series: Series[]; end: number } {
   const { panels } = plotted(layer.answer, layer.labels);
-  const lines = panels[0]?.lines ?? [];
+  const plain = panels[0]?.lines ?? [];
+  const lines = index === 0 ? plain : recolored(plain, taken);
+  for (const line of lines) taken.add(line.color);
   const bars = layer.show === "bars" || layer.show === "stacked";
   const stack = layer.show === "area" || layer.show === "stacked" ? `layer${index}` : undefined;
   const series: Series[] = lines.map((line): Series => {
@@ -266,7 +280,9 @@ function layerSeries(
   if (!notes.rate || !notes.toward?.length) return { series, end: days.at(-1) ?? 0 };
 
   // A backlog whose answer carries its pace: the total, the dotted line to
-  // the no-fix floor, and the floor itself.
+  // the no-fix floor, and the floor itself. The total and its pace are drawn
+  // in ink, the pace dotted as its continuation, since the first series
+  // token is the accent.
   const totals = days.map((_, i) => lines.reduce((sum, line) => sum + (line.values[i] ?? 0), 0));
   const last = { at: days.at(-1) ?? 0, left: totals.at(-1) ?? 0 };
   const ahead = projectionOf(notes, true);
@@ -277,8 +293,8 @@ function layerSeries(
       name: "Total",
       yAxisIndex: index,
       showSymbol: days.length === 1,
-      color: paint("var(--accent)"),
-      lineStyle: { width: 2, color: paint("var(--accent)") },
+      color: paint("var(--ink)"),
+      lineStyle: { width: 2, color: paint("var(--ink)") },
       data: totals.map((total, i) => [days[i] ?? 0, total]),
     });
   }
@@ -293,8 +309,8 @@ function layerSeries(
       name: "At this pace",
       yAxisIndex: index,
       showSymbol: false,
-      color: paint("var(--accent)"),
-      lineStyle: { width: 1.5, type: "dotted", color: paint("var(--accent)") },
+      color: paint("var(--ink)"),
+      lineStyle: { width: 1.5, type: "dotted", color: paint("var(--ink)") },
       data: dotted,
     });
   }
@@ -324,7 +340,8 @@ export function timeOption(layers: TimeLayer[], paint: Paint, paper = false): Ch
   const first = days[0] ?? 0;
   const last = days.at(-1) ?? first;
   const horizon = last + Math.max(DAY_MS, last - first);
-  const drawn = layers.map((layer, i) => layerSeries(layer, i, days, horizon, paint));
+  const taken = new Set<string>();
+  const drawn = layers.map((layer, i) => layerSeries(layer, i, days, horizon, paint, taken));
   const anyBars = layers.some((layer) => layer.show === "bars" || layer.show === "stacked");
   const span = anyBars || days.length === 1 ? barSpan(days) : { min: first, max: last };
   const max = Math.max(span.max, ...drawn.map((each) => each.end));

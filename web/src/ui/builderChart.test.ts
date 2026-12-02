@@ -1,6 +1,8 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+// @ts-expect-error - node's file reader, which the browser types this source is checked against do not declare
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Answer } from "../api/chartQuery";
 import { BANDS } from "./severities";
@@ -19,6 +21,17 @@ import {
 } from "./builderChart";
 
 const paint = (token: string) => token;
+
+// Each token's value in the light look and in the dark one: its first and
+// last definition in the token sheet, read from where the tests run.
+const sheet: string = readFileSync("src/styles/tokens.css", "utf8");
+const definitions = [...sheet.matchAll(/(--[\w-]+):\s*(#[0-9a-f]+);/gi)];
+const LIGHT = new Map<string, string>();
+const DARK = new Map<string, string>();
+for (const [, name, value] of definitions) {
+  if (!LIGHT.has(`var(${name})`)) LIGHT.set(`var(${name})`, value?.toLowerCase() ?? "");
+  DARK.set(`var(${name})`, value?.toLowerCase() ?? "");
+}
 
 type Column = { name: string; kind: "text" | "boolean" | "count" | "date" };
 
@@ -165,6 +178,45 @@ describe("an answer over time", () => {
     expect(series.filter((each) => each.yAxisIndex === 1)).toEqual([
       expect.objectContaining({ name: "fixed", type: "bar" }),
     ]);
+  });
+
+  it("draws no two series of a layered chart in one color", () => {
+    const option = timeOption(
+      [
+        { answer: backlog, show: "lines" },
+        {
+          answer: answerOf(
+            moves.columns ?? [],
+            [
+              "new",
+              "returned",
+              "fixed",
+              "dismissed",
+              "baseline",
+              "returned_after_gap",
+              "opened",
+              "closed",
+            ].map((move) => ["2026-11-02", move, 1]),
+            moves.query,
+          ),
+          show: "bars",
+        },
+      ],
+      paint,
+    );
+    // The pace is the total's dotted continuation, so it shares the total's.
+    const series = (option.series as { name: string; color: string }[]).filter(
+      (each) => each.name !== "At this pace",
+    );
+    // Every series token is drawn, beside the bands, the total and the floor.
+    expect(series.length).toBe(12);
+    // Tokens are compared as each look draws them, since two names can hold
+    // one color.
+    for (const look of [LIGHT, DARK]) {
+      const drawn = series.map((each) => `${each.name} ${look.get(each.color) ?? each.color}`);
+      const colors = drawn.map((each) => each.split(" ").at(-1));
+      expect(new Set(colors).size, drawn.join(", ")).toBe(colors.length);
+    }
   });
 
   it("draws the total, the pace to the no-fix floor and the floor where the answer carries them", () => {

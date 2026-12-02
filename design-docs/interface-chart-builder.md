@@ -135,6 +135,7 @@ period is no time axis.
 | Small multiples draw 12 panels at most, and say the table holds the rest | A product breakdown can run to the groups bound |
 | A value keeps one color in every panel, and its legend entry switches it in all of them | |
 | The severity bands and the moves take their own colors; any other value takes the series tokens in the order the answer gives them | `design-docs/interface-look.md` § Charts |
+| A layer after the first takes the series tokens no earlier layer drew, never its values' own colors | A move shares its color with a band: "new" is drawn as high |
 | Charts use the ECharts base: tokens, both looks, paper, the hover readout written as characters, zoom and image export | `design-docs/interface-look.md` § Charts drawn with ECharts |
 
 ## Layers
@@ -156,7 +157,7 @@ by move, over the same window, where the first reads the backlog.
 |---|---|
 | A refused layer is left off the chart and says why on its own panel | The rest of the chart still reads |
 | The first query's axis is on the left, each layer's on the right | |
-| Where a layer's answer carries a pace, its total, the dotted line at that pace to the no-fix floor, and the floor are drawn on its axis | The burndown's projection aims at the floor |
+| Where a layer's answer carries a pace, its total, the dotted line at that pace to the no-fix floor, and the floor are drawn on its axis; the total and its pace in ink, the floor muted | The burndown's projection aims at the floor; ink is no series token |
 | Each layer's answer is a table of its own beneath the chart | |
 
 ## The link
@@ -197,7 +198,7 @@ by move, over the same window, where the first reads the backlog.
 | "the types a query's shape takes" | Every type against every shape, and the default |
 | "a layer over the first query" | Each refusal |
 | "a chart's link" | The link written and read back, and the bound in characters |
-| "an answer over time" | Small multiples, layers on their own axes, and the pace drawn from the notes |
+| "an answer over time" | Small multiples, layers on their own axes, no two series of a layered chart in one color in either look, and the pace drawn from the notes |
 | "the chart builder" | Opening on the scope, the form writing the text, Run filling the form, a refusal, layers, the bound |
 
 ## Limits
