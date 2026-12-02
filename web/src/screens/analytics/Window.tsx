@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useSearchParams } from "react-router-dom";
+import { type TrendStep, stepLast, stepReady, useStepUnits } from "../../ui/Charts";
 import { DAY_MS } from "../../ui/when";
 
 // The window a report sheet covers, and the words for it.
@@ -73,13 +74,24 @@ export function weeksWords(weeks: number): string {
   return `${weeks} weeks`;
 }
 
+// monthsWords is what a window counted in calendar months is called, by the
+// same rule.
+function monthsWords(months: number): string {
+  if (months === 24) return "two years";
+  if (months === 12) return "a year";
+  return `${months} months`;
+}
+
 // The windows a trend is asked over, by step, with each step's default. Two
-// years is the longest the server answers for in either.
+// years is the longest the server answers for in any; a month's default is
+// the catalog's window.
 const TREND_DAYS = [14, 30, 90, 365, 730] as const;
 export const TREND_WEEKS = [4, 13, 26, 52, 104] as const;
+const TREND_MONTHS = [3, 6, 12, 24] as const;
 export const MOST_DAYS = 730;
 export const MOST_WEEKS = 104;
-export const FIRST_DAYS = 30;
+export const MOST_MONTHS = 24;
+const FIRST_DAYS = 30;
 export const FIRST_WEEKS = 13;
 
 // A period is two dates rather than a rolling window, because a window ending
@@ -267,52 +279,89 @@ export function useSheetWindow(fallback: number) {
   return { params, setParams, days, period, when: asked(period, days) };
 }
 
+// The step a trend sheet is drawn in, as the address names it: daily unless
+// it says weekly or monthly.
+function stepAsked(params: URLSearchParams): TrendStep {
+  const asked = params.get("step");
+  return asked === "week" || asked === "month" ? asked : "day";
+}
+
+// A trend sheet's step and window read from its address: each step's window
+// bounded by its most, a month's starting on the catalog's window, with the
+// periods asked, the words the window is called by, and whether it is known.
+export function useTrendWindow(params: URLSearchParams) {
+  const units = useStepUnits();
+  const step = stepAsked(params);
+  const days = boundedAsked(params.get("days"), MOST_DAYS, FIRST_DAYS);
+  const weeks = boundedAsked(params.get("weeks"), MOST_WEEKS, FIRST_WEEKS);
+  const months = boundedAsked(params.get("months"), MOST_MONTHS, stepLast("month", units));
+  const last = step === "day" ? days : step === "week" ? weeks : months;
+  const said =
+    step === "day" ? wordsFor(days) : step === "week" ? weeksWords(weeks) : monthsWords(months);
+  return { step, days, weeks, months, last, said, ready: stepReady(step, units) };
+}
+
 // The step the sheet is drawn in, carried in the address.
-function StepSegments({ daily }: { daily: boolean }) {
+function StepSegments({ step }: { step: TrendStep }) {
   const [params, setParams] = useSearchParams();
-  const pick = (week: boolean) => {
+  const pick = (picked: TrendStep) => {
     const next = new URLSearchParams(params);
-    if (week) next.set("step", "week");
-    else next.delete("step");
+    if (picked === "day") next.delete("step");
+    else next.set("step", picked);
     next.delete("days");
     next.delete("weeks");
+    next.delete("months");
     setParams(next);
   };
+  const offered: [TrendStep, string][] = [
+    ["day", "Daily"],
+    ["week", "Weekly"],
+    ["month", "Monthly"],
+  ];
   return (
     <div className="seg" role="group" aria-label="Step">
-      <button type="button" aria-pressed={daily} onClick={() => pick(false)}>
-        Daily
-      </button>
-      <button type="button" aria-pressed={!daily} onClick={() => pick(true)}>
-        Weekly
-      </button>
+      {offered.map(([each, label]) => (
+        <button key={each} type="button" aria-pressed={step === each} onClick={() => pick(each)}>
+          {label}
+        </button>
+      ))}
     </div>
   );
 }
 
-// TrendWindow is a trend sheet's step and window, daily unless weekly is
-// picked, with the words the window is called by.
+// TrendWindow is a trend sheet's step and window, daily unless weekly or
+// monthly is picked, with the words the window is called by.
 export function TrendWindow({
-  daily,
+  step,
   days,
   weeks,
+  months,
 }: {
-  daily: boolean;
+  step: TrendStep;
   days: number;
   weeks: number;
+  months: number;
 }) {
   return (
     <>
-      <StepSegments daily={daily} />
-      {daily ? (
+      <StepSegments step={step} />
+      {step === "day" ? (
         <Segments label="Window" param="days" offered={TREND_DAYS} chosen={days} words={wordsFor} />
-      ) : (
+      ) : step === "week" ? (
         <Segments
           label="Window"
           param="weeks"
           offered={TREND_WEEKS}
           chosen={weeks}
           words={weeksWords}
+        />
+      ) : (
+        <Segments
+          label="Window"
+          param="months"
+          offered={TREND_MONTHS}
+          chosen={months}
+          words={monthsWords}
         />
       )}
     </>

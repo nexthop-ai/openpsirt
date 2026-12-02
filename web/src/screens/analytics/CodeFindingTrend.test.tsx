@@ -7,6 +7,7 @@ import { CodeFindingTrend } from "./CodeFindingTrend";
 import { charts, marksSaid } from "../../test/charts";
 import { answer, mounted, screen, serve, settle } from "../../test/mount";
 import { codeReader } from "../../test/reach";
+import { monthWindow } from "../../test/queryCatalog";
 
 const mount = mounted();
 
@@ -57,6 +58,7 @@ type Asked = {
   from?: string;
   by?: string[];
   where?: { field: string; values: unknown[] }[];
+  every?: { column: string; unit: string; last?: number };
 };
 
 // A trend as the server answers the chart query asked of it: not fixed by
@@ -103,7 +105,13 @@ async function drawn(
   picked: Record<string, string> = { product: "sonic" },
 ) {
   const { session, queries } = codeReader(readsSecurityTesting, picked);
-  serve((path) => (path === "/v1/session/me" ? { data: session } : undefined));
+  serve((path) =>
+    path === "/v1/session/me"
+      ? { data: session }
+      : path === "/v1/query/catalog"
+        ? { data: monthWindow(9) }
+        : undefined,
+  );
   const sent = answer("POST", (path, init) =>
     path === "/v1/query" ? { data: answered((init as { body: Asked }).body, trend) } : undefined,
   );
@@ -156,6 +164,22 @@ describe("code findings over time", () => {
     await drawn(true, "/analytics/code-findings-over-time?step=week");
     expect(text()).toContain("Week by week");
     expect(text()).toContain("Week ending");
+  });
+
+  it("asks for months on the catalog's window once monthly is picked, and opens the builder on them", async () => {
+    const sent = await drawn(true, "/analytics/code-findings-over-time?step=month");
+    const asked = sent().map(([, init]) => (init as { body: Asked }).body);
+    expect(asked.map((query) => query.every)).toEqual([
+      { column: "as_of", unit: "month", last: 9 },
+      { column: "moved_at", unit: "month", last: 9 },
+    ]);
+    expect(text()).toContain("Month by month");
+    expect(text()).toContain("Month ending");
+    const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
+      .filter((link) => link.textContent === "Open in builder")
+      .flatMap((link) => new URL(link.href, "http://here").searchParams.getAll("q"));
+    expect(opened.length).toBeGreaterThan(0);
+    for (const query of opened) expect(query).toContain("MONTH LAST 9 MONTHS");
   });
 
   it("names a version a run did not state", async () => {

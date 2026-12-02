@@ -169,7 +169,7 @@ release readiness. Each counts dependency findings, drawn under `design-docs/int
 | Rule | Reason |
 |---|---|
 | Open is the backlog's last day at every scope, dismissed issues included, counting an issue at each component | A tile switching unit as the picker moves quotes two figures for one word |
-| The trend panel plots by build date unless Scan date is picked: the last twelve weeks, to scale in time; by scan date, thirty daily steps, or twelve weekly ones once switched; severity over time follows it | Each build reads as what it shipped then (`design-docs/analytics-program.md` § Build date axis); a team fixing dozens a day sees its work by the scan day (§ Trends) |
+| The trend panel plots by build date unless Scan date is picked: the last twelve weeks, to scale in time; by scan date, thirty daily steps, or the query catalog's window of weekly or monthly ones once switched; severity over time follows it | Each build reads as what it shipped then (`design-docs/analytics-program.md` § Build date axis); a team fixing dozens a day sees its work by the scan day (§ Trends) |
 | Known exploited is drawn only with a product picked | The list across products counts a row per product |
 
 | Panel | Rule |
@@ -187,7 +187,7 @@ figure (REQ-87), from the Security testing statistics consumer and the queue
 |---|---|---|
 | Open | Code findings to be judged, the queue's open state; split by testing method once there is more than one | The queue in that state |
 | Waiting for a judgment | The queue: open code findings no decision is proposed for, and how long the oldest has waited | The queue |
-| Today, or this week | New and fixed in the trend's last step | Code findings over time, with one product counted |
+| Today, this week or this month | New and fixed in the trend's last step | Code findings over time, with one product counted |
 | No longer detected | Today's count, which has no weekly line | The queue in that state |
 | Analyzers gone quiet | Series with no comparable run within their own expected interval, on a release in support, the first two named | Analysis coverage, with one product counted |
 | Code findings over time | Not fixed, new and fixed per day, or per week once switched, with a mark at each tool, version or rule-set change and each run not comparable | |
@@ -202,7 +202,7 @@ figure (REQ-87), from the Security testing statistics consumer and the queue
 | A marker and a quiet series name their product where no product is picked | A series name is one product's |
 | Where no series has run in the scope and the queue holds nothing, one line says no analyzer has run there, in place of the figures | A series never run reads as clean at zero; coverage leaves out a retired branch or variant, whose code findings stay in the queue |
 | A product the session does not list is asked, and a refusal draws the family's line in place of the figures and the analyzer lines of the status panel | It is held here until the server says otherwise (`design-docs/interface.md` § Families a reader holds) |
-| Today, or this week, and Analyzers gone quiet open nothing across products | Both pages are one product's |
+| Today, this week or this month, and Analyzers gone quiet open nothing across products | Both pages are one product's |
 | The charts plot on when a run was applied, as the dependency trend does | |
 
 ## The search box

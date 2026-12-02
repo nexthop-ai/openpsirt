@@ -94,7 +94,7 @@ alike; § Burndown adds what a dismissal answers.
 | The read covers findings open at day 0's start or opened since, through now; whether an issue was present before day 0 is asked of the findings closed before it, for the issues the read did not reach opened at or before day 0's start | Cost follows day 0, not the deployment's age (REQ-74) |
 | A build's first scan is asked only for the runs that opened something since day 0 | |
 | Whether an upload was sharp is worked out only for the uploads deciding a closure a return since day 0 reverses, each build's in one comparison, from the graph up to the latest such closure | A build that drops packages every night otherwise costs a read per removing upload it ever received; every past closure of a returning component is still read, so such a build costs more as it ages (`design-docs/analytics-measurements.md` § Daily trend) |
-| The backlog over time sheet steps daily unless weekly is picked: 14, 30, 90, 365 or 730 days, thirty unless picked, or 4, 13, 26, 52 or 104 weeks, thirteen unless picked, both in the address | |
+| The backlog over time sheet steps daily unless weekly or monthly is picked: 14, 30, 90, 365 or 730 days, thirty unless picked; 4, 13, 26, 52 or 104 weeks, thirteen unless picked; or 3, 6, 12 or 24 calendar months, the query catalog's month window unless picked; all in the address | A monthly sheet asks once the catalog is read, so its first answer is on the catalog's window |
 
 | Rule | Reason |
 |---|---|

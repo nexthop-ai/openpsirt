@@ -158,3 +158,14 @@ export const CATALOG: QueryCatalog = {
   ],
   limits: { groups: 500, filter_values: 50, breakdowns: 3 },
 };
+
+// The catalog with a month's starting window moved off its default, so a
+// screen that starts a monthly chart on it is seen reading the catalog.
+export function monthWindow(window: number): QueryCatalog {
+  return {
+    ...CATALOG,
+    units: (CATALOG.units ?? []).map((unit) =>
+      unit.name === "month" ? { ...unit, window } : unit,
+    ),
+  };
+}

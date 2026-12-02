@@ -154,7 +154,7 @@ component, `design-docs/interface-shell.md` § Security testing figures).
 
 | Part | Holds |
 |---|---|
-| Controls | The step, daily unless weekly is picked; the window (14, 30, 90, 365 or 730 days, thirty unless picked; or 4, 13, 26, 52 or 104 weeks, thirteen unless picked); and the split (tier, series, method), all in the address; CSV and JSON of each table with the narrowing on screen |
+| Controls | The step, daily unless weekly or monthly is picked; the window (14, 30, 90, 365 or 730 days, thirty unless picked; 4, 13, 26, 52 or 104 weeks, thirteen unless picked; or 3, 6, 12 or 24 calendar months, the query catalog's month window unless picked); and the split (tier, series, method), all in the address; CSV and JSON of each table with the narrowing on screen |
 | Pace chart | Not fixed, new and fixed per step, with a dashed mark at each step holding a marker, said on hover |
 | Split chart | Not fixed, stacked by the split picked |
 | Today's count | No longer detected, opening the queue in that state with the same narrowing |

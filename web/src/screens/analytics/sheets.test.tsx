@@ -20,6 +20,7 @@ import {
 import { BANDS } from "../../ui/severities";
 import { change } from "../../test/controls";
 import { getInstanceByDom } from "echarts/core";
+import { monthWindow } from "../../test/queryCatalog";
 
 const mount = mounted();
 
@@ -334,6 +335,41 @@ describe("the backlog over time", () => {
       last: 52,
     });
     expect(decodeURIComponent(links("CSV")[0] ?? "")).toContain('"last":52');
+  });
+
+  it("asks for months on the catalog's window once monthly is picked, and opens the builder on them", async () => {
+    scoped({ product: "sonic" });
+    serve((path) => (path === "/v1/query/catalog" ? { data: monthWindow(9) } : undefined));
+    const sent = posts(
+      "POST",
+      answered([
+        { at: "2026-01-31", open: 5, flowing: true },
+        { at: "2026-02-14", open: 6, flowing: true },
+      ]),
+    );
+    mount.render(screen(<Backlog />, "/analytics/backlog"));
+    await settle();
+    await press("Monthly");
+    await settle();
+    expect(queriesAsked(sent, "backlog").at(-1)?.every).toEqual({
+      column: "as_of",
+      unit: "month",
+      last: 9,
+    });
+    expect(text()).toContain("Month ending");
+    const opened = links("Open in builder").flatMap((href) =>
+      new URL(href, "http://here").searchParams.getAll("q"),
+    );
+    expect(opened.length).toBeGreaterThan(0);
+    for (const query of opened) expect(query).toContain("MONTH LAST 9 MONTHS");
+    await press("a year");
+    await settle();
+    expect(queriesAsked(sent, "moves").at(-1)?.every).toEqual({
+      column: "moved_at",
+      unit: "month",
+      last: 12,
+    });
+    expect(mount.host().querySelector(".printhead p")?.textContent).toContain("a year");
   });
 
   it("prints the window by the name its control gives it", async () => {

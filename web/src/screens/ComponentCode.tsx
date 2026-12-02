@@ -14,7 +14,16 @@ import {
 import { Failed } from "../ui/Failed";
 import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
-import { Pace, StepSwitch, type TrendStep, stepLast, stepSaid, stepUnit } from "../ui/Charts";
+import {
+  Pace,
+  StepSwitch,
+  stepReady,
+  useStepUnits,
+  type TrendStep,
+  stepLast,
+  stepSaid,
+  stepUnit,
+} from "../ui/Charts";
 import { Wide } from "../ui/Wide";
 import { CODE_FINDING_STATES } from "./codeFindings";
 import { CODE_WORDS, codeTrendAt, marksOf, useCodeTrend } from "./codeTrend";
@@ -231,12 +240,13 @@ export function CodeHistory({
   };
   const beneath = beneathOf(component, which);
   const [step, setStep] = useState<TrendStep>("day");
+  const units = useStepUnits();
   const trend = useCodeTrend(
     { product, ...at, ...beneath },
     step,
-    stepLast(step),
+    stepLast(step, units),
     "tier",
-    !!at.branch_or_tag && !!at.variant,
+    !!at.branch_or_tag && !!at.variant && stepReady(step, units),
   );
   const held = refusedAt(code, trend.error, product);
   const points = (trend.data?.points ?? []).map((each) => ({
@@ -249,7 +259,7 @@ export function CodeHistory({
   return (
     <div className="card" style={{ marginTop: 12 }}>
       <div className="screen-head" style={{ marginBottom: 8 }}>
-        <h3>Code findings · {stepSaid(step)}</h3>
+        <h3>Code findings · {stepSaid(step, units)}</h3>
         <span className="eyebrow" style={{ marginLeft: "auto" }}>
           {at.branch_or_tag} · {at.variant}
         </span>
@@ -262,7 +272,7 @@ export function CodeHistory({
       ) : trend.isPending ? (
         <Loading />
       ) : !moved ? (
-        <p className="hint">No code finding here in {stepSaid(step)}.</p>
+        <p className="hint">No code finding here in {stepSaid(step, units)}.</p>
       ) : (
         <>
           <Pace

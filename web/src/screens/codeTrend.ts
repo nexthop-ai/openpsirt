@@ -4,6 +4,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { runQuery, type Answer, type ChartQuery } from "../api/chartQuery";
 import { analyticsReportAt } from "../app/routes";
+import type { TrendStep } from "../ui/Charts";
 import type { PaceMark, PaceWords } from "../ui/pace";
 import { whereOf } from "../ui/trendSteps";
 
@@ -104,7 +105,7 @@ type CodeNarrowing = {
 // period's moves.
 export function codeQueries(
   narrowing: CodeNarrowing,
-  unit: "day" | "week",
+  unit: TrendStep,
   last: number,
   by: TrendSplit,
 ): { findings: ChartQuery; moves: ChartQuery } {
@@ -182,7 +183,7 @@ export function codeStepsOf(findings: Answer, moves: Answer): CodePoint[] {
 // Asked only where enabled, because a count not drawn is not asked for.
 export function useCodeTrend(
   narrowing: CodeNarrowing,
-  unit: "day" | "week",
+  unit: TrendStep,
   last: number,
   by: TrendSplit,
   enabled: boolean,
