@@ -10,7 +10,7 @@ import { CHANGES_MOST } from "../screens/AuditLog";
 import { BACK_LIMIT } from "../screens/Home";
 import { LIST_MOST } from "../screens/list";
 import { FURTHEST } from "../screens/analytics/Support";
-import { LONGEST, MOST_DAYS, MOST_WEEKS } from "../screens/analytics/Window";
+import { LONGEST, MOST_DAYS, MOST_MONTHS, MOST_WEEKS } from "../screens/analytics/Window";
 
 // The generated client keeps no bound, so each the interface stops at is held
 // to the published document here.
@@ -74,7 +74,9 @@ describe("a bound the interface stops at", () => {
         };
       }
     ).components.schemas.QueryEvery?.properties.last?.description;
-    expect(every).toContain(`up to ${MOST_DAYS} days or ${MOST_WEEKS} weeks`);
+    expect(every).toContain(
+      `up to ${MOST_DAYS} days, ${MOST_WEEKS} weeks or ${MOST_MONTHS} months`,
+    );
   });
 
   it("offers no report window longer than the server answers", () => {

@@ -184,6 +184,58 @@ func TestACodeFindingTrendReachesBackAtMostTheWidestWindow(t *testing.T) {
 	})
 }
 
+func TestACodeFindingTrendInMonthsIsItsDaysByCalendarMonth(t *testing.T) {
+	// The same window read by day and by month: a month's moves are its
+	// days' moves summed, and what is not fixed is its last day's.
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		trendSeeded(t, r)
+		now := time.Now().UTC()
+		since := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -1, 0).Format(time.DateOnly)
+		ask := func(table, unit string) [][]any {
+			t.Helper()
+			column := map[string]string{"code_findings": "as_of", "code_moves": "moved_at"}[table]
+			body := `{"from":"` + table + `","measures":["` + table + `"],` +
+				`"every":{"column":"` + column + `","unit":"` + unit + `","since":"` + since + `"}}`
+			got := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodPost, "/v1/query", body)
+			if got.Code != http.StatusOK {
+				t.Fatalf("%s answered %d: %s", body, got.Code, got.Body.String())
+			}
+			var answer struct {
+				Rows [][]any `json:"rows"`
+			}
+			if err := json.Unmarshal(got.Body.Bytes(), &answer); err != nil {
+				t.Fatal(err)
+			}
+			return answer.Rows
+		}
+		for _, table := range []string{"code_findings", "code_moves"} {
+			days, months := ask(table, "day"), ask(table, "month")
+			want := map[string]float64{}
+			var order []string
+			for _, row := range days {
+				day := row[0].(string)
+				month := day[:7]
+				if _, held := want[month]; !held {
+					order = append(order, month)
+				}
+				if table == "code_moves" {
+					want[month] += row[1].(float64)
+				} else {
+					want[month] = row[1].(float64)
+				}
+			}
+			if len(months) != 2 || len(order) != 2 {
+				t.Fatalf("%s since %s is %d months over %d calendar months: %v", table, since, len(months), len(order), months)
+			}
+			for i, row := range months {
+				if month := row[0].(string)[:7]; month != order[i] || row[1].(float64) != want[month] {
+					t.Errorf("%s answered %v for a month, want %s holding %v", table, row, order[i], want[order[i]])
+				}
+			}
+		}
+	})
+}
+
 func TestATrendNarrowsAsTheQueueDoes(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		trendSeeded(t, r)

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Answer, ChartQuery } from "../api/chartQuery";
+import type { TrendStep } from "./Charts";
 import type { PacePoint } from "./pace";
 
 // One step of a trend panel, with new and corrected split by severity where
@@ -35,7 +36,7 @@ const MOVED: Record<TrendColumn, string> = { as_of: "moved_at", built_at: "built
 export function trendQueries(
   where: ChartQuery["where"],
   column: TrendColumn,
-  unit: "day" | "week",
+  unit: TrendStep,
   last?: number,
   movesBySeverity = false,
 ): { backlog: ChartQuery; moves: ChartQuery } {

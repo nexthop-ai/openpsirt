@@ -6,7 +6,6 @@ package ingest
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sort"
 	"time"
 
@@ -25,10 +24,10 @@ type BuiltTrended struct {
 }
 
 // BuiltTrend is the trend over a scope by build date, oldest first: one point
-// for each step, a day or a week, from the step holding since through the
-// one ending at the coming midnight UTC. A zero since is the day the earliest
-// build time an upload in the scope states falls on. Either is moved to
-// finding.MostBurndownDays back where it is earlier.
+// for each step, a day, a week or a calendar month, from the step holding
+// since through the one ending at the coming midnight UTC. A zero since is the
+// day the earliest build time an upload in the scope states falls on. Either
+// is moved to finding.MostBurndownDays back where it is earlier.
 //
 // At a step's end each build is read as its newest upload built by then
 // leaves it. An inventory is current from its arrival until the next applied
@@ -43,7 +42,7 @@ type BuiltTrended struct {
 // Steps end at midnight UTC, the last at the coming one, as the backlog's
 // days do, and a point is dated by its step's end.
 func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope finding.Scope,
-	within finding.Within, step time.Duration, since time.Time) (*BuiltTrended, error) {
+	within finding.Within, step finding.Step, since time.Time) (*BuiltTrended, error) {
 
 	now := s.now().UTC()
 	end := now.Truncate(24 * time.Hour).Add(24 * time.Hour)
@@ -127,12 +126,7 @@ func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope fi
 		byBuild[u.BuildID] = append(byBuild[u.BuildID], u)
 	}
 
-	// Every step from the one holding day 0, and the end of the step a
-	// moment falls in.
-	stepEnd := func(at time.Time) time.Time {
-		back := end.Sub(at) / step
-		return end.Add(-back * step)
-	}
+	// Day 0 is since, or the earliest build time in the scope.
 	var firstBuilt *time.Time
 	for _, ups := range byBuild {
 		for _, u := range ups {
@@ -153,11 +147,7 @@ func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope fi
 		since = first
 	}
 	out.Since = since
-	var ends []time.Time
-	for at := end; at.After(since); at = at.Add(-step) {
-		ends = append(ends, at)
-	}
-	slices.Reverse(ends)
+	ends := step.Ends(since, end)
 
 	readings := make([]finding.Reading, len(ends))
 	for k, at := range ends {
@@ -172,7 +162,7 @@ func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope fi
 			// Its first upload is plotted here: a step holding two of its
 			// uploads still holds its first, and a step cutting off its
 			// earlier uploads does not.
-			if stepEnd(ups[0].BuiltAt).Equal(at) {
+			if step.End(ups[0].BuiltAt, end).Equal(at) {
 				r.First[build] = true
 			}
 		}

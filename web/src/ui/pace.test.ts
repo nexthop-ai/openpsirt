@@ -289,3 +289,49 @@ describe("a mark's words on hover", () => {
     expect(hovered(option, "2026-01-04")).not.toContain("<img");
   });
 });
+
+describe("a trend in calendar months", () => {
+  // Three months, the last two days into its month: a time axis sizes every
+  // bar from the closest two steps.
+  const months = [
+    point("2026-10-31", 10, 2, 1),
+    point("2026-11-30", 12, 3, 1),
+    point("2026-12-02", 13, 1, 0),
+  ];
+  const option = paceOption(paceResult(months), ISSUE_WORDS, false, (token) => token, false, true);
+  const xs = (option.series as Drawn[])
+    .filter((each) => each.type === "bar")
+    .flatMap((each) => (each.data ?? []).map(([x]) => x));
+
+  it("draws the month to date at its month's end, so every bar has a month's room", () => {
+    expect([...new Set(xs)].sort()).toEqual([at("2026-10-31"), at("2026-11-30"), at("2026-12-31")]);
+  });
+
+  it("names the month to date by the day it ends, to date", () => {
+    const tooltip = option.tooltip as { formatter: (params: unknown) => string };
+    const said = tooltip.formatter([
+      {
+        seriesName: "Open issues",
+        marker: "",
+        axisValue: at("2026-12-31"),
+        value: [at("2026-12-31"), 13],
+      },
+    ]);
+    expect(said).toContain("2026-12-02, to date");
+    const label = (option.xAxis as { axisLabel: { formatter: (value: number) => string } }[])[1];
+    expect(label?.axisLabel.formatter(at("2026-12-31"))).toBe("12-02");
+  });
+
+  it("leaves a month that ended where it is", () => {
+    const ended = paceOption(
+      paceResult(months.slice(0, 2)),
+      ISSUE_WORDS,
+      false,
+      (token) => token,
+      false,
+      true,
+    );
+    expect(hovered(ended, "2026-11-30")).toContain("2026-11-30");
+    expect(hovered(ended, "2026-11-30")).not.toContain("to date");
+  });
+});

@@ -6,7 +6,9 @@ import {
   type Paint,
   type Series,
   EDGES,
+  AS_DATED,
   barSpan,
+  monthsPlaced,
   countAxis,
   datesClear,
   datesWritten,
@@ -147,15 +149,21 @@ const capitalized = (words: string) => words.charAt(0).toUpperCase() + words.sli
 
 // The chart's option, from the result, its words, whether its days sit to
 // scale in time as build dates do or are calendar steps, the page's token
-// values, and whether it is drawn for paper.
+// values, whether it is drawn for paper, and whether its steps are calendar
+// months.
 export function paceOption(
   pace: PaceResult,
   words: PaceWords,
   timed: boolean,
   paint: Paint,
   paper = false,
+  months = false,
 ): ChartOption {
-  const steps = stepsOf(pace);
+  const dated = stepsOf(pace);
+  const { at, placing } = months
+    ? monthsPlaced(dated.map((step) => step.at))
+    : { at: (day: number) => day, placing: AS_DATED };
+  const steps = dated.map((step) => ({ ...step, at: at(step.at) }));
   const days = steps.map((step) => step.at);
   const { min, max } = barSpan(days);
   const dates = timed ? datesClear(days, min, max) : datesWritten(days);
@@ -240,7 +248,7 @@ export function paceOption(
     outerBoundsMode: "none" as const,
   });
 
-  const base = frame(paint, PACE.open.top, paper, (day) => marks.get(Number(day)) ?? []);
+  const base = frame(paint, PACE.open.top, paper, (day) => marks.get(Number(day)) ?? [], placing);
   return {
     ...base,
     legend: {
@@ -252,7 +260,7 @@ export function paceOption(
       },
     },
     grid: [grid(PACE.open), grid(PACE.flows)],
-    xAxis: [dayAxis(0, min, max, [], paint), dayAxis(1, min, max, dates, paint)],
+    xAxis: [dayAxis(0, min, max, [], paint, placing), dayAxis(1, min, max, dates, paint, placing)],
     yAxis: [
       {
         ...countAxis(0, paint),

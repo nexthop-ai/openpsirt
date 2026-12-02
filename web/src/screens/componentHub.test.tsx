@@ -10,6 +10,7 @@ import { CodeFindings } from "./CodeFindings";
 import { Component } from "./Component";
 import { Components } from "./Components";
 import { Dependencies } from "./Dependencies";
+import { CATALOG } from "../test/queryCatalog";
 
 // The component as the hub both families link into: the component screen's
 // security testing card, build column and second panel, the tree's code
@@ -69,6 +70,7 @@ function serving(as: Who, answers: Record<string, unknown>) {
     asked.push([path, init]);
     if (path === "/v1/session/me") return { data: as };
     if (path in answers) return { data: answers[path] };
+    if (path === "/v1/query/catalog") return { data: CATALOG };
     return { data: { items: [], total: 0 } };
   });
   return asked;
@@ -136,6 +138,7 @@ function servingWith(as: Who, answers: Record<string, unknown>, statuses: Record
     if (path in statuses) return { status: statuses[path] };
     if (path === "/v1/session/me") return { data: as };
     if (path in answers) return { data: answers[path] };
+    if (path === "/v1/query/catalog") return { data: CATALOG };
     return { data: { items: [], total: 0 } };
   });
   return asked;

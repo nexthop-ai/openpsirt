@@ -7,7 +7,7 @@ import { queryFile } from "../../api/chartQuery";
 import { OpenInBuilder } from "../../ui/OpenInBuilder";
 import { codeFindingsAt } from "../../app/routes";
 import { Downloads } from "../../ui/Downloads";
-import { Pace, Stack } from "../../ui/Charts";
+import { Pace, Stack, type TrendStep, stepColumn, stepTable, stepUnit } from "../../ui/Charts";
 import type { StackPart } from "../../ui/stack";
 import { Empty } from "../../ui/Empty";
 import { Failed } from "../../ui/Failed";
@@ -26,16 +26,7 @@ import {
   type TrendSplit,
 } from "../codeTrend";
 import { Sheet } from "./Sheet";
-import {
-  FIRST_DAYS,
-  FIRST_WEEKS,
-  MOST_DAYS,
-  MOST_WEEKS,
-  TrendWindow,
-  boundedAsked,
-  weeksWords,
-  wordsFor,
-} from "./Window";
+import { TrendWindow, useTrendWindow } from "./Window";
 import { Gate, useFigureAsked } from "./securityTesting";
 
 // Whether the code findings backlog is shrinking: what is not fixed week by
@@ -88,18 +79,16 @@ function partsDrawn(trend: Trend, by: TrendSplit): StackPart[] {
 export function CodeFindingTrend() {
   const { product, asked: narrowed, code, reads, needsBuild, of, params } = useFigureAsked();
   const [, setParams] = useSearchParams();
-  // Daily unless the address says weekly, as the backlog sheet is.
-  const daily = params.get("step") !== "week";
-  const weeks = boundedAsked(params.get("weeks"), MOST_WEEKS, FIRST_WEEKS);
-  const days = boundedAsked(params.get("days"), MOST_DAYS, FIRST_DAYS);
+  // Daily unless the address says weekly or monthly, as the backlog sheet is.
+  const { step, days, weeks, months, last, said, ready } = useTrendWindow(params);
   const by: TrendSplit =
     SPLITS.find((each) => each.by === params.get("by"))?.by ?? ("tier" as TrendSplit);
   const trend = useCodeTrend(
     { ...narrowed, product },
-    daily ? "day" : "week",
-    daily ? days : weeks,
+    step,
+    last,
     by,
-    !!product && reads && !needsBuild,
+    !!product && reads && !needsBuild && ready,
   );
 
   const choose = (next: TrendSplit) => {
@@ -115,10 +104,10 @@ export function CodeFindingTrend() {
       name="Code findings over time"
       answers="whether the code findings backlog is shrinking, and where an analyzer change moved it."
       of={of}
-      asked={`${daily ? wordsFor(days) : weeksWords(weeks)}, by ${by}`}
+      asked={`${said}, by ${by}`}
     >
       <div className="controls">
-        <TrendWindow daily={daily} days={days} weeks={weeks} />
+        <TrendWindow step={step} days={days} weeks={weeks} months={months} />
         <div className="seg" role="group" aria-label="Split by">
           {SPLITS.map((each) => (
             <button
@@ -155,13 +144,7 @@ export function CodeFindingTrend() {
         ) : trend.isError ? (
           <Failed error={trend.error} what="The code findings over time could not be read." />
         ) : (
-          <Drawn
-            trend={trend.data}
-            by={by}
-            product={product}
-            narrowed={narrowed}
-            unit={daily ? "days" : "weeks"}
-          />
+          <Drawn trend={trend.data} by={by} product={product} narrowed={narrowed} step={step} />
         )}
       </Gate>
     </Sheet>
@@ -173,14 +156,15 @@ function Drawn({
   by,
   product,
   narrowed,
-  unit,
+  step,
 }: {
   trend: Trend;
   by: TrendSplit;
   product: string;
   narrowed: NonNullable<Parameters<typeof codeFindingsAt>[1]>;
-  unit: string;
+  step: TrendStep;
 }) {
+  const unit = stepUnit(step);
   const points = trend.points;
   const paced = points.map((each) => ({
     at: each.at,
@@ -194,7 +178,7 @@ function Drawn({
     ...Object.fromEntries(parts.map((part) => [part.key, point.split[part.key] ?? 0])),
   }));
   const absent = trend.no_longer_detected;
-  const first = (i: number) => i === 0 && unit === "days";
+  const first = (i: number) => i === 0 && step === "day";
 
   if (!points.some((p) => p.not_fixed > 0 || p.opened > 0 || p.fixed > 0)) {
     return (
@@ -261,12 +245,12 @@ function Drawn({
       </section>
 
       <section className="panel">
-        <h3>{unit === "days" ? "Day by day" : "Week by week"}</h3>
+        <h3>{stepTable(step)}</h3>
         <Wide>
           <table>
             <thead>
               <tr>
-                <th>{unit === "days" ? "Day" : "Week ending"}</th>
+                <th>{stepColumn(step)}</th>
                 <th className="num">Not fixed</th>
                 <th className="num">New</th>
                 <th className="num">Fixed</th>

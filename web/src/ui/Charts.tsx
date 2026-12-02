@@ -1,7 +1,9 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+import { type QueryCatalog, queryCatalog } from "../api/chartQuery";
 import { type BarResult, BARS, acrossResult, barsLabel, barsOption, releasesResult } from "./bars";
 import type { Paint } from "./chartbase";
 import { EChart } from "./EChart";
@@ -29,27 +31,65 @@ import {
 
 // The step a trend by scan date is drawn in, the windows each is asked over, and
 // the words a heading carries. Daily shows a team fixing dozens a day; weekly
-// smooths a quarter.
-export type TrendStep = "day" | "week";
-const TREND_DAYS = 30;
-const TREND_WEEKS = 12;
+// smooths a quarter; monthly reads as a monthly review does.
+export type TrendStep = "day" | "week" | "month";
+const STEPS: readonly TrendStep[] = ["day", "week", "month"];
 
-// The periods a step asks a chart query for.
-export function stepLast(step: TrendStep): number {
-  return step === "day" ? TREND_DAYS : TREND_WEEKS;
+const STEP_WORDS: Readonly<
+  Record<TrendStep, { label: string; plural: string; column: string; table: string }>
+> = {
+  day: { label: "Daily", plural: "days", column: "Day", table: "Day by day" },
+  week: { label: "Weekly", plural: "weeks", column: "Week ending", table: "Week by week" },
+  month: { label: "Monthly", plural: "months", column: "Month ending", table: "Month by month" },
+};
+
+// The units the query catalog divides by, each with the window a chart over
+// it starts on.
+export type StepUnits = QueryCatalog["units"] | undefined;
+
+// The catalog's units, read once and kept: the window each step is asked over.
+// Nothing while the catalog is being read, and none where it could not be.
+export function useStepUnits(): StepUnits {
+  const catalog = useQuery({
+    queryKey: ["query", "catalog"],
+    queryFn: queryCatalog,
+    staleTime: Infinity,
+  });
+  return catalog.data?.units ?? (catalog.isPending ? undefined : []);
+}
+
+// Whether the windows are known: a trend waits for the catalog, so it is
+// asked once, on the catalog's window.
+export function stepReady(units: StepUnits): boolean {
+  return units !== undefined;
+}
+
+// The periods a step asks a chart query for: the catalog's window for its
+// unit. None where the catalog could not be read, which asks every period.
+export function stepLast(step: TrendStep, units: StepUnits): number | undefined {
+  return (units ?? []).find((unit) => unit.name === step)?.window;
 }
 
 // The window as a heading names it.
-export function stepSaid(step: TrendStep): string {
-  return step === "day" ? `${TREND_DAYS} days` : `${TREND_WEEKS} weeks`;
+export function stepSaid(step: TrendStep, units: StepUnits): string {
+  const last = stepLast(step, units);
+  return last === undefined ? `every ${step}` : `${last} ${STEP_WORDS[step].plural}`;
 }
 
 // The step's plural, as a reading counts steps.
 export function stepUnit(step: TrendStep): string {
-  return step === "day" ? "days" : "weeks";
+  return STEP_WORDS[step].plural;
 }
 
-// The switch between daily and weekly steps on a trend panel.
+// The heading of a table's column of periods, and of the table itself.
+export function stepColumn(step: TrendStep): string {
+  return STEP_WORDS[step].column;
+}
+export function stepTable(step: TrendStep): string {
+  return STEP_WORDS[step].table;
+}
+
+// The switch between daily, weekly and monthly steps on a trend panel.
 export function StepSwitch({
   step,
   onStep,
@@ -59,9 +99,9 @@ export function StepSwitch({
 }) {
   return (
     <div className="seg noprint" role="group" aria-label="Step">
-      {(["day", "week"] as const).map((each) => (
+      {STEPS.map((each) => (
         <button key={each} type="button" aria-pressed={step === each} onClick={() => onStep(each)}>
-          {each === "day" ? "Daily" : "Weekly"}
+          {STEP_WORDS[each].label}
         </button>
       ))}
     </div>
@@ -144,8 +184,9 @@ export function Pace({
 }) {
   const pace = useResult({ points, marks }, paceOf);
   const build = useCallback(
-    (paint: Paint, paper: boolean) => paceOption(pace, words, timed, paint, paper),
-    [pace, words, timed],
+    (paint: Paint, paper: boolean) =>
+      paceOption(pace, words, timed, paint, paper, unit === stepUnit("month")),
+    [pace, words, timed, unit],
   );
   if (pace.rows.length === 0) return null;
   return <EChart build={build} label={paceLabel(pace, words, unit)} height={PACE.height} />;

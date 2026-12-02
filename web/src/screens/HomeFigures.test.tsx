@@ -2,15 +2,23 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { act } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Home, figuresShown } from "./Home";
 import type { Who } from "../app/session";
 import { charts, marksSaid } from "../test/charts";
 import { answer, location, mounted, screen, serve, settle } from "../test/mount";
 import { on } from "../ui/when";
 import { reaching, readingDependencies } from "../test/reach";
+import { CATALOG, monthWindow } from "../test/queryCatalog";
+import { api } from "../api/client";
 
 const mount = mounted();
+
+// Every read answered as an empty list, and the query catalog as itself.
+const serveEmpty = () =>
+  serve((path) =>
+    path === "/v1/query/catalog" ? { data: CATALOG } : { data: { items: [], total: 0 } },
+  );
 
 // A product picked in one test is the tab's remembered scope in the next.
 beforeEach(() => window.sessionStorage.clear());
@@ -36,7 +44,11 @@ const codeOnly = (product: string) =>
   reaching(product, { may_see: true, reads_security_testing: true });
 
 // A code finding chart query as the screen sends it.
-type CodeAsked = { from?: string; where?: { field: string; values: unknown[] }[] };
+type CodeAsked = {
+  from?: string;
+  where?: { field: string; values: unknown[] }[];
+  every?: { column: string; unit: string; last?: number };
+};
 
 // A twelve-week trend's answer to a code finding chart query, its last week
 // opening and fixing the counts given, with a marker on a product's series
@@ -138,6 +150,8 @@ async function home(
         return coverage(product ?? "");
       case "/v1/analysis-coverage":
         return coverage("sonic");
+      case "/v1/query/catalog":
+        return { data: CATALOG };
     }
     return { data: { items: [], total: 0 } };
   });
@@ -295,6 +309,30 @@ describe("the Security testing figures", () => {
     expect(asked).not.toContain("/v1/code-findings");
   });
 
+  it("ask months on the catalog's window once monthly is picked, naming this month", async () => {
+    const asked: CodeAsked[] = [];
+    await home(person([codeOnly("sonic"), codeOnly("edge")]), "/", true, (path) =>
+      path === "/v1/query/catalog" ? { data: monthWindow(9) } : undefined,
+    );
+    const monthly = [...mount.host().querySelectorAll("button")].find(
+      (each) => each.textContent === "Monthly",
+    );
+    await act(async () => monthly?.click());
+    await settle();
+    for (const [path, init] of vi.mocked(api.POST).mock.calls as unknown as [
+      string,
+      { body: CodeAsked },
+    ][])
+      if (path === "/v1/query") asked.push(init.body);
+    expect(asked.at(-1)?.every).toEqual({ column: "moved_at", unit: "month", last: 9 });
+    expect(shown("This month")).toBe("+6 −2");
+    const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
+      .filter((link) => link.textContent === "Open in builder")
+      .flatMap((link) => new URL(link.href, "http://here").searchParams.getAll("q"));
+    expect(opened.length).toBeGreaterThan(0);
+    for (const text of opened) expect(text).toContain("MONTH LAST 9 MONTHS");
+  });
+
   it("name each analyzer change's product on the line over several products", async () => {
     await home(person([codeOnly("sonic"), codeOnly("edge")]), "/?figures=security-testing");
     const said = charts(mount.host()).flatMap(marksSaid);
@@ -426,7 +464,7 @@ describe("the Dependencies trend", () => {
       .map((query) => query.every);
 
   it("asks twelve weeks by build date, thirty days by scan date and twelve weeks once switched", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     const sent = queried({});
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
@@ -445,8 +483,32 @@ describe("the Dependencies trend", () => {
     expect(trendsAsked(sent).at(-1)).toEqual({ column: "as_of", unit: "week", last: 12 });
   });
 
+  it("asks months on the catalog's window by scan date once monthly is picked, and opens the builder on them", async () => {
+    serve((path) =>
+      path === "/v1/query/catalog" ? { data: monthWindow(9) } : { data: { items: [], total: 0 } },
+    );
+    const sent = queried({ backlog: [["2026-01-31", "critical", 3]] });
+    mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
+    await settle();
+    for (const label of ["Scan date", "Monthly"]) {
+      const button = [...mount.host().querySelectorAll("button")].find(
+        (each) => each.textContent === label,
+      );
+      await act(async () => button?.click());
+      await settle();
+    }
+    expect(trendsAsked(sent).at(-1)).toEqual({ column: "as_of", unit: "month", last: 9 });
+    expect(mount.host().textContent).toContain("9 months");
+    const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
+      .filter((link) => link.textContent === "Open in builder")
+      .map((link) => new URL(link.href, "http://here").searchParams.getAll("q"))
+      .find((texts) => texts.some((text) => text.includes("FROM backlog")));
+    expect(opened?.length).toBeGreaterThan(0);
+    for (const text of opened ?? []) expect(text).toContain("MONTH LAST 9 MONTHS");
+  });
+
   it("plots severity release over release at a product with releases, whatever the axis", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     // The most recent release first, as the query sorts it.
     const sent = queried({
       releases: [
@@ -498,7 +560,7 @@ describe("the Dependencies trend", () => {
   });
 
   it("asks release over release of the branch and variant picked", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     const sent = queried({});
     mount.render(
       screen(
@@ -518,7 +580,7 @@ describe("the Dependencies trend", () => {
   });
 
   it("says nothing is open or moving, with no legend, where every step is empty", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     queried({ backlog: [["2026-01-04", "critical", 0]] });
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
@@ -533,7 +595,7 @@ describe("the Dependencies trend", () => {
   });
 
   it("plots by build date by default, offering Daily and Weekly only by scan date", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     const sent = queried({});
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
@@ -550,7 +612,7 @@ describe("the Dependencies trend", () => {
   });
 
   it("reads two weeks by build date as a direction", async () => {
-    serve(() => ({ data: { items: [], total: 0 } }));
+    serveEmpty();
     queried({
       backlog: [
         ["2026-09-09", "critical", 740],

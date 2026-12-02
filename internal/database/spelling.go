@@ -174,3 +174,28 @@ func PeriodEnd(day Expr, last int64, length int) string {
 	}
 	return fmt.Sprintf("(%s + ((%d - %s) %% %d))", day, last, day, length)
 }
+
+// MonthEnd is the last day of the calendar month in UTC holding a day, both
+// as DayNumber counts days.
+//
+// No portable expression turns a number of days into a calendar month:
+// PostgreSQL adds the days to a date and cuts it to its month, MySQL and
+// MariaDB find the month's last day from the year zero, and SQLite moves a
+// Julian day to the start of its month. The expression holds no placeholder,
+// so a statement may group by it.
+func MonthEnd(db bun.IDB, day Expr) string {
+	switch db.Dialect().Name() {
+	case dialect.PG:
+		// A date plus a whole number is a date. The cast to a timestamp
+		// without a zone keeps the session's zone out of the cut.
+		return fmt.Sprintf("(CAST(DATE_TRUNC('month', CAST(DATE '1970-01-01' + CAST(%s AS INTEGER) AS TIMESTAMP)) "+
+			"+ INTERVAL '1 month' - INTERVAL '1 day' AS DATE) - DATE '1970-01-01')", day)
+	case dialect.MySQL:
+		return fmt.Sprintf("(TO_DAYS(LAST_DAY(FROM_DAYS(%s + 719528))) - 719528)", day)
+	default:
+		// A number is read as a Julian day, and 2440587.5 is the one
+		// 1970-01-01 starts at.
+		return fmt.Sprintf("CAST(julianday(%s + 2440587.5, 'start of month', '+1 month', '-1 day') - 2440587.5 AS INTEGER)",
+			day)
+	}
+}

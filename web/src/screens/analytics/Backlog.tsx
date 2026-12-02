@@ -7,21 +7,12 @@ import { queryFile, runQuery } from "../../api/chartQuery";
 import { scopeQuery, useScope } from "../../app/scope";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
-import { Mix, Pace } from "../../ui/Charts";
+import { Mix, Pace, stepColumn, stepUnit } from "../../ui/Charts";
 import { settled } from "../../ui/trend";
 import { stepsOf, trendQueries, whereOf } from "../../ui/trendSteps";
 import { Empty } from "../../ui/Empty";
 import { Sheet } from "./Sheet";
-import {
-  FIRST_DAYS,
-  FIRST_WEEKS,
-  MOST_DAYS,
-  MOST_WEEKS,
-  TrendWindow,
-  boundedAsked,
-  weeksWords,
-  wordsFor,
-} from "./Window";
+import { TrendWindow, useTrendWindow } from "./Window";
 import { Wide } from "../../ui/Wide";
 import { useWho } from "../../app/session";
 import { counted, heldLine, holding } from "../../app/families";
@@ -47,11 +38,10 @@ export function Backlog() {
   const at = useScope();
   const scope = scopeQuery(at);
   const [params] = useSearchParams();
-  // Daily unless the address says weekly. A value outside the range falls
-  // back to the step's default, and a fraction is cut to a whole number.
-  const daily = params.get("step") !== "week";
-  const weeks = boundedAsked(params.get("weeks"), MOST_WEEKS, FIRST_WEEKS);
-  const days = boundedAsked(params.get("days"), MOST_DAYS, FIRST_DAYS);
+  // Daily unless the address says weekly or monthly. A value outside the
+  // range falls back to the step's default, and a fraction is cut to a whole
+  // number.
+  const { step, days, weeks, months, last, said, ready } = useTrendWindow(params);
 
   // The backlog is dependency findings, asked and drawn only where the reader
   // reads them at the scope.
@@ -59,16 +49,10 @@ export function Backlog() {
   const figures = counted(dependencies);
   // The backlog by severity, dismissed issues included, and its moves by
   // severity, over one selection.
-  const asked = trendQueries(
-    whereOf(scope),
-    "as_of",
-    daily ? "day" : "week",
-    daily ? days : weeks,
-    true,
-  );
+  const asked = trendQueries(whereOf(scope), "as_of", step, last, true);
   const trend = useQuery({
     queryKey: ["backlog", asked],
-    enabled: figures,
+    enabled: figures && ready,
     queryFn: async () => {
       const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
       return stepsOf(backlog, moves);
@@ -86,10 +70,10 @@ export function Backlog() {
       settled={!figures || trend.isSuccess}
       name="Backlog over time"
       answers="whether the backlog is growing, and what kind of thing is making it grow."
-      asked={daily ? wordsFor(days) : weeksWords(weeks)}
+      asked={said}
     >
       <div className="controls">
-        <TrendWindow daily={daily} days={days} weeks={weeks} />
+        <TrendWindow step={step} days={days} weeks={weeks} months={months} />
         {figures && (
           <span style={{ marginLeft: "auto" }} className="noprint">
             <Downloads href={file} />
@@ -125,7 +109,7 @@ export function Backlog() {
                 />
               </span>
             </header>
-            <Pace points={points} unit={daily ? "days" : "weeks"} />
+            <Pace points={points} unit={stepUnit(step)} />
             <p className="hint">
               Once per issue in each package. Back after a big inventory change: a mark, not a bar.
             </p>
@@ -151,7 +135,7 @@ export function Backlog() {
               <table>
                 <thead>
                   <tr>
-                    <th>{daily ? "Day" : "Week ending"}</th>
+                    <th>{stepColumn(step)}</th>
                     <th>New</th>
                     {BANDS.map((band) => (
                       <th key={`in ${band}`}>{band}</th>

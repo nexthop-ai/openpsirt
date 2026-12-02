@@ -21,8 +21,9 @@ export const CATALOG: QueryCatalog = {
   summary: "Every finding open now",
   over_time: "backlog",
   units: [
-    { name: "day", label: "Every day", periods: "Days", most: 730 },
-    { name: "week", label: "Every week", periods: "Weeks", most: 104 },
+    { name: "day", label: "Every day", periods: "Days", most: 730, window: 30 },
+    { name: "week", label: "Every week", periods: "Weeks", most: 104, window: 12 },
+    { name: "month", label: "Every month", periods: "Months", most: 24, window: 12 },
   ],
   measures: [
     {
@@ -53,7 +54,7 @@ export const CATALOG: QueryCatalog = {
       label: "Date opened",
       description: "",
       kind: "event",
-      units: ["day", "week"],
+      units: ["day", "week", "month"],
       lacks: [],
     },
   ],
@@ -88,7 +89,7 @@ export const CATALOG: QueryCatalog = {
           label: "Scan date",
           description: "",
           kind: "snapshot",
-          units: ["day", "week"],
+          units: ["day", "week", "month"],
           lacks: [],
         },
         {
@@ -96,7 +97,7 @@ export const CATALOG: QueryCatalog = {
           label: "Build date",
           description: "",
           kind: "snapshot",
-          units: ["day", "week"],
+          units: ["day", "week", "month"],
           lacks: ["fix_released", "dismissed"],
         },
       ],
@@ -122,7 +123,7 @@ export const CATALOG: QueryCatalog = {
           label: "Date moved",
           description: "",
           kind: "event",
-          units: ["day", "week"],
+          units: ["day", "week", "month"],
           lacks: [],
         },
       ],
@@ -149,7 +150,7 @@ export const CATALOG: QueryCatalog = {
           label: "Scan date",
           description: "",
           kind: "snapshot",
-          units: ["day", "week"],
+          units: ["day", "week", "month"],
           lacks: [],
         },
       ],
@@ -157,3 +158,14 @@ export const CATALOG: QueryCatalog = {
   ],
   limits: { groups: 500, filter_values: 50, breakdowns: 3 },
 };
+
+// The catalog with a month's starting window moved off its default, so a
+// screen that starts a monthly chart on it is seen reading the catalog.
+export function monthWindow(window: number): QueryCatalog {
+  return {
+    ...CATALOG,
+    units: (CATALOG.units ?? []).map((unit) =>
+      unit.name === "month" ? { ...unit, window } : unit,
+    ),
+  };
+}

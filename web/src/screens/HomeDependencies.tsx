@@ -19,6 +19,9 @@ import {
   Ring,
   AxisSwitch,
   StepSwitch,
+  type StepUnits,
+  stepReady,
+  useStepUnits,
   type TrendAxis,
   type TrendStep,
   stepLast,
@@ -104,6 +107,7 @@ export function DependencyFigures({
   const [axis, setAxis] = useState<TrendAxis>("built");
   // Daily by default: a team fixing dozens a day sees it day by day.
   const [step, setStep] = useState<TrendStep>("day");
+  const units = useStepUnits();
   const where = whereOf(scope);
   // What is open now, split by severity, for the open figure and the ring:
   // the backlog's last day.
@@ -119,10 +123,10 @@ export function DependencyFigures({
   const asked =
     axis === "built"
       ? trendQueries(where, "built_at", "week", BUILT_WEEKS)
-      : trendQueries(where, "as_of", step, stepLast(step));
+      : trendQueries(where, "as_of", step, stepLast(step, units));
   const plotted = useQuery({
-    queryKey: ["home", "trend", scope, axis, step],
-    enabled: figures,
+    queryKey: ["home", "trend", scope, axis, step, asked],
+    enabled: figures && (axis === "built" || stepReady(units)),
     queryFn: async () => {
       const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
       return stepsOf(backlog, moves);
@@ -353,7 +357,7 @@ export function DependencyFigures({
               {byRelease ? "Open issues in each release" : "Trend: open, new and corrected issues"}
             </h3>
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
-              {byRelease ? "release over release" : axisSaid(axis, step)} · {counting}
+              {byRelease ? "release over release" : axisSaid(axis, step, units)} · {counting}
             </span>
             {!byRelease && <AxisSwitch axis={axis} onAxis={setAxis} />}
             {!byRelease && axis === "scanned" && <StepSwitch step={step} onStep={setStep} />}
@@ -385,7 +389,7 @@ export function DependencyFigures({
             <p className="hint">
               {axis === "built"
                 ? "No scanned uploads to plot."
-                : `Nothing open or moving in ${stepSaid(step)}.`}
+                : `Nothing open or moving in ${stepSaid(step, units)}.`}
             </p>
           ) : (
             <>
@@ -464,8 +468,8 @@ export function DependencyFigures({
 
 // The window a trend heading names: the calendar's, or twelve weeks by build
 // date.
-function axisSaid(axis: TrendAxis, step: TrendStep): string {
-  return axis === "scanned" ? stepSaid(step) : `${BUILT_WEEKS} weeks by build date`;
+function axisSaid(axis: TrendAxis, step: TrendStep, units: StepUnits): string {
+  return axis === "scanned" ? stepSaid(step, units) : `${BUILT_WEEKS} weeks by build date`;
 }
 
 // The fewest points a reading speaks over: two weeks by build date compare two

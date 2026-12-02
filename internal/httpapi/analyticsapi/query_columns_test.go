@@ -96,6 +96,13 @@ func TestTheBacklogByBuildDateReadsEachPeriodAtItsNewestBuild(t *testing.T) {
 		}; !slices.Equal(moves.cells(), want) {
 			t.Errorf("moves by build date answered %v, want %v", moves.cells(), want)
 		}
+		// In weeks, the build's first upload is plotted in the week holding
+		// its build date, which ends today.
+		weekly := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+
+			`"where":[{"field":"move","values":["baseline"]}],"every":{"column":"built_at","unit":"week","last":2}}`)
+		if want := []string{day(7) + " baseline 0", day(0) + " baseline 2"}; !slices.Equal(weekly.cells(), want) {
+			t.Errorf("baselines by build date in weeks answered %v, want %v", weekly.cells(), want)
+		}
 
 		// Yesterday's upload moves the kernel past both issues, and today's
 		// moves it back: two fixed, then two returned.
@@ -170,6 +177,123 @@ func TestOpenFindingsOverTimeCountWhatOpenedInEachPeriod(t *testing.T) {
 		nobody := askOver(t, r, "outsider", `{"measures":["findings"],"every":{"column":"opened_at","unit":"week","last":2}}`)
 		if !slices.Equal(nobody.cells(), []string{day(7) + " 0", day(0) + " 0"}) {
 			t.Errorf("a reader of nothing here answered %v, want both weeks holding nothing", nobody.cells())
+		}
+	})
+}
+
+// openedAt sets when one issue's findings opened.
+func openedAt(t *testing.T, r *httpapitest.Reach, identifier string, at time.Time) {
+	t.Helper()
+	if _, err := r.DB.DB.NewUpdate().Table("finding").
+		Set(`"opened_at" = ?`, at).
+		Where(`"vulnerability_id" IN (SELECT "id" FROM "vulnerability" WHERE "identifier" = ?)`, identifier).
+		Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAMonthIsACalendarMonthInUTCTheLastToDate(t *testing.T) {
+	// CVE-2026-9999, high, opened in the last second of last month, and
+	// CVE-2026-1000, low, in the first second of this one. A month is a
+	// calendar month in UTC, dated by its last day; this one ends today.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		now := time.Now().UTC()
+		today := now.Format(time.DateOnly)
+		thisMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+		lastMonth := thisMonth.AddDate(0, -1, 0)
+		monthBefore := thisMonth.AddDate(0, -2, 0)
+		lastMonthEnds := thisMonth.AddDate(0, 0, -1).Format(time.DateOnly)
+		monthBeforeEnds := lastMonth.AddDate(0, 0, -1).Format(time.DateOnly)
+		openedAt(t, r, "CVE-2026-9999", thisMonth.Add(-time.Second))
+		openedAt(t, r, "CVE-2026-1000", thisMonth)
+
+		const monthly = `{"measures":["findings","issues"],"by":["severity"],` +
+			`"every":{"column":"opened_at","unit":"month","last":2}}`
+		want := []string{
+			lastMonthEnds + " high 1 1", lastMonthEnds + " low 0 0", today + " high 0 0", today + " low 1 1",
+		}
+		got := askOver(t, r, "private", monthly)
+		if !slices.Equal(got.cells(), want) || got.Notes.DayZero != lastMonth.Format(time.DateOnly) {
+			t.Errorf("two months of open findings by severity answered %v from %s, want %v from %s",
+				got.cells(), got.Notes.DayZero, want, lastMonth.Format(time.DateOnly))
+		}
+		text := askOver(t, r, "private", `{"text":`+strconv.Quote("SELECT opened_at, severity, COUNT(*), "+
+			"COUNT(DISTINCT issue) FROM open_findings EVERY opened_at MONTH LAST 2 MONTHS GROUP BY severity")+`}`)
+		if !slices.Equal(text.cells(), want) {
+			t.Errorf("the same written as text answered %v", text.cells())
+		}
+
+		// LAST counts periods, the earliest of them empty.
+		three := askOver(t, r, "private", `{"measures":["findings"],"every":{"column":"opened_at","unit":"month","last":3}}`)
+		if want := []string{monthBeforeEnds + " 0", lastMonthEnds + " 1", today + " 1"}; !slices.Equal(three.cells(), want) ||
+			three.Notes.DayZero != monthBefore.Format(time.DateOnly) {
+			t.Errorf("three months answered %v from %s, want %v", three.cells(), three.Notes.DayZero, want)
+		}
+
+		// SINCE mid-month starts the first period there, through its month's end.
+		midMonth := lastMonth.AddDate(0, 0, 14).Format(time.DateOnly)
+		since := askOver(t, r, "private", `{"measures":["findings"],`+
+			`"every":{"column":"opened_at","unit":"month","since":"`+midMonth+`"}}`)
+		if want := []string{lastMonthEnds + " 1", today + " 1"}; !slices.Equal(since.cells(), want) || since.Notes.DayZero != midMonth {
+			t.Errorf("since %s answered %v from %s, want %v", midMonth, since.cells(), since.Notes.DayZero, want)
+		}
+		// A month starting on its first day leaves the last second before it out.
+		first := askOver(t, r, "private", `{"measures":["findings"],`+
+			`"every":{"column":"opened_at","unit":"month","since":"`+thisMonth.Format(time.DateOnly)+`"}}`)
+		if want := []string{today + " 1"}; !slices.Equal(first.cells(), want) {
+			t.Errorf("this month answered %v, want %v", first.cells(), want)
+		}
+		// Without SINCE or LAST, the first period starts on the day the
+		// earliest opened and holds the rest of its month.
+		all := askOver(t, r, "private", `{"measures":["findings"],"every":{"column":"opened_at","unit":"month"}}`)
+		if want := []string{lastMonthEnds + " 1", today + " 1"}; !slices.Equal(all.cells(), want) || all.Notes.DayZero != lastMonthEnds {
+			t.Errorf("every month since the earliest opened answered %v from %s, want %v", all.cells(), all.Notes.DayZero, want)
+		}
+
+		// The backlog holds a month's last snapshot, and its moves every one
+		// in the month. A snapshot at midnight holds what opened at it, so
+		// CVE-2026-1000 moves an hour into this month.
+		inMonth := thisMonth.Add(time.Hour)
+		if inMonth.After(now) {
+			inMonth = now
+		}
+		openedAt(t, r, "CVE-2026-1000", inMonth)
+		// Filtered to what is not dismissed, which a daily backlog carries a
+		// pace for.
+		backlog := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
+			`"where":[{"field":"dismissed","values":[false]}],"every":{"column":"as_of","unit":"month","last":2}}`)
+		if want := []string{lastMonthEnds + " 1", today + " 2"}; !slices.Equal(backlog.cells(), want) ||
+			backlog.Notes.Rate != nil || backlog.Notes.DayZero != lastMonth.Format(time.DateOnly) {
+			t.Errorf("two months of the backlog answered %v with %+v, want %v and no pace", backlog.cells(), backlog.Notes, want)
+		}
+		moves := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+
+			`"where":[{"field":"move","values":["new","baseline"]}],"every":{"column":"moved_at","unit":"month","last":2}}`)
+		arrived := map[string]float64{}
+		for _, row := range moves.Rows {
+			arrived[row[0].(string)] += row[2].(float64)
+		}
+		if len(moves.Rows) != 2*2 || arrived[lastMonthEnds] != 1 || arrived[today] != 1 {
+			t.Errorf("two months of arrivals answered %v, want one in each", moves.Rows)
+		}
+
+		// By build date, a month reads every build at the month's end: the
+		// upload states it was built in the month before last.
+		if _, err := r.DB.DB.NewUpdate().Table("scan").Set(`"built_at" = ?`, monthBefore.AddDate(0, 0, 20)).
+			Where("1 = 1").Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		built := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
+			`"every":{"column":"built_at","unit":"month"}}`)
+		if want := []string{monthBeforeEnds + " 2", lastMonthEnds + " 2", today + " 2"}; !slices.Equal(built.cells(), want) ||
+			built.Notes.DayZero != monthBefore.AddDate(0, 0, 20).Format(time.DateOnly) {
+			t.Errorf("the backlog by build date in months answered %v from %s, want %v", built.cells(), built.Notes.DayZero, want)
+		}
+		// The build's first upload is plotted in the month holding its build date.
+		baselines := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+
+			`"where":[{"field":"move","values":["baseline"]}],"every":{"column":"built_at","unit":"month"}}`)
+		if want := []string{monthBeforeEnds + " baseline 2", lastMonthEnds + " baseline 0", today + " baseline 0"}; !slices.Equal(baselines.cells(), want) {
+			t.Errorf("baselines by build date in months answered %v, want %v", baselines.cells(), want)
 		}
 	})
 }

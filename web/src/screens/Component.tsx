@@ -14,7 +14,16 @@ import { Failed } from "../ui/Failed";
 import { Empty } from "../ui/Empty";
 import { Outward } from "../ui/Outward";
 import { on } from "../ui/when";
-import { Pace, StepSwitch, type TrendStep, stepLast, stepSaid, stepUnit } from "../ui/Charts";
+import {
+  Pace,
+  StepSwitch,
+  stepReady,
+  useStepUnits,
+  type TrendStep,
+  stepLast,
+  stepSaid,
+  stepUnit,
+} from "../ui/Charts";
 import { ROLLED } from "../ui/severities";
 import { Incident, Severity } from "../ui/Severity";
 import { Shape } from "../ui/Shape";
@@ -852,6 +861,7 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
     namespace: pkg.namespace,
   });
   const [step, setStep] = useState<TrendStep>("day");
+  const units = useStepUnits();
   const asked = trendQueries(
     whereOf({
       product,
@@ -863,12 +873,13 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
     }),
     "as_of",
     step,
-    stepLast(step),
+    stepLast(step, units),
   );
   const trend = useQuery({
     queryKey: [
       "component-trend",
       step,
+      asked,
       product,
       component,
       here.branch_or_tag,
@@ -877,6 +888,7 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
       here.ecosystem,
       pkg.namespace,
     ],
+    enabled: stepReady(units),
     queryFn: async () => {
       const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
       return stepsOf(backlog, moves);
@@ -891,7 +903,7 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
   return (
     <div className="card" style={{ marginTop: 12 }}>
       <div className="screen-head" style={{ marginBottom: 8 }}>
-        <h3>{stepSaid(step)}</h3>
+        <h3>{stepSaid(step, units)}</h3>
         <span className="eyebrow" style={{ marginLeft: "auto" }}>
           {here.branch_or_tag} · {here.variant}
         </span>
@@ -927,7 +939,7 @@ function History({ product, pkg, here }: { product: string; pkg: Package; here: 
       ) : trend.isPending ? (
         <Loading />
       ) : !moved ? (
-        <p className="hint">Nothing opened or closed in {stepSaid(step)}.</p>
+        <p className="hint">Nothing opened or closed in {stepSaid(step, units)}.</p>
       ) : (
         <Pace points={points} unit={stepUnit(step)} />
       )}

@@ -23,6 +23,8 @@ import {
   Pace,
   Stack,
   StepSwitch,
+  stepReady,
+  useStepUnits,
   type TrendStep,
   stepLast,
   stepSaid,
@@ -135,14 +137,15 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
   });
   // Daily by default, as the dependency trend is.
   const [step, setStep] = useState<TrendStep>("day");
+  const units = useStepUnits();
   // With no product picked, every product the reader reads security testing
   // material in, which the server adds together.
   const trends = useCodeTrend(
     one ? { product: one, ...asked } : {},
     step,
-    stepLast(step),
+    stepLast(step, units),
     "tier",
-    reads,
+    reads && stepReady(units),
   );
   // The queue's oldest code finding, which the time to judge answers beside
   // its ages. Its window is the shortest, since only the queue is read here.
@@ -236,7 +239,9 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
           disabled={!one}
           onClick={() => one && navigate(codeTrendAt())}
         >
-          <span className="l">{step === "day" ? "Today" : "This week"}</span>
+          <span className="l">
+            {step === "day" ? "Today" : step === "week" ? "This week" : "This month"}
+          </span>
           <span className="n">
             <Count of={trends}>
               {() =>
@@ -284,7 +289,7 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
       <div className="panels">
         <div className="panel wide">
           <header>
-            <h3>Code findings over {stepSaid(step)}</h3>
+            <h3>Code findings over {stepSaid(step, units)}</h3>
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
               not fixed, new and fixed · {counting}
             </span>

@@ -134,8 +134,8 @@ func TestEveryIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 			`EVERY divides a time column of open_findings, and "as_of" is none: send opened_at`},
 		{Tree{From: "trend", Measures: []string{"open"}}, `no table is called "trend"`},
 		{backlog(&Every{Column: fieldMovedAt, Unit: UnitDay}), `"moved_at" is none: send as_of`},
-		{backlog(&Every{Column: fieldAsOf, Unit: "release"}), "as_of is divided by day or week"},
-		{backlog(&Every{Column: fieldAsOf, Unit: "hour"}), "as_of is divided by day or week"},
+		{backlog(&Every{Column: fieldAsOf, Unit: "release"}), "as_of is divided by day, week or month"},
+		{backlog(&Every{Column: fieldAsOf, Unit: "hour"}), "as_of is divided by day, week or month"},
 		{backlog(&Every{Column: fieldAsOf, Unit: UnitWeek, Last: &tooMany}), "LAST takes from 1 to 104 periods of a week"},
 		{backlog(&Every{Column: fieldAsOf, Unit: UnitDay, Last: &two, Since: "2026-01-01"}), "SINCE and LAST both bound"},
 		{backlog(&Every{Column: fieldAsOf, Unit: UnitDay, Since: "2026-1-1"}), "SINCE takes a date"},
@@ -186,14 +186,49 @@ func TestLastCountsPeriodsEndingToday(t *testing.T) {
 			t.Errorf("LAST 3 every %s starts on %s, want %s", unit, q.every.since, want)
 		}
 	}
+	// Three months are this one to date and the two calendar months before.
+	q, err := Check(Shipped(), Tree{From: Moves, Measures: []string{measureMoves},
+		Every: &Every{Column: fieldMovedAt, Unit: UnitMonth, Last: &three}}, roomy)
+	if err != nil {
+		t.Fatalf("LAST 3 every month was refused: %v", err)
+	}
+	today := time.Now().UTC()
+	if want := time.Date(today.Year(), today.Month()-2, 1, 0, 0, 0, 0, time.UTC); !q.every.since.Equal(want) {
+		t.Errorf("LAST 3 every month starts on %s, want %s", q.every.since, want)
+	}
+}
+
+// daysEnding is the midnight ending each of n days, the last ending at last.
+func daysEnding(n int, last string) []time.Time {
+	end, _ := time.Parse(time.DateOnly, last)
+	out := make([]time.Time, n)
+	for i := range out {
+		out[i] = end.AddDate(0, 0, i+1-n)
+	}
+	return out
 }
 
 func TestAWeekEndsOnTheLastDayAndTheFirstHoldsWhatIsLeftOver(t *testing.T) {
-	if got, want := periods(10, 7), []span{{0, 3}, {3, 10}}; !reflect.DeepEqual(got, want) {
+	days := daysEnding(10, "2026-03-21")
+	if got, want := periods(days, unitSteps[UnitWeek]), []span{{0, 3}, {3, 10}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ten days in weeks are %v, want %v", got, want)
 	}
-	if got, want := periods(2, 1), []span{{0, 1}, {1, 2}}; !reflect.DeepEqual(got, want) {
+	if got, want := periods(days[8:], unitSteps[UnitDay]), []span{{0, 1}, {1, 2}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("two days in days are %v, want %v", got, want)
+	}
+}
+
+func TestAMonthHoldsTheDaysOfItsCalendarMonth(t *testing.T) {
+	// From 2028-01-30 through 2028-03-02: two days of January, a leap
+	// February's 29, and March to date.
+	days := daysEnding(33, "2028-03-03")
+	if got, want := periods(days, unitSteps[UnitMonth]), []span{{0, 2}, {2, 31}, {31, 33}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the days since 2028-01-30 in months are %v, want %v", got, want)
+	}
+	// December into January.
+	days = daysEnding(3, "2027-01-02")
+	if got, want := periods(days, unitSteps[UnitMonth]), []span{{0, 2}, {2, 3}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("2026-12-30 through 2027-01-01 in months are %v, want %v", got, want)
 	}
 }
 

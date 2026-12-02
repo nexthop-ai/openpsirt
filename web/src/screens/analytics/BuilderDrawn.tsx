@@ -49,7 +49,10 @@ export function Drawn({
   );
   const build = useCallback(
     (paint: Paint, paper: boolean) => {
-      if (panels) return multiplesOption(plotted(first, labels), show, paint, paper);
+      if (panels) {
+        const months = first.query?.every?.unit === "month";
+        return multiplesOption(plotted(first, labels), show, paint, paper, months);
+      }
       if (shape.overTime) {
         return timeOption([{ answer: first, show, labels }, ...layers], paint, paper);
       }

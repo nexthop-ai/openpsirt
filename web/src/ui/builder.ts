@@ -107,7 +107,8 @@ function breakdownWords(have: number, want: number): string {
 // changes.
 const OVER_TIME: Need = {
   holds: (shape) => shape.overTime,
-  change: (shape) => (shape.onePeriod ? "set Last above 1" : "set Over to Every day or Every week"),
+  change: (shape) =>
+    shape.onePeriod ? "set Last above 1" : "set Over to Every day, week or month",
   made: (shape) => ({ ...shape, overTime: true, onePeriod: false }),
   over: () => "every",
 };

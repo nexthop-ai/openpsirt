@@ -36,15 +36,19 @@ type Unit struct {
 	Periods string
 	// Most is how many periods of it EVERY answers at most.
 	Most int
+	// Window is how many periods a chart over the unit starts on.
+	Window int
 }
 
 // Units is every unit EVERY divides by, in the order a client offers them:
 // two years of days at most, the widest a burndown is drawn over, and the
-// weeks inside them.
+// weeks and months inside them. LAST 24 MONTHS can reach 731 days, and its
+// first month then starts where the window does.
 func Units() []Unit {
 	return []Unit{
-		{Name: UnitDay, Label: "Every day", Periods: "Days", Most: finding.MostBurndownDays},
-		{Name: UnitWeek, Label: "Every week", Periods: "Weeks", Most: finding.MostBurndownDays / 7},
+		{Name: UnitDay, Label: "Every day", Periods: "Days", Most: finding.MostBurndownDays, Window: 30},
+		{Name: UnitWeek, Label: "Every week", Periods: "Weeks", Most: finding.MostBurndownDays / 7, Window: 12},
+		{Name: UnitMonth, Label: "Every month", Periods: "Months", Most: 24, Window: 12},
 	}
 }
 
@@ -208,7 +212,7 @@ func checkPeriod(table string, columns []TimeColumn, every Every) (period, error
 		if *every.Last < 1 || *every.Last > most {
 			return out, refusal.Errorf("LAST takes from 1 to %d periods of a %s: send a number in that range", most, unit)
 		}
-		out.since = today.AddDate(0, 0, 1-*every.Last*unitDays[unit])
+		out.since = unitSteps[unit].Back(*every.Last, today.AddDate(0, 0, 1))
 	}
 	return out, nil
 }
@@ -445,5 +449,9 @@ func timeColumns(columns []TimeColumn) string {
 }
 
 func unitNames(column *TimeColumn) string {
-	return strings.Join(column.Units, " or ")
+	units := column.Units
+	if len(units) < 2 {
+		return strings.Join(units, "")
+	}
+	return strings.Join(units[:len(units)-1], ", ") + " or " + units[len(units)-1]
 }

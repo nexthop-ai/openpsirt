@@ -377,10 +377,22 @@ describe("Over, whatever From says", () => {
     );
   });
 
-  it("starts each unit's window in one place", () => {
-    expect(firstLast("day")).toBe(30);
-    expect(firstLast("week")).toBe(12);
-    expect(withPeriod(CATALOG, now, "week").every?.last).toBe(firstLast("week"));
+  it("starts each unit's window where the catalog says", () => {
+    // Windows no constant holds, so a window read from anywhere but the
+    // catalog fails.
+    const odd = {
+      ...CATALOG,
+      units: (CATALOG.units ?? []).map((unit) => ({ ...unit, window: unit.window + 1 })),
+    };
+    expect(firstLast(odd, "day")).toBe(31);
+    expect(firstLast(odd, "week")).toBe(13);
+    expect(firstLast(odd, "month")).toBe(13);
+    expect(withPeriod(odd, now, "week").every?.last).toBe(13);
+    expect(withPeriod(odd, now, "month").every).toEqual({
+      column: "as_of",
+      unit: "month",
+      last: 13,
+    });
   });
 
   it("changes the unit of a trend and keeps its window, bounded by the unit's most", () => {

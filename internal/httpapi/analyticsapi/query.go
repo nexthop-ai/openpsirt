@@ -39,9 +39,9 @@ type QuerySort struct {
 // QueryEvery divides a time column into periods, as EVERY does in text.
 type QueryEvery struct {
 	Column string `json:"column" doc:"The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, moved_at on code_moves, opened_at on open_findings"`
-	Unit   string `json:"unit" doc:"The period: day or week. A week ends on the day it is dated by, the last one today"`
+	Unit   string `json:"unit" doc:"The period: day, week or month. A week is the seven days ending on the day it is dated by, the last one today. A month is a calendar month in UTC, dated by its last day; the current month runs to today and is dated today"`
 	Since  string `json:"since,omitempty" doc:"The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened, or by built_at the day of the earliest build"`
-	Last   *int   `json:"last,omitempty" doc:"How many periods, the last ending today: up to 730 days or 104 weeks. Sent instead of since"`
+	Last   *int   `json:"last,omitempty" doc:"How many periods, the last ending today: up to 730 days, 104 weeks or 24 months. Months start on the first of the earliest, except where 24 months reach 731 days, when the first starts a day late. Sent instead of since"`
 }
 
 // QueryBody is a query a chart is drawn from.
@@ -188,6 +188,7 @@ type QueryUnitBody struct {
 	Label   string `json:"label" doc:"The name a screen shows a series by the unit by"`
 	Periods string `json:"periods" doc:"The name a screen shows a count of the unit by"`
 	Most    int    `json:"most" doc:"The most periods of the unit LAST takes"`
+	Window  int    `json:"window" doc:"The periods of the unit a screen starts a chart on, as LAST names them"`
 }
 
 // QueryCatalogBody is every name a query may use.
@@ -538,7 +539,7 @@ func registerQuery(api huma.API, in core.Deps) {
 			"each issue at a component in the backlog at a snapshot, a dismissed one included and marked " +
 			"`dismissed`; `moves`, each move into or out of the backlog; `code_findings`, each code " +
 			"finding not fixed at a snapshot; or `code_moves`, each code finding opened or fixed. These four are read only with `every`, which divides a time " +
-			"column into days or weeks and answers a row for each period, and each value of a breakdown " +
+			"column into days, weeks or calendar months and answers a row for each period, and each value of a breakdown " +
 			"in it, zeros included: the time column first, then the breakdowns, then the measure. A period " +
 			"of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by " +
 			"`built_at`, the backlog of the newest build by build date in it. A period of `moves` is every " +
@@ -689,7 +690,9 @@ func registerQuery(api huma.API, in core.Deps) {
 			Limits: QueryLimitsBody{Groups: lim.Groups, FilterValues: lim.FilterValues, Breakdowns: lim.Breakdowns},
 		}
 		for _, unit := range query.Units() {
-			out.Units = append(out.Units, QueryUnitBody{Name: unit.Name, Label: unit.Label, Periods: unit.Periods, Most: unit.Most})
+			out.Units = append(out.Units, QueryUnitBody{
+				Name: unit.Name, Label: unit.Label, Periods: unit.Periods, Most: unit.Most, Window: unit.Window,
+			})
 		}
 		for i := range cat.Tables {
 			table := &cat.Tables[i]

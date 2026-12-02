@@ -230,6 +230,49 @@ describe("the chart builder", () => {
     expect(drawn).toHaveLength(2);
   });
 
+  it("draws small multiples by month with the month to date at its month's end", async () => {
+    const monthly: ChartQuery = {
+      from: "backlog",
+      measures: ["issues_at_components"],
+      by: ["severity", "fix_released"],
+      every: { column: "as_of", unit: "month", last: 2 },
+    };
+    serve((path) => (path === "/v1/query/catalog" ? { data: CATALOG } : undefined));
+    accept((path) =>
+      path === "/v1/query"
+        ? {
+            data: {
+              columns: [
+                { name: "as_of", kind: "date" },
+                { name: "severity", kind: "text" },
+                { name: "fix_released", kind: "boolean" },
+                { name: "issues_at_components", kind: "count" },
+              ],
+              rows: [
+                ["2026-01-31", high, true, 3],
+                ["2026-01-31", high, false, 1],
+                ["2026-02-14", high, true, 4],
+                ["2026-02-14", high, false, 2],
+              ],
+              truncated: false,
+              notes: {},
+              query: monthly,
+            },
+          }
+        : undefined,
+    );
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(monthly), show: "bars" }])),
+    );
+    await settle();
+    // The month to date is drawn at its month's end, and hover names its day.
+    const end = Date.UTC(2026, 1, 28);
+    const said = charts(mount.host()).map((chart) =>
+      chart.option.tooltip?.[0]?.formatter?.([{ axisValue: end }]),
+    );
+    expect(said).toContainEqual(expect.stringContaining("2026-02-14, to date"));
+  });
+
   it("neither runs nor offers a link for text past the server's limit", async () => {
     const sent = server(BY_SEVERITY);
     const long = `${queryText(BY_SEVERITY)} ${"x".repeat(4096)}`;
@@ -249,8 +292,9 @@ describe("the chart builder", () => {
       ...CATALOG,
       label: "Open now",
       units: [
-        { name: "day", label: "Each day", periods: "Day count", most: 9 },
-        { name: "week", label: "Each week", periods: "Week count", most: 3 },
+        { name: "day", label: "Each day", periods: "Day count", most: 9, window: 5 },
+        { name: "week", label: "Each week", periods: "Week count", most: 3, window: 2 },
+        { name: "month", label: "Each month", periods: "Month count", most: 4, window: 3 },
       ],
     };
     serve((path) => (path === "/v1/query/catalog" ? { data: renamed } : undefined));
@@ -266,7 +310,7 @@ describe("the chart builder", () => {
     expect(mount.host().querySelector('option[value="open_findings"]')?.textContent).toBe(
       "Open now",
     );
-    expect(said("Over")).toEqual(["Now", "Each day", "Each week"]);
+    expect(said("Over")).toEqual(["Now", "Each day", "Each week", "Each month"]);
     const count = mount.host().querySelector<HTMLInputElement>('input[aria-label="Day count"]');
     expect(count?.max).toBe("9");
     // A filter the form would drop on adding it is never offered.
@@ -326,7 +370,7 @@ describe("the chart builder", () => {
     const over = [...mount.host().querySelectorAll('select[aria-label="Over"] option')].map(
       (option) => option.getAttribute("value"),
     );
-    expect(over).toEqual(["day", "week"]);
+    expect(over).toEqual(["day", "week", "month"]);
     const ring = [
       ...mount.host().querySelectorAll<HTMLButtonElement>('[aria-label="Show"] .chip'),
     ].find((each) => each.textContent === "Ring");
@@ -452,7 +496,7 @@ describe("the chart builder", () => {
     const area = [
       ...mount.host().querySelectorAll<HTMLButtonElement>('[aria-label="Show"] .chip'),
     ].find((each) => each.textContent === "Stacked area");
-    expect(area?.title).toBe("Stacked area: set Over to Every day or Every week");
+    expect(area?.title).toBe("Stacked area: set Over to Every day, week or month");
     await act(async () => area?.click());
     expect(textarea().value).toBe(queryText(BY_ECOSYSTEM));
   });

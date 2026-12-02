@@ -166,8 +166,8 @@ key       = name | aggregate ;
 table     = "open_findings" | "backlog" | "moves" | "code_findings" | "code_moves" ;
 every     = "EVERY" , name , unit ,
             [ "SINCE" , "DATE" , string | "LAST" , integer , units ] ;
-unit      = "DAY" | "WEEK" ;
-units     = unit | "DAYS" | "WEEKS" ;
+unit      = "DAY" | "WEEK" | "MONTH" ;
+units     = unit | "DAYS" | "WEEKS" | "MONTHS" ;
 literal   = string | "TRUE" | "FALSE" ;
 string    = "'" , { character - "'" | "''" } , "'" ;
 name      = letter , { letter | digit | "_" } ;
@@ -308,6 +308,12 @@ SELECT release, COUNT(*) FROM open_findings WHERE product = 'mine' GROUP BY rele
 SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at WEEK LAST 12 WEEKS GROUP BY severity
 ```
 
+A year of the backlog by calendar month:
+
+```sql
+SELECT as_of, severity, COUNT(*) FROM backlog WHERE dismissed = FALSE EVERY as_of MONTH LAST 12 MONTHS GROUP BY severity
+```
+
 ### Constructs not offered
 
 Each is a parse error naming the construct and saying it is not offered,
@@ -362,8 +368,9 @@ Every name a query uses is the catalog's. A measure counts over open findings;
 a field is a fact about a finding to break down by, filter on, or both. The
 chart builder reads the catalog, its closed values and the deployment's bounds
 from the API (`design-docs/interface-chart-builder.md` § The form), with the
-label of `open_findings`, each unit `every` divides by with its labels and the
-most periods `last` takes, and each time column's fields it lacks.
+label of `open_findings`, each unit `every` divides by with its labels, the
+most periods `last` takes and the periods a chart starts on, and each time
+column's fields it lacks.
 
 | Catalog entry | Holds |
 |---|---|
@@ -521,9 +528,15 @@ compute.
 | Key of `every` | Text | Holds |
 |---|---|---|
 | `column` | `EVERY column` | A time column of the table read |
-| `unit` | The unit after the column | `day` or `week` |
+| `unit` | The unit after the column | `day`, `week` or `month` |
 | `since` | `SINCE DATE '2026-03-01'` | The day the first period starts, today or earlier |
-| `last` | `LAST n DAYS`, `LAST n WEEKS` | How many periods, the last ending today |
+| `last` | `LAST n DAYS`, `LAST n WEEKS`, `LAST n MONTHS` | How many periods, the last ending today |
+
+| Unit | A period | The first period | The last period | `last` takes | A chart starts on |
+|---|---|---|---|---|---|
+| `day` | One day, midnight to midnight UTC | Day 0 | Today | 1 to 730 | 30 |
+| `week` | Seven days, ending on today and on every seventh day before it | Day 0 through the end of its week, what is left over | The seven days ending today | 1 to 104 | 12 |
+| `month` | A calendar month in UTC, from the first through its last day | Day 0 through the end of its month | This month to date | 1 to 24 | 12 |
 
 | Time column kind | A period holds |
 |---|---|
@@ -534,11 +547,14 @@ compute.
 |---|---|
 | The column is required and is a time column of the table read; any other name is refused, naming the table's | Each time column is one clock |
 | A week ends on the day it is dated by, the last one today; the first period holds what is left over | Periods end where the burndown's days end |
-| A period is dated by its last day | As every chart dates a step |
+| A month starts on its first day whatever today is, so `LAST n MONTHS` starts on the first of the month n − 1 before this one | A month is a calendar month, read as a reader reads a calendar |
+| A period is dated by its last day; this month, by today | As every chart dates a step |
 | With neither `since` nor `last`, the first period starts on the day the earliest finding in the selection opened | The burndown's own day 0 |
 | `since` and `last` together are refused | Each alone bounds the periods |
-| `last` takes up to 730 days or 104 weeks; a `since` more than 729 days back is moved to 729 days back, and the notes name the day used | The burndown is worked out over two years at most (`design-docs/analytics-program.md` § Day 0 and steps) |
-| The units are days and weeks | Release over release is a current-state query grouped by `release` |
+| `last` takes up to 730 days, 104 weeks or 24 months; a `since` more than 729 days back is moved to 729 days back, and the notes name the day used | The burndown is worked out over two years at most (`design-docs/analytics-program.md` § Day 0 and steps) |
+| `LAST 24 MONTHS` reaches 731 days where today is the last day of its month and the two years hold a leap day; its first month then starts a day late, and `day_0` says so | Two years of months is the bound a reader asks; the window is the burndown's |
+| The units are days, weeks and calendar months | Release over release is a current-state query grouped by `release` |
+| A month of the burndown and the code finding trend is read from their days; by `built_at`, each build is read at the month's end; by `opened_at`, the database cuts a day to the last day of its month | One answer per day keeps a monthly chart of a daily trend in agreement with a daily one |
 | Every period comes back, and every value of a breakdown in it, nothing as zero | A chart's axis has every day |
 | A time column in `where` or `by` is refused | `every` bounds and groups it |
 | `sort` and `limit` are refused | An answer comes in period order, values in the catalog's order, and its period bounds it |
@@ -560,7 +576,7 @@ compute.
 | Both targets come in every daily backlog's notes, and no clause chooses one | The target changes no row, so no keyword chooses it, and a chart switches it without asking again |
 | A `fix_released` filter leaves the start, rate and targets out | The pace is read over every move of the selection, never one side of the floor |
 | A backlog that is not filtered to `dismissed` false carries no pace | The pace is the burndown's, whose backlog leaves dismissed issues out |
-| A weekly backlog carries no pace | The pace is a day's |
+| A weekly or monthly backlog carries no pace, and no clause asks for one, so none is refused | The pace and its targets are a day's |
 | Added and done since day 0 are no column | They are running sums of `moves`, which the chart adds |
 
 ### Computation
@@ -577,8 +593,8 @@ compute.
 
 ## Opened over time
 
-`EVERY opened_at DAY` or `WEEK` divides `open_findings` by the day each open
-finding opened. It is a count of what is open now, grouped also by period, so
+`EVERY opened_at DAY`, `WEEK` or `MONTH` divides `open_findings` by the day
+each open finding opened. It is a count of what is open now, grouped also by period, so
 every measure and breakdown of `open_findings` is offered.
 
 ```sql
@@ -592,6 +608,7 @@ SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at WEEK LAS
 | An issue at a component whose earliest open finding opened before the first period is in no period | It opened before the window |
 | The day a finding opened is its moment in UTC, cut to its day by the database (`design-docs/database.md` § Engine-specific code) | Each engine spells a day differently, and the statement groups by it |
 | The day is a whole number of days since 1970-01-01, and a period is the number of the day it ends on | A number groups, compares and sorts alike on every engine |
+| A month's last day is cut from the day by the database (`design-docs/database.md` § Engine-specific code); this month's period ends today | No portable expression turns a number of days into a calendar month |
 | Every period from the first through today comes back, and every value of a breakdown met in any period, nothing as zero | A chart's axis has every period |
 | With neither `since` nor `last`, the first period starts on the day the earliest finding counted opened, at most 729 days back | Findings opened earlier are in no period |
 | More breakdown values than the groups bound is refused, naming the bound | Each value is a row in every period |
@@ -724,7 +741,8 @@ notes.
 | Notes | The limit in force, the one asked for or the groups bound, cut or not; over time, no limit, and what § Notes lists |
 | Query | The query as a tree, as sent or as its text wrote it: the values in the order written, before a band filter is put in the ladder's order |
 
-A date is written as 2026-03-31. A day or a week is dated by its last day.
+A date is written as 2026-03-31. A day, a week or a month is dated by its last
+day, and this month by today.
 
 A breakdown value is never empty: every finding has a band, a product, a
 branch or tag, a variant, an ecosystem or `none`, and a fix state, and a

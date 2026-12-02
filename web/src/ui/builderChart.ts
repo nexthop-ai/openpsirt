@@ -9,7 +9,9 @@ import {
   type Paint,
   type Series,
   EDGES,
+  AS_DATED,
   barSpan,
+  monthsPlaced,
   briefAxis,
   datesWritten,
   dayAxis,
@@ -237,8 +239,13 @@ const AXIS_ROOM = 48;
 
 // The days each layer's periods end on. Each layer is drawn on its own,
 // since two windowless queries each start at their own earliest row.
-function layerDays(layer: TimeLayer): number[] {
-  return plotted(layer.answer, layer.labels).periods.map((period) => dayOf(period));
+function layerDays(layer: TimeLayer, at: (day: number) => number = (day) => day): number[] {
+  return plotted(layer.answer, layer.labels).periods.map((period) => at(dayOf(period)));
+}
+
+// Whether a layer's periods are calendar months.
+function monthly(layer: TimeLayer): boolean {
+  return layer.answer.query?.every?.unit === "month";
 }
 
 // The series one layer draws on its own y axis, and the step it runs to,
@@ -249,8 +256,9 @@ function layerSeries(
   horizon: number,
   paint: Paint,
   taken: Set<string>,
+  at: (day: number) => number,
 ): { series: Series[]; end: number } {
-  const days = layerDays(layer);
+  const days = layerDays(layer, at);
   const { panels } = plotted(layer.answer, layer.labels);
   const plain = panels[0]?.lines ?? [];
   const lines = index === 0 ? plain : recolored(plain, taken);
@@ -341,18 +349,22 @@ function layerSeries(
 // A chart over time of one query and the layers over its periods, each on a
 // y axis of its own: the first on the left, the rest on the right.
 export function timeOption(layers: TimeLayer[], paint: Paint, paper = false): ChartOption {
-  const days = [...new Set(layers.flatMap(layerDays))].sort((a, b) => a - b);
+  const dated = [...new Set(layers.flatMap((layer) => layerDays(layer)))].sort((a, b) => a - b);
+  const { at, placing } = layers.some(monthly)
+    ? monthsPlaced(dated)
+    : { at: (day: number) => day, placing: AS_DATED };
+  const days = dated.map(at);
   const first = days[0] ?? 0;
   const last = days.at(-1) ?? first;
   const horizon = last + Math.max(DAY_MS, last - first);
   const taken = new Set<string>();
-  const drawn = layers.map((layer, i) => layerSeries(layer, i, horizon, paint, taken));
+  const drawn = layers.map((layer, i) => layerSeries(layer, i, horizon, paint, taken, at));
   const anyBars = layers.some((layer) => layer.show === "bars" || layer.show === "stacked");
   const span = anyBars || days.length === 1 ? barSpan(days) : { min: first, max: last };
   const max = Math.max(span.max, ...drawn.map((each) => each.end));
   const right = EDGES.right + AXIS_ROOM * Math.max(0, layers.length - 1);
   return {
-    ...frame(paint, OVER_TIME.top, paper),
+    ...frame(paint, OVER_TIME.top, paper, undefined, placing),
     grid: {
       top: OVER_TIME.top,
       height: OVER_TIME.plot,
@@ -360,7 +372,7 @@ export function timeOption(layers: TimeLayer[], paint: Paint, paper = false): Ch
       right,
       outerBoundsMode: "none",
     },
-    xAxis: dayAxis(0, span.min, max, datesWritten(days), paint),
+    xAxis: dayAxis(0, span.min, max, datesWritten(days), paint, placing),
     yAxis: layers.map((_, i) => ({
       ...briefAxis(0, paint),
       position: i === 0 ? ("left" as const) : ("right" as const),
@@ -395,9 +407,14 @@ export function multiplesOption(
   show: ChartType,
   paint: Paint,
   paper = false,
+  months = false,
 ): ChartOption {
   const { panels } = panelsDrawn(plot);
-  const days = plot.periods.map((period) => dayOf(period));
+  const dated = plot.periods.map((period) => dayOf(period));
+  const { at, placing } = months
+    ? monthsPlaced(dated)
+    : { at: (day: number) => day, placing: AS_DATED };
+  const days = dated.map(at);
   const bars = show === "bars" || show === "stacked";
   const stacked = show === "area" || show === "stacked";
   const span =
@@ -433,7 +450,7 @@ export function multiplesOption(
     }),
   );
   return {
-    ...frame(paint, OVER_TIME.top, paper),
+    ...frame(paint, OVER_TIME.top, paper, undefined, placing),
     title: panels.map((panel, i) => ({
       text: panel.name ?? "",
       top: top(i) - PANEL.title + 4,
@@ -441,7 +458,7 @@ export function multiplesOption(
       textStyle: { fontSize: 12, fontWeight: 600, color: paint("var(--ink)") },
     })),
     grid: grids,
-    xAxis: panels.map((_, i) => dayAxis(i, span.min, span.max, datesWritten(days), paint)),
+    xAxis: panels.map((_, i) => dayAxis(i, span.min, span.max, datesWritten(days), paint, placing)),
     yAxis: panels.map((_, i) => briefAxis(i, paint)),
     axisPointer: { link: [{ xAxisIndex: "all" }] },
     dataZoom: zoom(

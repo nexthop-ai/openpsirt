@@ -164,7 +164,7 @@ func TestMeasureABuildTrendOverNightlyUploads(t *testing.T) {
 			for range reads + 1 {
 				start := time.Now()
 				var err error
-				if trended, err = uploads.BuiltTrend(ctx, who, scope, finding.Within{}, 24*time.Hour,
+				if trended, err = uploads.BuiltTrend(ctx, who, scope, finding.Within{}, finding.Daily,
 					time.Now().AddDate(0, 0, -days)); err != nil {
 					t.Fatal(err)
 				}
@@ -269,7 +269,7 @@ func TestMeasureATrendByBuildDateOverManySmallBuilds(t *testing.T) {
 		var points []finding.Point
 		for range reads + 1 {
 			start := time.Now()
-			trended, err := uploads.BuiltTrend(ctx, who, finding.Scope{}, finding.Within{}, 24*time.Hour, time.Time{})
+			trended, err := uploads.BuiltTrend(ctx, who, finding.Scope{}, finding.Within{}, finding.Daily, time.Time{})
 			if err != nil {
 				t.Fatal(err)
 			}

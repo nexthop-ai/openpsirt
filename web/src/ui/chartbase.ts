@@ -67,6 +67,34 @@ function dayWords(at: number): string {
   return new Date(at).toISOString().slice(0, 10);
 }
 
+// Where a step sits on a time axis, and the day it is. A month to date is
+// drawn at its month's end, because a time axis sizes every bar from the
+// closest two steps, and on the 2nd a month to date one day past the last
+// month's end draws every bar a few pixels wide. Hover and the dates beneath
+// still name the day it ends, with "to date".
+type Placing = { day: (x: number) => number; toDate: (x: number) => boolean };
+
+// Every step at the day it ends.
+export const AS_DATED: Placing = { day: (x) => x, toDate: () => false };
+
+// The last day of the calendar month holding a day, in UTC.
+function monthEnd(at: number): number {
+  const day = new Date(at);
+  return Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0);
+}
+
+// Calendar months' days as drawn: the last, where it is a month to date, at
+// its month's end. Where a step is drawn, and the placing reading it back.
+export function monthsPlaced(days: number[]): { at: (day: number) => number; placing: Placing } {
+  const last = days.at(-1);
+  if (last === undefined || monthEnd(last) === last) return { at: (day) => day, placing: AS_DATED };
+  const end = monthEnd(last);
+  return {
+    at: (day) => (day === last ? end : day),
+    placing: { day: (x) => (x === end ? last : x), toDate: (x) => x === end },
+  };
+}
+
 // Text for the hover readout, which the library sets as markup: a release,
 // a build, a series or an analyzer's words come from an upload and are written
 // as the characters they are.
@@ -85,7 +113,7 @@ type At = number | string;
 // series with no point on the day is left out, so a line ending today is not
 // read on a day it does not reach. Flows drawn below zero read as the count
 // they are.
-function readout(besides: (step: At) => string[] = () => []) {
+function readout(besides: (step: At) => string[] = () => [], placing: Placing = AS_DATED) {
   return (params: unknown): string => {
     const all = (Array.isArray(params) ? params : [params]) as Hovered[];
     const head = all[0]?.axisValue;
@@ -97,7 +125,10 @@ function readout(besides: (step: At) => string[] = () => []) {
       const said = Math.round(Math.abs(value)).toLocaleString();
       return [`${String(each.marker ?? "")}${encoded(each.seriesName ?? "")} <b>${said}</b>`];
     });
-    const named = typeof step === "number" ? dayWords(step) : encoded(step);
+    const named =
+      typeof step === "number"
+        ? `${dayWords(placing.day(step))}${placing.toDate(step) ? ", to date" : ""}`
+        : encoded(step);
     return [named, ...lines, ...besides(step).map(encoded)].join("<br>");
   };
 }
@@ -105,11 +136,13 @@ function readout(besides: (step: At) => string[] = () => []) {
 // What the crosshair says on an axis: a day on a time axis, as the readout
 // names it; a count on a value axis, whole, a flow below zero read as the
 // count it is; and a category, such as a release, as it is written.
-function pointerWords(pointed: { axisDimension?: string; value?: unknown }): string {
-  if (typeof pointed.value !== "number") return String(pointed.value ?? "");
-  return pointed.axisDimension === "x"
-    ? dayWords(pointed.value)
-    : Math.round(Math.abs(pointed.value)).toLocaleString();
+function pointerWords(placing: Placing) {
+  return (pointed: { axisDimension?: string; value?: unknown }): string => {
+    if (typeof pointed.value !== "number") return String(pointed.value ?? "");
+    return pointed.axisDimension === "x"
+      ? dayWords(placing.day(pointed.value))
+      : Math.round(Math.abs(pointed.value)).toLocaleString();
+  };
 }
 
 // What every chart carries: no animation, the page's fonts and colors, a
@@ -124,6 +157,7 @@ export function frame(
   controlsTop: number,
   paper: boolean,
   besides?: (step: At) => string[],
+  placing: Placing = AS_DATED,
 ): ChartOption {
   const text = { color: paint("var(--muted)"), fontFamily: paint("var(--font)"), fontSize: 11 };
   return {
@@ -141,14 +175,14 @@ export function frame(
         label: {
           backgroundColor: paint("var(--muted)"),
           fontFamily: paint("var(--mono)"),
-          formatter: pointerWords,
+          formatter: pointerWords(placing),
         },
       },
       confine: true,
       backgroundColor: paint("var(--surface)"),
       borderColor: paint("var(--line-strong)"),
       textStyle: { ...text, color: paint("var(--ink)") },
-      formatter: readout(besides),
+      formatter: readout(besides, placing),
     },
     legend: {
       type: paper ? "plain" : "scroll",
@@ -245,6 +279,7 @@ export function dayAxis(
   max: number,
   dates: number[],
   paint: Paint,
+  placing: Placing = AS_DATED,
 ): XAXisComponentOption {
   const dated = dates.length > 0;
   return {
@@ -265,7 +300,7 @@ export function dayAxis(
     axisLabel: {
       show: dated,
       customValues: dates,
-      formatter: (value: number) => dayWords(value).slice(5),
+      formatter: (value: number) => dayWords(placing.day(value)).slice(5),
       color: paint("var(--faint)"),
       fontFamily: paint("var(--mono)"),
       fontSize: 9.5,
