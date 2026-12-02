@@ -554,7 +554,7 @@ compute.
 | `last` takes up to 730 days, 104 weeks or 24 months; a `since` more than 729 days back is moved to 729 days back, and the notes name the day used | The burndown is worked out over two years at most (`design-docs/analytics-program.md` § Day 0 and steps) |
 | `LAST 24 MONTHS` reaches 731 days where today is the last day of its month and the two years hold a leap day; its first month then starts a day late, and `day_0` says so | Two years of months is the bound a reader asks; the window is the burndown's |
 | The units are days, weeks and calendar months | Release over release is a current-state query grouped by `release` |
-| A month is worked out from the days of the burndown, the code finding trend and the build date trend; by `opened_at`, the database cuts a day to the last day of its month | One answer per day keeps a monthly chart in agreement with a daily one |
+| A month of the burndown and the code finding trend is read from their days; by `built_at`, each build is read at the month's end; by `opened_at`, the database cuts a day to the last day of its month | One answer per day keeps a monthly chart of a daily trend in agreement with a daily one |
 | Every period comes back, and every value of a breakdown in it, nothing as zero | A chart's axis has every day |
 | A time column in `where` or `by` is refused | `every` bounds and groups it |
 | `sort` and `limit` are refused | An answer comes in period order, values in the catalog's order, and its period bounds it |

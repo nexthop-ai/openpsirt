@@ -308,7 +308,7 @@ function Show({
 }
 
 // The periods a query is divided into: now, on open findings alone, or every
-// day or week, by the time column chosen where more than one counts them,
+// day, week or month, by the time column chosen where more than one counts them,
 // over a window. A period on open findings reads the table counting them
 // over time.
 function Over({

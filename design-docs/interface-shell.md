@@ -190,7 +190,7 @@ figure (REQ-87), from the Security testing statistics consumer and the queue
 | Today, this week or this month | New and fixed in the trend's last step | Code findings over time, with one product counted |
 | No longer detected | Today's count, which has no weekly line | The queue in that state |
 | Analyzers gone quiet | Series with no comparable run within their own expected interval, on a release in support, the first two named | Analysis coverage, with one product counted |
-| Code findings over time | Not fixed, new and fixed per day, or per week once switched, with a mark at each tool, version or rule-set change and each run not comparable | |
+| Code findings over time | Not fixed, new and fixed per day, or per week or calendar month once switched, with a mark at each tool, version or rule-set change and each run not comparable | |
 | Not fixed by tier | Not fixed per step, stacked by the tier of the rule's weaknesses as rated now | |
 
 | Rule | Reason |
