@@ -73,8 +73,11 @@ func (c TimeColumn) Lacks() []string {
 // VirtualTable is a table a query reads FROM that is never stored: its row
 // measure, its columns and its time columns.
 type VirtualTable struct {
-	Name        string
-	Label       string
+	Name  string
+	Label string
+	// Summary is one line saying what the table answers, as a screen offers
+	// it beside the table's label.
+	Summary     string
 	Description string
 	Measures    []Measure
 	Fields      []Field
@@ -229,7 +232,8 @@ func severityOf(breakdown bool, held string) Field {
 // Tables is the catalog's tables beyond open_findings.
 func Tables() []VirtualTable {
 	backlog := VirtualTable{
-		Name: Backlog, Label: "Backlog",
+		Name: Backlog, Label: "Open findings over time",
+		Summary: "Every issue open at a component, counted on each day or at each build date",
 		Description: "One row for each issue at a component open at a snapshot moment, counted by identity, with " +
 			"whether a dismissal in force answers it. Read only over time",
 		Measures: []Measure{{
@@ -253,12 +257,12 @@ func Tables() []VirtualTable {
 		}, selection()...),
 		Time: []TimeColumn{
 			{
-				Name: fieldAsOf, Label: "As of", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
+				Name: fieldAsOf, Label: "Calendar date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
 				Description: "The moment the backlog is read at: each day's end, midnight UTC, through today's coming one. " +
 					"A period holds its last snapshot",
 			},
 			{
-				Name: fieldBuiltAt, Label: "Built at", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
+				Name: fieldBuiltAt, Label: "Build date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
 				Description: "The build date the backlog is read at: at each period's end, every build is read as its newest " +
 					"upload built by then leaves it, a replaced upload as of its last scan and the current one now. A period " +
 					"holds its last snapshot, so a period holding no build time reads what the one before read. " +
@@ -269,7 +273,8 @@ func Tables() []VirtualTable {
 		},
 	}
 	moves := VirtualTable{
-		Name: Moves, Label: "Moves",
+		Name: Moves, Label: "New and fixed findings",
+		Summary: "Each issue at a component that arrived, returned, was fixed or was dismissed, counted when it moved",
 		Description: "One row for each move of an issue at a component into or out of the backlog a burndown draws, " +
 			"the open issues no dismissal answers, counted by identity. A move out is counted only where it has held " +
 			"through now. Read only over time",
@@ -290,11 +295,11 @@ func Tables() []VirtualTable {
 		}, selection()...),
 		Time: []TimeColumn{
 			{
-				Name: fieldMovedAt, Label: "Moved at", Kind: Event, Units: []string{UnitDay, UnitWeek},
+				Name: fieldMovedAt, Label: "Date moved", Kind: Event, Units: []string{UnitDay, UnitWeek},
 				Description: "The day the move happened, midnight UTC to midnight UTC. A period holds every move in it",
 			},
 			{
-				Name: fieldBuiltAt, Label: "Built at", Kind: Event, Units: []string{UnitDay, UnitWeek},
+				Name: fieldBuiltAt, Label: "Build date", Kind: Event, Units: []string{UnitDay, UnitWeek},
 				Description: "The build date a move is seen at: each move between one period's snapshot of the backlog by " +
 					"build date and the next, which holds every open issue at a component, dismissed or not. A dismissal is " +
 					"no move by build date, and fixed counts an issue that left by a fix whether a dismissal answered it. " +

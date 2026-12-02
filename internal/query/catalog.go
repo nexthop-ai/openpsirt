@@ -128,8 +128,13 @@ type join struct {
 // Catalog is every table a query may read FROM: the measures and fields of
 // open_findings, and the tables read over time.
 type Catalog struct {
-	// Label is the name a screen shows open_findings by.
-	Label    string
+	// Label is the name a screen shows open_findings by, and Summary the
+	// one line saying what it answers.
+	Label   string
+	Summary string
+	// OverTime is the table read over time that counts what open_findings
+	// counts now, day by day.
+	OverTime string
 	Measures []Measure
 	Fields   []Field
 	// Time is the time columns of open_findings.
@@ -348,10 +353,13 @@ func Current() Catalog {
 		measures[i].Supports = every
 	}
 	opened := TimeColumn{
-		Name: fieldOpenedAt, Label: "Opened at", Kind: Event, Units: []string{UnitDay, UnitWeek},
+		Name: fieldOpenedAt, Label: "Date opened", Kind: Event, Units: []string{UnitDay, UnitWeek},
 		Description: "The day the finding opened, midnight UTC to midnight UTC. An issue at a component, by its " +
 			"identifying name, is in the period its earliest open finding opened in, with every later finding of it, " +
 			"and in none where that is before the first period",
 	}
-	return Catalog{Label: "Open findings", Measures: measures, Fields: fields, Time: []TimeColumn{opened}}
+	return Catalog{
+		Label: "Open findings", Summary: "Every finding open now: one component at one place in one build",
+		OverTime: Backlog, Measures: measures, Fields: fields, Time: []TimeColumn{opened},
+	}
 }

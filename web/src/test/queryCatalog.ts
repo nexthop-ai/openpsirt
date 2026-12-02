@@ -18,9 +18,11 @@ const field = (name: string, over: object = {}) => ({
 // A catalog shaped as the server's: open findings, the backlog and its moves.
 export const CATALOG: QueryCatalog = {
   label: "Open findings",
+  summary: "Every finding open now",
+  over_time: "backlog",
   units: [
-    { name: "day", label: "Daily", periods: "Days", most: 730 },
-    { name: "week", label: "Weekly", periods: "Weeks", most: 104 },
+    { name: "day", label: "Every day", periods: "Days", most: 730 },
+    { name: "week", label: "Every week", periods: "Weeks", most: 104 },
   ],
   measures: [
     {
@@ -48,7 +50,7 @@ export const CATALOG: QueryCatalog = {
   time: [
     {
       name: "opened_at",
-      label: "Opened at",
+      label: "Date opened",
       description: "",
       kind: "event",
       units: ["day", "week"],
@@ -58,7 +60,8 @@ export const CATALOG: QueryCatalog = {
   tables: [
     {
       name: "backlog",
-      label: "Backlog",
+      label: "Open findings over time",
+      summary: "Every issue open at a component, counted on each day",
       description: "",
       measures: [
         {
@@ -82,7 +85,7 @@ export const CATALOG: QueryCatalog = {
       time: [
         {
           name: "as_of",
-          label: "As of",
+          label: "Calendar date",
           description: "",
           kind: "snapshot",
           units: ["day", "week"],
@@ -90,7 +93,7 @@ export const CATALOG: QueryCatalog = {
         },
         {
           name: "built_at",
-          label: "Built at",
+          label: "Build date",
           description: "",
           kind: "snapshot",
           units: ["day", "week"],
@@ -100,7 +103,8 @@ export const CATALOG: QueryCatalog = {
     },
     {
       name: "moves",
-      label: "Moves",
+      label: "New and fixed findings",
+      summary: "Each issue at a component that moved, counted when it moved",
       description: "",
       measures: [
         { name: "moves", label: "Moves", description: "", breakdowns: ["move", "severity"] },
@@ -115,7 +119,7 @@ export const CATALOG: QueryCatalog = {
       time: [
         {
           name: "moved_at",
-          label: "Moved at",
+          label: "Date moved",
           description: "",
           kind: "event",
           units: ["day", "week"],
@@ -126,6 +130,7 @@ export const CATALOG: QueryCatalog = {
     {
       name: "code_findings",
       label: "Code findings",
+      summary: "Every code finding nobody has fixed, counted on each day",
       description: "",
       measures: [
         {
@@ -141,7 +146,7 @@ export const CATALOG: QueryCatalog = {
       time: [
         {
           name: "as_of",
-          label: "As of",
+          label: "Calendar date",
           description: "",
           kind: "snapshot",
           units: ["day", "week"],

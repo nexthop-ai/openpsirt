@@ -10972,6 +10972,12 @@ components:
           type:
             - array
             - "null"
+        over_time:
+          description: The table read over time that counts what open_findings counts now, as each day or build date left it
+          type: string
+        summary:
+          description: One line saying what open_findings answers, as a screen shows it beside the label
+          type: string
         tables:
           description: Every table read over time, each with its own time columns, measures and fields
           items:
@@ -10995,6 +11001,8 @@ components:
             - "null"
       required:
         - label
+        - summary
+        - over_time
         - measures
         - fields
         - time
@@ -11291,6 +11299,9 @@ components:
         one_breakdown:
           description: Whether a query of it breaks down one way at most
           type: boolean
+        summary:
+          description: One line saying what the table answers, as a screen shows it beside the label
+          type: string
         time:
           description: Its time columns, one of which EVERY divides
           items:
@@ -11304,6 +11315,7 @@ components:
       required:
         - name
         - label
+        - summary
         - description
         - time
         - measures

@@ -435,8 +435,10 @@ func TestAQueryOverTimeIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		var body struct {
-			Label string `json:"label"`
-			Units []struct {
+			Label    string `json:"label"`
+			Summary  string `json:"summary"`
+			OverTime string `json:"over_time"`
+			Units    []struct {
 				Name    string `json:"name"`
 				Label   string `json:"label"`
 				Periods string `json:"periods"`
@@ -448,8 +450,10 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 				Units []string `json:"units"`
 			} `json:"time"`
 			Tables []struct {
-				Name string `json:"name"`
-				Time []struct {
+				Name    string `json:"name"`
+				Label   string `json:"label"`
+				Summary string `json:"summary"`
+				Time    []struct {
 					Name  string   `json:"name"`
 					Kind  string   `json:"kind"`
 					Units []string `json:"units"`
@@ -517,8 +521,21 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 		for _, unit := range body.Units {
 			units = append(units, fmt.Sprintf("%s %s %s %d", unit.Name, unit.Label, unit.Periods, unit.Most))
 		}
-		if !slices.Equal(units, []string{"day Daily Days 730", "week Weekly Weeks 104"}) {
+		if !slices.Equal(units, []string{"day Every day Days 730", "week Every week Weeks 104"}) {
 			t.Errorf("the catalog lists the units %v", units)
+		}
+		// A client says what each table answers beside its label, and finds
+		// the table counting open findings over time.
+		if body.Summary == "" {
+			t.Error("the catalog says nothing of what open_findings answers")
+		}
+		for _, table := range body.Tables {
+			if table.Label == "" || table.Summary == "" {
+				t.Errorf("the catalog names %s %q and says %q of it", table.Name, table.Label, table.Summary)
+			}
+		}
+		if body.OverTime != "backlog" {
+			t.Errorf("the catalog counts open findings over time on %q", body.OverTime)
 		}
 		if m := body.Tables[0].Measures; len(m) != 1 || m[0].Name != "issues_at_components" ||
 			!slices.Equal(m[0].Breakdowns, []string{"severity", "fix_released", "dismissed"}) {

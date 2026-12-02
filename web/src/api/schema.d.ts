@@ -13951,6 +13951,10 @@ export interface components {
             limits: components["schemas"]["QueryLimitsBody"];
             /** @description Every measure of open_findings, what is open now */
             measures: components["schemas"]["QueryMeasureBody"][] | null;
+            /** @description The table read over time that counts what open_findings counts now, as each day or build date left it */
+            over_time: string;
+            /** @description One line saying what open_findings answers, as a screen shows it beside the label */
+            summary: string;
             /** @description Every table read over time, each with its own time columns, measures and fields */
             tables: components["schemas"]["QueryTableBody"][] | null;
             /** @description The time columns of open_findings, one of which EVERY may divide */
@@ -14128,6 +14132,8 @@ export interface components {
             name: string;
             /** @description Whether a query of it breaks down one way at most */
             one_breakdown: boolean;
+            /** @description One line saying what the table answers, as a screen shows it beside the label */
+            summary: string;
             /** @description Its time columns, one of which EVERY divides */
             time: components["schemas"]["QueryTimeBody"][] | null;
             /** @description Whether EVERY over it names SINCE or LAST */

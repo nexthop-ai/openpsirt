@@ -365,6 +365,14 @@ from the API (`design-docs/interface-chart-builder.md` § The form), with the
 label of `open_findings`, each unit `every` divides by with its labels and the
 most periods `last` takes, and each time column's fields it lacks.
 
+| Catalog entry | Holds |
+|---|---|
+| A table's `label` | The words a screen names it by, saying what it counts: "Open findings over time", "New and fixed findings" |
+| A table's `summary`, and `open_findings`' | One line saying what the table answers, shown under the control choosing it |
+| `over_time` | The table counting what `open_findings` counts now, as each day or build date left it: `backlog` |
+| A unit's `label` | The words a period is offered by: "Every day", "Every week" |
+| A time column's `label` | The date it counts by: "Calendar date", "Build date", "Date opened", "Date moved" |
+
 | Measure | Counts |
 |---|---|
 | `findings` | Open findings: a component at an occurrence in a build (REQ-17), never folded to the package |
