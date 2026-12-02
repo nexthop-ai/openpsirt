@@ -318,3 +318,67 @@ func TestACheckWhoseReportMergesAnUndatedIssueFinishes(t *testing.T) {
 		}
 	})
 }
+
+// The same merge with the roles swapped: the undated issue is the one kept,
+// and gains the absorbed issue's date, so it is no longer undated either.
+func TestACheckWhoseReportDatesTheUndatedIssueItKeepsFinishes(t *testing.T) {
+	fixture.Each(t, func(t *testing.T, w *fixture.World) {
+		f := undatedBefore(t, w, "CVE-2026-0011")
+		when := f.arrived.Add(36 * time.Hour)
+		f.published(t, "GHSA-AAAA-BBBB-CCCC", when)
+		named := reportAt("CVE-2026-0011", libnl)
+		named.Issue.Aliases = []string{"GHSA-AAAA-BBBB-CCCC"}
+		if checking := f.check(t, &dated{at: time.Now().UTC(), reported: []finding.Reported{named}}); checking == nil {
+			t.Fatal("nothing was checked")
+		}
+		if name := issueOfMatch(t, f); name != "CVE-2026-0011" {
+			t.Fatalf("the match is read as %s, want the issue kept", name)
+		}
+		if got, _ := matchOf(t, f); !got.OpenedAt.Equal(when) {
+			t.Errorf("opened at %s, want the date the merge carried, %s", got.OpenedAt, when)
+		}
+	})
+}
+
+// A check's own merge takes an issue it read as undated, so the take of the
+// undated issues leaves it alone; a date the date pass wrote between the read
+// and the merge is still the date the match opens at.
+func TestADateLandingOnAnIssueTheCheckMergesIsSeenByTheCheck(t *testing.T) {
+	fixture.Each(t, func(t *testing.T, w *fixture.World) {
+		f := undatedBefore(t, w, "CVE-2026-0011")
+		if f.db.Stats().MaxOpenConnections == 1 {
+			t.Skip("one connection: nothing lands between the check's read and its write")
+		}
+		if _, err := finding.NewVulnerabilities(f.db.DB).Intern(t.Context(),
+			[]finding.Named{{Identifier: "GHSA-AAAA-BBBB-CCCC", Severity: "high"}}); err != nil {
+			t.Fatal(err)
+		}
+		when := f.arrived.Add(36 * time.Hour)
+		hook := &afterDating{rival: func() error { return datePass(context.Background(), f, when) }}
+		if _, err := f.queue.Add(t.Context(), queue.Check, strconv.FormatInt(f.old, 10)); err != nil {
+			t.Fatal(err)
+		}
+		hooked := *f.db
+		hooked.DB = f.db.WithQueryHook(hook)
+		named := reportAt("CVE-2026-0011", libnl)
+		named.Issue.Aliases = []string{"GHSA-AAAA-BBBB-CCCC"}
+		quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+		s := &dated{at: time.Now().UTC(), reported: []finding.Reported{named}}
+		if _, err := scanner.NewRunner(&hooked, f.queue, s, quiet, "test").Check(t.Context()); err != nil {
+			t.Fatalf("check: %v", err)
+		}
+		if !hook.fired {
+			t.Fatal("the date pass never ran between the check's read and its write")
+		}
+		if hook.landed != nil {
+			t.Fatal(hook.landed)
+		}
+		got, marked := matchOf(t, f)
+		switch {
+		case marked:
+			t.Error("the match is marked, though the issue was dated before the check wrote it")
+		case !got.OpenedAt.Equal(when):
+			t.Errorf("opened at %s, want the publication at %s", got.OpenedAt, when)
+		}
+	})
+}
