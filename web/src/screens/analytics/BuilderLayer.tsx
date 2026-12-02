@@ -47,6 +47,19 @@ export const ROW_HELP = {
   Show: "Chart type. Hover a dimmed one to see what it needs",
 } as const;
 
+// A hint for an option whose label leaves something out, said the way the
+// screen says it. Every other option's label is the whole of it, so it has
+// no hover; the catalog's descriptions define names for the API and are never
+// shown here.
+// eslint-disable-next-line no-restricted-syntax -- keyed on the query catalog's measure and time column names, which have no generated union
+const OPTION_HINTS: Record<string, string> = {
+  issues_at_components: "Each issue once per component, however many builds have it",
+  as_of: "As each day ended",
+  built_at: "As each build left it",
+  opened_at: "When each open finding first showed up",
+  moved_at: "When each one came in or left",
+};
+
 // A row's name, with what the row does on hover.
 function RowName({ row }: { row: keyof typeof ROW_HELP }) {
   return (
@@ -104,7 +117,7 @@ export function LayerForm({
             onChange={(event) => change(withFrom(catalog, tree, event.target.value))}
           >
             {tables(catalog).map((each) => (
-              <option key={each.name} value={each.name} title={each.summary}>
+              <option key={each.name} value={each.name}>
                 {each.label}
               </option>
             ))}
@@ -117,7 +130,7 @@ export function LayerForm({
             onChange={(event) => change(withMeasure(catalog, tree, event.target.value))}
           >
             {table.measures.map((measure) => (
-              <option key={measure.name} value={measure.name} title={measure.description}>
+              <option key={measure.name} value={measure.name} title={OPTION_HINTS[measure.name]}>
                 {measure.label}
               </option>
             ))}
@@ -157,7 +170,7 @@ export function LayerForm({
           >
             <option value="">+ Breakdown</option>
             {more.map((field) => (
-              <option key={field.name} value={field.name} title={field.description}>
+              <option key={field.name} value={field.name}>
                 {field.label}
               </option>
             ))}
@@ -325,7 +338,7 @@ function Over({
               <span className="builder-name">by</span>
               <select
                 aria-label="Counted by"
-                title={columns.find((time) => time.name === every.column)?.description}
+                title={OPTION_HINTS[every.column]}
                 value={`${tree.from || "open_findings"} ${every.column}`}
                 onChange={(event) => {
                   const [to = "", column = ""] = event.target.value.split(" ");
@@ -336,7 +349,7 @@ function Over({
                   <option
                     key={`${time.table} ${time.name}`}
                     value={`${time.table} ${time.name}`}
-                    title={time.description}
+                    title={OPTION_HINTS[time.name]}
                   >
                     {time.label}
                   </option>
@@ -446,7 +459,7 @@ function Where({
       >
         <option value="">+ Filter</option>
         {offeredFilters.map((each) => (
-          <option key={each.name} value={each.name} title={each.description}>
+          <option key={each.name} value={each.name}>
             {each.label}
           </option>
         ))}

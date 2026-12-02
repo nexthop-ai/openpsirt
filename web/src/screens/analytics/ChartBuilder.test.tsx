@@ -335,6 +335,30 @@ describe("the chart builder", () => {
     expect(textarea().value).toBe(queryText(MOVES_WEEKLY));
   });
 
+  it("never shows the catalog's own descriptions as an option's hover", async () => {
+    // Every description and summary made distinct, so a hover showing one is
+    // seen whichever it is.
+    let n = 0;
+    const said = (): string => `catalog text ${++n}`;
+    const described = JSON.parse(JSON.stringify(CATALOG), (key: string, value: unknown) =>
+      key === "description" || key === "summary" ? said() : value,
+    ) as typeof CATALOG;
+    const definitions = new Set(JSON.stringify(described).match(/catalog text \d+/g) ?? []);
+    serve((path) => (path === "/v1/query/catalog" ? { data: described } : undefined));
+    accept((path) => (path === "/v1/query" ? { data: answered(BACKLOG) } : undefined));
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(BACKLOG), show: "" }])),
+    );
+    await settle();
+    const hovers = [...mount.host().querySelectorAll<HTMLElement>("option, select")].map(
+      (each) => each.title,
+    );
+    expect(hovers.length).toBeGreaterThan(0);
+    expect(hovers.filter((title) => definitions.has(title))).toEqual([]);
+    // The summary is shown once, under From.
+    expect(definitions.size).toBeGreaterThan(0);
+  });
+
   it("says what each row does on hover, and links the guide", async () => {
     server(BY_SEVERITY);
     mount.render(

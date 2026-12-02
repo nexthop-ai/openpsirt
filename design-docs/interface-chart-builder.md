@@ -113,8 +113,8 @@ for the table chosen.
 |---|---|
 | Each row's name: From, Count, Over, By, Where, Show | On hover, what the row does, in one sentence |
 | Under From | The catalog's summary of the table read |
-| Each table offered | On hover, the catalog's summary |
-| Each measure, field and time column offered | On hover, the catalog's description |
+| Issues at components, and each date counted by | On hover, a short hint of the screen's own |
+| Every other option | Nothing on hover; its label says it |
 | A dimmed chart type | On hover, and on pressing it, what to change to get it (§ Chart types) |
 | The text, while blank | A query's shape as its placeholder |
 | Under the text | The order of the clauses in one line, and that Ctrl+Enter runs it |
@@ -257,7 +257,8 @@ by move, over the same window, where the first reads the backlog.
 
 Each string is said as one engineer says it to another. The words the
 screen's own labels use are kept; otherwise none of the query language's.
-The reader's visibility goes unsaid, because every screen counts under it.
+The reader's visibility goes unsaid, because every screen counts under it. The catalog's
+descriptions define names for the API and are never a hover here.
 
 | Label | Says |
 |---|---|
@@ -285,6 +286,11 @@ The reader's visibility goes unsaid, because every screen counts under it.
 | Open in builder | On each chart drawn from chart queries |
 | Write a query and run it. | In place of the chart, while the text is blank |
 | Showing the first 12 panels. The table and downloads have the rest. | Under small multiples past the bound |
+| Each issue once per component, however many builds have it | On hover over Issues at components |
+| As each day ended | On hover over Calendar date |
+| As each build left it | On hover over Build date |
+| When each open finding first showed up | On hover over Date opened |
+| When each one came in or left | On hover over Date moved |
 
 ## Tests
 
@@ -300,7 +306,7 @@ The reader's visibility goes unsaid, because every screen counts under it.
 | "a layer over the first query" | Each refusal |
 | "a chart's link" | The link written and read back, and the bound in characters |
 | "an answer over time" | Small multiples moving pointer, zoom and date range together, layers on their own axes, no two series of a layered chart in one color in either look, and the pace drawn from the notes |
-| "the chart builder" | Opening on the scope, names and the period bound from the catalog, the form writing the text, Run filling the form, a refusal, layers, blank text, the bound with no run, file or link; Over moving to a period and back with the summary under From; hover help on every row and the guide's link; an example replacing every query; Show listing every type, a dimmed one's note, and the one-press Over change; no Now on a table of moves, and its ring's note |
+| "the chart builder" | Opening on the scope, names and the period bound from the catalog, the form writing the text, Run filling the form, a refusal, layers, blank text, the bound with no run, file or link; Over moving to a period and back with the summary under From; no option's hover a catalog description or summary; hover help on every row and the guide's link; an example replacing every query; Show listing every type, a dimmed one's note, and the one-press Over change; no Now on a table of moves, and its ring's note |
 
 ## Limits
 
