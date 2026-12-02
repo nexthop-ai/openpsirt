@@ -206,7 +206,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 		if first == nil {
 			// Nothing open since the earliest day drawn: day 0 is the first
 			// opening of the selection, if it holds any.
-			if first, err = s.firstOpened(ctx, narrow, within); err != nil {
+			if first, err = s.firstOpened(ctx, narrow, within, `1 = 1`); err != nil {
 				return nil, err
 			}
 			if first == nil {
@@ -214,7 +214,22 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 				return out, nil
 			}
 		}
-		if day := first.UTC().Truncate(24 * time.Hour); day.After(since) {
+		day := first.UTC().Truncate(24 * time.Hour)
+		if day.After(since) {
+			// A finding that closed by the earliest day drawn is not among
+			// the moments, and opened before it: where the selection holds
+			// one, day 0 stays the earliest day drawn. Through the group
+			// index this is a range of each build that is empty unless the
+			// history reaches back that far.
+			older, err := s.firstOpened(ctx, narrow, within, `"f"."closed_at" <= ?`, since)
+			if err != nil {
+				return nil, err
+			}
+			if older != nil {
+				day = since
+			}
+		}
+		if day.After(since) {
 			since = day
 			if !since.Before(until) {
 				since = until.Add(-24 * time.Hour)
@@ -571,14 +586,15 @@ func chosenPackages(rows []trendRow, within Within) ([]ChosenPackage, bool) {
 	return out, false
 }
 
-// firstOpened is when the earliest finding the narrowing reads opened, or nil
-// where it reads none. It ignores a severity floor, so every floor of one
-// selection draws from one day 0.
+// firstOpened is when the earliest finding the narrowing reads opened, of
+// those meeting a condition, or nil where it reads none. It ignores a severity
+// floor, so every floor of one selection draws from one day 0.
 //
 // With a prefix, grouped by component and each component's identifier read
 // after: grouped on the identifier, a long text, MariaDB took 1.0 s after a
 // year of history against 0.14 s on the component.
-func (s *Store) firstOpened(ctx context.Context, narrow trendNarrowing, within Within) (*time.Time, error) {
+func (s *Store) firstOpened(ctx context.Context, narrow trendNarrowing, within Within, when string,
+	args ...any) (*time.Time, error) {
 	var read []struct {
 		Purl   string    `bun:"purl"`
 		Opened time.Time `bun:"opened"`
@@ -591,7 +607,7 @@ func (s *Store) firstOpened(ctx context.Context, narrow trendNarrowing, within W
 	if !within.Purl.Empty() {
 		q = q.ColumnExpr(`"f"."component_id" AS "component_id"`).GroupExpr(`"f"."component_id"`)
 	}
-	q, err := narrow(ctx, q, `"f"."opened_at" IS NOT NULL`)
+	q, err := narrow(ctx, q, `"f"."opened_at" IS NOT NULL AND `+when, args...)
 	if err != nil {
 		return nil, err
 	}
