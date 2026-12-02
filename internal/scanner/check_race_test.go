@@ -19,6 +19,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/dbtest"
 	"github.com/nexthop-ai/openpsirt/internal/dbtest/fixture"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/issuedate"
 	"github.com/nexthop-ai/openpsirt/internal/queue"
 	"github.com/nexthop-ai/openpsirt/internal/scanner"
@@ -379,6 +380,111 @@ func TestADateLandingOnAnIssueTheCheckMergesIsSeenByTheCheck(t *testing.T) {
 			t.Error("the match is marked, though the issue was dated before the check wrote it")
 		case !got.OpenedAt.Equal(when):
 			t.Errorf("opened at %s, want the publication at %s", got.OpenedAt, when)
+		}
+	})
+}
+
+// A report can name both an issue the check merges away and the dated issue
+// it merges into; the date the absorbed name was read with is the one the
+// issue kept carries.
+func TestACheckWhoseReportNamesTheDatedIssueItAbsorbsFinishes(t *testing.T) {
+	fixture.Each(t, func(t *testing.T, w *fixture.World) {
+		f := undatedBefore(t, w, "CVE-2026-0011")
+		when := f.arrived.Add(36 * time.Hour)
+		f.published(t, "GHSA-AAAA-BBBB-CCCC", when)
+		named := reportAt("CVE-2026-0011", libnl)
+		named.Issue.Aliases = []string{"GHSA-AAAA-BBBB-CCCC"}
+		s := &dated{at: time.Now().UTC(), reported: []finding.Reported{named, reportAt("GHSA-AAAA-BBBB-CCCC", libnl)}}
+		if checking := f.check(t, s); checking == nil {
+			t.Fatal("nothing was checked")
+		}
+		if got, _ := matchOf(t, f); !got.OpenedAt.Equal(when) {
+			t.Errorf("opened at %s, want the date the merge carried, %s", got.OpenedAt, when)
+		}
+	})
+}
+
+// One check can merge an issue into another and that one into a third; each
+// absorbed issue stands as the last, which carries the date.
+func TestACheckWhoseReportChainsTwoMergesFinishes(t *testing.T) {
+	fixture.Each(t, func(t *testing.T, w *fixture.World) {
+		f := undatedBefore(t, w, "CVE-2026-0011")
+		undatedIn(t, f, "PYSEC-2026-1")
+		when := f.arrived.Add(36 * time.Hour)
+		f.published(t, "GHSA-AAAA-BBBB-CCCC", when)
+		first := reportAt("PYSEC-2026-1", libnl)
+		first.Issue.Aliases = []string{"GHSA-AAAA-BBBB-CCCC"}
+		second := reportAt("CVE-2026-0011", libnl)
+		second.Issue.Aliases = []string{"PYSEC-2026-1"}
+		if checking := f.check(t, &dated{at: time.Now().UTC(), reported: []finding.Reported{first, second}}); checking == nil {
+			t.Fatal("nothing was checked")
+		}
+		if got, _ := matchOf(t, f); !got.OpenedAt.Equal(when) {
+			t.Errorf("opened at %s, want the date the merges carried, %s", got.OpenedAt, when)
+		}
+	})
+}
+
+// A name read as first seen after the replacement is left out of the check;
+// when the date pass dates it inside the stretch before the check's own merge
+// takes it, the check goes again and writes it.
+func TestANameTheCheckLeftOutAndItsMergeDatesIsWritten(t *testing.T) {
+	fixture.Each(t, func(t *testing.T, w *fixture.World) {
+		teamd := at("teamd", "1.31")
+		f := undatedIn(t, replacedInventoryOf(t, w, graph.Snapshot{
+			Root: root, Components: []graph.Described{swss, teamd, libnl},
+			Dependencies: []graph.Dependency{
+				{Parent: root, Child: swss}, {Parent: root, Child: teamd}, {Parent: swss, Child: libnl},
+			},
+		}, graph.Snapshot{
+			Root: root, Components: []graph.Described{swss, libnlFixed},
+			Dependencies: []graph.Dependency{{Parent: root, Child: swss}, {Parent: swss, Child: libnlFixed}},
+		}), "CVE-2026-0011")
+		if f.db.Stats().MaxOpenConnections == 1 {
+			t.Skip("one connection: nothing lands between the check's read and its write")
+		}
+		// Never asked about and first seen after the replacement: dated by
+		// its sighting, outside what the check covers.
+		if _, err := finding.NewVulnerabilities(f.db.DB).Intern(t.Context(),
+			[]finding.Named{{Identifier: "PYSEC-2026-1", Severity: "high"}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.db.NewUpdate().Table("vulnerability").
+			Set(`"first_seen_at" = ?`, f.replaced.Add(5*24*time.Hour)).
+			Where(`"identifier" = ?`, "PYSEC-2026-1").Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		when := f.arrived.Add(36 * time.Hour)
+		hook := &afterDating{rival: func() error { return datePass(context.Background(), f, when) }}
+		if _, err := f.queue.Add(t.Context(), queue.Check, strconv.FormatInt(f.old, 10)); err != nil {
+			t.Fatal(err)
+		}
+		hooked := *f.db
+		hooked.DB = f.db.WithQueryHook(hook)
+		named := reportAt("CVE-2026-0011", libnl)
+		named.Issue.Aliases = []string{"PYSEC-2026-1"}
+		quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+		s := &dated{at: time.Now().UTC(), reported: []finding.Reported{named, reportAt("PYSEC-2026-1", teamd)}}
+		if _, err := scanner.NewRunner(&hooked, f.queue, s, quiet, "test").Check(t.Context()); err != nil {
+			t.Fatalf("check: %v", err)
+		}
+		if !hook.fired {
+			t.Fatal("the date pass never ran between the check's read and its write")
+		}
+		if hook.landed != nil {
+			t.Fatal(hook.landed)
+		}
+		var rows []finding.Finding
+		if err := f.db.NewSelect().Model(&rows).Where(`"build_id" = ?`, f.build).Scan(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 2 {
+			t.Fatalf("%d matches, want both components'", len(rows))
+		}
+		for _, r := range rows {
+			if !r.OpenedAt.Equal(when) {
+				t.Errorf("a match opened at %s, want the publication at %s", r.OpenedAt, when)
+			}
 		}
 	})
 }

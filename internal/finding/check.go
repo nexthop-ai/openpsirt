@@ -416,12 +416,27 @@ func (s *Store) CheckReplaced(ctx context.Context, r Replaced, runID int64, repo
 		// different builds read the same undated issues, and taken first,
 		// each waited out the other's whole check.
 		var merged []*Vulnerabilities
+		// Each absorbed issue maps to the issue that stands, following a
+		// chain of merges within the check: one merge's issue kept can be the
+		// next one's absorbed, and the date lands on the last.
 		held := func() map[int64]int64 {
-			out := map[int64]int64{}
+			into := map[int64]int64{}
 			for _, interned := range merged {
 				for gone, kept := range interned.absorbed {
-					out[gone], out[kept] = kept, kept
+					into[gone] = kept
 				}
+			}
+			out := map[int64]int64{}
+			for gone := range into {
+				kept := gone
+				for hops := 0; hops <= len(into); hops++ {
+					next, ok := into[kept]
+					if !ok || next == kept {
+						break
+					}
+					kept = next
+				}
+				out[gone], out[kept] = kept, kept
 			}
 			return out
 		}
