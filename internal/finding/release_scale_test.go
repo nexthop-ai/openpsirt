@@ -150,7 +150,7 @@ func TestMeasureTheReleaseChartOverAReleaseLine(t *testing.T) {
 			map[int64][]access.Role{w.Product.ID: {access.PublicRead, access.PrivateRead}}, 0)
 		// As Home asks it: every tag by severity, newest first.
 		checked, err := query.Check(query.Shipped(), query.Tree{
-			Measures: query.Counts("issues_at_components"),
+			Measures: counts("issues_at_components"),
 			By:       []string{"release", "severity"},
 			Where:    []query.Condition{{Field: "product", Values: []any{w.Product.Name}}},
 			Sort:     &query.Sort{By: "release", Descending: true},

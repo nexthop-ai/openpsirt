@@ -443,6 +443,15 @@ func chart(t *testing.T, e *estate, db *database.DB, tree query.Tree) func(conte
 	}
 }
 
+// counts is each measure named, counted under no conditions of its own.
+func counts(names ...string) []query.MeasureAsked {
+	out := make([]query.MeasureAsked, 0, len(names))
+	for _, name := range names {
+		out = append(out, query.MeasureAsked{Name: name})
+	}
+	return out
+}
+
 // parsed is a query's text as its tree.
 func parsed(t *testing.T, text string) query.Tree {
 	t.Helper()
@@ -485,23 +494,23 @@ func TestMeasureTheEstate(t *testing.T) {
 				return got.Fixed, err
 			}},
 			{"home, open now", chart(t, e, db, query.Tree{From: query.Backlog,
-				Measures: query.Counts("issues_at_components"), By: []string{"severity"}, Where: where,
+				Measures: counts("issues_at_components"), By: []string{"severity"}, Where: where,
 				Every: every("as_of", "day", 1)})},
 			{"home, backlog by build date", chart(t, e, db, query.Tree{From: query.Backlog,
-				Measures: query.Counts("issues_at_components"), By: []string{"severity"}, Where: where,
+				Measures: counts("issues_at_components"), By: []string{"severity"}, Where: where,
 				Every: every("built_at", "week", 12)})},
 			{"home, moves by build date", chart(t, e, db, query.Tree{From: query.Moves,
-				Measures: query.Counts("moves"), By: []string{"move"}, Where: where,
+				Measures: counts("moves"), By: []string{"move"}, Where: where,
 				Every: every("built_at", "week", 12)})},
-			{"home, releases", chart(t, e, db, query.Tree{Measures: query.Counts("issues_at_components"),
+			{"home, releases", chart(t, e, db, query.Tree{Measures: counts("issues_at_components"),
 				By: []string{"release", "severity"}, Where: where,
 				Sort: &query.Sort{By: "release", Descending: true}})},
 			{"burndown, backlog", chart(t, e, db, query.Tree{From: query.Backlog,
-				Measures: query.Counts("issues_at_components"), By: []string{"severity", "fix_released"},
+				Measures: counts("issues_at_components"), By: []string{"severity", "fix_released"},
 				Where: append(slices.Clone(where), query.Condition{Field: "dismissed", Values: []any{false}}),
 				Every: &query.Every{Column: "as_of", Unit: "day"}})},
 			{"burndown, moves", chart(t, e, db, query.Tree{From: query.Moves,
-				Measures: query.Counts("moves"), By: []string{"move"}, Where: where,
+				Measures: counts("moves"), By: []string{"move"}, Where: where,
 				Every: &query.Every{Column: "moved_at", Unit: "day"}})},
 			// The two texts the burndown sheet sends: filtered counts in
 			// place of breakdowns, and the projection.

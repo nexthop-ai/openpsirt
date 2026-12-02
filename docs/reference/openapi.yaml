@@ -10918,7 +10918,7 @@ components:
           $ref: "#/components/schemas/QueryEvery"
           description: The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves, code_findings and code_moves; on open_findings, it divides opened_at alone
         from:
-          description: "The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; or code_moves, each code finding opened or fixed. Absent, open_findings"
+          description: "The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; code_moves, each code finding opened or fixed; or code_releases, the code findings each tagged release of one product holds now. Absent, open_findings"
           type: string
         limit:
           description: The most groups answered, from 1 to the deployment's cap. Absent, the cap
@@ -11082,7 +11082,7 @@ components:
       additionalProperties: false
       properties:
         as:
-          description: "The name of the count's column: a lower-case letter, then lower-case letters, digits and underscores, 63 at most. A screen heads the column with it, its underscores as spaces and its first letter in capitals. Absent, the measure's name"
+          description: "The name of the count's column: a lower-case letter, then lower-case letters, digits and underscores, 60 at most. A screen heads the column with it, its underscores as spaces and its first letter in capitals. Absent, the measure's name"
           type: string
         measure:
           description: The measure counted, by its catalog name
@@ -35477,6 +35477,8 @@ paths:
         `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot, a dismissed one included and marked `dismissed`; `moves`, each move into or out of the backlog; `code_findings`, each code finding not fixed at a snapshot; or `code_moves`, each code finding opened or fixed. These four are read only with `every`, which divides a time column into days, weeks or calendar months and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A period of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by `built_at`, the backlog of the newest build by build date in it. A period of `moves` is every move in it. On `open_findings`, `every` divides `opened_at`: an issue at a component, by its identifying name, is in the period its earliest open finding opened in, with every later finding of it, and in none where that is before the first period.
 
         `code_findings` and `code_moves` are read by a reader of security testing material, with `since` or `last`: in the product named, where anybody else reading that product is refused with 403, or with no product named, in every product whose security testing material you read. Their `notes` carry the analyzer changes in the periods and how many code findings are no longer detected now. A breakdown by `release` counts each tag of one product, in the order the tags went out. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and the packages a component name chose.
+
+        `code_releases` is the code findings each tagged release of one product holds now, read by a reader of security testing material. It names one product, breaks down by `release` first, and takes neither `every` nor `project`. A count's own `where` names one `state` (`open`, `dismissed`, `not-security` or `no-longer-detected`) or `tier` values, never both. Without `limit` the answer is the newest releases a chart plots; with it, the first that many releases in the order asked, out of the most a chart plots. `limit` counts releases, and `truncated` says releases were left out.
 
         A count may hold conditions of its own and a name: `{"measure":"issues_at_components","where":[{"field":"fix_released","values":[false]}],"as":"no_fix_yet"}`, in text `COUNT(*) WHERE fix_released = FALSE AS no_fix_yet`. A screen heads each column with its name.
 

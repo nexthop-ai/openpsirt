@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/uptrace/bun"
@@ -131,12 +132,7 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 // product, and its rows already passed visibility, so only tags the answer
 // holds of that product are read.
 func (s *Store) labelReleases(ctx context.Context, q Checked, out *Table) error {
-	at := -1
-	for i, f := range q.by {
-		if f.Name == fieldRelease {
-			at = i
-		}
-	}
+	at := slices.IndexFunc(out.Columns, func(c Column) bool { return c.Name == fieldRelease && c.Kind != Count })
 	var product string
 	for _, c := range q.where {
 		if c.field.Name == fieldProduct && len(c.values) == 1 {

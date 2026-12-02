@@ -146,5 +146,8 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 			out.Rows = append(out.Rows, row)
 		}
 	}
+	if err := s.labelReleases(ctx, q, &out); err != nil {
+		return Table{}, err
+	}
 	return out, nil
 }

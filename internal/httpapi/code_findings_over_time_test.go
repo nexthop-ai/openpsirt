@@ -512,3 +512,32 @@ func TestWhoMayReadCodeFindingsOverTime(t *testing.T) {
 		}
 	})
 }
+
+// A projection of code findings reads its pace from the days the trend can
+// compare: day 0 has no day before it, so its moves are out of the pace.
+func TestAProjectionOfCodeFindingsReadsDaysItCanCompare(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		trendSeeded(t, r)
+		w := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodPost, "/v1/query",
+			`{"text":"SELECT as_of, COUNT(*) AS not_fixed FROM code_findings WHERE product = 'mine' `+
+				`EVERY as_of DAY LAST 7 DAYS PROJECT not_fixed TOWARD 0 PACE LAST 7 DAYS"}`)
+		var got struct {
+			Rows       [][]any `json:"rows"`
+			Projection struct {
+				Pace struct {
+					Days int `json:"days"`
+				} `json:"pace"`
+			} `json:"projection"`
+		}
+		if w.Code != http.StatusOK {
+			t.Fatalf("answered %d: %s", w.Code, w.Body.String())
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Rows) != 7 || got.Projection.Pace.Days != 6 {
+			t.Errorf("%d days answered and the pace read over %d; want 7 days and a pace over the 6 after day 0",
+				len(got.Rows), got.Projection.Pace.Days)
+		}
+	})
+}

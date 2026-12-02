@@ -269,7 +269,7 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | Text | Tree |
 |---|---|
 | Grouped columns in `SELECT`, in order | `by` |
-| `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves` | `from`; `FROM open_findings` writes none |
+| `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves`, `FROM code_releases` | `from`; `FROM open_findings` writes none |
 | `COUNT(*)` | `findings` in `measures`; `issues_at_components` on `backlog`, `moves` on `moves`, `code_findings` on `code_findings` and `code_releases`, `code_moves` on `code_moves` |
 | `COUNT(*) WHERE … AS name` | An object in `measures`: `measure`, `where` as the query's conditions write it, `as` |
 | `COUNT(*)` with neither | The measure's name alone |
@@ -476,7 +476,7 @@ it with no fix released.
 | A severity condition on a count keeps the bands named, never a band and every worse one | It picks rows the query already counts, so a set of bands is a column, as `COUNT(*) WHERE severity = 'high'` reads |
 | A condition names each field once, and its values pass the checks a filter's do | One condition per field, as in the query's `where` |
 | A field a time column does not offer is refused in a count's `where` as in the query's | `fix_released` by `built_at` is no more known in a count |
-| `as` is a lower-case letter, then lower-case letters, digits and underscores, at most 63 | A name the text writes back, and an engine's identifier bound |
+| `as` is a lower-case letter, then lower-case letters, digits and underscores, at most 60 | A name the text writes back; its column in a statement takes a prefix of two characters, and the engines bound an identifier at 63 |
 | `as` repeating a column of the table, or another count's name, is refused | An answer's columns are named once |
 | A measure named twice needs an `as` on each but one | Two columns of one name answer nothing |
 | A count's column is headed by its `as` made readable: underscores as spaces, the first letter in capitals; with no `as`, by the measure's label | Every heading a chart draws comes from the query |
@@ -721,7 +721,7 @@ GROUP BY release, released_on ORDER BY release
 | `release` | The tag, by name; its column's `labels` give the name a person reads where it differs | Group, first |
 | `released_on` | The day it went out, where somebody said, and the day it was declared otherwise | Group |
 | `tier` | The tier of the rule's weaknesses as rated now | Group; a count's own `where` |
-| `state` | `open`, `dismissed`, `not_security`, `no_longer_detected` | A count's own `where`, one value |
+| `state` | `open`, `dismissed`, `not-security`, `no-longer-detected`, as the code finding list spells them | A count's own `where`, one value |
 | `product`, `variant`, `series`, `method`, `component`, `component_version` | The selection the code finding tables take, without a branch or a subtree | Filter on one value; `product` required |
 
 | Rule | Reason |
@@ -731,7 +731,9 @@ GROUP BY release, released_on ORDER BY release
 | No `EVERY` and no `PROJECT` | A tag is one frozen point, answered today |
 | A count names one `state`, and no `tier` beside it | A code finding on two builds in two states counts in both, and the computation splits states by release alone |
 | Releases come in the order each went out; `ORDER BY release` or `released_on` states it, `DESC` reverses it, and `ORDER BY` a count orders by it | The axis is the sequence |
-| `LIMIT n` keeps the newest n releases; without it, the most a chart plots | The releases somebody compares are the recent ones |
+| Without `LIMIT`, the newest releases a chart plots by default; `LIMIT n` keeps the first n releases in the order asked, out of the most a chart plots, and is refused above that | The releases somebody compares are the recent ones, and a cut after ordering answers the release with the highest count |
+| `LIMIT` counts releases: a release broken down by tier is a row for each tier | A release's tiers are one release |
+| `truncated` says releases were left out, older ones or those past the limit | A cut answer says so |
 | A release is listed once a run of a series in the selection was applied to one of its builds | A release never analyzed is absent, and one analyzed with nothing open is a row at zero |
 
 ## Opened over time

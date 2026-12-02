@@ -147,7 +147,7 @@ func checkProject(c *Checked, t Tree, lim Limits) error {
 		if days == 0 {
 			return refusal.Errorf("PACE counts days or weeks: send LAST n DAYS or LAST n WEEKS")
 		}
-		if p.Pace.Last < 1 || p.Pace.Last*days > mostPaceDays {
+		if p.Pace.Last < 1 || p.Pace.Last > mostPaceDays/days {
 			return refusal.Errorf("PACE reads from 1 to %d days, or %d weeks, back: send a number in that range",
 				mostPaceDays, mostPaceDays/7)
 		}
@@ -156,12 +156,12 @@ func checkProject(c *Checked, t Tree, lim Limits) error {
 	if p.As != "" {
 		if !asName.MatchString(p.As) {
 			return refusal.Errorf("%q is no name a projection takes: send a letter, then letters, digits and "+
-				"underscores, 63 at most", p.As)
-		}
-		if slices.Contains(columns, p.As) || overTimeTable(table).takes(p.As) {
-			return refusal.Errorf("%s names a column already: name the projection something else", p.As)
+				"underscores, 60 at most", p.As)
 		}
 		out.name = p.As
+	}
+	if slices.Contains(columns, out.name) || overTimeTable(table).takes(out.name) {
+		return refusal.Errorf("%s names a column already: name the projection something else with AS", out.name)
 	}
 	c.project = out
 	return nil
@@ -228,7 +228,9 @@ func (p *projectChecked) ofCodeFindings(e *everyChecked, measures []checkedMeasu
 		}
 	}
 	today := func(int) int { return notFixed }
-	return p.project(e, measures, today, func(int) *int { return nil }, done, added, since, now)
+	// Day 0 has no moves the trend can compare, so its forced zeros are left
+	// out of the pace rather than averaged in.
+	return p.project(e, measures, today, func(int) *int { return nil }, done[1:], added[1:], since, now)
 }
 
 // project is the projection of the count at p.measure from what each count

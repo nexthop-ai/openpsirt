@@ -204,7 +204,7 @@ func TestEverySecurityTestingFigureRefusesAReaderOfDependencyWorkAlone(t *testin
 			return err
 		},
 		"ByRelease": func() error {
-			_, err := ByRelease(t.Context(), nil, reader, scope, 1)
+			_, _, err := ByRelease(t.Context(), nil, reader, scope, 1)
 			return err
 		},
 		"CountsBySeries": func() error {
@@ -309,7 +309,7 @@ func TestEverySecurityTestingFigureAcrossProductsRefusesAProductNotReadAtSecurit
 			return err
 		},
 		"ByRelease": func() error {
-			_, err := ByRelease(t.Context(), nil, reader, scope, 1)
+			_, _, err := ByRelease(t.Context(), nil, reader, scope, 1)
 			return err
 		},
 		"CountsOfComponent": func() error {
@@ -347,7 +347,7 @@ func TestAFigureOfOneProductRefusesAScopeAcrossProductsToAReaderOfEveryProduct(t
 			return err
 		},
 		"ByRelease": func() error {
-			_, err := ByRelease(t.Context(), nil, reader, scope, 1)
+			_, _, err := ByRelease(t.Context(), nil, reader, scope, 1)
 			return err
 		},
 		"CountsOfComponent": func() error {

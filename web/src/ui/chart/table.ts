@@ -105,7 +105,7 @@ function listOf(answer: Answer, row: unknown[], column: number): string | undefi
   return codeFindingsAt(product, {
     ...(narrowed as Omit<CodeFindingsAsked, "method">),
     branch_or_tag: release,
-    state: state.replaceAll("_", "-") as CodeFindingsAsked["state"],
+    state: state as CodeFindingsAsked["state"],
   });
 }
 

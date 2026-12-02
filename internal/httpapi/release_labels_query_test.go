@@ -6,6 +6,7 @@ package httpapi_test
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
@@ -41,6 +42,12 @@ func TestAReleaseBreakdownLabelsEachTagAsItIsShown(t *testing.T) {
 		labels := got.Columns[0].Labels
 		if len(labels) != 1 || labels["release-1"] != "Release-1" {
 			t.Errorf("labels %v, want release-1 shown as Release-1 and v2 as itself", labels)
+		}
+		opened := ask("SELECT opened_at, release, COUNT(*) AS open_issues FROM open_findings WHERE product = 'mine' " +
+			"EVERY opened_at WEEK LAST 4 WEEKS GROUP BY release")
+		if at := slices.IndexFunc(opened.Columns, func(c answerColumn) bool { return c.Name == "release" }); at < 0 ||
+			opened.Columns[at].Labels["release-1"] != "Release-1" {
+			t.Errorf("over opened_at the columns are %+v; want release-1 shown as Release-1", opened.Columns)
 		}
 	})
 }

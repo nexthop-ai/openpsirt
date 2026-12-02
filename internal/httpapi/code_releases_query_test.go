@@ -5,6 +5,7 @@ package httpapi_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -13,13 +14,16 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
 )
 
+type answerColumn struct {
+	Name   string            `json:"name"`
+	Label  string            `json:"label"`
+	Labels map[string]string `json:"labels"`
+}
+
 type releasesAnswer struct {
-	Columns []struct {
-		Name   string            `json:"name"`
-		Label  string            `json:"label"`
-		Labels map[string]string `json:"labels"`
-	} `json:"columns"`
-	Rows [][]any `json:"rows"`
+	Columns   []answerColumn `json:"columns"`
+	Rows      [][]any        `json:"rows"`
+	Truncated bool           `json:"truncated"`
 }
 
 func askReleases(t *testing.T, r *httpapitest.Reach, text string) releasesAnswer {
@@ -62,7 +66,7 @@ func TestCodeReleasesAnswerWhatTheReleaseLineAnswers(t *testing.T) {
 		var line releasesRead
 		httpapitest.Read(t, r, "security-testing-reader", releasesOf, &line)
 		got := askReleases(t, r, "SELECT release, released_on, COUNT(*) AS not_fixed, COUNT(*) WHERE state = 'open' AS open, "+
-			"COUNT(*) WHERE state = 'no_longer_detected' AS no_longer_detected, "+
+			"COUNT(*) WHERE state = 'no-longer-detected' AS no_longer_detected, "+
 			"COUNT(*) WHERE tier = 'memory-safety' AS memory_safety FROM code_releases "+
 			"WHERE product = 'mine' GROUP BY release, released_on ORDER BY release")
 		var want, said []string
@@ -97,6 +101,58 @@ func TestCodeReleasesAnswerWhatTheReleaseLineAnswers(t *testing.T) {
 		tiers := askReleases(t, r, "SELECT release, tier, COUNT(*) FROM code_releases WHERE product = 'mine' GROUP BY release, tier")
 		if len(tiers.Rows) != 3*4 || tiers.Rows[0][1] != "memory-safety" || tiers.Rows[0][2] != float64(2) {
 			t.Errorf("by tier the rows are %v; want four tiers a release, v1.0's memory safety at 2", tiers.Rows)
+		}
+	})
+}
+
+// LIMIT counts releases, after the order asked, out of the most a plot
+// holds; without it the newest a chart plots are answered. Either way the
+// answer says when releases were left out.
+func TestCodeReleasesLimitTheReleasesAfterOrdering(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		two := httpapitest.OtherToolRun("codeql", "overflow", "787", "src/x.c", 5, 9)
+		one := httpapitest.OtherToolRun("codeql", "overflow", "787", "src/x.c", 5)
+		start := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+		for i := range 14 {
+			doc := one
+			if i == 0 {
+				doc = two
+			}
+			tagged(t, r, fmt.Sprintf("v%02d", i), start.AddDate(0, i, 0), doc)
+		}
+		const ask = "SELECT release, COUNT(*) AS n FROM code_releases WHERE product = 'mine' GROUP BY release"
+		names := func(got releasesAnswer) []string {
+			var out []string
+			for _, row := range got.Rows {
+				out = append(out, row[0].(string))
+			}
+			return out
+		}
+		plotted := askReleases(t, r, ask)
+		if got := names(plotted); len(got) != 12 || got[0] != "v02" || !plotted.Truncated {
+			t.Errorf("with no LIMIT the releases are %v, truncated %v; want the newest 12 from v02, truncated",
+				got, plotted.Truncated)
+		}
+		every := askReleases(t, r, ask+" LIMIT 40")
+		if got := names(every); len(got) != 14 || every.Truncated {
+			t.Errorf("LIMIT 40 answers %v, truncated %v; want all 14, whole", got, every.Truncated)
+		}
+		top := askReleases(t, r, ask+" ORDER BY n DESC LIMIT 1")
+		if got := names(top); len(got) != 1 || got[0] != "v00" || !top.Truncated {
+			t.Errorf("the release with the most is %v, truncated %v; want v00, truncated", got, top.Truncated)
+		}
+		tiers := askReleases(t, r, "SELECT release, tier, COUNT(*) FROM code_releases WHERE product = 'mine' "+
+			"GROUP BY release, tier ORDER BY release DESC LIMIT 1")
+		if len(tiers.Rows) != 4 || tiers.Rows[0][0] != "v13" {
+			t.Errorf("LIMIT 1 by tier answers %v; want the newest release's four tiers", tiers.Rows)
+		}
+		body, err := json.Marshal(map[string]string{"text": ask + " LIMIT 51"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodPost, "/v1/query", string(body))
+		if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "from 1 to 50 releases") {
+			t.Errorf("LIMIT 51 answered %d %s; want a refusal naming 50", w.Code, w.Body.String())
 		}
 	})
 }

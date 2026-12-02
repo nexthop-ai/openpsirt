@@ -145,6 +145,28 @@ SELECT moved_at, move, COUNT(*) FROM code_moves
 EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
 ```
 
+### Code findings by release
+
+| | |
+|---|---|
+| Name | `code_releases` |
+| One row | A code finding not fixed on a build of a tagged release, once however many of its builds hold it, counted now |
+| Time column | None: read now, never with `EVERY` |
+| Answers | What each release still holds from security testing, by tier or by state |
+| Breaks down by | `release` first, then `released_on` or `tier` |
+| Needs | A condition on `product` naming one, and reading security testing material |
+
+A count's own `WHERE` names one `state` (`open`, `dismissed`, `not-security`,
+`no-longer-detected`) or `tier` values, never both. Without `LIMIT` the answer
+is the newest 12 releases. `LIMIT n` counts releases, each a row or a row for
+each tier: it keeps the first n in the order asked, out of the newest 50.
+`truncated` says releases were left out.
+
+```sql
+SELECT release, COUNT(*) AS not_fixed, COUNT(*) WHERE state = 'open' AS open
+FROM code_releases WHERE product = 'mine' GROUP BY release ORDER BY release
+```
+
 ## Credentials
 
 A query is a person's read. Send it from a signed-in session, or with a
@@ -375,7 +397,7 @@ naming the character it starts at.
 | `COUNT(DISTINCT component)` | Counts distinct components | `components` |
 | `COUNT(DISTINCT product, issue, component)` | Counts issues at components, once in each product | `issues_at_components` |
 | `COUNT(*) WHERE severity = 'high' AS high` | A filtered count: only what its own conditions keep, on top of the query's `WHERE`, in a column of its own name | A count's `where` and `as` |
-| `AS name` after a count | The count's column name: a lower-case letter, then lower-case letters, digits and underscores, 63 at most | A count's `as` |
+| `AS name` after a count | The count's column name: a lower-case letter, then lower-case letters, digits and underscores, 60 at most | A count's `as` |
 | `PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace` | Where the latest pace takes one count, and the day it reaches each target; after `EVERY` | `project` |
 | `FROM open_findings`, `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves` | The one table | `from` |
 | `EVERY as_of DAY`, `EVERY moved_at WEEK`, `EVERY opened_at MONTH` | Divides the time column into periods; this product's own, not SQL | `every` |
@@ -674,6 +696,9 @@ syntax.
 | `PROJECT` on `backlog` without `dismissed = FALSE`, or with a `fix_released` filter | `dismissed = FALSE`, and the `fix_released` side named as a target |
 | No target, a target named twice, a negative number, the projected count as its own target, or a name that is no count | A count of the query or a whole number |
 | A pace past 91 days or 13 weeks, below one, or in months | A pace in that range |
+| `code_releases` without a `product` condition naming one, without `GROUP BY release` first, or with `EVERY` or `PROJECT` | One product, `release` as the first breakdown, and neither |
+| A `code_releases` count naming several states, or a state beside a tier breakdown | One state a count, or the tiers without states |
+| `LIMIT` on `code_releases` below 1 or above 50 | A limit in that range, or none for the newest 12 |
 
 A product you cannot read holds nothing for you: naming it answers exactly as
 naming one never declared: zero, or no groups. A pipeline's key is refused with 403.

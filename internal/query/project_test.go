@@ -59,6 +59,7 @@ func TestACountsOwnWhereIsRefusedWhatItCannotCount(t *testing.T) {
 		{"SELECT as_of, COUNT(*) AS open, COUNT(*) WHERE severity = 'low' AS open" + over, "two counts are named open"},
 		{"SELECT as_of, COUNT(*) AS severity" + over, "severity is a column of backlog"},
 		{"SELECT as_of, COUNT(*) AS as_of" + over, "as_of is a column of backlog"},
+		{"SELECT as_of, COUNT(*) AS " + strings.Repeat("n", 61) + over, "60 at most"},
 		{"SELECT built_at, COUNT(*) WHERE fix_released = FALSE AS no_fix FROM backlog EVERY built_at DAY",
 			"fix_released over built_at is not offered"},
 		{"SELECT COUNT(*) WHERE product = 'x' AS mine FROM open_findings",
@@ -100,6 +101,9 @@ func TestProjectIsRefusedWhatCannotBeProjected(t *testing.T) {
 		{kept + "PROJECT open TOWARD 0 PACE LAST 14 WEEKS", "PACE reads from 1 to 91 days"},
 		{kept + "PROJECT open TOWARD 0 AS open", "open names a column already"},
 		{kept + "PROJECT open TOWARD 0 AS severity", "severity names a column already"},
+		{"SELECT as_of, COUNT(*) AS open, COUNT(*) WHERE severity = 'low' AS projected FROM backlog " +
+			"WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD 0", "projected names a column already"},
+		{kept + "PROJECT open TOWARD 0 PACE LAST 2635249153387078803 WEEKS", "PACE reads from 1 to 91 days"},
 		{"SELECT severity, COUNT(*) AS open FROM open_findings GROUP BY severity", ""},
 	} {
 		_, err := checkedText(t, c.text)

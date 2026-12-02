@@ -32,16 +32,6 @@ func (m MeasureAsked) Column() string {
 	return m.Name
 }
 
-// Counts is each measure named, counted under no conditions of its own and
-// named by its catalog name.
-func Counts(names ...string) []MeasureAsked {
-	out := make([]MeasureAsked, 0, len(names))
-	for _, name := range names {
-		out = append(out, MeasureAsked{Name: name})
-	}
-	return out
-}
-
 // checkedMeasure is a count found in the catalog: the measure, its own
 // conditions checked against their fields, and the column it answers in.
 type checkedMeasure struct {
@@ -52,7 +42,9 @@ type checkedMeasure struct {
 
 // asName is what a count's or a projection's name may be: a letter, then
 // letters, digits and underscores, in lower case, as the text writes a name.
-var asName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
+// Sixty at most: a statement prefixes its column with two characters, and
+// PostgreSQL cuts an identifier at 63, so two longer names could meet.
+var asName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,59}$`)
 
 // Readable is a column's name as a screen labels it: its underscores as
 // spaces and its first letter in capitals, so no_fix_yet reads No fix yet.
@@ -91,7 +83,7 @@ func checkMeasures(table measureTable, asked []MeasureAsked, lim Limits) ([]chec
 		if a.As != "" {
 			if !asName.MatchString(a.As) {
 				return nil, refusal.Errorf("%q is no name a count takes: send a letter, then letters, digits and "+
-					"underscores, 63 at most", a.As)
+					"underscores, 60 at most", a.As)
 			}
 			if slices.Contains(table.taken, a.As) {
 				return nil, refusal.Errorf("%s is a column of %s: name the count something else", a.As, table.name)

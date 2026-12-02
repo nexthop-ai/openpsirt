@@ -6489,6 +6489,8 @@ export interface paths {
          *
          *     `code_findings` and `code_moves` are read by a reader of security testing material, with `since` or `last`: in the product named, where anybody else reading that product is refused with 403, or with no product named, in every product whose security testing material you read. Their `notes` carry the analyzer changes in the periods and how many code findings are no longer detected now. A breakdown by `release` counts each tag of one product, in the order the tags went out. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and the packages a component name chose.
          *
+         *     `code_releases` is the code findings each tagged release of one product holds now, read by a reader of security testing material. It names one product, breaks down by `release` first, and takes neither `every` nor `project`. A count's own `where` names one `state` (`open`, `dismissed`, `not-security` or `no-longer-detected`) or `tier` values, never both. Without `limit` the answer is the newest releases a chart plots; with it, the first that many releases in the order asked, out of the most a chart plots. `limit` counts releases, and `truncated` says releases were left out.
+         *
          *     A count may hold conditions of its own and a name: `{"measure":"issues_at_components","where":[{"field":"fix_released","values":[false]}],"as":"no_fix_yet"}`, in text `COUNT(*) WHERE fix_released = FALSE AS no_fix_yet`. A screen heads each column with its name.
          *
          *     `project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward one or more targets, each another count or a number, and answers `projection`: the pace, the day each target is reached, and the projected line's points. On `backlog` the query keeps `dismissed` false and holds no `fix_released` filter, since the pace is read from every move of the selection.
@@ -13926,7 +13928,7 @@ export interface components {
             by?: string[] | null;
             /** @description The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves, code_findings and code_moves; on open_findings, it divides opened_at alone */
             every?: components["schemas"]["QueryEvery"];
-            /** @description The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; or code_moves, each code finding opened or fixed. Absent, open_findings */
+            /** @description The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; code_moves, each code finding opened or fixed; or code_releases, the code findings each tagged release of one product holds now. Absent, open_findings */
             from?: string;
             /**
              * Format: int64
@@ -14000,7 +14002,7 @@ export interface components {
             values: unknown[] | null;
         };
         QueryCount: {
-            /** @description The name of the count's column: a lower-case letter, then lower-case letters, digits and underscores, 63 at most. A screen heads the column with it, its underscores as spaces and its first letter in capitals. Absent, the measure's name */
+            /** @description The name of the count's column: a lower-case letter, then lower-case letters, digits and underscores, 60 at most. A screen heads the column with it, its underscores as spaces and its first letter in capitals. Absent, the measure's name */
             as?: string;
             /** @description The measure counted, by its catalog name */
             measure: string;

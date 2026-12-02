@@ -11,6 +11,7 @@ import (
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/analysis"
+	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/refusal"
 )
 
@@ -26,12 +27,12 @@ const (
 )
 
 // The states a code finding of a release stands in, in the order a table
-// shows them.
+// shows them, spelled as the code finding list spells them.
 const (
-	stateOpen             = "open"
-	stateDismissed        = "dismissed"
-	stateNotSecurity      = "not_security"
-	stateNoLongerDetected = "no_longer_detected"
+	stateOpen             = string(analysis.Open)
+	stateDismissed        = string(analysis.Dismissed)
+	stateNotSecurity      = string(analysis.NotSecurity)
+	stateNoLongerDetected = string(analysis.NoLongerDetected)
 )
 
 var stateValues = []string{stateOpen, stateDismissed, stateNotSecurity, stateNoLongerDetected}
@@ -87,8 +88,8 @@ func codeReleasesTable() VirtualTable {
 			{
 				Name: fieldState, Label: "State", Kind: Text, Values: stateValues, Counted: true, Labels: stateLabels,
 				Description: "What stands on the code finding on a build of the release: open is answered by nothing; " +
-					"dismissed is dismissed by a decision or a suppression rule; not_security is decided not a security " +
-					"issue; no_longer_detected is unseen by a comparable run. One on two builds in two states counts in " +
+					"dismissed is dismissed by a decision or a suppression rule; not-security is decided not a security " +
+					"issue; no-longer-detected is unseen by a comparable run. One on two builds in two states counts in " +
 					"both, so a count names one state. Counted only",
 			},
 		}, selected...),
@@ -192,9 +193,10 @@ func checkReleases(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
 		r.order = -1
 	}
 	if t.Limit != nil {
-		if *t.Limit < 1 || *t.Limit > lim.Groups {
+		most := min(lim.Groups, database.APlot.Most)
+		if *t.Limit < 1 || *t.Limit > most {
 			return out, refusal.Errorf("the limit is %d, and an answer holds from 1 to %d releases: "+
-				"send a limit in that range, or none for the newest a chart holds", *t.Limit, lim.Groups)
+				"send a limit in that range, or none for the newest %d", *t.Limit, most, database.APlot.ByDefault)
 		}
 		r.limit = *t.Limit
 	}
@@ -213,15 +215,21 @@ func (c Checked) Releases() (n Narrowing, series, method string, ok bool) {
 }
 
 // RunCodeReleases answers a checked query over code_releases in a resolved
-// scope: the newest releases LIMIT keeps, the plot's number without one,
-// each a row or a row for each tier, in the order asked.
+// scope, each release a row or a row for each tier, in the order asked.
+// Without LIMIT it is the plot's newest releases; with LIMIT n, the first n
+// releases in that order out of the most a plot holds. Truncated says older
+// releases, or releases past n, were left out.
 func (s *Store) RunCodeReleases(ctx context.Context, subject access.Subject, q Checked,
 	scope analysis.Scope) (Table, error) {
 	r := q.releases
 	if r == nil {
 		return Table{}, errNotEvery
 	}
-	released, err := analysis.ByRelease(ctx, s.db, subject, scope, r.limit)
+	read := 0
+	if r.limit > 0 {
+		read = database.APlot.Most
+	}
+	released, cut, err := analysis.ByRelease(ctx, s.db, subject, scope, read)
 	if err != nil {
 		return Table{}, err
 	}
@@ -235,7 +243,7 @@ func (s *Store) RunCodeReleases(ctx context.Context, subject access.Subject, q C
 	if len(shown) > 0 {
 		columns[0].Labels = shown
 	}
-	out := Table{Columns: columns}
+	out := Table{Columns: columns, Truncated: cut}
 	order := make([]int, len(released))
 	for i := range order {
 		order[i] = i
@@ -251,6 +259,9 @@ func (s *Store) RunCodeReleases(ctx context.Context, subject access.Subject, q C
 		})
 	} else if r.descending {
 		slices.Reverse(order)
+	}
+	if r.limit > 0 && len(order) > r.limit {
+		order, out.Truncated = order[:r.limit], true
 	}
 	tiers := []string{""}
 	if slices.Contains(r.by, fieldTier) {

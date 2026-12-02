@@ -22,7 +22,7 @@ func TestCodeReleasesAreRefusedAnOrderTheyCannotGive(t *testing.T) {
 			Project: &Project{Measure: measureCodeFindings, Toward: []Target{{Count: new(int)}}}},
 			"project code_findings EVERY as_of DAY"},
 		{Tree{From: CodeReleases, Measures: Counts(measureCodeFindings), By: []string{fieldRelease}, Where: product,
-			Limit: new(int)}, "an answer holds from 1 to 500 releases"},
+			Limit: new(int)}, "an answer holds from 1 to 50 releases"},
 	} {
 		_, err := Check(Shipped(), c.tree, Limits{Groups: 500, FilterValues: 3, Breakdowns: 3})
 		if err == nil || !strings.Contains(err.Error(), c.says) {
