@@ -190,6 +190,32 @@ describe("an answer over time", () => {
     ]);
   });
 
+  it("draws a month to date at its month's end, named by the day it ends", () => {
+    const monthly = answerOf(
+      moves.columns ?? [],
+      [
+        ["2026-10-31", "fixed", 4],
+        ["2026-11-30", "fixed", 5],
+        ["2026-12-01", "fixed", 1],
+      ],
+      { from: "moves", by: ["move"], every: { column: "moved_at", unit: "month" } },
+    );
+    const option = timeOption([{ answer: monthly, show: "bars" }], paint);
+    const fixed = (option.series as { name: string; data: [number, number][] }[]).find(
+      (each) => each.name === "fixed",
+    );
+    expect(fixed?.data.map(([x]) => x)).toEqual([
+      Date.UTC(2026, 9, 31),
+      Date.UTC(2026, 10, 30),
+      Date.UTC(2026, 11, 31),
+    ]);
+    const tooltip = option.tooltip as { formatter: (params: unknown) => string };
+    const end = Date.UTC(2026, 11, 31);
+    expect(
+      tooltip.formatter([{ seriesName: "fixed", marker: "", axisValue: end, value: [end, 1] }]),
+    ).toContain("2026-12-01, to date");
+  });
+
   it("draws each layer on its own periods, which may start apart", () => {
     const later = answerOf(moves.columns ?? [], [["2026-11-02", "fixed", 3]], {
       from: "moves",

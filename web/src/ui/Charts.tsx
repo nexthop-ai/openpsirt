@@ -186,8 +186,9 @@ export function Pace({
 }) {
   const pace = useResult({ points, marks }, paceOf);
   const build = useCallback(
-    (paint: Paint, paper: boolean) => paceOption(pace, words, timed, paint, paper),
-    [pace, words, timed],
+    (paint: Paint, paper: boolean) =>
+      paceOption(pace, words, timed, paint, paper, unit === stepUnit("month")),
+    [pace, words, timed, unit],
   );
   if (pace.rows.length === 0) return null;
   return <EChart build={build} label={paceLabel(pace, words, unit)} height={PACE.height} />;
