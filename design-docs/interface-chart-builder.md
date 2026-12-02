@@ -57,7 +57,7 @@ the time columns each table over time offers, counted as those tables count.
 | Home trend, release over release | Open issues in each release as bars, filtered to the releases Home draws, the newest 12 at most, by name, in the order they went out, each named as its tag is shown |
 | Severity over time | The backlog by severity as a stacked area, or release over release as stacked bars |
 | Open issues by severity | The backlog's last day by severity as a ring |
-| Open findings by release, on Release comparison | Open findings by release, variant and severity as stacked bars, in the order the releases went out; a build on a branch is in no release |
+| Open findings by release, on Release comparison | Open findings by release, variant and severity as stacked bars, in the order the releases went out, drawn where the product has a tag; a build on a branch is in no release |
 | Code findings by release | Not fixed in each release as bars; release by release as one table of filtered counts by tier and by state, a state's count linked to its list |
 | Findings burndown | Its definition whole: the backlog's counts and projection as lines, its moves as bars in a panel beneath, added and done as running totals in a third |
 | Backlog over time | Open issues as an area fitted to what it spans, new and returned above a zero line and corrected below it in a panel beneath, first scans and returns after a gap marked; open by severity as a stacked area; arrivals and departures by band as one table of filtered counts |

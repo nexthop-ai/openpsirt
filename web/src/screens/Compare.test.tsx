@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { Compare } from "./Compare";
 import { press, tick } from "../test/controls";
-import { mounted, screen, serve, settle } from "../test/mount";
+import { answer, mounted, screen, serve, settle } from "../test/mount";
+import { answerTo, sentText } from "../test/textAnswers";
 import { readerOf } from "../test/reach";
 
 const mount = mounted();
@@ -27,12 +28,12 @@ const comparison = {
 const READER = readerOf("sonic");
 
 // The reads the screen makes, answered, and every one it asked for.
-function serving() {
+function serving(builds: { branch_or_tag: string; kind: string; variant: string }[] = []) {
   return serve((path) => {
     if (path === "/v1/session/me") return { data: READER };
     if (path === "/v1/products/{product}/comparison") return { data: comparison };
     if (path === "/v1/products/{product}/comparison/notes") return { data: "## Fixed\n" };
-    if (path === "/v1/products/{product}/releases") return { data: { items: [] } };
+    if (path === "/v1/products/{product}/releases") return { data: { items: builds } };
     return { data: { items: [], total: 0 } };
   });
 }
@@ -104,5 +105,48 @@ describe("comparing two builds", () => {
     await settle();
     expect(mount.host().textContent).toContain("Pick two builds.");
     expect(queriesOf(spy, "/v1/products/{product}/comparison")).toEqual([]);
+  });
+});
+
+describe("open findings by release", () => {
+  const BUILDS = [
+    { branch_or_tag: "master", kind: "branch", variant: "broadcom" },
+    { branch_or_tag: "202411", kind: "tag", variant: "broadcom" },
+  ];
+
+  it("draws each release's builds in release order from one query, opening in the builder", async () => {
+    serving(BUILDS);
+    const sent = answer("POST", (path, init) =>
+      path === "/v1/query"
+        ? {
+            data: answerTo(sentText(init), [
+              { release: "202411", variant: "broadcom", severity: "high", open_issues: 4 },
+            ]),
+          }
+        : undefined,
+    );
+    mount.render(screen(<Compare />, `/products/sonic/compare?${PAIR}`, PATTERN));
+    await settle();
+    expect(sent().map(([, init]) => sentText(init))).toEqual([
+      "SELECT release, variant, severity, COUNT(DISTINCT product, issue, component) AS open_issues " +
+        "FROM open_findings WHERE product = 'sonic' GROUP BY release, variant, severity ORDER BY release",
+    ]);
+    expect(mount.host().textContent).toContain("Open findings by release");
+    const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")].find(
+      (link) => link.textContent === "Open in builder",
+    );
+    expect(new URL(opened?.href ?? "", "http://here").searchParams.get("q")).toContain(
+      "ORDER BY release",
+    );
+  });
+
+  it("is not drawn for a product with no tag, which has no release", async () => {
+    serving([
+      { branch_or_tag: "master", kind: "branch", variant: "broadcom" },
+      { branch_or_tag: "master", kind: "branch", variant: "mellanox" },
+    ]);
+    mount.render(screen(<Compare />, `/products/sonic/compare?${PAIR}`, PATTERN));
+    await settle();
+    expect(mount.host().textContent).not.toContain("Open findings by release");
   });
 });

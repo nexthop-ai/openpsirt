@@ -122,7 +122,7 @@ export function Compare() {
 
       {figures && <HeldLine at={dependencies} />}
       <Unread of={releases} what="The releases could not be read." />
-      {figures && (releases.data?.items ?? []).length > 1 && (
+      {figures && (releases.data?.items ?? []).some((build) => build.kind === "tag") && (
         <div className="card">
           <header>
             <h3>Open findings by release</h3>
@@ -131,7 +131,9 @@ export function Compare() {
             </span>
           </header>
           <Charted definition={across} what="The releases could not be read." />
-          <p className="hint">Every open finding at each build, before any minimum severity.</p>
+          <p className="hint">
+            Every open finding on each release&rsquo;s builds, before any minimum severity.
+          </p>
         </div>
       )}
 
