@@ -151,7 +151,8 @@ inside one step. The query language reads it as `backlog` and `moves` every
 |---|---|
 | Home's trend and severity panels plot by build date unless scan date is picked, in weekly periods on an axis to scale in time | A deployment sending each build more than once reads as exposure build by build; scan date answers workload, one click away |
 | The open figure and open by severity are the backlog's last day by `as_of`, at either axis | The figure beside it is today's |
-| A product with two releases plots release over release, whichever axis is picked, in both the trend and severity over time | Tags are frozen points (REQ-54) |
+| The trend and severity over time stay on their axis at every scope | The panel in a place answers one question |
+| A product with two releases has a panel of its own after them: open issues in each release, by band, stacked | Tags are frozen points (REQ-54) |
 | Release over release names each release as its tag is shown, from the answer's labels | The chart reads only its answer |
 | The trend's counts are named in its queries: `open_issues`, `new`, `returned`, `corrected`, `first_scan` and `returned_after_a_gap` | Each legend entry and heading is the query's |
 

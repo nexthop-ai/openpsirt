@@ -54,8 +54,8 @@ the time columns each table over time offers, counted as those tables count.
 | Chart | Opens as |
 |---|---|
 | Home trend, scan or build date | As Backlog over time's first chart |
-| Home trend, release over release | Open issues in each release as bars, filtered to the releases Home draws, the newest 12 at most, by name, in the order they went out, each named as its tag is shown |
-| Severity over time | The backlog by severity as a stacked area, or release over release as stacked bars |
+| Open issues in each release, on home | Open issues in each release by band as stacked bars, its total in the table, filtered to the releases home draws, the newest 12 at most, by name, in the order they went out, each named as its tag is shown |
+| Severity over time | The backlog by severity as a stacked area |
 | Open issues by severity | The backlog's last day by severity as a ring |
 | Open findings by release, on Release comparison | Open findings by release, variant and severity as stacked bars, in the order the releases went out, drawn where the product has a tag; a build on a branch is in no release |
 | Code findings by release | Not fixed in each release as bars; release by release as one table of filtered counts by tier and by state, a state's count linked to its list |
@@ -216,7 +216,6 @@ to change: the change nearest its shape, as one or two steps joined by "and".
 | A type the link names is drawn where the shape takes it, and the default otherwise | A link written for another query still opens |
 | The answer is drawn as a table beneath every chart, its first 500 rows, saying how many more the files hold | An answer over time runs to 730 periods by every value |
 | A cut answer says it was cut and at how many groups | |
-| A definition naming stacked area without time draws the parts as areas stacked between the first breakdown's values, evenly spaced; the form still dims it there | Home's severity release over release reads as one shape across releases |
 
 ## Series and panels
 
@@ -315,8 +314,8 @@ its display. A screen holds no drawing code of its own.
 | A display may order series and mark analyzer changes noted by a code findings answer | Tiers read highest first; a change in an analyzer explains a step |
 | A test opens every built-in definition through its link and draws it, and a source test fails a file outside the renderer mounting a chart | Nothing drawn on a screen escapes the builder |
 | A screen asks one text per query it draws: the trend's backlog text carries the bands and its moves text the flows by band, so the trend, Severity over time and the arrivals table read two texts | A count another view draws is a column of the same answer |
-| A count one view draws and another lists is table only in the first | One text draws both: home's release totals and their bands |
-| Home's panels read and draw what they did as their own components: the open trend over weeks by build date, or days by scan date, with its moves; open by severity over the same periods; the ring of what is open now; at a product with two releases, the open count of each release and its bands in the first two places | A definition carries a panel's meaning; its drawing is the renderer's |
+| A count a chart lists and does not draw is table only | Home's release panel draws its bands and lists their total |
+| Home's panels read and draw what they did as their own components: the open trend over weeks by build date, or days by scan date, with its moves; open by severity over the same periods; the ring of what is open now; at a product with two releases, a further panel of each release's open issues by band | A definition carries a panel's meaning; its drawing is the renderer's |
 
 ## The link
 
@@ -394,11 +393,11 @@ descriptions define names for the API and are never a hover here.
 | "a layer over the first query" | Each refusal |
 | "a chart's link" | The definition written and read back; a missing type and panel; a display edited by hand keeping only what the form offers; the bound in characters |
 | "the burndown written as a query and a display" | The burndown drawn from its definition in every projection case, with the series names its query gives |
-| "draws each panel as it was drawn before its charts were definitions", "draws each panel as it was drawn before, at a product with releases" | Each home panel by its heading and place: the table, the time column and window or the breakdown, and each series drawn with its kind, pinned from the components home drew before; a release chart in the trend's place fails it |
+| "draws the trend, severity over time and the ring in their places", "keeps the trend in its place at a product with releases, and adds a panel of the releases" | Each home panel by its heading and place: the table, the time column and window or the breakdown, and each series drawn with its kind; the trend at a product with releases, and the release panel there alone |
 | "a chart's link" keys and bound | A series key or a value of any spelling read as the display's own, a trailing space kept, and the bound a link holds |
 | "keeps a count's further conditions through an edit of another count" | A count's conditions past the first, kept |
 | "give their table the answer's own rows, each breakdown its own column" | The table beneath small multiples |
-| "leaves a count the display keeps to the table out of the bars", "draws an area over a breakdown as parts stacked between evenly spaced steps" | Table only in bars; an area without time |
+| "leaves a count the display keeps to the table out of the bars" | Table only in bars |
 | "a built-in chart opened in the builder" | Every built-in definition read back from its link draws the option and the table its screen draws |
 | "a chart on a screen" | No file outside the renderer mounts a chart; one input mounting its own chart is reported and one drawing a definition is not |
 | `TestAReleaseBreakdownLabelsEachTagAsItIsShown` | A release breakdown labels a tag by its shown spelling, on every engine |

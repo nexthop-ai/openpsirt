@@ -335,10 +335,9 @@ export function openNowChart(where: Where): Definition {
 }
 
 // What each release of a product holds open, the releases named, oldest
-// first in release order: in all, or by severity stacked.
-export function releasesChart(where: Where, releases: string[], bySeverity: boolean): Definition {
-  // One text draws both charts: the total for the bars, each band for the
-  // stack, the other table only.
+// first in release order, by severity stacked.
+export function releasesChart(where: Where, releases: string[]): Definition {
+  // Each band a part of the bar, the total listed in the table alone.
   const asked: ChartQuery = {
     measures: [
       { measure: "issues_at_components", as: "open_issues" },
@@ -348,13 +347,9 @@ export function releasesChart(where: Where, releases: string[], bySeverity: bool
     where: [...(where ?? []), { field: "release", values: releases }],
     sort: { by: "release" },
   };
-  const hidden = bySeverity ? ["open_issues"] : [...BANDS];
   return {
-    layers: [{ q: queryText(asked), show: bySeverity ? "area" : "bars" }],
-    display: {
-      title: bySeverity ? "Open issues by severity" : "Open issues in each release",
-      series: Object.fromEntries(hidden.map((key) => [key, { hidden: true }])),
-    },
+    layers: [{ q: queryText(asked), show: "stacked" }],
+    display: { title: "Open issues in each release", series: { open_issues: { hidden: true } } },
   };
 }
 

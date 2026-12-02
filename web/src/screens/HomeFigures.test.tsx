@@ -546,7 +546,7 @@ describe("the Dependencies trend", () => {
     for (const text of opened ?? []) expect(text).toContain("MONTH LAST 9 MONTHS");
   });
 
-  it("plots severity release over release at a product with releases, whatever the axis", async () => {
+  it("plots each release's bands in a panel of its own at a product with releases", async () => {
     serveEmpty();
     // The most recent release first, as the query sorts it.
     const sent = queried({
@@ -560,7 +560,7 @@ describe("the Dependencies trend", () => {
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
     await settle();
     const text = mount.host().textContent ?? "";
-    expect(text).toContain("Open, by severity · release over release");
+    expect(text).toContain("release over release");
     expect(text).toContain("v1v2");
     expect(text).toContain("Critical 4 → 2");
     expect(text).not.toContain("The trend could not be read.");
@@ -693,45 +693,44 @@ describe("the Dependencies trend", () => {
       return [{ heading, read, drawn }];
     });
 
-  // Each panel as the screen drew it from its own components, read from
-  // their code at the last commit before the charts were definitions: what
-  // is open over the weeks by build date, with what moved it, then by
-  // severity, then the ring of what is open now. A panel in another place,
-  // or reading another table, time column or breakdown, fails here.
+  // Each panel by its place: what is open over the weeks by build date,
+  // with what moved it, then by severity over the same weeks, then the ring
+  // of what is open now. The trend keeps its place at a product with
+  // releases, and the releases have a panel of their own after the ring.
   const BAND_AREAS = BANDS.map((band) => `stacked line ${BAND_WORDS[band]}`);
-  const RING = ["ring critical", "ring low"];
-  const RING_PANEL = {
-    heading: "Open issues by severity",
-    read: ["backlog as_of DAY LAST 1 DAY severity"],
-    drawn: RING,
-  };
+  const BAND_BARS = BANDS.map((band) => `stacked bar ${BAND_WORDS[band]}`);
+  const CALENDAR = [
+    {
+      heading: "Trend: open, new and corrected issues",
+      read: ["backlog built_at WEEK LAST 12 WEEKS", "moves built_at WEEK LAST 12 WEEKS"],
+      drawn: [
+        "stacked line Open issues",
+        "stacked bar New",
+        "stacked bar Returned",
+        "stacked bar Corrected",
+      ],
+    },
+    {
+      heading: "Severity over time",
+      read: ["backlog built_at WEEK LAST 12 WEEKS"],
+      drawn: BAND_AREAS,
+    },
+    {
+      heading: "Open issues by severity",
+      read: ["backlog as_of DAY LAST 1 DAY severity"],
+      drawn: ["ring critical", "ring low"],
+    },
+  ];
 
-  it("draws each panel as it was drawn before its charts were definitions", async () => {
+  it("draws the trend, severity over time and the ring in their places", async () => {
     serveEmpty();
     queried({});
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
     await settle();
-    expect(panelsRead()).toEqual([
-      {
-        heading: "Trend: open, new and corrected issues",
-        read: ["backlog built_at WEEK LAST 12 WEEKS", "moves built_at WEEK LAST 12 WEEKS"],
-        drawn: [
-          "stacked line Open issues",
-          "stacked bar New",
-          "stacked bar Returned",
-          "stacked bar Corrected",
-        ],
-      },
-      {
-        heading: "Severity over time",
-        read: ["backlog built_at WEEK LAST 12 WEEKS"],
-        drawn: BAND_AREAS,
-      },
-      RING_PANEL,
-    ]);
+    expect(panelsRead()).toEqual(CALENDAR);
   });
 
-  it("draws each panel as it was drawn before, at a product with releases", async () => {
+  it("keeps the trend in its place at a product with releases, and adds a panel of the releases", async () => {
     serveEmpty();
     queried({
       releases: [
@@ -741,16 +740,9 @@ describe("the Dependencies trend", () => {
     });
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
     await settle();
-    // Release over release in the trend's place, as the screen drew it where
-    // a product has two releases: the open count of each, then its bands.
     expect(panelsRead()).toEqual([
-      {
-        heading: "Open issues in each release",
-        read: ["open_findings release"],
-        drawn: ["bar Open issues"],
-      },
-      { heading: "Severity over time", read: ["open_findings release"], drawn: BAND_AREAS },
-      RING_PANEL,
+      ...CALENDAR,
+      { heading: "Open issues in each release", read: ["open_findings release"], drawn: BAND_BARS },
     ]);
   });
 

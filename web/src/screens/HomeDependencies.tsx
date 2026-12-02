@@ -101,10 +101,10 @@ export function DependencyFigures({
   const drawing = figures && (axis === "built" || stepReady(units));
   const plotted = useAnswers(paced, drawing);
   const shown = stepsRead(plotted.answers ?? []);
-  // The other axis. Asked for whenever a product is picked, and drawn instead
-  // of the calendar where the product has releases to plot: a tag never moves
-  // again, and releases months apart read on a calendar as slow drift rather
-  // than the step change they were.
+  // The releases, asked for whenever a product is picked and drawn in a panel
+  // of their own beside the calendar's: a tag never moves again, and releases
+  // months apart read on a calendar as slow drift rather than the step change
+  // they were.
   const releases = useQuery({
     queryKey: ["home", "release-trend", scope],
     enabled: figures && !!at.product,
@@ -115,10 +115,9 @@ export function DependencyFigures({
   // has. A limit would count rows, and a release missing a band would let an
   // older one in, cut partway.
   const tagsDrawn = (releases.data ?? []).map((release) => release.branch_or_tag);
-  const releaseTotals = releasesChart(where, tagsDrawn, false);
-  const releaseBands = releasesChart(where, tagsDrawn, true);
+  const released = releasesChart(where, tagsDrawn);
   // Two releases is the fewest that is a shape. One bar reads as broken
-  // rather than as sparse, so the calendar stays until there are two.
+  // rather than as sparse, so the panel waits until there are two.
   const byRelease = (releases.data ?? []).length >= 2;
   // One definition at every scope: the trend's latest point, which counts an
   // issue at each component, at any version, once however many builds hold
@@ -301,26 +300,15 @@ export function DependencyFigures({
       <div className="panels trends">
         <div className="panel wide">
           <header>
-            <h3>
-              {byRelease ? "Open issues in each release" : "Trend: open, new and corrected issues"}
-            </h3>
+            <h3>Trend: open, new and corrected issues</h3>
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
-              {byRelease ? "release over release" : axisSaid(axis, step, units)} · {counting}
+              {axisSaid(axis, step, units)} · {counting}
             </span>
-            {!byRelease && <AxisSwitch axis={axis} onAxis={setAxis} />}
-            {!byRelease && axis === "scanned" && <StepSwitch step={step} onStep={setStep} />}
-            <OpenInBuilder definition={byRelease ? releaseTotals : paced} />
+            <AxisSwitch axis={axis} onAxis={setAxis} />
+            {axis === "scanned" && <StepSwitch step={step} onStep={setStep} />}
+            <OpenInBuilder definition={paced} />
           </header>
-          {releases.isError ? (
-            <Failed error={releases.error} what="The release trend could not be read." />
-          ) : !!at.product && releases.isPending ? (
-            <Loading />
-          ) : byRelease ? (
-            <>
-              <Charted definition={releaseTotals} what="The release trend could not be read." />
-              <p className="hint">Each release against today&rsquo;s vulnerability data.</p>
-            </>
-          ) : plotted.error ? (
+          {plotted.error ? (
             <Failed error={plotted.error} what="The trend could not be read." />
           ) : !plotted.answers ? (
             <Loading />
@@ -350,21 +338,15 @@ export function DependencyFigures({
           <header>
             <h3>Severity over time</h3>
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
-              Open, by severity{byRelease ? " · release over release" : ""}
+              Open, by severity
             </span>
-            <OpenInBuilder definition={byRelease ? releaseBands : severity} />
+            <OpenInBuilder definition={severity} />
           </header>
-          {byRelease ? (
-            <Charted definition={releaseBands} what="The release trend could not be read.">
-              {(answers) => <p className="reading">{mixReading(stepsRead(answers), 2)}</p>}
-            </Charted>
-          ) : (
-            <Charted definition={severity} enabled={drawing} what="The trend could not be read.">
-              {(answers) => (
-                <p className="reading">{mixReading(stepsRead(answers), axisLeast(axis))}</p>
-              )}
-            </Charted>
-          )}
+          <Charted definition={severity} enabled={drawing} what="The trend could not be read.">
+            {(answers) => (
+              <p className="reading">{mixReading(stepsRead(answers), axisLeast(axis))}</p>
+            )}
+          </Charted>
         </div>
 
         <div className="panel">
@@ -379,6 +361,34 @@ export function DependencyFigures({
             {() => <p className="reading">Known exploited is counted with what it is rated.</p>}
           </Charted>
         </div>
+
+        {/* Release over release, at a product with two releases: each
+          release's open issues by band, the bar's height its total. */}
+        {releases.isError ? (
+          <div className="panel wide">
+            <Failed error={releases.error} what="The releases could not be read." />
+          </div>
+        ) : (
+          byRelease && (
+            <div className="panel wide">
+              <header>
+                <h3>Open issues in each release</h3>
+                <span className="eyebrow" style={{ marginLeft: "auto" }}>
+                  release over release · {counting}
+                </span>
+                <OpenInBuilder definition={released} />
+              </header>
+              <Charted definition={released} what="The releases could not be read.">
+                {(answers) => (
+                  <>
+                    <p className="reading">{mixReading(stepsRead(answers), 2)}</p>
+                    <p className="hint">Each release against today&rsquo;s vulnerability data.</p>
+                  </>
+                )}
+              </Charted>
+            </div>
+          )
+        )}
       </div>
     </>
   );

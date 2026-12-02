@@ -332,16 +332,9 @@ export function flowAxis(grid: number, most: number, paint: Paint): YAXisCompone
 
 // An axis of named steps on one grid, such as releases, every name written:
 // a name every other step leaves somebody counting to find theirs.
-export function namedAxis(
-  grid: number,
-  names: string[],
-  paint: Paint,
-  between = true,
-): XAXisComponentOption {
+export function namedAxis(grid: number, names: string[], paint: Paint): XAXisComponentOption {
   return {
     type: "category",
-    // An area runs from the first name to the last; bars sit between ticks.
-    ...(between ? {} : { boundaryGap: false }),
     gridIndex: grid,
     data: names,
     axisLine: { lineStyle: { color: paint("var(--line-strong)") } },

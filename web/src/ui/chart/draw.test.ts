@@ -473,14 +473,6 @@ describe("an answer without time", () => {
     expect(seriesIn(totals).map((each) => each.name)).toEqual(["Open issues"]);
   });
 
-  it("draws an area over a breakdown as parts stacked between evenly spaced steps", () => {
-    const option = optionOf(chart(["area"]), [byTwo], paint);
-    expect(seriesIn(option).map((each) => [each.type, each.name, each.data])).toEqual([
-      ["line", high, [3, 2]],
-      ["line", low, [1, 0]],
-    ]);
-  });
-
   it("draws a heatmap cell per pair", () => {
     expect(heatOf(byTwo)).toEqual({
       across: ["deb", "golang"],

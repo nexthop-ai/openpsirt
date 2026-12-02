@@ -866,13 +866,7 @@ export function optionOf(
     case "multiples":
       return multiplesOption(first, show || "lines", definition.display, paint, paper);
     case "bars":
-      return barsOption(
-        barsOf(first, definition.display),
-        paint,
-        paper,
-        show === "bars",
-        show === "area",
-      );
+      return barsOption(barsOf(first, definition.display), paint, paper, show === "bars");
     case "ring": {
       const { ring, parts } = ringOf(first, definition.display);
       return ringOption(ring, paint, paper, parts);

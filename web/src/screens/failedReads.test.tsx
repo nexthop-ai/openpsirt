@@ -127,13 +127,14 @@ describe("a secondary read that fails", () => {
     expect(mount.host().querySelector(".count-failed")).not.toBeNull();
   });
 
-  it("says the release trend could not be read rather than drawing the calendar", async () => {
+  it("says the releases could not be read, beside the calendar's trend", async () => {
     failingQuery((query) => !!query.by?.includes("release"));
     mount.render(
       screen(<Home who={ANA} />, "/products/sonic/branches-and-tags/master/variants/x", BUILD),
     );
     await settle();
-    expect(mount.host().textContent).toContain("The release trend could not be read.");
+    expect(mount.host().textContent).toContain("The releases could not be read.");
+    expect(mount.host().textContent).toContain("Trend: open, new and corrected issues");
   });
 
   it("says no build is flagged quiet where the setting could not be read", async () => {

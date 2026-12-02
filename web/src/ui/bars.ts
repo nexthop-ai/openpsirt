@@ -37,38 +37,22 @@ export function barsOption(
   paint: Paint,
   paper = false,
   grouped = false,
-  area = false,
 ): ChartOption {
   const names = values(bars, bars.columns[0]?.name ?? "").map(String);
   const lone = bars.notes.parts.length === 1;
-  // As an area, the parts stack between evenly spaced steps, each step a
-  // value of the first breakdown, such as a release.
-  const series: Series[] = bars.notes.parts.map((part) =>
-    area
-      ? {
-          type: "line",
-          name: part.label,
-          stack: "total",
-          showSymbol: names.length === 1,
-          color: paint(part.color),
-          lineStyle: { width: 1, color: paint(part.color) },
-          areaStyle: { color: paint(part.color), opacity: 0.5 },
-          data: counts(bars, part.key),
-        }
-      : {
-          type: "bar",
-          name: part.label,
-          ...(grouped ? {} : { stack: "total" }),
-          barMaxWidth: 48,
-          ...(lone ? { barMinHeight: 1 } : {}),
-          color: paint(part.color),
-          data: counts(bars, part.key),
-        },
-  );
+  const series: Series[] = bars.notes.parts.map((part) => ({
+    type: "bar",
+    name: part.label,
+    ...(grouped ? {} : { stack: "total" }),
+    barMaxWidth: 48,
+    ...(lone ? { barMinHeight: 1 } : {}),
+    color: paint(part.color),
+    data: counts(bars, part.key),
+  }));
   return {
     ...frame(paint, BARS.top, paper),
     grid: { top: BARS.top, height: BARS.plot, ...EDGES, outerBoundsMode: "none" },
-    xAxis: namedAxis(0, names, paint, !area),
+    xAxis: namedAxis(0, names, paint),
     yAxis: briefAxis(0, paint),
     dataZoom: zoom([0], BARS.slider, paint, paper, true),
     series,
