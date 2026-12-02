@@ -9,6 +9,7 @@ import {
   breakdowns,
   chips,
   moreBreakdowns,
+  moreFilters,
   eventColumn,
   firstTree,
   nextLayer,
@@ -237,5 +238,57 @@ describe("the builder's form", () => {
       every: { column: "as_of", unit: "day", last: 30 },
     };
     expect(withoutValue(CATALOG, tree, "beneath", "libnl").where).toBeUndefined();
+  });
+
+  it("offers no filter needing one product without one, nor one refining a filter not held", () => {
+    const backlog: ChartQuery = {
+      from: "backlog",
+      measures: ["issues_at_components"],
+      every: { column: "as_of", unit: "day", last: 30 },
+    };
+    const offeredNames = (tree: ChartQuery) => moreFilters(CATALOG, tree).map((each) => each.name);
+    expect(offeredNames(backlog)).not.toContain("branch_or_tag");
+    expect(offeredNames(backlog)).not.toContain("beneath_version");
+    const narrowed: ChartQuery = {
+      ...backlog,
+      where: [
+        { field: "product", values: ["sonic"] },
+        { field: "beneath", values: ["libnl"] },
+      ],
+    };
+    expect(offeredNames(narrowed)).toContain("branch_or_tag");
+    expect(offeredNames(narrowed)).toContain("beneath_version");
+  });
+
+  it("leaves out over a time column what the column lacks", () => {
+    const backlog: ChartQuery = {
+      from: "backlog",
+      measures: ["issues_at_components"],
+      by: ["severity", "fix_released"],
+      where: [{ field: "dismissed", values: [false] }],
+      every: { column: "as_of", unit: "day", last: 30 },
+    };
+    const built = withEvery(CATALOG, backlog, { column: "built_at", unit: "day", last: 30 });
+    expect(built.by).toEqual(["severity"]);
+    expect(built.where).toBeUndefined();
+    expect(moreBreakdowns(CATALOG, built).map((field) => field.name)).not.toContain("dismissed");
+    expect(moreFilters(CATALOG, built).map((field) => field.name)).not.toContain("dismissed");
+  });
+
+  it("gives a table read over a window only a window, where none was held", () => {
+    const fromStart: ChartQuery = {
+      from: "backlog",
+      measures: ["issues_at_components"],
+      every: { column: "as_of", unit: "day" },
+    };
+    expect(withTable(CATALOG, fromStart, "code_findings").every).toEqual({
+      column: "as_of",
+      unit: "day",
+      last: 30,
+    });
+    expect(withTable(CATALOG, fromStart, "moves").every).toEqual({
+      column: "moved_at",
+      unit: "day",
+    });
   });
 });

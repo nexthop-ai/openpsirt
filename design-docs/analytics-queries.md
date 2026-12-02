@@ -362,8 +362,8 @@ Every name a query uses is the catalog's. A measure counts over open findings;
 a field is a fact about a finding to break down by, filter on, or both. The
 chart builder reads the catalog, its closed values and the deployment's bounds
 from the API (`design-docs/interface-chart-builder.md` § The form), with the
-label of `open_findings` and each unit `every` divides by: its labels and the
-most periods `last` takes.
+label of `open_findings`, each unit `every` divides by with its labels and the
+most periods `last` takes, and each time column's fields it lacks.
 
 | Measure | Counts |
 |---|---|

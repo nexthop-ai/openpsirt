@@ -240,7 +240,7 @@ describe("the chart builder", () => {
     expect(copy?.disabled).toBe(true);
   });
 
-  it("names the tables and units, and bounds the periods, as the catalog does", async () => {
+  it("names the tables and units, bounds the periods and offers only the filters it keeps", async () => {
     const renamed = {
       ...CATALOG,
       label: "Open now",
@@ -265,6 +265,13 @@ describe("the chart builder", () => {
     expect(said("Period")).toEqual(["Each day", "Each week"]);
     const count = mount.host().querySelector<HTMLInputElement>('input[aria-label="Day count"]');
     expect(count?.max).toBe("9");
+    // A filter the form would drop on adding it is never offered.
+    const filtersOffered = [
+      ...mount.host().querySelectorAll('select[aria-label="Add a filter"] option'),
+    ].map((option) => option.getAttribute("value"));
+    expect(filtersOffered).toContain("severity");
+    expect(filtersOffered).not.toContain("branch_or_tag");
+    expect(filtersOffered).not.toContain("beneath_version");
   });
 
   it("asks for a query where the text is blank, and sends nothing", async () => {

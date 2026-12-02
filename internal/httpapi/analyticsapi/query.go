@@ -159,6 +159,7 @@ type QueryTimeBody struct {
 	Description string         `json:"description" doc:"What moment it holds"`
 	Kind        core.QueryTime `json:"kind" doc:"event: a period holds every row whose moment falls in it. snapshot: a period holds its last snapshot, so a week is not counted seven times"`
 	Units       []string       `json:"units" doc:"The units it is divided by"`
+	Lacks       []string       `json:"lacks" doc:"The fields of its table a query over it may neither break down by nor filter on"`
 }
 
 // QueryTableBody is one table of the catalog read over time.
@@ -705,6 +706,7 @@ func timesBody(columns []query.TimeColumn) []QueryTimeBody {
 	for _, c := range columns {
 		out = append(out, QueryTimeBody{
 			Name: c.Name, Label: c.Label, Description: c.Description, Kind: core.QueryTime(c.Kind), Units: c.Units,
+			Lacks: c.Lacks(),
 		})
 	}
 	return out

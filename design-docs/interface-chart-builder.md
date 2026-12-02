@@ -76,18 +76,20 @@ for the table chosen.
 | Count | The table's measures |
 | Over | Now, on open findings; the table's time columns; then a unit, and Last so many periods up to the unit's most, Since a day, or From the start where the table is not read over a window only |
 | By | A chip per breakdown, and the breakdowns every measure asked supports, up to the catalog's bound, or one on a table split one way |
-| Where | A chip per value kept, and every field the table filters on; a closed field offers its values, a boolean Yes and No, an open field a typed value |
+| Where | A chip per value kept, and every field the table filters on that the form keeps on adding it; a closed field offers its values, a boolean Yes and No, an open field a typed value |
 | Show | The chart types the query's shape takes (§ Chart types) |
 
 | Rule | Reason |
 |---|---|
 | A table over time is opened over the last 30 days, or over the window the query had | Every table over time requires EVERY |
+| A table read over a window only is opened over the last 30 days where the query had no window | The checker refuses EVERY over it with neither SINCE nor LAST |
 | A change of table keeps each breakdown and filter the new table offers, and drops the rest | The checker refuses a name the table does not hold |
 | EVERY drops a sort and a limit | The checker refuses both over time |
 | A filter keeping a band and every worse one is one chip, named for its least band in the ladder's order, and is removed whole | The table refuses any other set of bands; text may name them in any order |
 | A boolean chip says Yes or No | As the form offers it |
 | A field needing one product is offered only beside a product filter naming one, and goes with that product | The checker refuses it alone |
-| A filter refining another goes with the one it refines | The checker refuses it alone |
+| A filter refining another goes with the one it refines, and is offered only beside it | The checker refuses it alone |
+| A time column's lacking fields are neither offered nor kept over it | The catalog lists them on the column; the checker refuses them |
 | A field taking one value replaces its value; any other field adds one | As the catalog states each field |
 | A sort or limit the text wrote is kept and has no control | The form offers what charts need; the text says the rest |
 

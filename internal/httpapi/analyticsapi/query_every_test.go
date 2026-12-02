@@ -453,6 +453,7 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 					Name  string   `json:"name"`
 					Kind  string   `json:"kind"`
 					Units []string `json:"units"`
+					Lacks []string `json:"lacks"`
 				} `json:"time"`
 				Measures []struct {
 					Name       string   `json:"name"`
@@ -492,6 +493,20 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 			"code_findings one=true windowed=true", "code_moves one=true windowed=true",
 		}) {
 			t.Errorf("the catalog states the tables' shapes as %v", shapes)
+		}
+		// A client offers over each time column only the fields it has.
+		var lacking []string
+		for _, table := range body.Tables {
+			for _, c := range table.Time {
+				lacking = append(lacking, table.Name+"."+c.Name+" lacks "+strings.Join(c.Lacks, ","))
+			}
+		}
+		if !slices.Equal(lacking, []string{
+			"backlog.as_of lacks ", "backlog.built_at lacks fix_released,dismissed",
+			"moves.moved_at lacks ", "moves.built_at lacks severity", "code_findings.as_of lacks ",
+			"code_moves.moved_at lacks ",
+		}) {
+			t.Errorf("the catalog lists the fields each column lacks as %v", lacking)
 		}
 		// A client names open_findings and each unit, and bounds LAST, as the
 		// checker does.

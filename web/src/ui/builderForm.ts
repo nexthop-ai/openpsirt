@@ -64,10 +64,19 @@ export function tables(catalog: QueryCatalog): { name: string; label: string }[]
 export function breakdowns(catalog: QueryCatalog, tree: ChartQuery): Field[] {
   const table = offered(catalog, tree.from);
   const asked = table.measures.filter((measure) => (tree.measures ?? []).includes(measure.name));
+  const lacks = lacked(catalog, tree);
   return table.fields.filter(
     (field) =>
-      field.breakdown && asked.every((measure) => (measure.breakdowns ?? []).includes(field.name)),
+      field.breakdown &&
+      !lacks.includes(field.name) &&
+      asked.every((measure) => (measure.breakdowns ?? []).includes(field.name)),
   );
+}
+
+// The fields the tree's time column has none of.
+function lacked(catalog: QueryCatalog, tree: ChartQuery): string[] {
+  const column = tree.every?.column;
+  return offered(catalog, tree.from).time.find((time) => time.name === column)?.lacks ?? [];
 }
 
 // Whether a tree names exactly one product, which a field whose values repeat
@@ -92,8 +101,21 @@ export function moreBreakdowns(catalog: QueryCatalog, tree: ChartQuery): Field[]
 }
 
 // The fields a tree may filter on.
-export function filters(catalog: QueryCatalog, tree: ChartQuery): Field[] {
-  return offered(catalog, tree.from).fields.filter((field) => field.filter);
+function filters(catalog: QueryCatalog, tree: ChartQuery): Field[] {
+  const lacks = lacked(catalog, tree);
+  return offered(catalog, tree.from).fields.filter(
+    (field) => field.filter && !lacks.includes(field.name),
+  );
+}
+
+// The filters the form offers to add: none needing one product where the tree
+// names none, and none refining a filter the tree does not hold.
+export function moreFilters(catalog: QueryCatalog, tree: ChartQuery): Field[] {
+  const product = oneProduct(tree);
+  const named = new Set((tree.where ?? []).map((condition) => condition.field));
+  return filters(catalog, tree).filter(
+    (field) => (product || !field.needs_product) && (!field.needs || named.has(field.needs)),
+  );
 }
 
 // Whether a tree's time column is an event column, whose periods hold the
@@ -153,8 +175,10 @@ export function withTable(catalog: QueryCatalog, tree: ChartQuery, from: string)
   const column = table.time.find((time) => time.name === tree.every?.column) ?? table.time[0];
   if (table.overTime && column) {
     const window = tree.every ?? FIRST_WINDOW;
+    // A table read over a window only takes no window from the start.
+    const held = windowOf(window);
     next.every = {
-      ...windowOf(window),
+      ...(table.windowed && !held.since && !held.last ? { last: FIRST_WINDOW.last } : held),
       column: column.name,
       unit: column.units?.includes(window.unit) ? window.unit : (column.units?.[0] ?? "day"),
     };

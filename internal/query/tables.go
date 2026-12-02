@@ -64,6 +64,12 @@ type TimeColumn struct {
 	why   string
 }
 
+// Lacks is the fields of its table a query over the column may neither break
+// down by nor filter on.
+func (c TimeColumn) Lacks() []string {
+	return append([]string{}, c.lacks...)
+}
+
 // VirtualTable is a table a query reads FROM that is never stored: its row
 // measure, its columns and its time columns.
 type VirtualTable struct {

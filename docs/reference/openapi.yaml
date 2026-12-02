@@ -11326,6 +11326,13 @@ components:
         label:
           description: The name a screen shows
           type: string
+        lacks:
+          description: The fields of its table a query over it may neither break down by nor filter on
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         name:
           description: The name EVERY divides
           type: string
@@ -11342,6 +11349,7 @@ components:
         - description
         - kind
         - units
+        - lacks
       type: object
     QueryTowardBody:
       additionalProperties: false

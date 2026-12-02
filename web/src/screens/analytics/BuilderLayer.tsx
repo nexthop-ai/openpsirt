@@ -7,7 +7,7 @@ import { TYPE_WORDS, type ChartType } from "../../ui/builder";
 import {
   type Every,
   chips,
-  filters,
+  moreFilters,
   moreBreakdowns,
   offered,
   tables,
@@ -260,7 +260,7 @@ function Where({
 }) {
   const [adding, setAdding] = useState("");
   const [typed, setTyped] = useState("");
-  const offeredFilters = filters(catalog, tree);
+  const offeredFilters = moreFilters(catalog, tree);
   const field = offeredFilters.find((each) => each.name === adding);
   const add = (value: string | boolean) => {
     onTree(withValue(catalog, tree, adding, value));

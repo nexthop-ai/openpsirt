@@ -14143,6 +14143,8 @@ export interface components {
             kind: "event" | "snapshot";
             /** @description The name a screen shows */
             label: string;
+            /** @description The fields of its table a query over it may neither break down by nor filter on */
+            lacks: string[] | null;
             /** @description The name EVERY divides */
             name: string;
             /** @description The units it is divided by */
