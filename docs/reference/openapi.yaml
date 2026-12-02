@@ -10959,6 +10959,9 @@ components:
           type:
             - array
             - "null"
+        label:
+          description: The name a screen shows open_findings by
+          type: string
         limits:
           $ref: "#/components/schemas/QueryLimitsBody"
           description: How large a query may be
@@ -10983,11 +10986,20 @@ components:
           type:
             - array
             - "null"
+        units:
+          description: Every unit EVERY divides a time column into
+          items:
+            $ref: "#/components/schemas/QueryUnitBody"
+          type:
+            - array
+            - "null"
       required:
+        - label
         - measures
         - fields
         - time
         - tables
+        - units
         - limits
       type: object
     QueryChosenBody:
@@ -11348,6 +11360,28 @@ components:
       required:
         - target
         - count
+      type: object
+    QueryUnitBody:
+      additionalProperties: false
+      properties:
+        label:
+          description: The name a screen shows a series by the unit by
+          type: string
+        most:
+          description: The most periods of the unit LAST takes
+          format: int64
+          type: integer
+        name:
+          description: The unit EVERY names
+          type: string
+        periods:
+          description: The name a screen shows a count of the unit by
+          type: string
+      required:
+        - name
+        - label
+        - periods
+        - most
       type: object
     QueueOutputBody:
       additionalProperties: false

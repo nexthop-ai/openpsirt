@@ -435,6 +435,13 @@ func TestAQueryOverTimeIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		var body struct {
+			Label string `json:"label"`
+			Units []struct {
+				Name    string `json:"name"`
+				Label   string `json:"label"`
+				Periods string `json:"periods"`
+				Most    int    `json:"most"`
+			} `json:"units"`
 			Time []struct {
 				Name  string   `json:"name"`
 				Kind  string   `json:"kind"`
@@ -485,6 +492,18 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 			"code_findings one=true windowed=true", "code_moves one=true windowed=true",
 		}) {
 			t.Errorf("the catalog states the tables' shapes as %v", shapes)
+		}
+		// A client names open_findings and each unit, and bounds LAST, as the
+		// checker does.
+		if body.Label != "Open findings" {
+			t.Errorf("the catalog names open_findings %q", body.Label)
+		}
+		var units []string
+		for _, unit := range body.Units {
+			units = append(units, fmt.Sprintf("%s %s %s %d", unit.Name, unit.Label, unit.Periods, unit.Most))
+		}
+		if !slices.Equal(units, []string{"day Daily Days 730", "week Weekly Weeks 104"}) {
+			t.Errorf("the catalog lists the units %v", units)
 		}
 		if m := body.Tables[0].Measures; len(m) != 1 || m[0].Name != "issues_at_components" ||
 			!slices.Equal(m[0].Breakdowns, []string{"severity", "fix_released", "dismissed"}) {

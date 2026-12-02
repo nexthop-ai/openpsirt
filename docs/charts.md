@@ -168,6 +168,8 @@ no-fix floor, what has no fixed version today, then zero, each with
 |---|---|
 | Breakdowns | `severity`, `fix_released` and `dismissed` on `backlog`; `move` and `severity` on `moves`; one of `tier`, `series` and `method` on `code_findings`; `move` on `code_moves` |
 | By `built_at` | `fix_released` and `dismissed` are refused, and `severity` on `moves` |
+| The catalog's `label` | The name a screen shows `open_findings` by, as each table states its own |
+| The catalog's units | Each unit `every` divides by, with `label` for a series by it, `periods` for a count of it, and `most`, the largest `last` it takes |
 | The catalog's tables | Each states `one_breakdown`, whether a query of it breaks down one way at most, and `windowed`, whether `every` names `since` or `last` |
 | `code_findings`, `code_moves` | Need a `since` or `last`. With a `product` filter, a reader of the product who does not read its security testing material is refused with 403; with none, every product whose security testing material you read is counted. `notes` carries `analyzer_changes`, each run that changed what is compared, and `no_longer_detected`, how many a comparable run did not see now |
 | `sort`, `limit` | Refused; rows come in the order of the periods |

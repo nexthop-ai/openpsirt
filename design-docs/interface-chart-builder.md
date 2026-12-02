@@ -17,8 +17,9 @@ REQ-50: each query's answer downloads as CSV and JSON, through the same check
 and visibility as the chart.
 
 REQ-60: every filter in force is a chip, removed one value at a time, each
-breakdown is a chip removed on its own, and the form names measures, fields,
-tables over time and time columns by the catalog's labels.
+breakdown is a chip removed on its own, and the form names tables, measures,
+fields, time columns and units by the catalog's labels, and bounds a count of
+periods by the catalog's most.
 
 REQ-54: a chart over time runs by calendar day or week, or by build date, on
 the time columns each table over time offers, counted as those tables count.
@@ -73,7 +74,7 @@ for the table chosen.
 |---|---|
 | From | Open findings, and each table read over time |
 | Count | The table's measures |
-| Over | Now, on open findings; the table's time columns; then Daily or Weekly, and Last so many periods, Since a day, or From the start where the table is not read over a window only |
+| Over | Now, on open findings; the table's time columns; then a unit, and Last so many periods up to the unit's most, Since a day, or From the start where the table is not read over a window only |
 | By | A chip per breakdown, and the breakdowns every measure asked supports, up to the catalog's bound, or one on a table split one way |
 | Where | A chip per value kept, and every field the table filters on; a closed field offers its values, a boolean Yes and No, an open field a typed value |
 | Show | The chart types the query's shape takes (§ Chart types) |
@@ -210,7 +211,7 @@ by move, over the same window, where the first reads the backlog.
 | "a layer over the first query" | Each refusal |
 | "a chart's link" | The link written and read back, and the bound in characters |
 | "an answer over time" | Small multiples moving pointer, zoom and date range together, layers on their own axes, no two series of a layered chart in one color in either look, and the pace drawn from the notes |
-| "the chart builder" | Opening on the scope, the form writing the text, Run filling the form, a refusal, layers, blank text, the bound with no run, file or link |
+| "the chart builder" | Opening on the scope, names and the period bound from the catalog, the form writing the text, Run filling the form, a refusal, layers, blank text, the bound with no run, file or link |
 
 ## Limits
 

@@ -17,6 +17,11 @@ const field = (name: string, over: object = {}) => ({
 
 // A catalog shaped as the server's: open findings, the backlog and its moves.
 export const CATALOG: QueryCatalog = {
+  label: "Open findings",
+  units: [
+    { name: "day", label: "Daily", periods: "Days", most: 730 },
+    { name: "week", label: "Weekly", periods: "Weeks", most: 104 },
+  ],
   measures: [
     {
       name: "findings",

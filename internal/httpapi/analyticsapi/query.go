@@ -180,12 +180,22 @@ type QueryLimitsBody struct {
 	Breakdowns   int `json:"breakdowns" doc:"The most breakdowns one query asks for"`
 }
 
+// QueryUnitBody is one unit EVERY divides a time column into.
+type QueryUnitBody struct {
+	Name    string `json:"name" doc:"The unit EVERY names"`
+	Label   string `json:"label" doc:"The name a screen shows a series by the unit by"`
+	Periods string `json:"periods" doc:"The name a screen shows a count of the unit by"`
+	Most    int    `json:"most" doc:"The most periods of the unit LAST takes"`
+}
+
 // QueryCatalogBody is every name a query may use.
 type QueryCatalogBody struct {
+	Label    string             `json:"label" doc:"The name a screen shows open_findings by"`
 	Measures []QueryMeasureBody `json:"measures" doc:"Every measure of open_findings, what is open now"`
 	Fields   []QueryFieldBody   `json:"fields" doc:"Every field a query of open_findings breaks down by or filters on"`
 	Time     []QueryTimeBody    `json:"time" doc:"The time columns of open_findings, one of which EVERY may divide"`
 	Tables   []QueryTableBody   `json:"tables" doc:"Every table read over time, each with its own time columns, measures and fields"`
+	Units    []QueryUnitBody    `json:"units" doc:"Every unit EVERY divides a time column into"`
 	Limits   QueryLimitsBody    `json:"limits" doc:"How large a query may be"`
 }
 
@@ -670,9 +680,12 @@ func registerQuery(api huma.API, in core.Deps) {
 		}
 		cat := query.Shipped()
 		out := QueryCatalogBody{
-			Measures: measuresBody(cat.Measures), Fields: fieldsBody(cat.Fields),
+			Label: cat.Label, Measures: measuresBody(cat.Measures), Fields: fieldsBody(cat.Fields),
 			Time: timesBody(cat.Time), Tables: make([]QueryTableBody, 0, len(cat.Tables)),
 			Limits: QueryLimitsBody{Groups: lim.Groups, FilterValues: lim.FilterValues, Breakdowns: lim.Breakdowns},
+		}
+		for _, unit := range query.Units() {
+			out.Units = append(out.Units, QueryUnitBody{Name: unit.Name, Label: unit.Label, Periods: unit.Periods, Most: unit.Most})
 		}
 		for i := range cat.Tables {
 			table := &cat.Tables[i]

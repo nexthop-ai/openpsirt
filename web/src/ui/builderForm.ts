@@ -54,7 +54,7 @@ export function offered(catalog: QueryCatalog, from: string | undefined): Offere
 // first.
 export function tables(catalog: QueryCatalog): { name: string; label: string }[] {
   return [
-    { name: OPEN_FINDINGS, label: "Open findings" },
+    { name: OPEN_FINDINGS, label: catalog.label },
     ...(catalog.tables ?? []).map((table) => ({ name: table.name, label: table.label })),
   ];
 }

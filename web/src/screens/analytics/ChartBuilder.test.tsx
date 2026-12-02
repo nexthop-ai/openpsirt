@@ -240,6 +240,33 @@ describe("the chart builder", () => {
     expect(copy?.disabled).toBe(true);
   });
 
+  it("names the tables and units, and bounds the periods, as the catalog does", async () => {
+    const renamed = {
+      ...CATALOG,
+      label: "Open now",
+      units: [
+        { name: "day", label: "Each day", periods: "Day count", most: 9 },
+        { name: "week", label: "Each week", periods: "Week count", most: 3 },
+      ],
+    };
+    serve((path) => (path === "/v1/query/catalog" ? { data: renamed } : undefined));
+    accept((path) => (path === "/v1/query" ? { data: answered(BACKLOG) } : undefined));
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(BACKLOG), show: "" }])),
+    );
+    await settle();
+    const said = (label: string) =>
+      [...mount.host().querySelectorAll(`select[aria-label="${label}"] option`)].map(
+        (option) => option.textContent,
+      );
+    expect(mount.host().querySelector('option[value="open_findings"]')?.textContent).toBe(
+      "Open now",
+    );
+    expect(said("Period")).toEqual(["Each day", "Each week"]);
+    const count = mount.host().querySelector<HTMLInputElement>('input[aria-label="Day count"]');
+    expect(count?.max).toBe("9");
+  });
+
   it("asks for a query where the text is blank, and sends nothing", async () => {
     const sent = server(BY_SEVERITY);
     mount.render(screen(<ChartBuilder />, chartBuilderAt([{ text: "  ", show: "" }])));

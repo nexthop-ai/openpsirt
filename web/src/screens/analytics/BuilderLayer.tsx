@@ -4,7 +4,6 @@
 import { useState } from "react";
 import type { ChartQuery, QueryCatalog } from "../../api/chartQuery";
 import { TYPE_WORDS, type ChartType } from "../../ui/builder";
-import { MOST_DAYS } from "./Window";
 import {
   type Every,
   chips,
@@ -144,6 +143,7 @@ function Over({
   const every = tree.every;
   const column = table.time.find((time) => time.name === every?.column);
   const set = (next: Every | undefined) => onTree(withEvery(catalog, tree, next));
+  const unitOf = (name: string) => (catalog.units ?? []).find((unit) => unit.name === name);
   const window = every?.since ? "since" : every?.last ? "last" : "start";
   return (
     <>
@@ -179,9 +179,9 @@ function Over({
             value={every.unit}
             onChange={(event) => set({ ...every, unit: event.target.value })}
           >
-            {(column?.units ?? ["day", "week"]).map((unit) => (
+            {(column?.units ?? []).map((unit) => (
               <option key={unit} value={unit}>
-                {unit === "day" ? "Daily" : "Weekly"}
+                {unitOf(unit)?.label ?? unit}
               </option>
             ))}
           </select>
@@ -203,10 +203,10 @@ function Over({
           {window === "last" && (
             <input
               type="number"
-              aria-label={every.unit === "day" ? "Days" : "Weeks"}
+              aria-label={unitOf(every.unit)?.periods ?? every.unit}
               className="builder-count"
               min={1}
-              max={every.unit === "day" ? MOST_DAYS : Math.floor(MOST_DAYS / 7)}
+              max={unitOf(every.unit)?.most}
               value={every.last ?? ""}
               onChange={(event) => {
                 const last = Number(event.target.value);
