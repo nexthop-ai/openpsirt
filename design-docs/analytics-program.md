@@ -242,13 +242,16 @@ finding's row.
 
 ### The projection
 
-The pace of the latest 14 days, a fixed span, and the day the line reaches its
-target at it (REQ-54). The target is today's no-fix floor, or zero where the
-reader turns the floor off.
+The pace of the latest 14 days, and the day the line reaches its target at it
+(REQ-54). The burndown's query states both in its `PROJECT` clause
+(`design-docs/analytics-queries.md` § Projection): `PROJECT open TOWARD
+no_fix_yet, 0 PACE LAST 14 DAYS`. The target is today's no-fix floor, or zero
+where the reader turns the floor off.
 
 | Rule | Reason |
 |---|---|
 | The rate is done less added over the latest 14 days, or every day where fewer are drawn, a day | Two weeks: a quiet weekend does not swing it, and a change of pace shows within a sprint |
+| The sheet's query writes the 14 days as `PACE LAST 14 DAYS`, the clause's default | The window is read in the query a reader opens |
 | The target is the no-fix floor at the end of today, with the floor on; on is the default | An issue nobody has fixed is not work this team can finish |
 | With the floor off, the target is zero | A reader who wants everything gone asks for it |
 | Where the rate is above zero, the date is today plus what is left above the target over the rate; past ten years no date is given | A date nobody plans by is noise |
@@ -306,12 +309,12 @@ The catalog's findings burndown page draws its three panels for the scope picked
 | The packages a choice matched are listed beneath the controls, each with its ecosystem where two share a name, and "and more" where the answer says it chose more | |
 | A choice matching nothing open since day 0 says so in those words | "Matches nothing" reads as a typo |
 | At or under a component arrives in a link from the dependency tree, a repository row or the component screen, and needs one build; without one the sheet asks for a build and reads nothing | The walk is one build's |
-| The sheet asks two queries through the reader's own visibility: the daily `backlog` by severity and by whether a fix was released, and the daily `moves` by move (`design-docs/analytics-queries.md` § Tables over time) | The backlog's split sums to what is left and to the no-fix floor, so no second backlog query asks for the total |
+| The sheet asks two queries through the reader's own visibility: the daily `backlog` counted whole as `open`, with no fix released as `no_fix_yet` and by band, projected toward `no_fix_yet` then zero; and the daily `moves`, a count a move (`design-docs/analytics-queries.md` § Counts) | Each line drawn is a column of the answer, named in the query |
 | The sheet adds the running totals of added and done from the moves | They are running sums, which no table holds |
-| Turning the floor off asks nothing again | The backlog's notes carry the pace toward the floor and toward zero |
+| Turning the floor off asks the backlog again, projected toward zero alone | The line runs to the query's first target, so a target chosen is a query written |
 | A first scan is marked on a day its baseline brought something | A count of builds first scanned is no row of `moves` |
 | The toolbar's file is the backlog query's file, and a link beside the pace line is the moves query's file | Each file is one query's answer (`design-docs/analytics-queries.md` § Files) |
-| The backlog file holds the backlog a day by band and fix, and names day 0, what was in it then and where the pace takes it toward each target; the moves file holds each move a day | A file read later says what its line aimed at |
+| The backlog file holds the backlog's counts a day, and names day 0, what the counts held then and where the pace takes it toward each target; the moves file holds each move a day | A file read later says what its line aimed at |
 
 ## Deadlines
 

@@ -210,25 +210,35 @@ func TestACodeFindingTrendInMonthsIsItsDaysByCalendarMonth(t *testing.T) {
 		}
 		for _, table := range []string{"code_findings", "code_moves"} {
 			days, months := ask(table, "day"), ask(table, "month")
-			want := map[string]float64{}
+			// The first day has no day before it, so what moved in it, and in
+			// the month holding it, is unknown.
+			if table == "code_moves" && (days[0][1] != nil || months[0][1] != nil) {
+				t.Errorf("code_moves answered %v on its first day and %v in its first month, want null in both",
+					days[0][1], months[0][1])
+			}
+			want := map[string]any{}
 			var order []string
 			for _, row := range days {
 				day := row[0].(string)
 				month := day[:7]
 				if _, held := want[month]; !held {
 					order = append(order, month)
+					want[month] = float64(0)
 				}
-				if table == "code_moves" {
-					want[month] += row[1].(float64)
-				} else {
-					want[month] = row[1].(float64)
+				switch {
+				case table != "code_moves":
+					want[month] = row[1]
+				case row[1] == nil || want[month] == nil:
+					want[month] = nil
+				default:
+					want[month] = want[month].(float64) + row[1].(float64)
 				}
 			}
 			if len(months) != 2 || len(order) != 2 {
 				t.Fatalf("%s since %s is %d months over %d calendar months: %v", table, since, len(months), len(order), months)
 			}
 			for i, row := range months {
-				if month := row[0].(string)[:7]; month != order[i] || row[1].(float64) != want[month] {
+				if month := row[0].(string)[:7]; month != order[i] || row[1] != want[month] {
 					t.Errorf("%s answered %v for a month, want %s holding %v", table, row, order[i], want[order[i]])
 				}
 			}
@@ -428,8 +438,10 @@ func TestWhoMayReadCodeFindingsOverTime(t *testing.T) {
 			{"outsider", "code_findings", "mine", "", http.StatusOK, `"rows":[]`},
 			{"security-testing-reader", "code_findings", "theirs", "", http.StatusOK, `"rows":[]`},
 
+			// The first week holds the first day, which has no day before it
+			// to compare, so its moves are unknown.
 			{"security-testing-reader", "code_moves", "mine", "", http.StatusOK,
-				`"rows":[["` + week + `",3],["` + today + `",2]]`},
+				`"rows":[["` + week + `",null],["` + today + `",2]]`},
 			{"reader", "code_moves", "mine", "", http.StatusForbidden, "security testing material"},
 			{"approver", "code_moves", "mine", "", http.StatusOK, `"rows":[]`},
 

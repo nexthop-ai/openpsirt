@@ -21,7 +21,6 @@ import {
   burndownOf,
   burndownQueries,
   burndownOption,
-  FLOWS,
   LAYOUT,
   leftNow,
   paceWords,
@@ -101,7 +100,7 @@ export function Burndown() {
       ? [{ field: "severity", values: BANDS.slice(0, BANDS.indexOf(floor) + 1) as string[] }]
       : []),
   ];
-  const { backlog, moves } = burndownQueries(where, sinceAsked);
+  const { backlog, moves } = burndownQueries(where, sinceAsked, toNoFix);
   const needsBuild =
     !!(narrowed.beneath || narrowed.beneath_purl) && !(at.product && branchOrTag && variant);
 
@@ -141,8 +140,8 @@ export function Burndown() {
     .join(" · ");
   // Both targets come in the notes, so switching the floor asks nothing again.
   const answered = useMemo(
-    () => (burndown.data ? burndownOf(burndown.data[0], burndown.data[1], toNoFix) : undefined),
-    [burndown.data, toNoFix],
+    () => (burndown.data ? burndownOf(burndown.data[0], burndown.data[1]) : undefined),
+    [burndown.data],
   );
   const rows = answered?.rows ?? [];
   const build = useCallback(
@@ -252,19 +251,10 @@ export function Burndown() {
                 <header>
                   <h3>Left</h3>
                   <span style={{ marginLeft: "auto" }}>
-                    {/* By band alone: the no-fix floor is drawn from the
-                        answer's notes, and a second breakdown would split
-                        the backlog into panels that take no layer. */}
                     <OpenInBuilder
                       layers={[
-                        { tree: { ...backlog, by: ["severity"] }, show: "lines" },
-                        {
-                          tree: {
-                            ...moves,
-                            where: [...(moves.where ?? []), { field: "move", values: [...FLOWS] }],
-                          },
-                          show: "bars",
-                        },
+                        { tree: backlog, show: "lines" },
+                        { tree: moves, show: "bars" },
                       ]}
                     />
                   </span>

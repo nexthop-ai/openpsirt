@@ -64,9 +64,9 @@ describe("the queries a trend of code findings asks", () => {
     const steps = codeStepsOf(
       {
         columns: [
-          { name: "as_of", kind: "date" },
-          { name: "tier", kind: "text" },
-          { name: "code_findings", kind: "count" },
+          { name: "as_of", kind: "date", label: "as_of" },
+          { name: "tier", kind: "text", label: "tier" },
+          { name: "code_findings", kind: "count", label: "code_findings" },
         ],
         rows: [
           ["2026-11-01", "memory-safety", 1],
@@ -78,9 +78,9 @@ describe("the queries a trend of code findings asks", () => {
       },
       {
         columns: [
-          { name: "moved_at", kind: "date" },
-          { name: "move", kind: "text" },
-          { name: "code_moves", kind: "count" },
+          { name: "moved_at", kind: "date", label: "moved_at" },
+          { name: "move", kind: "text", label: "move" },
+          { name: "code_moves", kind: "count", label: "code_moves" },
         ],
         rows: [
           ["2026-11-01", "opened", 4],

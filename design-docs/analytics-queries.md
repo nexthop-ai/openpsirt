@@ -16,14 +16,18 @@ query reads over time, worked out by the burndown's own computation
 (§ Tables over time), with its rules where `design-docs/analytics-program.md`
 states them. The trend charts read the backlog with dismissed issues in it, the
 burndown without them; the build date axis is the backlog by `built_at`; release
-over release is open findings grouped by `release`.
+over release is open findings grouped by `release`. The burndown's floor is a
+count with a condition of its own (§ Counts), and its projection is the
+`PROJECT` clause (§ Projection): both are written in the query a chart sends.
 
 ## Contents
 
 - [The query tree](#the-query-tree)
 - [The text syntax](#the-text-syntax)
 - [The catalog](#the-catalog)
+- [Counts](#counts)
 - [Tables over time](#tables-over-time)
+- [Projection](#projection)
 - [Opened over time](#opened-over-time)
 - [Checking](#checking)
 - [The statement](#the-statement)
@@ -57,11 +61,12 @@ which writes the same object.
 |---|---|---|
 | `from` | The table read: `open_findings`, `backlog`, `moves`, `code_findings` or `code_moves` (§ Tables over time) | `open_findings` |
 | `every` | The periods a time column is divided into: `column`, `unit`, and `since` or `last` (§ Tables over time); required on `backlog`, `moves`, `code_findings` and `code_moves`, and on `open_findings` dividing `opened_at` alone (§ Opened over time) | Nothing divided |
-| `measures` | One or more measure names; each becomes a column after the breakdowns | Refused |
+| `measures` | One or more counts, each a measure's name or an object holding `measure`, its own `where` and `as` (§ Counts); each becomes a column after the breakdowns | Refused |
 | `by` | Breakdown names, in the order the answer's columns take | One row of totals |
 | `where` | Conditions, one per field: `field`, a filter name, and `values`, the values kept. A finding holding any value passes; every condition holds | Nothing filtered |
 | `sort` | `by`, a breakdown or measure of the same query, and `descending`, true for most first | A breakdown with an order of its own, `release`, in that order; otherwise the first measure, most first |
 | `limit` | The most groups answered, from 1 to the groups bound | The groups bound |
+| `project` | One count of a query over time projected at its recent pace: `measure`, `toward`, `pace` and `as` (§ Projection) | Nothing projected |
 
 A text value is a string, a boolean value is `true` or `false`, and a limit is
 a whole number.
@@ -147,22 +152,28 @@ it.
 
 ## The text syntax
 
-The text form a query takes is a strict subset of SQL with one clause of this
-product's own, `EVERY`: every SQL keyword it uses does what it does in SQL,
-anything else SQL offers is a parse error, and it writes nothing the tree
-cannot hold.
+The text form a query takes is a strict subset of SQL with clauses of this
+product's own, `EVERY` and `PROJECT`, and a count's own `WHERE`: every SQL
+keyword it uses does what it does in SQL, anything else SQL offers is a parse
+error, and it writes nothing the tree cannot hold.
 
 ```ebnf
 query     = "SELECT" , columns , "FROM" , table ,
             [ "WHERE" , condition , { "AND" , condition } ] ,
-            [ every ] ,
+            [ every , [ project ] ] ,
             [ "GROUP" , "BY" , name , { "," , name } ] ,
             [ "ORDER" , "BY" , key , [ "ASC" | "DESC" ] ] ,
             [ "LIMIT" , integer ] , [ ";" ] ;
-columns   = { name , "," } , aggregate , { "," , aggregate } ;
+columns   = { name , "," } , count , { "," , count } ;
+count     = aggregate , [ "WHERE" , condition , { "AND" , condition } ] ,
+            [ "AS" , name ] ;
 aggregate = "COUNT" , "(" , ( "*" | "DISTINCT" , name , { "," , name } ) , ")" ;
 condition = name , ( "=" , literal | "IN" , "(" , literal , { "," , literal } , ")" ) ;
 key       = name | aggregate ;
+project   = "PROJECT" , name , "TOWARD" , target , { "," , target } ,
+            [ "PACE" , "LAST" , integer , ( "DAY" | "DAYS" | "WEEK" | "WEEKS" ) ] ,
+            [ "AS" , name ] ;
+target    = name | integer ;
 table     = "open_findings" | "backlog" | "moves" | "code_findings" | "code_moves" ;
 every     = "EVERY" , name , unit ,
             [ "SINCE" , "DATE" , string | "LAST" , integer , units ] ;
@@ -226,6 +237,10 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | `EVERY column unit` | Divides a time column into periods of the unit, groups by it without `GROUP BY`, and answers every period, a period with nothing in it as zero | No: this product's own |
 | `SINCE DATE '…'` | The day the first period starts | No: this product's own. `DATE '…'` is SQL's date literal |
 | `LAST n units` | The last n periods, the last ending today; the units are EVERY's own | No: this product's own |
+| `COUNT(…) WHERE …` | The rows of the group the count's own conditions keep, on top of the query's `WHERE` | No: SQL writes it `COUNT(*) FILTER (WHERE …)`, which three of the four engines lack |
+| `AS name` | Names a count's column | Yes |
+| `PROJECT count TOWARD target, …` | Projects a count at its recent pace toward each target, another count or a number | No: this product's own |
+| `PACE LAST n DAYS` | The latest days the pace is read over | No: this product's own |
 
 | Rule | Detail |
 |---|---|
@@ -243,6 +258,10 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | `EVERY` with `ORDER BY` or `LIMIT` is refused | An answer over time comes in period order, and its period bounds it |
 | `LAST` counts periods of EVERY's own unit, singular or plural | `LAST 12 WEEKS` under `EVERY … DAY` would say two things |
 | `COUNT(DISTINCT …)` on a table over time is refused | A row is already one of what the table counts |
+| A count's `WHERE` reads only the conditions after it, up to the next count, `AS` or `FROM` | The query's own `WHERE` follows `FROM`, so the two never meet |
+| `AS` names a count alone; after a grouped column or a table it is refused, saying so | A breakdown and a table are named by the catalog |
+| `ORDER BY` takes a count's `AS` name | As SQL orders by an alias |
+| `PROJECT` follows `EVERY` and its window, and is refused anywhere else | A projection runs over periods |
 
 ### Tree mapping
 
@@ -251,6 +270,8 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | Grouped columns in `SELECT`, in order | `by` |
 | `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves` | `from`; `FROM open_findings` writes none |
 | `COUNT(*)` | `findings` in `measures`; `issues_at_components` on `backlog`, `moves` on `moves`, `code_findings` on `code_findings`, `code_moves` on `code_moves` |
+| `COUNT(*) WHERE … AS name` | An object in `measures`: `measure`, `where` as the query's conditions write it, `as` |
+| `COUNT(*)` with neither | The measure's name alone |
 | `COUNT(DISTINCT issue)` | `issues` |
 | `COUNT(DISTINCT component)` | `components` |
 | `COUNT(DISTINCT product, issue, component)` | `issues_at_components` |
@@ -260,6 +281,9 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | `EVERY column unit` | `every`: `column`, `unit` in lower case |
 | `SINCE DATE '2026-01-05'` | `every.since`: `2026-01-05` |
 | `LAST n units` | `every.last`: n |
+| `PROJECT count TOWARD a, 0` | `project`: `measure`, and `toward` holding `{"measure": "a"}` and `{"count": 0}` |
+| `PACE LAST 2 WEEKS` | `project.pace`: `last` 2, `unit` `week` |
+| `AS name` after `PROJECT` | `project.as` |
 
 The worked examples (§ Worked examples), written as text:
 
@@ -280,14 +304,18 @@ LIMIT 10
 SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product
 ```
 
-The burndown's backlog, and a quarter of weekly moves (§ Tables over time):
+The burndown's backlog, and a quarter of weekly moves (§ Tables over time,
+§ Projection):
 
 ```sql
-SELECT as_of, severity, fix_released, COUNT(*)
+SELECT as_of, COUNT(*) AS open,
+       COUNT(*) WHERE fix_released = FALSE AS no_fix_yet,
+       COUNT(*) WHERE severity = 'critical' AS critical,
+       COUNT(*) WHERE severity = 'high' AS high
 FROM backlog
 WHERE product = 'mine' AND severity IN ('critical', 'high') AND dismissed = FALSE
 EVERY as_of DAY SINCE DATE '2026-01-05'
-GROUP BY severity, fix_released
+PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
 ```
 
 ```sql
@@ -327,7 +355,7 @@ never accepted with another meaning or ignored. The query cannot name what
 | `JOIN`, a second table, a subquery, `WITH`, `UNION`, `INTERSECT`, `EXCEPT` | `FROM open_findings JOIN …` |
 | `COUNT(DISTINCT …)` on `backlog` or `moves` | `COUNT(DISTINCT issue) FROM backlog` |
 | `HAVING`, `OFFSET`, `NULLS FIRST`, `DISTINCT` outside `COUNT` | `HAVING COUNT(*) > 5` |
-| `SELECT *`, `AS`, expressions, functions and aggregates other than `COUNT` | `SUM(…)`, `LOWER(severity)` |
+| `SELECT *`, an alias for a column or a table, expressions, functions and aggregates other than `COUNT` | `SUM(…)`, `LOWER(severity)`, `severity AS s` |
 | More than one `ORDER BY` key | `ORDER BY severity, product` |
 | Double-quoted identifiers, comments, a second statement | `"severity"`, `--`, `;` followed by more |
 
@@ -419,6 +447,39 @@ ecosystems is one group in each.
 | `release` holds tags alone; a finding on a branch is in no group of it, and a filter naming a branch keeps nothing | Release over release is a question about what went out (REQ-54) |
 | `release` sorts in the order the tags went out, by the day a person stated and the day it was declared otherwise, in both directions; the group answered is the tag's name | Releases read alphabetically put `v10.0` before `v9.0` |
 | A breakdown by `release` counts a component by its identifying name | Release over release is a trend, and a trend counts each issue at a component as one identity (REQ-54) |
+
+## Counts
+
+A count is a measure, the conditions it alone counts under, and the name of its
+column. Two counts of one measure under different conditions answer, in one
+row, what two queries answered before: the burndown's backlog and the part of
+it with no fix released.
+
+```json
+{"measure": "issues_at_components", "where": [{"field": "fix_released", "values": [false]}], "as": "no_fix_yet"}
+```
+
+| Table | A count's own `where` takes |
+|---|---|
+| `open_findings` | `severity` |
+| `backlog` | `severity`, `fix_released`, `dismissed` |
+| `moves` | `move`, `severity` |
+| `code_findings` | Nothing |
+| `code_moves` | `move` |
+
+| Rule | Reason |
+|---|---|
+| A count's conditions hold on top of the query's `where` | One selection, cut further for one column |
+| A count's own `where` takes the fields the catalog marks counted, which the catalog lists as `counted` | On `open_findings`, any other field would split the first level, which groups the findings each count reads; on a table over time, only what the computation splits by |
+| A severity condition on a count keeps the bands named, never a band and every worse one | It picks rows the query already counts, so a set of bands is a column, as `COUNT(*) WHERE severity = 'high'` reads |
+| A condition names each field once, and its values pass the checks a filter's do | One condition per field, as in the query's `where` |
+| A field a time column does not offer is refused in a count's `where` as in the query's | `fix_released` by `built_at` is no more known in a count |
+| `as` is a lower-case letter, then lower-case letters, digits and underscores, at most 63 | A name the text writes back, and an engine's identifier bound |
+| `as` repeating a column of the table, or another count's name, is refused | An answer's columns are named once |
+| A measure named twice needs an `as` on each but one | Two columns of one name answer nothing |
+| A count's column is headed by its `as` made readable: underscores as spaces, the first letter in capitals; with no `as`, by the measure's label | Every heading a chart draws comes from the query |
+| On `open_findings`, a count's conditions are a `CASE` inside its aggregate at the second level, reading each field as a filter reads it | One statement, so two counts agree on what they share |
+| On a table over time, each count is read from the computation's split of each period by the values its conditions keep | The computation splits every period once, whatever the counts ask |
 
 ## Tables over time
 
@@ -567,17 +628,11 @@ compute.
 | `chosen`, `more_chosen` | Every answer over `backlog` or `moves` | The packages a name or a prefix chose, at most 20, and whether it chose more |
 | `analyzer_changes` | Every answer over `code_findings` or `code_moves` | The runs in the periods that changed what is compared, each naming its day, product, series, change and builds |
 | `no_longer_detected` | As `analyzer_changes` | How many code findings in the selection a comparable run did not see, now |
-| `start`, `start_no_fix` | A daily `backlog` count by `as_of` filtered to `dismissed` false, with no `fix_released` filter | What was in the backlog at day 0's start, and how much of it had no fix released |
-| `rate` | As `start` | The days the pace is read over, the fixed and dismissed and the new and returned in them, the pace a day, and whether it converges |
-| `toward` | As `start` | Each target the pace is projected to, the no-fix floor then zero: the count it stands for today, and the day it is reached where it is |
 
 | Rule | Reason |
 |---|---|
-| Both targets come in every daily backlog's notes, and no clause chooses one | The target changes no row, so no keyword chooses it, and a chart switches it without asking again |
-| A `fix_released` filter leaves the start, rate and targets out | The pace is read over every move of the selection, never one side of the floor |
-| A backlog that is not filtered to `dismissed` false carries no pace | The pace is the burndown's, whose backlog leaves dismissed issues out |
-| A weekly or monthly backlog carries no pace, and no clause asks for one, so none is refused | The pace and its targets are a day's |
-| Added and done since day 0 are no column | They are running sums of `moves`, which the chart adds |
+| A note never says what a query did not ask for | Where a line aims, and from what, is the `PROJECT` clause's (§ Projection) |
+| Added and done since day 0 are no column | They are running sums of `moves`, which a chart adds |
 
 ### Computation
 
@@ -590,6 +645,60 @@ compute.
 | A product, branch or tag or variant nothing matches, and one in a product the asker cannot read, contribute no rows, with no refusal | REQ-42: a held and an unheld name answer alike |
 | A subtree's refusals are its own: across builds, a name the build does not hold, a name it holds as several components | They come after the build is authorized (`design-docs/analytics-program.md` § Subtree trends) |
 | A band folds a severity word as every band count does: an unrated issue is medium | One band for one issue (`design-docs/findings-severity.md` § The rating in force) |
+
+## Projection
+
+`PROJECT` takes one count of a query over time to its targets at the recent
+pace, and the answer carries the line drawn. The burndown's dotted line is this
+clause.
+
+```sql
+PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
+```
+
+| Part | Holds | Absent |
+|---|---|---|
+| The count | A count of the query, by its column's name | Refused |
+| `TOWARD` | One or more targets, each another count of the query or a whole number 0 or more | Refused |
+| `PACE LAST n DAYS` or `WEEKS` | The latest days the pace is read over, 1 to 91 days or 1 to 13 weeks | 14 days |
+| `AS` | The line's name, under the rules a count's `as` keeps | `projected` |
+
+| Projected | Pace read from |
+|---|---|
+| `backlog` by `as_of`, `dismissed` false | Fixed and dismissed against new and returned: the moves of that backlog |
+| `code_findings` by `as_of` | Fixes against code findings opened |
+
+| Refused | Says |
+|---|---|
+| `moves` or `code_moves` | That a table of moves counts what moved in a period, and to project `backlog` or `code_findings` |
+| `built_at` | That a pace is read day by day, and to read `as_of` |
+| `open_findings` | To read `FROM backlog EVERY as_of DAY` |
+| `GROUP BY` | That a projection draws one line, and to count each part with a `WHERE` of its own |
+| A projected count with a `WHERE` of its own | To move its conditions into the query's `WHERE` |
+| `backlog` not filtered to `dismissed` false | To add `dismissed = FALSE` |
+| A `fix_released` filter on `backlog` | To leave it out, and to name that side as a target |
+| No target, more targets than the values bound, a target named twice, a negative number, the count itself as a target, or a name that is no count | What to aim at instead |
+| A pace past 91 days, below one, or in months | The range |
+| An `as` that is a column already | To name the line something else |
+
+| Rule | Reason |
+|---|---|
+| The pace is read over the whole selection, never one count's part of it | The burndown's moves are the selection's; a part's moves are no column of `moves` |
+| A target is what its count holds on the last day | The burndown aims at today's floor |
+| Each target is answered with the day the pace reaches it, where that is within ten years | A file and a screen say when, whichever target the line runs to |
+| The line runs from today to the day the pace reaches the first target, or, where that is later, as far past today as the first period starts before it, a day at least | The chart widens by as much again as it draws, at most |
+| The line has a point at the end of each period after today, and at its end | A weekly or monthly line is drawn on its own periods |
+| No line where the pace does not converge or the count is at its first target | A line that never arrives draws nothing true |
+| On `backlog`, the count and each target count say what they held at the start of the first period | The burndown's sentence names it; `code_findings` holds no count before its first day |
+| Daily, weekly and monthly periods all project, the pace read per day | The pace is a day's, whatever the chart's period |
+
+| Answer member | Holds |
+|---|---|
+| `measure`, `name`, `label` | The count projected; the line's name, and the name made readable |
+| `start` | On `backlog`, the count at the start of the first period |
+| `pace` | The days read, what left and what joined the level over them, the pace a day, and whether it converges |
+| `targets` | Each target in order: its count's name, its value today, its start on `backlog`, and the day it is reached |
+| `points` | The line, a day and a count each, from today |
 
 ## Opened over time
 
@@ -644,6 +753,8 @@ A query is checked against the catalog before anything is read. A refusal is
 | A filter the table does not take, more or fewer than one value in a selection field, a refinement of `beneath` without it, `ecosystem` beside `purl` or as `none` | The filters the table takes, or one value |
 | A severity filter over time that is not a band and every worse one | The bands to send |
 | `sort` or `limit` over time, `opened_at` included | To leave them out |
+| A count's own `where` on a field it does not take, or naming a field twice; an `as` that is no name, repeats a column, or is shared | The fields it takes, or to name each once (§ Counts) |
+| `project` where it cannot run | § Projection lists each refusal |
 
 | Rule | Reason |
 |---|---|
@@ -735,14 +846,25 @@ notes.
 
 | Part | Holds |
 |---|---|
-| Columns | Over time, the time column first; the breakdowns, then the measures, each with its name and kind: text, boolean, count, or date |
-| Rows | One row per group, or per period and value of each breakdown, each value in its column's kind |
+| Columns | Over time, the time column first; the breakdowns, then the counts, each with its name, kind (text, boolean, count, or date), the label a screen heads it with, and, on a breakdown with words of their own, a label for each value |
+| Rows | One row per group, or per period and value of each breakdown, each value in its column's kind; a count of moves is null where the period holds nothing to compare against |
+| Projection | Where the query projects, what § Projection lists |
 | Truncated | Whether more groups matched than the limit let through; never over time |
 | Notes | The limit in force, the one asked for or the groups bound, cut or not; over time, no limit, and what § Notes lists |
 | Query | The query as a tree, as sent or as its text wrote it: the values in the order written, before a band filter is put in the ladder's order |
 
 A date is written as 2026-03-31. A day, a week or a month is dated by its last
 day, and this month by today.
+
+| Null count | Where |
+|---|---|
+| Every count of `code_moves` | A period holding the first day of the trend, which has no day before it |
+| A count of `moves` by `built_at` reading any move but `baseline` | The first period, which no earlier snapshot precedes |
+
+| Rule | Reason |
+|---|---|
+| A count summing a move the period cannot compare is null, never a sum missing a day | Zero would say nothing came in or got fixed, which is a wrong answer |
+| A chart draws null as a gap, and a table as a dash | Nothing to compare against is said, never drawn as zero |
 
 A breakdown value is never empty: every finding has a band, a product, a
 branch or tag, a variant, an ecosystem or `none`, and a fix state, and a
@@ -762,7 +884,8 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | An empty or absent parameter is refused | A file answers a stated query |
 | The operation's declaration refuses a caller before the parameter is read | Authorization comes before any name is resolved (REQ-42) |
 | A file states its query, as JSON, the text where it was sent as text, and whether the limit cut it | What narrowed a file is stated in it |
-| A file over time also states day 0, said as the day the earliest finding opened or as moved from the day asked where either is true; on a daily backlog, what was in it and had no fix released at day 0's start, and each target the pace reaches; the packages a name chose; and on a code finding table, how many are no longer detected and each analyzer change | A file read later says what its line aimed at |
+| A file over time also states day 0, said as the day the earliest finding opened or as moved from the day asked where either is true; where the query projects, what the count and each target count held at day 0's start, the pace, and each target with the day it is reached; the packages a name chose; and on a code finding table, how many are no longer detected and each analyzer change | A file read later says what its line aimed at |
+| A null count is an empty cell | A file says it was not counted, never zero |
 | The answer is read whole before the first byte | It is bounded by the groups setting |
 
 ## Limits
@@ -776,5 +899,8 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | No decision state | Whether a group is undecided, waiting, agreed or lapsed is defined over every occurrence of an issue at a component (`design-docs/findings-queries.md` § Decision state filters), and no field reads it |
 | No conversion | No operation turns a text into a tree without running it, or a tree into a text; an answer and a file state the tree its text wrote. The chart builder writes a tree's text itself, held to the parser by a shared fixture (`design-docs/interface-chart-builder.md` § Tests) |
 | Unmeasured at full size | The statement has not been timed against the full-size fixture; the analytics measurements cover the trend and burndown shapes, not this one, nor a period by `opened_at` or a snapshot by `built_at` |
+| One projection a query | A query projects one count; a second line is a second query |
+| No projection by build date | A pace by `built_at` would be read across uploads at their build dates, which are no days of moves; unmeasured whether one would be honest |
+| No conditions on a code finding count | `code_findings` splits by one of tier, series and method at a time, so a count's own conditions on it would read two splits at once |
 | Retired catalog entries count | As in every count over findings, a retired product's open findings are in the answer |
 | The ecosystem is read per group from the component | A component's type is cut from its identifier on every query; nothing stores it |

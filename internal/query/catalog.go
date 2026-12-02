@@ -43,12 +43,43 @@ type Measure struct {
 	Description string
 	// Supports is the breakdowns this measure may be grouped by.
 	Supports []string
-	// counted is the aggregate over the first level's rows, read as
-	// "grouped".
-	counted string
-	// identified is the aggregate where the first level groups components
-	// by identifying name, empty where it is counted's.
-	identified string
+	// count is the aggregate over the first level's rows, read as
+	// "grouped": over each component row, or with identity over each
+	// identifying name, counting only the rows a condition keeps where one
+	// is given.
+	count func(identity bool, when string) string
+}
+
+// sumOf counts by summing a column of the first level's rows, or one for
+// each row where the column is empty.
+func sumOf(column string) func(bool, string) string {
+	return func(_ bool, when string) string {
+		if column == "" {
+			column = "1"
+		}
+		if when == "" {
+			if column == "1" {
+				return `COUNT(*)`
+			}
+			return `COALESCE(SUM(` + column + `), 0)`
+		}
+		return `COALESCE(SUM(CASE WHEN ` + when + ` THEN ` + column + ` ELSE 0 END), 0)`
+	}
+}
+
+// distinctOf counts the distinct values of a column of the first level's
+// rows, or of another where the first level groups by identifying name.
+func distinctOf(column, identified string) func(bool, string) string {
+	return func(identity bool, when string) string {
+		of := column
+		if identity && identified != "" {
+			of = identified
+		}
+		if when == "" {
+			return `COUNT(DISTINCT ` + of + `)`
+		}
+		return `COUNT(DISTINCT CASE WHEN ` + when + ` THEN ` + of + ` END)`
+	}
 }
 
 // Field is a fact about a finding a query may break down by, filter on, or
@@ -77,6 +108,14 @@ type Field struct {
 	// Needs is a filter only meaningful beside a filter on another field,
 	// which it refines.
 	Needs string
+	// Counted is a field a count's own WHERE may name: one whose value is
+	// fixed for each thing the table counts, so a condition on it picks
+	// whole rows of the count.
+	Counted bool
+	// Labels is the words a screen shows each value by, keyed by the value
+	// as the answer writes it, true and false included; empty for a field
+	// whose values are names.
+	Labels map[string]string
 	// AndWorse is a severity filter keeping a band and every worse one, as
 	// a burndown narrows: its values are the worst bands down to the least
 	// kept.
@@ -234,6 +273,25 @@ var fixStates = func() []string {
 	return out
 }()
 
+// bandLabels is the words each severity band is shown by.
+func bandLabels() map[string]string {
+	out := map[string]string{}
+	for _, band := range finding.Bands() {
+		out[band] = Readable(band)
+	}
+	return out
+}
+
+// fixStateLabels is the words each fix state is shown by.
+var fixStateLabels = map[string]string{
+	"fixed": "Fixed", "none": "No fix", "unscheduled": "Unscheduled", "unknown": "Unknown",
+}
+
+// yesNo is the words a boolean field's two values are shown by.
+func yesNo(yes, no string) map[string]string {
+	return map[string]string{"true": yes, "false": no}
+}
+
 // carriedValue is a field read from the first level's own column of its
 // name.
 func carriedValue(name string) func(bun.IDB) string {
@@ -252,7 +310,7 @@ func Current() Catalog {
 		{
 			Name: fieldSeverity, Label: "Severity", Kind: Text,
 			Description: "The band of the rating in force: the product's own where it states one, the published one otherwise. An issue no rating names counts as medium",
-			Values:      finding.Bands(), Breakdown: true, Filter: true,
+			Values:      finding.Bands(), Breakdown: true, Filter: true, Counted: true, Labels: bandLabels(),
 			value: fixedValue(rating.BandExpr), joins: []join{joinIssue, joinRating},
 		},
 		{
@@ -303,19 +361,19 @@ func Current() Catalog {
 		{
 			Name: fieldFixState, Label: "Fix", Kind: Text,
 			Description: "What upstream has done: fixed is a fixed version released, none is no fix released, unscheduled is no fix planned, unknown is nobody said, as for a flaw recorded here",
-			Values:      fixStates, Breakdown: true, Filter: true,
+			Values:      fixStates, Breakdown: true, Filter: true, Labels: fixStateLabels,
 			carried: `"f"."fix_state"`, value: carriedValue(fieldFixState),
 		},
 		{
 			Name: fieldExploited, Label: "Exploited", Kind: Boolean,
 			Description: "Whether the issue is known to be exploited",
-			Breakdown:   true, Filter: true,
+			Breakdown:   true, Filter: true, Labels: yesNo("Exploited", "Not exploited"),
 			carried: `(CASE WHEN "f"."urgency_exploited" THEN 1 ELSE 0 END)`, value: carriedValue(fieldExploited),
 		},
 		{
 			Name: fieldHeld, Label: "Held", Kind: Boolean,
 			Description: "Whether a person or a team holds the finding",
-			Breakdown:   true, Filter: true,
+			Breakdown:   true, Filter: true, Labels: yesNo("Held", "Not held"),
 			carried: `(CASE WHEN "f"."assigned_to" IS NULL THEN 0 ELSE 1 END)`, value: carriedValue(fieldHeld),
 		},
 	}
@@ -329,24 +387,23 @@ func Current() Catalog {
 		{
 			Name: measureFindings, Label: "Findings",
 			Description: "Open findings: one component at one occurrence in one build",
-			counted:     `COALESCE(SUM("grouped"."occurrences"), 0)`,
+			count:       sumOf(`"grouped"."occurrences"`),
 		},
 		{
 			Name: measureIssuesAtComponents, Label: "Issues at components",
 			Description: "Open issues at components, each counted once however many occurrences it has, and once in each product. " +
 				"Broken down by release or divided by opened_at, a component is its identifying name at any version",
-			counted: `COUNT(*)`,
+			count: sumOf(""),
 		},
 		{
 			Name: measureIssues, Label: "Issues",
 			Description: "Distinct issues with an open finding",
-			counted:     `COUNT(DISTINCT "grouped"."vulnerability_id")`,
+			count:       distinctOf(`"grouped"."vulnerability_id"`, ""),
 		},
 		{
 			Name: measureComponents, Label: "Components",
 			Description: "Distinct components with an open finding",
-			counted:     `COUNT(DISTINCT "grouped"."component_id")`,
-			identified:  `COUNT(DISTINCT "grouped"."component_key")`,
+			count:       distinctOf(`"grouped"."component_id"`, `"grouped"."component_key"`),
 		},
 	}
 	for i := range measures {

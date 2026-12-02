@@ -61,27 +61,56 @@ type BurnNotes = {
 export type Burndown = Result<BurnNotes>;
 
 // The moves drawn as bars: what joins the backlog and what leaves it.
-export const FLOWS = ["new", "returned", "fixed", "dismissed"] as const;
+const FLOWS = ["new", "returned", "fixed", "dismissed"] as const;
 const MARKS = ["baseline", "returned_after_gap"] as const;
 
 // The two queries the chart is drawn from, over one selection from one day 0:
-// the backlog each day, dismissed issues left out, split by band and by
-// whether a fix was released, which holds what is left, the no-fix floor and a
-// line a band; and each day's moves.
+// the backlog each day, dismissed issues left out, counted whole, with no fix
+// released and by band, projected at the recent pace toward what has no fix,
+// or toward zero with that off; and each day's moves, a count a move.
 export function burndownQueries(
   where: ChartQuery["where"],
   since: string,
+  toNoFix = true,
 ): { backlog: ChartQuery; moves: ChartQuery } {
   const every = (column: string) => ({ column, unit: "day", ...(since ? { since } : {}) });
+  const kept = (field: string, value: unknown, as: string) => ({
+    measure: "issues_at_components",
+    where: [{ field, values: [value] }],
+    as,
+  });
+  const moved = (move: string, as = move) => ({
+    measure: "moves",
+    where: [{ field: "move", values: [move] }],
+    as,
+  });
   return {
     backlog: {
       from: "backlog",
-      measures: ["issues_at_components"],
-      by: ["severity", "fix_released"],
+      measures: [
+        { measure: "issues_at_components", as: "open" },
+        kept("fix_released", false, "no_fix_yet"),
+        ...BANDS.map((band) => kept("severity", band, band)),
+      ],
       where: [...(where ?? []), { field: "dismissed", values: [false] }],
       every: every("as_of"),
+      project: {
+        measure: "open",
+        toward: toNoFix ? [{ measure: "no_fix_yet" }, { count: 0 }] : [{ count: 0 }],
+        pace: { last: 14, unit: "day" },
+        as: "at_this_pace",
+      },
     },
-    moves: { from: "moves", measures: ["moves"], by: ["move"], where, every: every("moved_at") },
+    moves: {
+      from: "moves",
+      measures: [
+        ...FLOWS.map((move) => moved(move)),
+        moved("baseline", "first_scan"),
+        moved("returned_after_gap"),
+      ],
+      where,
+      every: every("moved_at"),
+    },
   };
 }
 
@@ -98,22 +127,21 @@ function count(cell: unknown): number {
   return typeof cell === "number" ? cell : 0;
 }
 
-// Where a daily backlog's notes say its pace takes it: toward the no-fix
-// floor, or toward zero with the floor off.
-export function projectionOf(notes: Answer["notes"], toNoFix: boolean): Projection {
-  const toward = (notes.toward ?? []).find(
-    (each) => each.target === (toNoFix ? "no_fix_floor" : "zero"),
-  );
-  const rate = notes.rate;
+// Where an answer's projection says its pace takes it: toward its first
+// target, the no-fix count or zero.
+export function projectionOf(answer: Answer): Projection {
+  const projected = answer.projection;
+  const first = projected?.targets?.[0];
+  const pace = projected?.pace;
   return {
-    to_floor: toNoFix,
-    target: toward?.count ?? 0,
-    days: rate?.days ?? 0,
-    done: rate?.done ?? 0,
-    added: rate?.added ?? 0,
-    per_day: rate?.per_day ?? 0,
-    converging: rate?.converging ?? false,
-    ...(toward?.reached_on ? { reached_on: toward.reached_on } : {}),
+    to_floor: !!first?.measure,
+    target: first?.count ?? 0,
+    days: pace?.days ?? 0,
+    done: pace?.done ?? 0,
+    added: pace?.added ?? 0,
+    per_day: pace?.per_day ?? 0,
+    converging: pace?.converging ?? false,
+    ...(first?.reached_on ? { reached_on: first.reached_on } : {}),
   };
 }
 
@@ -121,7 +149,7 @@ export function projectionOf(notes: Answer["notes"], toNoFix: boolean): Projecti
 // no-fix floor and each band summed from the backlog, and each move from the
 // moves, with day 0, the start and the projection toward the target asked
 // as notes.
-export function burndownOf(backlog: Answer, moves: Answer, toNoFix: boolean): Burndown {
+export function burndownOf(backlog: Answer, moves: Answer): Burndown {
   const day = new Map<string, Record<string, number>>();
   const add = (at: unknown, name: string, n: number) => {
     const key = String(at ?? "");
@@ -130,12 +158,15 @@ export function burndownOf(backlog: Answer, moves: Answer, toNoFix: boolean): Bu
     day.set(key, row);
   };
   for (const row of named(backlog)) {
-    const n = count(row.issues_at_components);
-    add(row.as_of, "left", n);
-    add(row.as_of, String(row.severity ?? ""), n);
-    if (row.fix_released === false) add(row.as_of, "no_fix", n);
+    add(row.as_of, "left", count(row.open));
+    add(row.as_of, "no_fix", count(row.no_fix_yet));
+    for (const band of BANDS) add(row.as_of, band, count(row[band]));
   }
-  for (const row of named(moves)) add(row.moved_at, String(row.move ?? ""), count(row.moves));
+  for (const row of named(moves)) {
+    for (const move of FLOWS) add(row.moved_at, move, count(row[move]));
+    add(row.moved_at, "baseline", count(row.first_scan));
+    add(row.moved_at, "returned_after_gap", count(row.returned_after_gap));
+  }
   const series = ["left", "no_fix", ...FLOWS, ...MARKS, ...BANDS];
   const notes = backlog.notes;
   return result(
@@ -144,9 +175,9 @@ export function burndownOf(backlog: Answer, moves: Answer, toNoFix: boolean): Bu
     [...day.keys()].sort().map((at) => [at, ...series.map((name) => day.get(at)?.[name] ?? 0)]),
     {
       since: notes.day_0 ?? "",
-      start: notes.start ?? 0,
-      start_no_fix: notes.start_no_fix ?? 0,
-      projection: projectionOf(notes, toNoFix),
+      start: backlog.projection?.start ?? 0,
+      start_no_fix: backlog.projection?.targets?.find((target) => target.measure)?.start ?? 0,
+      projection: projectionOf(backlog),
       chosen: notes.chosen ?? [],
       more_chosen: notes.more_chosen ?? false,
     },

@@ -21,7 +21,7 @@ import (
 func backlogSteps(ctx context.Context, store *finding.Store, who access.Subject, scope finding.Scope,
 	since time.Time, within finding.Within) ([]finding.Point, error) {
 
-	burned, err := store.Burndown(ctx, who, scope, since, "", within, false)
+	burned, err := store.Burndown(ctx, who, scope, since, "", within)
 	if err != nil {
 		return nil, err
 	}

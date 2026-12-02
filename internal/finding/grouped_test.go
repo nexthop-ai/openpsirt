@@ -155,7 +155,7 @@ func TestWhatNothingPullsInIsCountedBeneathTheRoot(t *testing.T) {
 		if open := points[len(points)-1].Open; open != 3 {
 			t.Errorf("the trend beneath the root ends at %d open, want all three", open)
 		}
-		b, err := f.store.Burndown(ctx, who, f.scope, time.Time{}, "", finding.Within{Beneath: []int64{under}}, true)
+		b, err := f.store.Burndown(ctx, who, f.scope, time.Time{}, "", finding.Within{Beneath: []int64{under}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -190,7 +190,7 @@ func TestASubtreeFromSeveralStartsCountsWhatIsUnderBothOnce(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			b, err := f.store.Burndown(ctx, who, f.scope, time.Time{}, "", finding.Within{Beneath: c.starts}, true)
+			b, err := f.store.Burndown(ctx, who, f.scope, time.Time{}, "", finding.Within{Beneath: c.starts})
 			if err != nil {
 				t.Fatal(err)
 			}

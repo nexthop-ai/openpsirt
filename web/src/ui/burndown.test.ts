@@ -14,6 +14,7 @@ import {
   running,
 } from "./burndown";
 import type { Answer } from "../api/chartQuery";
+import { queryText } from "./queryText";
 import { type ChartOption, faded } from "./chartbase";
 import { BANDS } from "./severities";
 
@@ -52,53 +53,49 @@ function burndown(
 ): Burndown {
   const backlog: Answer = {
     columns: [
-      { name: "as_of", kind: "date" },
-      { name: "severity", kind: "text" },
-      { name: "fix_released", kind: "boolean" },
-      { name: "issues_at_components", kind: "count" },
+      { name: "as_of", kind: "date", label: "Scan date" },
+      { name: "open", kind: "count", label: "Open" },
+      { name: "no_fix_yet", kind: "count", label: "No fix yet" },
+      ...BANDS.map((band) => ({ name: band, kind: "count" as const, label: band })),
     ],
-    rows: points.flatMap((p) => {
-      const banded = BANDS.reduce((sum, band) => sum + (p.bands[band] ?? 0), 0);
-      return [
-        ...BANDS.map((band) => [p.at, band, true, p.bands[band] ?? 0]),
-        [p.at, "", false, p.no_fix],
-        [p.at, "", true, p.left - banded - p.no_fix],
-      ];
-    }),
+    rows: points.map((p) => [p.at, p.left, p.no_fix, ...BANDS.map((band) => p.bands[band] ?? 0)]),
     truncated: false,
     query: {},
-    notes: {
-      day_0: notes.since ?? points[0]?.at ?? "",
+    notes: { day_0: notes.since ?? points[0]?.at ?? "" },
+    projection: {
+      measure: "open",
+      name: "at_this_pace",
+      label: "At this pace",
       start: notes.start ?? 0,
-      start_no_fix: notes.start_no_fix ?? 0,
-      rate: {
+      pace: {
         days: projection.days,
         done: projection.done,
         added: projection.added,
         per_day: projection.per_day,
         converging: projection.converging,
       },
-      toward: [
+      targets: [
         {
-          target: projection.to_floor ? "no_fix_floor" : "zero",
+          ...(projection.to_floor ? { measure: "no_fix_yet", start: notes.start_no_fix ?? 0 } : {}),
           count: projection.target,
           ...(projection.reached_on ? { reached_on: projection.reached_on } : {}),
         },
       ],
+      points: [],
     },
   };
+  const named = { baseline: "first_scan" } as Record<string, string>;
   const moves: Answer = {
     columns: [
-      { name: "moved_at", kind: "date" },
-      { name: "move", kind: "text" },
-      { name: "moves", kind: "count" },
+      { name: "moved_at", kind: "date", label: "Date moved" },
+      ...MOVES.map((move) => ({ name: named[move] ?? move, kind: "count" as const, label: move })),
     ],
-    rows: points.flatMap((p) => MOVES.map((move) => [p.at, move, p[move]])),
+    rows: points.map((p) => [p.at, ...MOVES.map((move) => p[move])]),
     truncated: false,
     query: {},
     notes: {},
   };
-  return burndownOf(backlog, moves, projection.to_floor);
+  return burndownOf(backlog, moves);
 }
 
 const pace = (of: Partial<Projection>): Projection => ({
@@ -365,24 +362,24 @@ describe("the burndown chart", () => {
     ]);
   });
 
-  it("asks the undismissed backlog by band and fix, and the moves by move, from one day 0", () => {
+  it("asks the undismissed backlog's counts projected to what has no fix, and a count a move", () => {
     const where = [{ field: "product", values: ["sonic"] }];
-    expect(burndownQueries(where, "2026-10-01")).toEqual({
-      backlog: {
-        from: "backlog",
-        measures: ["issues_at_components"],
-        by: ["severity", "fix_released"],
-        where: [...where, { field: "dismissed", values: [false] }],
-        every: { column: "as_of", unit: "day", since: "2026-10-01" },
-      },
-      moves: {
-        from: "moves",
-        measures: ["moves"],
-        by: ["move"],
-        where,
-        every: { column: "moved_at", unit: "day", since: "2026-10-01" },
-      },
-    });
+    const asked = burndownQueries(where, "2026-10-01");
+    expect(queryText(asked.backlog)).toBe(
+      "SELECT as_of, COUNT(*) AS open, COUNT(*) WHERE fix_released = FALSE AS no_fix_yet, " +
+        "COUNT(*) WHERE severity = 'critical' AS critical, COUNT(*) WHERE severity = 'high' AS high, " +
+        "COUNT(*) WHERE severity = 'medium' AS medium, COUNT(*) WHERE severity = 'low' AS low " +
+        "FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY SINCE DATE '2026-10-01' " +
+        "PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace",
+    );
+    expect(queryText(asked.moves)).toBe(
+      "SELECT moved_at, COUNT(*) WHERE move = 'new' AS new, COUNT(*) WHERE move = 'returned' AS returned, " +
+        "COUNT(*) WHERE move = 'fixed' AS fixed, COUNT(*) WHERE move = 'dismissed' AS dismissed, " +
+        "COUNT(*) WHERE move = 'baseline' AS first_scan, " +
+        "COUNT(*) WHERE move = 'returned_after_gap' AS returned_after_gap " +
+        "FROM moves WHERE product = 'sonic' EVERY moved_at DAY SINCE DATE '2026-10-01'",
+    );
+    expect(burndownQueries(where, "", false).backlog.project?.toward).toEqual([{ count: 0 }]);
     expect(burndownQueries(where, "").backlog.every).toEqual({ column: "as_of", unit: "day" });
   });
 

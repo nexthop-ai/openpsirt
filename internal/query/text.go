@@ -228,6 +228,9 @@ var keywords = map[string]bool{
 	// equivalent.
 	"EVERY": true, "SINCE": true, "LAST": true, "DATE": true,
 	"DAY": true, "DAYS": true, "WEEK": true, "WEEKS": true, "MONTH": true, "MONTHS": true,
+	// AS names a count's column, as in SQL; PROJECT and the words of its
+	// clause are this product's own.
+	"AS": true, "PROJECT": true, "TOWARD": true, "PACE": true,
 }
 
 // tables is every table a query reads FROM, in capitals, with its name.
@@ -246,7 +249,6 @@ var notOffered = func() map[string]string {
 	out := map[string]string{
 		"OR":  "OR is not offered: join conditions with AND, and name several values of one column with IN",
 		"NOT": "NOT is not offered: name the values kept, with = or IN",
-		"AS":  "AS is not offered: a column is named by what it holds",
 	}
 	for reason, words := range map[string][]string{
 		"is not offered: compare a column with = or IN": {"LIKE", "BETWEEN", "IS", "NULL", "REGEXP", "RLIKE",
@@ -357,11 +359,27 @@ func (p *parser) name(expected string) (placed, error) {
 	return placed{name: strings.ToLower(t.text), pos: t.pos}, nil
 }
 
+// countName reads the name of a count: a name, or a table's name, which is
+// the name of COUNT(*) on that table where AS gives none.
+func (p *parser) countName(expected string) (placed, error) {
+	if t := p.peek(); t.kind == tokenWord && tables[t.word] != "" {
+		p.at++
+		return placed{name: strings.ToLower(t.text), pos: t.pos}, nil
+	}
+	return p.name(expected)
+}
+
 // noAlias refuses a name written after a column or a table, which SQL reads
-// as an alias.
+// as an alias, and AS after either: AS names a count alone.
 func (p *parser) noAlias(of string) error {
 	if p.isName() {
+		if of == "count" {
+			return &SyntaxError{p.peek().pos, "a count is named with AS, such as COUNT(*) AS open"}
+		}
 		return &SyntaxError{p.peek().pos, "an alias for a " + of + " is not offered"}
+	}
+	if p.isWord("AS") {
+		return &SyntaxError{p.peek().pos, "an alias for a " + of + " is not offered: AS names a count"}
 	}
 	return nil
 }
@@ -398,7 +416,7 @@ func (p *parser) query() (Tree, error) {
 	}
 	table := tables[p.peek().word]
 	if p.peek().kind != tokenWord || table == "" {
-		return t, p.fail("open_findings, backlog, moves, code_findings or code_moves")
+		return t, p.fail("open_findings, backlog, moves, code_findings, code_moves or code_releases")
 	}
 	if table != OpenFindings {
 		t.From = table
@@ -435,10 +453,19 @@ func (p *parser) query() (Tree, error) {
 			return t, err
 		}
 		every = &column
-		next = "SINCE, LAST, GROUP BY, ORDER BY, LIMIT, "
+		next = "SINCE, LAST, PROJECT, GROUP BY, ORDER BY, LIMIT, "
 		if t.Every.Since != "" || t.Every.Last != nil {
+			next = "PROJECT, GROUP BY, ORDER BY, LIMIT, "
+		}
+		if p.isWord("PROJECT") {
+			if err := p.project(&t); err != nil {
+				return t, err
+			}
 			next = "GROUP BY, ORDER BY, LIMIT, "
 		}
+	}
+	if p.isWord("PROJECT") {
+		return t, &SyntaxError{p.peek().pos, "PROJECT follows EVERY: a projection runs over periods"}
 	}
 
 	var grouped []placed
@@ -519,7 +546,85 @@ func (p *parser) query() (Tree, error) {
 	if err := counted(&t, p.distinct); err != nil {
 		return t, err
 	}
-	return t, grouping(selected, grouped, ordered)
+	var named []string
+	for _, m := range t.Measures {
+		if m.As != "" {
+			named = append(named, m.As)
+		}
+	}
+	return t, grouping(selected, grouped, ordered, named)
+}
+
+// project reads PROJECT: the count projected, TOWARD one or more targets,
+// each a count's name or a whole number, then PACE LAST a number of days or
+// weeks, and AS the line's name, both optional.
+func (p *parser) project(t *Tree) error {
+	p.at++
+	n, err := p.countName("the name of a count")
+	if err != nil {
+		return err
+	}
+	t.Project = &Project{Measure: n.name}
+	if !p.isWord("TOWARD") {
+		return p.fail("TOWARD")
+	}
+	p.at++
+	for {
+		switch target := p.peek(); target.kind {
+		case tokenInteger:
+			count, err := strconv.Atoi(target.text)
+			if err != nil {
+				return &SyntaxError{target.pos, "the number " + target.text + " is past any count"}
+			}
+			t.Project.Toward = append(t.Project.Toward, Target{Count: &count})
+			p.at++
+		default:
+			named, err := p.countName("the name of a count, or a whole number")
+			if err != nil {
+				return err
+			}
+			t.Project.Toward = append(t.Project.Toward, Target{Measure: named.name})
+		}
+		if !p.isMark(",") {
+			break
+		}
+		p.at++
+	}
+	if p.isWord("PACE") {
+		p.at++
+		if !p.isWord("LAST") {
+			return p.fail("LAST")
+		}
+		p.at++
+		count := p.peek()
+		if count.kind != tokenInteger {
+			return p.fail("a whole number of days or weeks")
+		}
+		last, err := strconv.Atoi(count.text)
+		if err != nil {
+			return &SyntaxError{count.pos, "the number " + count.text + " is past any bound"}
+		}
+		p.at++
+		unit := p.peek()
+		switch {
+		case unit.kind == tokenWord && (unit.word == "DAY" || unit.word == "DAYS"):
+			t.Project.Pace = &Pace{Last: last, Unit: UnitDay}
+		case unit.kind == tokenWord && (unit.word == "WEEK" || unit.word == "WEEKS"):
+			t.Project.Pace = &Pace{Last: last, Unit: UnitWeek}
+		default:
+			return p.fail("DAYS or WEEKS")
+		}
+		p.at++
+	}
+	if p.isWord("AS") {
+		p.at++
+		named, err := p.name("a name for the projected line")
+		if err != nil {
+			return err
+		}
+		t.Project.As = named.name
+	}
+	return nil
 }
 
 // counted names the measure COUNT(*) counts on the table read: a finding on
@@ -554,8 +659,8 @@ func counted(t *Tree, distinct *placed) error {
 			": a row is " + what + ", so count rows with COUNT(*)"}
 	}
 	for i, m := range t.Measures {
-		if m == measureFindings {
-			t.Measures[i] = row
+		if m.Name == measureFindings {
+			t.Measures[i].Name = row
 		}
 	}
 	if t.Sort != nil && t.Sort.By == measureFindings {
@@ -619,7 +724,7 @@ func (p *parser) every(t *Tree) (placed, error) {
 // grouping holds SELECT and GROUP BY to one set of columns, and ORDER BY to
 // one of them. SQL refuses a column selected and not grouped by; one grouped
 // by and not selected labels no group a chart draws.
-func grouping(selected []placed, grouped []placed, ordered *placed) error {
+func grouping(selected []placed, grouped []placed, ordered *placed, named []string) error {
 	isGrouped := make(map[string]bool, len(grouped))
 	for _, n := range grouped {
 		isGrouped[n.name] = true
@@ -638,7 +743,7 @@ func grouping(selected []placed, grouped []placed, ordered *placed) error {
 				"select every column grouped by, before the aggregates"}
 		}
 	}
-	if ordered != nil && !isSelected[ordered.name] {
+	if ordered != nil && !isSelected[ordered.name] && !slices.Contains(named, ordered.name) {
 		return &SyntaxError{ordered.pos, ordered.name + " is not a grouped column of this query: " +
 			"order by a column it selects, or by an aggregate"}
 	}
@@ -653,11 +758,14 @@ func (p *parser) columns(t *Tree) ([]placed, error) {
 	for {
 		switch {
 		case p.isWord("COUNT"):
-			m, err := p.aggregate()
+			m, err := p.count()
 			if err != nil {
 				return nil, err
 			}
 			t.Measures = append(t.Measures, m)
+			if err := p.noAlias("count"); err != nil {
+				return nil, err
+			}
 		case p.isMark("*"):
 			return nil, &SyntaxError{p.peek().pos, "SELECT * is not offered: " +
 				"name the grouped columns, then COUNT(*) or COUNT(DISTINCT …)"}
@@ -672,9 +780,9 @@ func (p *parser) columns(t *Tree) ([]placed, error) {
 			}
 			t.By = append(t.By, n.name)
 			selected = append(selected, n)
-		}
-		if err := p.noAlias("column"); err != nil {
-			return nil, err
+			if err := p.noAlias("column"); err != nil {
+				return nil, err
+			}
 		}
 		if !p.isMark(",") {
 			break
@@ -686,6 +794,39 @@ func (p *parser) columns(t *Tree) ([]placed, error) {
 			"a query counts, with COUNT(*) or COUNT(DISTINCT …)"}
 	}
 	return selected, nil
+}
+
+// count reads one count SELECT names: its aggregate, the conditions it
+// alone counts under, joined by AND, and the name AS gives its column.
+func (p *parser) count() (MeasureAsked, error) {
+	name, err := p.aggregate()
+	if err != nil {
+		return MeasureAsked{}, err
+	}
+	m := MeasureAsked{Name: name}
+	if p.isWord("WHERE") {
+		p.at++
+		for {
+			c, err := p.condition()
+			if err != nil {
+				return m, err
+			}
+			m.Where = append(m.Where, c)
+			if !p.isWord("AND") {
+				break
+			}
+			p.at++
+		}
+	}
+	if p.isWord("AS") {
+		p.at++
+		n, err := p.name("a name for the count")
+		if err != nil {
+			return m, err
+		}
+		m.As = n.name
+	}
+	return m, nil
 }
 
 // aggregate reads COUNT(*) or COUNT(DISTINCT …), answering the measure it

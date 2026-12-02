@@ -33,15 +33,23 @@ for (const [, name, value] of definitions) {
   DARK.set(`var(${name})`, value?.toLowerCase() ?? "");
 }
 
-type Column = { name: string; kind: "text" | "boolean" | "count" | "date" };
+type Column = { name: string; kind: "text" | "boolean" | "count" | "date"; label?: string };
 
 function answerOf(
   columns: Column[],
   rows: unknown[][],
   query: Answer["query"] = {},
   notes = {},
+  projection?: Answer["projection"],
 ): Answer {
-  return { columns, rows, truncated: false, notes, query };
+  return {
+    columns: columns.map((column) => ({ ...column, label: column.label ?? column.name })),
+    rows,
+    truncated: false,
+    notes,
+    query,
+    ...(projection ? { projection } : {}),
+  };
 }
 
 const OVER = { column: "as_of", unit: "day", last: 2 };
@@ -153,12 +161,17 @@ describe("an answer over time", () => {
       ["2026-11-02", low, 4],
     ],
     { from: "backlog", by: ["severity"], every: OVER },
+    {},
     {
-      rate: { days: 2, done: 4, added: 0, per_day: 2, converging: true },
-      toward: [
-        { target: "no_fix_floor", count: 2, reached_on: "2026-11-07" },
-        { target: "zero", count: 0, reached_on: "2026-11-08" },
+      measure: "issues_at_components",
+      name: "at_this_pace",
+      label: "At this pace",
+      pace: { days: 2, done: 4, added: 0, per_day: 2, converging: true },
+      targets: [
+        { measure: "no_fix_yet", count: 2, reached_on: "2026-11-07" },
+        { count: 0, reached_on: "2026-11-08" },
       ],
+      points: [],
     },
   );
   const moves = answerOf(
@@ -295,8 +308,10 @@ describe("an answer over time", () => {
     // here, at two a day.
     expect(pace.at(-1)?.[1]).toBe(10);
     expect(series[4]?.markLine?.data).toEqual([{ yAxis: 2 }]);
-    // Without the notes, none of the three is drawn.
-    const plain = timeOption([{ answer: { ...backlog, notes: {} }, show: "lines" }], paint);
+    // Without a projection, none of the three is drawn.
+    const unprojected: Answer = { ...backlog };
+    delete unprojected.projection;
+    const plain = timeOption([{ answer: unprojected, show: "lines" }], paint);
     expect((plain.series as { name: string }[]).map((each) => each.name)).toEqual([high, low]);
   });
 });

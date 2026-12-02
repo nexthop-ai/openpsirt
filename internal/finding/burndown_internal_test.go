@@ -23,39 +23,37 @@ func TestAZeroDateMoreThanTenYearsAwayIsNotGiven(t *testing.T) {
 		for i := range points {
 			points[i].Fixed = 1
 		}
-		points[len(points)-1].Left = c.left
-		ahead := projected(points, now, false)
+		done, added := Moves(points)
+		ahead := Projected(c.left, done, added, ProjectionDays, 0, now)
 		if !ahead.Converging || (ahead.ReachedOn != nil) != c.date {
 			t.Errorf("%d left at one a day projected %+v, want a date: %v", c.left, ahead, c.date)
 		}
 	}
 }
 
-func TestTheProjectionAimsAtTodaysNoFixFloorWhereTheFloorIsOn(t *testing.T) {
+func TestTheProjectionAimsAtItsTargetFromWhatIsLeftToday(t *testing.T) {
 	now := time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)
 	today := now.Truncate(24 * time.Hour)
 	for _, c := range []struct {
-		name          string
-		left, noFix   int
-		toFloor       bool
-		target, after int
+		name         string
+		left, target int
+		after        int
 	}{
 		// Two done a day over the fourteen.
-		{"on, ten above the floor", 30, 20, true, 20, 5},
-		{"off, thirty above zero", 30, 20, false, 0, 15},
-		{"on, at the floor", 20, 20, true, 20, -1},
-		{"off, nothing left", 0, 0, false, 0, -1},
+		{"ten above a floor of twenty", 30, 20, 5},
+		{"thirty above zero", 30, 0, 15},
+		{"at its target", 20, 20, -1},
+		{"nothing left, toward zero", 0, 0, -1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			points := make([]BurnPoint, ProjectionDays)
 			for i := range points {
 				points[i].Fixed = 2
 			}
-			points[len(points)-1].Left = c.left
-			points[len(points)-1].NoFix = c.noFix
-			ahead := projected(points, now, c.toFloor)
-			if ahead.ToFloor != c.toFloor || ahead.Target != c.target || !ahead.Converging {
-				t.Fatalf("projected %+v, want a target of %d, converging", ahead, c.target)
+			done, added := Moves(points)
+			ahead := Projected(c.left, done, added, ProjectionDays, c.target, now)
+			if ahead.Target != c.target || !ahead.Converging || ahead.Days != ProjectionDays {
+				t.Fatalf("projected %+v, want a target of %d over %d days, converging", ahead, c.target, ProjectionDays)
 			}
 			switch {
 			case c.after < 0 && ahead.ReachedOn != nil:
@@ -64,6 +62,23 @@ func TestTheProjectionAimsAtTodaysNoFixFloorWhereTheFloorIsOn(t *testing.T) {
 				t.Errorf("reached on %v, want %d days from today", ahead.ReachedOn, c.after)
 			}
 		})
+	}
+}
+
+func TestThePaceReadsTheLatestDaysAsked(t *testing.T) {
+	now := time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)
+	// Ten quiet days, then four days of three done and one added each.
+	points := make([]BurnPoint, 14)
+	for i := 10; i < 14; i++ {
+		points[i].Fixed, points[i].New = 3, 1
+	}
+	done, added := Moves(points)
+	ahead := Projected(40, done, added, 4, 0, now)
+	if ahead.Days != 4 || ahead.Done != 12 || ahead.Added != 4 || ahead.PerDay != 2 {
+		t.Errorf("the latest four days read %+v, want 12 done and 4 added, 2 a day", ahead)
+	}
+	if all := Projected(40, done, added, 30, 0, now); all.Days != 14 {
+		t.Errorf("thirty days asked of fourteen read %d", all.Days)
 	}
 }
 

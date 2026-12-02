@@ -21,8 +21,8 @@ type Tree struct {
 	// Every divides a time column of the table into periods; nil for a
 	// table read now.
 	Every *Every
-	// Measures is the numbers asked for, at least one.
-	Measures []string
+	// Measures is the counts asked for, at least one.
+	Measures []MeasureAsked
 	// By is the breakdowns, in the order the answer's columns take.
 	By []string
 	// Where is the filters. Every condition must hold.
@@ -31,6 +31,8 @@ type Tree struct {
 	Sort *Sort
 	// Limit is the most groups returned; nil is the deployment's cap.
 	Limit *int
+	// Project is where the recent pace takes one count, nil for none.
+	Project *Project
 }
 
 // oneProduct is whether the query filters on exactly one product, the one
@@ -69,7 +71,7 @@ type Limits struct {
 // value of which was checked against its field. Only Check makes one, so a
 // statement is only ever built from a checked query.
 type Checked struct {
-	measures   []*Measure
+	measures   []checkedMeasure
 	by         []*Field
 	where      []checkedCondition
 	sortBy     string
@@ -82,6 +84,8 @@ type Checked struct {
 	// opened is EVERY over open_findings' own time column, nil for a query
 	// of what is open now.
 	opened *period
+	// project is PROJECT checked, nil for none.
+	project *projectChecked
 }
 
 // Limit is the most groups the answer holds.
@@ -145,15 +149,14 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 	if len(t.Measures) == 0 {
 		return out, refusal.Errorf("the query names no measure: send at least one of %s", measureNames(cat))
 	}
-	for _, name := range t.Measures {
-		m := cat.measure(name)
-		if m == nil {
-			return out, refusal.Errorf("no measure is called %q: send one of %s", name, measureNames(cat))
-		}
-		if slices.Contains(out.measures, m) {
-			return out, refusal.Errorf("the measure %s is named twice: name each measure once", name)
-		}
-		out.measures = append(out.measures, m)
+	measures, err := checkMeasures(currentTable(cat), t.Measures, lim)
+	if err != nil {
+		return out, err
+	}
+	out.measures = measures
+	if t.Project != nil {
+		return out, refusal.Errorf("PROJECT projects a count kept over time, and open_findings counts what is open " +
+			"now: read FROM backlog EVERY as_of DAY")
 	}
 
 	if len(t.By) > lim.Breakdowns {
@@ -251,7 +254,7 @@ func (c *Checked) checkSort(s *Sort) error {
 	}
 	c.descending = s.Descending
 	for _, m := range c.measures {
-		if m.Name == s.By {
+		if m.column == s.By {
 			c.sortBy = measureColumn(m)
 			return nil
 		}
@@ -267,7 +270,7 @@ func (c *Checked) checkSort(s *Sort) error {
 		names = append(names, f.Name)
 	}
 	for _, m := range c.measures {
-		names = append(names, m.Name)
+		names = append(names, m.column)
 	}
 	return refusal.Errorf("the query is sorted by %q, which is none of its breakdowns or measures: sort by one of %s",
 		s.By, strings.Join(names, ", "))

@@ -160,19 +160,25 @@ func (f *fixture) burndown(t *testing.T, least string, within finding.Within) *f
 
 func (f *fixture) burndownSince(t *testing.T, since time.Time, least string, within finding.Within) *finding.Burndown {
 	t.Helper()
-	return f.burndownBy(t, f.holding(t, access.PublicTriage), since, least, within, true)
+	return f.burndownBy(t, f.holding(t, access.PublicTriage), since, least, within)
 }
 
-// burndownBy is the burndown a subject reads, its projection aimed at the
-// no-fix floor where toFloor is set.
-func (f *fixture) burndownBy(t *testing.T, who access.Subject, since time.Time, least string, within finding.Within,
-	toFloor bool) *finding.Burndown {
+// burndownBy is the burndown a subject reads.
+func (f *fixture) burndownBy(t *testing.T, who access.Subject, since time.Time, least string,
+	within finding.Within) *finding.Burndown {
 	t.Helper()
-	b, err := f.store.Burndown(t.Context(), who, finding.Scope{}, since, least, within, toFloor)
+	b, err := f.store.Burndown(t.Context(), who, finding.Scope{}, since, least, within)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// projectedFrom is where a burndown's pace takes what is left today, over
+// the shipped window, toward a target.
+func projectedFrom(b *finding.Burndown, target int) finding.Projection {
+	done, added := finding.Moves(b.Points)
+	return finding.Projected(b.Points[len(b.Points)-1].Left, done, added, finding.ProjectionDays, target, b.Now)
 }
 
 func TestABurndownCountsAFixAndADismissalInForceAsDoneAndAWaitingOneAsLeft(t *testing.T) {
@@ -290,7 +296,7 @@ func TestTheProjectionReachesItsTargetOnlyWhereDoneOutrunsAdded(t *testing.T) {
 		f.closeIt(t, "CVE-2026-1", finding.Upgraded, ago(10))
 		f.closeIt(t, "CVE-2026-2", finding.Upgraded, ago(9))
 
-		ahead := f.burndown(t, "", finding.Within{}).Ahead
+		ahead := projectedFrom(f.burndown(t, "", finding.Within{}), 0)
 		if ahead.Days != finding.ProjectionDays || ahead.Done != 2 || ahead.Added != 0 || !ahead.Converging {
 			t.Fatalf("projected %+v, want two done and none added over %d days", ahead, finding.ProjectionDays)
 		}
@@ -309,7 +315,7 @@ func TestTheProjectionDrawsNoZeroDateWhereAddedKeepsPace(t *testing.T) {
 		f.scannedAt(t, twoConsumers(), ago(3), found("CVE-2026-2", teamd), found("CVE-2026-3", swss),
 			found("CVE-2026-4", libnl), found("CVE-2026-5", libnl), found("CVE-2026-6", teamd))
 
-		ahead := f.burndown(t, "", finding.Within{}).Ahead
+		ahead := projectedFrom(f.burndown(t, "", finding.Within{}), 0)
 		if ahead.Converging || ahead.ReachedOn != nil || ahead.PerDay >= 0 {
 			t.Errorf("projected %+v, want no zero date where two arrived against one done", ahead)
 		}
@@ -579,20 +585,18 @@ func TestAFixStateTheScannerDidNotGiveIsNotOnTheNoFixFloor(t *testing.T) {
 	})
 }
 
-func TestTheProjectionAimsAtTheNoFixFloorOnlyWhereItIsOn(t *testing.T) {
+func TestTheProjectionAimsAtTodaysNoFixCount(t *testing.T) {
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	for _, c := range []struct {
-		name    string
-		noFix   []string
-		toFloor bool
-		target  int
+		name   string
+		noFix  []string
+		target int
 		// after is the days to the target, or -1 for no date.
 		after int
 	}{
 		// Two done in fourteen days is one a week, and two are left.
-		{"on, one above the floor", []string{"CVE-2026-2"}, true, 1, 7},
-		{"off, two above zero", []string{"CVE-2026-2"}, false, 0, 14},
-		{"on, at the floor", []string{"CVE-2026-2", "CVE-2026-4"}, true, 2, -1},
+		{"one above the no-fix count", []string{"CVE-2026-2"}, 1, 7},
+		{"at the no-fix count", []string{"CVE-2026-2", "CVE-2026-4"}, 2, -1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			each(t, func(t *testing.T, f *fixture) {
@@ -603,19 +607,19 @@ func TestTheProjectionAimsAtTheNoFixFloorOnlyWhereItIsOn(t *testing.T) {
 					f.fixHeld(t, issue, finding.NoFix, nil)
 				}
 
-				b := f.burndownBy(t, f.holding(t, access.PublicTriage), time.Time{}, "", finding.Within{}, c.toFloor)
-				ahead := b.Ahead
-				// Toward zero at the same pace, whichever target was asked:
-				// two left at one a week.
-				if z := b.Zero; z.ToFloor || z.Target != 0 || z.ReachedOn == nil || !z.ReachedOn.Equal(today.AddDate(0, 0, 14)) {
+				b := f.burndownBy(t, f.holding(t, access.PublicTriage), time.Time{}, "", finding.Within{})
+				noFix := b.Points[len(b.Points)-1].NoFix
+				ahead := projectedFrom(b, noFix)
+				// Toward zero at the same pace: two left at one a week.
+				if z := projectedFrom(b, 0); z.ReachedOn == nil || !z.ReachedOn.Equal(today.AddDate(0, 0, 14)) {
 					t.Errorf("projected toward zero %+v, want two weeks away", z)
 				}
-				if ahead.ToFloor != c.toFloor || ahead.Target != c.target || !ahead.Converging {
-					t.Fatalf("projected %+v, want a target of %d, converging", ahead, c.target)
+				if noFix != c.target || ahead.Target != c.target || !ahead.Converging {
+					t.Fatalf("projected %+v from %d with no fix, want a target of %d, converging", ahead, noFix, c.target)
 				}
 				switch {
 				case c.after < 0 && ahead.ReachedOn != nil:
-					t.Errorf("at the floor already, reached on %s, want no date", ahead.ReachedOn)
+					t.Errorf("at the no-fix count already, reached on %s, want no date", ahead.ReachedOn)
 				case c.after >= 0 && (ahead.ReachedOn == nil || !ahead.ReachedOn.Equal(today.AddDate(0, 0, c.after))):
 					t.Errorf("reached on %v, want %s", ahead.ReachedOn, today.AddDate(0, 0, c.after))
 				}
@@ -652,10 +656,10 @@ func TestAnUndisclosedFindingMovesNoNoFixCountForAReaderWhoCannotSeeIt(t *testin
 			{"disclosed alone", f.holding(t, access.PublicTriage), 1},
 			{"undisclosed too", f.holding(t, access.PublicTriage, access.PrivateTriage), 0},
 		} {
-			b := f.burndownBy(t, c.who, time.Time{}, "", finding.Within{}, true)
-			if p := b.Points[len(b.Points)-1]; p.Left != 4 || p.NoFix != c.noFix || b.Ahead.Target != c.noFix {
-				t.Errorf("reading %s: %d left, %d with no fix and a target of %d, want four left and %d",
-					c.name, p.Left, p.NoFix, b.Ahead.Target, c.noFix)
+			b := f.burndownBy(t, c.who, time.Time{}, "", finding.Within{})
+			if p := b.Points[len(b.Points)-1]; p.Left != 4 || p.NoFix != c.noFix {
+				t.Errorf("reading %s: %d left and %d with no fix, want four left and %d",
+					c.name, p.Left, p.NoFix, c.noFix)
 			}
 		}
 	})

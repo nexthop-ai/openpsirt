@@ -3,7 +3,7 @@
 
 import type { ChartQuery, QueryCatalog } from "../api/chartQuery";
 import type { NowAt } from "./builder";
-import { OPEN_FINDINGS } from "./queryText";
+import { OPEN_FINDINGS, columnOf, measureOf } from "./queryText";
 
 // The chart builder's form over a query tree: what the catalog offers for the
 // table chosen, and each edit as a new tree that offers nothing the table or
@@ -81,7 +81,8 @@ export function summaryOf(catalog: QueryCatalog, tree: ChartQuery): string {
 // measure asked supports.
 export function breakdowns(catalog: QueryCatalog, tree: ChartQuery): Field[] {
   const table = offered(catalog, tree.from);
-  const asked = table.measures.filter((measure) => (tree.measures ?? []).includes(measure.name));
+  const names = (tree.measures ?? []).map((measure) => measureOf(measure).measure);
+  const asked = table.measures.filter((measure) => names.includes(measure.name));
   const lacks = lacked(catalog, tree);
   return table.fields.filter(
     (field) =>
@@ -168,7 +169,7 @@ function kept(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
   else delete out.by;
   if (keptWhere.length > 0) out.where = keptWhere;
   else delete out.where;
-  const sortable = [...keptBy, ...(tree.measures ?? [])];
+  const sortable = [...keptBy, ...(tree.measures ?? []).map(columnOf)];
   if (out.every || (out.sort && !sortable.includes(out.sort.by))) delete out.sort;
   if (out.every) delete out.limit;
   return out;
@@ -186,8 +187,8 @@ export function firstLast(catalog: QueryCatalog, unit: string): number {
 // table is read over time, keeping the window asked where there was one.
 export function withTable(catalog: QueryCatalog, tree: ChartQuery, from: string): ChartQuery {
   const table = offered(catalog, from);
-  const measures = (tree.measures ?? []).filter((name) =>
-    table.measures.some((measure) => measure.name === name),
+  const measures = (tree.measures ?? []).filter((asked) =>
+    table.measures.some((measure) => measure.name === measureOf(asked).measure),
   );
   const next: ChartQuery = {
     ...tree,
@@ -319,6 +320,7 @@ export function leftOut(catalog: QueryCatalog, before: ChartQuery, after: ChartQ
   const table = offered(catalog, before.from);
   const takes = offered(catalog, after.from).measures;
   const counted = (before.measures ?? [])
+    .map((asked) => measureOf(asked).measure)
     .filter((name) => !takes.some((measure) => measure.name === name))
     .map((name) => table.measures.find((measure) => measure.name === name)?.label ?? name);
   const fields = table.fields;

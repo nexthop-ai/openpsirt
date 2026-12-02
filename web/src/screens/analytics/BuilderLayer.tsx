@@ -41,7 +41,7 @@ import {
   withValue,
   withoutValue,
 } from "../../ui/builderForm";
-import { queryText } from "../../ui/queryText";
+import { measureOf, queryText } from "../../ui/queryText";
 
 // What each row of the form does, said on hover over its name.
 export const ROW_HELP = {
@@ -156,7 +156,7 @@ export function LayerForm({
         <label>
           <RowName row="Count" />
           <select
-            value={tree.measures?.[0] ?? ""}
+            value={tree.measures?.[0] === undefined ? "" : measureOf(tree.measures[0]).measure}
             onChange={(event) => change(withMeasure(catalog, tree, event.target.value))}
           >
             {table.measures.map((measure) => (

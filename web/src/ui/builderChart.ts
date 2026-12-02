@@ -290,8 +290,7 @@ function layerSeries(
       data,
     };
   });
-  const notes = layer.answer.notes;
-  if (!notes.rate || !notes.toward?.length) return { series, end: days.at(-1) ?? 0 };
+  if (!layer.answer.projection) return { series, end: days.at(-1) ?? 0 };
 
   // A backlog whose answer carries its pace: the total, the dotted line to
   // the no-fix floor, and the floor itself. The total and its pace are drawn
@@ -299,7 +298,7 @@ function layerSeries(
   // token is the accent.
   const totals = days.map((_, i) => lines.reduce((sum, line) => sum + (line.values[i] ?? 0), 0));
   const last = { at: days.at(-1) ?? 0, left: totals.at(-1) ?? 0 };
-  const ahead = projectionOf(notes, true);
+  const ahead = projectionOf(layer.answer);
   const end = projectionEnd(last, ahead, horizon);
   if (lines.length > 1) {
     series.push({

@@ -5,6 +5,7 @@ package query
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
@@ -167,6 +168,12 @@ const (
 // moveValues is every move, in the order a chart draws them.
 var moveValues = []string{moveNew, moveReturned, moveFixed, moveDismissed, moveBaseline, moveReturnedAfterGap}
 
+// moveLabels is the words each move is shown by.
+var moveLabels = map[string]string{
+	moveNew: "New", moveReturned: "Returned", moveFixed: "Fixed", moveDismissed: "Dismissed",
+	moveBaseline: "First scan", moveReturnedAfterGap: "Returned after a gap",
+}
+
 // selection is the columns backlog and moves filter on alike: the scope,
 // the ecosystem, and the narrowings to part of a tree.
 func selection() []Field {
@@ -227,7 +234,7 @@ func selection() []Field {
 func severityOf(breakdown bool, held string) Field {
 	return Field{
 		Name: fieldSeverity, Label: "Severity", Kind: Text, Values: finding.Bands(),
-		Breakdown: breakdown, Filter: true, AndWorse: true,
+		Breakdown: breakdown, Filter: true, AndWorse: true, Counted: breakdown, Labels: bandLabels(),
 		Description: "The band each issue at a component held " + held + ". An issue no rating names counts as medium. " +
 			"As a filter, a band and every worse one: critical alone, critical and high, and so on",
 	}
@@ -249,11 +256,13 @@ func Tables() []VirtualTable {
 			severityOf(true, "at the snapshot"),
 			{
 				Name: fieldFixReleased, Label: "Fix released", Kind: Boolean, Breakdown: true, Filter: true, One: true,
+				Counted: true, Labels: yesNo("Fix released", "No fix yet"),
 				Description: "Whether an open finding of the issue at the component held a fixed version at the snapshot. " +
 					"False is the floor of what no upgrade can clear",
 			},
 			{
 				Name: fieldDismissed, Label: "Dismissed", Kind: Boolean, Breakdown: true, Filter: true, One: true,
+				Counted: true, Labels: yesNo("Dismissed", "Not dismissed"),
 				Description: "Whether a dismissal in force, or a publisher's statement that it is not affected, answers " +
 					"every open finding of the issue at the component at the snapshot. False is the backlog a burndown " +
 					"draws; true is off it and still open",
@@ -290,6 +299,7 @@ func Tables() []VirtualTable {
 		Fields: append([]Field{
 			{
 				Name: fieldMove, Label: "Move", Kind: Text, Values: moveValues, Breakdown: true, Filter: true,
+				Counted: true, Labels: moveLabels,
 				Description: "new is in for the first time other than through a build's first scan; returned is back after " +
 					"having been in, a dismissal that lapsed or was withdrawn included; fixed is out by a fix; dismissed is " +
 					"out by a dismissal or a statement that it is not affected; baseline is in through a build's first scan; " +
@@ -347,15 +357,6 @@ type Notes struct {
 	// moved to the earliest one a burndown reaches, or the day the earliest
 	// finding in the selection opened.
 	DayZero *time.Time
-	// Start and StartNoFix are what was in the backlog at day 0's start, and
-	// how much of it had no fix released.
-	Start, StartNoFix *int
-	// Rate is the latest pace, and Toward where it takes the backlog: the
-	// floor of what has no fix released, then zero.
-	Rate   *finding.Projection
-	Toward []Toward
-	// LeftNow is what is in the backlog today, where a projection starts.
-	LeftNow int
 	// Chosen is the packages a name or a prefix chose, and MoreChosen
 	// whether it chose more than are named.
 	Chosen     []finding.ChosenPackage
@@ -366,20 +367,6 @@ type Notes struct {
 	// alone.
 	AnalyzerChanges  []analysis.Marker
 	NoLongerDetected *int
-}
-
-// The targets a projection aims at.
-const (
-	TargetNoFixFloor = "no_fix_floor"
-	TargetZero       = "zero"
-)
-
-// Toward is one target a projection aims at: what it is, the count it
-// stands for, and the day the pace reaches it, where it does.
-type Toward struct {
-	Target    string
-	Count     int
-	ReachedOn *time.Time
 }
 
 // RunEvery answers a checked query over backlog or moves across a resolved
@@ -396,7 +383,7 @@ func (s *Store) RunEvery(ctx context.Context, subject access.Subject, q Checked,
 	if e.column.Name == fieldBuiltAt {
 		return s.runBuilt(ctx, subject, q, scope, within)
 	}
-	b, err := finding.NewStore(s.db).Burndown(ctx, subject, scope, e.since, e.least, within, true)
+	b, err := finding.NewStore(s.db).Burndown(ctx, subject, scope, e.since, e.least, within)
 	if err != nil {
 		return Table{}, err
 	}
@@ -412,19 +399,13 @@ func (s *Store) RunEvery(ctx context.Context, subject access.Subject, q Checked,
 	for _, period := range periods(ends, unitSteps[e.unit]) {
 		at := lastDay(b.Points[period.to-1].At)
 		if e.table.Name == Backlog {
-			out.Rows = append(out.Rows, e.backlogRows(at, b.Points[period.to-1])...)
+			out.Rows = append(out.Rows, e.backlogRows(q.measures, at, b.Points[period.to-1])...)
 		} else {
-			out.Rows = append(out.Rows, e.moveRows(at, b.Points[period.from:period.to])...)
+			out.Rows = append(out.Rows, e.moveRows(q.measures, at, b.Points[period.from:period.to], nil)...)
 		}
 	}
-	if e.table.Name == Backlog && e.unit == UnitDay && e.fixReleased == nil && e.dismissed != nil && !*e.dismissed {
-		start, startNoFix, rate := b.Start, b.StartNoFix, b.Ahead
-		out.Notes.Start, out.Notes.StartNoFix, out.Notes.Rate = &start, &startNoFix, &rate
-		out.Notes.LeftNow = b.Points[len(b.Points)-1].Left
-		out.Notes.Toward = []Toward{
-			{Target: TargetNoFixFloor, Count: b.Ahead.Target, ReachedOn: b.Ahead.ReachedOn},
-			{Target: TargetZero, Count: 0, ReachedOn: b.Zero.ReachedOn},
-		}
+	if q.project != nil {
+		out.Projection = q.project.ofBacklog(e, q.measures, b)
 	}
 	return out, nil
 }
@@ -441,10 +422,10 @@ func (s *Store) runBuilt(ctx context.Context, subject access.Subject, q Checked,
 	}
 	day0 := trended.Since
 	out.Notes = Notes{DayZero: &day0}
-	for _, p := range trended.Points {
+	for i, p := range trended.Points {
 		at := lastDay(p.At)
 		if e.table.Name == Backlog {
-			out.Rows = append(out.Rows, e.backlogRows(at, finding.BurnPoint{BySeverity: p.BySeverity})...)
+			out.Rows = append(out.Rows, e.backlogRows(q.measures, at, finding.BurnPoint{BySeverity: p.BySeverity})...)
 			continue
 		}
 		// Severity by build date is refused, because baseline and a return
@@ -454,7 +435,13 @@ func (s *Store) runBuilt(ctx context.Context, subject access.Subject, q Checked,
 			finding.MovedFixed: {"": p.Corrected}, finding.MovedBaseline: {"": p.Baseline},
 			finding.MovedRestored: {"": p.Restored},
 		}
-		out.Rows = append(out.Rows, e.moveRows(at, []finding.BurnPoint{{Moved: moved}})...)
+		// The first period has no snapshot before it, so only what a first
+		// scan brought is compared; the rest are unknown, never zero.
+		var unknown []string
+		if i == 0 {
+			unknown = []string{moveNew, moveReturned, moveFixed, moveDismissed, moveReturnedAfterGap}
+		}
+		out.Rows = append(out.Rows, e.moveRows(q.measures, at, []finding.BurnPoint{{Moved: moved}}, unknown)...)
 	}
 	return out, nil
 }
@@ -489,63 +476,97 @@ func lastDay(end time.Time) string {
 	return end.Add(-time.Nanosecond).UTC().Format(time.DateOnly)
 }
 
-// backlogRows is one snapshot as rows: one, or one for each value of the
-// breakdowns, in the order the query names them.
-func (e *everyChecked) backlogRows(at string, p finding.BurnPoint) [][]any {
-	// The snapshot by band, whether a fix was released and whether a
-	// dismissal answers it.
-	type part struct {
-		band                string
-		released, dismissed bool
-	}
-	held := map[part]int{}
+// snapshot is one backlog snapshot as counts by band, whether a fix was
+// released and whether a dismissal answers it.
+type snapshot map[snapshotPart]int
+
+type snapshotPart struct {
+	band                string
+	released, dismissed bool
+}
+
+// snapshotOf splits a burndown's day into its parts.
+func snapshotOf(p finding.BurnPoint) snapshot {
+	held := snapshot{}
 	add := func(all, noFix map[string]int, dismissed bool) {
 		for word, n := range all {
-			held[part{finding.Band(word), true, dismissed}] += n
+			held[snapshotPart{finding.Band(word), true, dismissed}] += n
 		}
 		for word, n := range noFix {
 			band := finding.Band(word)
-			held[part{band, true, dismissed}] -= n
-			held[part{band, false, dismissed}] += n
+			held[snapshotPart{band, true, dismissed}] -= n
+			held[snapshotPart{band, false, dismissed}] += n
 		}
 	}
 	add(p.BySeverity, p.NoFixBySeverity, false)
 	add(p.AnsweredBySeverity, p.AnsweredNoFixBySeverity, true)
+	return held
+}
 
-	both := func(kept *bool) []bool {
-		if kept != nil {
-			return []bool{*kept}
-		}
-		return []bool{true, false}
-	}
+// backlogKept is the values of each backlog field a query keeps: the bands
+// its severity filter keeps, and both values of a boolean it does not filter.
+func (e *everyChecked) backlogKept() map[string][]any {
 	kept := map[string][]any{fieldSeverity: {}, fieldFixReleased: {}, fieldDismissed: {}}
 	for _, band := range e.bands() {
 		kept[fieldSeverity] = append(kept[fieldSeverity], band)
 	}
-	for _, r := range both(e.fixReleased) {
-		kept[fieldFixReleased] = append(kept[fieldFixReleased], r)
+	for _, r := range []bool{true, false} {
+		if e.fixReleased == nil || *e.fixReleased == r {
+			kept[fieldFixReleased] = append(kept[fieldFixReleased], r)
+		}
 	}
 	for _, d := range []bool{false, true} {
 		if e.dismissed == nil || *e.dismissed == d {
 			kept[fieldDismissed] = append(kept[fieldDismissed], d)
 		}
 	}
-	count := func(chosen map[string][]any) int64 {
-		total := 0
-		for _, band := range chosen[fieldSeverity] {
-			for _, r := range chosen[fieldFixReleased] {
-				for _, d := range chosen[fieldDismissed] {
-					total += held[part{band.(string), r.(bool), d.(bool)}]
+	return kept
+}
+
+// count is one count of a snapshot over the values chosen, kept to its own
+// conditions.
+func (held snapshot) count(m checkedMeasure, chosen map[string][]any) int64 {
+	total := 0
+	for _, band := range chosen[fieldSeverity] {
+		if !keeps(m.where, fieldSeverity, band) {
+			continue
+		}
+		for _, r := range chosen[fieldFixReleased] {
+			if !keeps(m.where, fieldFixReleased, r) {
+				continue
+			}
+			for _, d := range chosen[fieldDismissed] {
+				if keeps(m.where, fieldDismissed, d) {
+					total += held[snapshotPart{band.(string), r.(bool), d.(bool)}]
 				}
 			}
 		}
-		return int64(total)
 	}
+	return int64(total)
+}
+
+// backlogRows is one snapshot as rows: one, or one for each value of the
+// breakdowns, in the order the query names them, each holding every count.
+func (e *everyChecked) backlogRows(measures []checkedMeasure, at string, p finding.BurnPoint) [][]any {
+	held := snapshotOf(p)
+	return e.walk(at, e.backlogKept(), func(chosen map[string][]any) []any {
+		out := make([]any, 0, len(measures))
+		for _, m := range measures {
+			out = append(out, held.count(m, chosen))
+		}
+		return out
+	})
+}
+
+// walk is a row for each combination of the breakdowns' values chosen, in
+// the order the query names the breakdowns, the period first and the counts
+// of each combination last.
+func (e *everyChecked) walk(at string, kept map[string][]any, counts func(map[string][]any) []any) [][]any {
 	var out [][]any
 	var walk func(i int, row []any, chosen map[string][]any)
 	walk = func(i int, row []any, chosen map[string][]any) {
 		if i == len(e.by) {
-			out = append(out, append(append([]any{at}, row...), count(chosen)))
+			out = append(out, append(append([]any{at}, row...), counts(chosen)...))
 			return
 		}
 		name := e.by[i]
@@ -576,8 +597,10 @@ func (e *everyChecked) bands() []string {
 
 // moveRows is one period's moves as rows: their sum over the moves kept,
 // or one row for each value of the breakdowns, in the order the query names
-// them.
-func (e *everyChecked) moveRows(at string, days []finding.BurnPoint) [][]any {
+// them, each holding every count. A count over a move the period cannot
+// compare is unknown, written as nil.
+func (e *everyChecked) moveRows(measures []checkedMeasure, at string, days []finding.BurnPoint,
+	unknown []string) [][]any {
 	// The field of a burndown's day counting each move.
 	counted := map[string]string{
 		moveNew: finding.MovedNew, moveReturned: finding.MovedReturned, moveFixed: finding.MovedFixed,
@@ -606,34 +629,31 @@ func (e *everyChecked) moveRows(at string, days []finding.BurnPoint) [][]any {
 	for _, band := range e.bands() {
 		kept[fieldSeverity] = append(kept[fieldSeverity], band)
 	}
-	count := func(chosen map[string][]any) int64 {
-		total := 0
-		for _, m := range chosen[fieldMove] {
-			for _, band := range chosen[fieldSeverity] {
-				total += sum[m.(string)][band.(string)]
+	return e.walk(at, kept, func(chosen map[string][]any) []any {
+		out := make([]any, 0, len(measures))
+		for _, measure := range measures {
+			total, known := 0, true
+			for _, m := range chosen[fieldMove] {
+				if !keeps(measure.where, fieldMove, m) {
+					continue
+				}
+				if slices.Contains(unknown, m.(string)) {
+					known = false
+				}
+				for _, band := range chosen[fieldSeverity] {
+					if keeps(measure.where, fieldSeverity, band) {
+						total += sum[m.(string)][band.(string)]
+					}
+				}
+			}
+			if known {
+				out = append(out, int64(total))
+			} else {
+				out = append(out, nil)
 			}
 		}
-		return int64(total)
-	}
-	var out [][]any
-	var walk func(i int, row []any, chosen map[string][]any)
-	walk = func(i int, row []any, chosen map[string][]any) {
-		if i == len(e.by) {
-			out = append(out, append(append([]any{at}, row...), count(chosen)))
-			return
-		}
-		name := e.by[i]
-		for _, value := range chosen[name] {
-			narrowed := map[string][]any{}
-			for k, v := range chosen {
-				narrowed[k] = v
-			}
-			narrowed[name] = []any{value}
-			walk(i+1, append(row[:len(row):len(row)], value), narrowed)
-		}
-	}
-	walk(0, nil, kept)
-	return out
+		return out
+	})
 }
 
 // Nothing is the answer a query over a table read over time gets where its
@@ -648,5 +668,5 @@ func columnsEvery(q Checked) []Column {
 	if q.every == nil {
 		return nil
 	}
-	return append([]Column{{Name: q.every.column.Name, Kind: Date}}, columnsOf(q)...)
+	return append([]Column{{Name: q.every.column.Name, Kind: Date, Label: q.every.column.Label}}, columnsOf(q)...)
 }

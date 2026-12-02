@@ -17,11 +17,16 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
 
-// Column is one column of an answer: a breakdown or a measure, by its
-// catalog name.
+// Column is one column of an answer: the time column, a breakdown or a
+// count, by its name, with the words a screen heads it with and, for a
+// breakdown, shows each of its values by.
 type Column struct {
-	Name string
-	Kind Kind
+	Name  string
+	Kind  Kind
+	Label string
+	// Labels is the words for each value a breakdown takes that has words
+	// of its own, keyed by the value as a row writes it.
+	Labels map[string]string
 }
 
 // Table is a query's answer: the breakdown columns, then the measure
@@ -35,6 +40,9 @@ type Table struct {
 	Truncated bool
 	// Notes is what an answer over time says beside its rows.
 	Notes Notes
+	// Projection is where the pace takes the count PROJECT names, nil
+	// where the query names none.
+	Projection *Projected
 }
 
 // errNotEvery and errEvery are a checked query handed to the runner of the
@@ -225,11 +233,20 @@ func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *
 		}
 	}
 	for _, m := range q.measures {
-		counted := m.counted
-		if identity && m.identified != "" {
-			counted = m.identified
+		if len(m.where) == 0 {
+			second = second.ColumnExpr(m.count(identity, "") + ` AS "` + measureColumn(m) + `"`)
+			continue
 		}
-		second = second.ColumnExpr(counted + ` AS "` + measureColumn(m) + `"`)
+		// A count's own conditions keep rows inside its aggregate; each
+		// field it names is read after the first level.
+		var when []string
+		var args []any
+		for _, c := range m.where {
+			joinFor(c.field)
+			when = append(when, c.field.value(s.db)+` IN (?)`)
+			args = append(args, bun.List(c.values))
+		}
+		second = second.ColumnExpr(m.count(identity, strings.Join(when, " AND "))+` AS "`+measureColumn(m)+`"`, args...)
 	}
 
 	return second
@@ -240,10 +257,10 @@ func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *
 func columnsOf(q Checked) []Column {
 	columns := make([]Column, 0, len(q.by)+len(q.measures))
 	for _, f := range q.by {
-		columns = append(columns, Column{Name: f.Name, Kind: f.Kind})
+		columns = append(columns, Column{Name: f.Name, Kind: f.Kind, Label: f.Label, Labels: f.Labels})
 	}
 	for _, m := range q.measures {
-		columns = append(columns, Column{Name: m.Name, Kind: Count})
+		columns = append(columns, Column{Name: m.column, Kind: Count, Label: m.label()})
 	}
 	return columns
 }
@@ -260,8 +277,17 @@ func zeros(q Checked) []any {
 // breakdownColumn and measureColumn are the names a statement gives a
 // breakdown's and a measure's column. Apart, so a field and a measure sharing
 // a name cannot meet.
-func breakdownColumn(f *Field) string { return "by_" + f.Name }
-func measureColumn(m *Measure) string { return "m_" + m.Name }
+func breakdownColumn(f *Field) string       { return "by_" + f.Name }
+func measureColumn(m checkedMeasure) string { return "m_" + m.column }
+
+// label is the words a screen heads a count's column with: its own name
+// made readable where it was given one, the measure's label otherwise.
+func (m checkedMeasure) label() string {
+	if m.column != m.Name {
+		return Readable(m.column)
+	}
+	return m.Label
+}
 
 // orderColumn is the name a statement gives the column a breakdown is
 // ordered by, where the field names one.

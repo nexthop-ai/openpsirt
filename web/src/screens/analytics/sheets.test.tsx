@@ -398,16 +398,9 @@ describe("the backlog over time", () => {
 });
 
 describe("the findings burndown", () => {
-  // The backlog a day by band and fix, and the moves a day.
-  const backlogDay = (at: string, left: number) => [
-    [at, "high", true, left - 3],
-    [at, "low", false, 3],
-  ];
-  const movesDay = (at: string) => [
-    [at, "new", 1],
-    [at, "fixed", 2],
-    [at, "dismissed", 1],
-  ];
+  // The backlog a day, whole, with no fix and by band, and the moves a day.
+  const backlogDay = (at: string, left: number) => [at, left, 3, 0, left - 3, 0, 3];
+  const movesDay = (at: string) => [at, 1, 0, 2, 1, 0, 0];
   type Pace = {
     per_day?: number;
     converging?: boolean;
@@ -415,45 +408,49 @@ describe("the findings burndown", () => {
     floorOn?: string;
     zeroOn?: string;
   };
-  const backlog = (pace: Pace, chosen: object[], more: boolean) => ({
+  const count = (name: string) => ({ name, kind: "count", label: name });
+  const backlog = (pace: Pace, chosen: object[], more: boolean, toFloor: boolean) => ({
     columns: [
-      { name: "as_of", kind: "date" },
-      { name: "severity", kind: "text" },
-      { name: "fix_released", kind: "boolean" },
-      { name: "issues_at_components", kind: "count" },
+      { name: "as_of", kind: "date", label: "Scan date" },
+      ...["open", "no_fix_yet", ...BANDS].map(count),
     ],
-    rows: [...backlogDay("2026-10-01", 10), ...backlogDay("2026-10-02", 8)],
+    rows: [backlogDay("2026-10-01", 10), backlogDay("2026-10-02", 8)],
     truncated: false,
-    notes: {
-      day_0: "2026-10-01",
+    notes: { day_0: "2026-10-01", chosen, more_chosen: more },
+    projection: {
+      measure: "open",
+      name: "at_this_pace",
+      label: "At this pace",
       start: 12,
-      start_no_fix: 3,
-      rate: {
+      pace: {
         days: 2,
         done: 6,
         added: 2,
         per_day: pace.per_day ?? 2,
         converging: pace.converging ?? true,
       },
-      toward: [
-        {
-          target: "no_fix_floor",
-          count: pace.floor ?? 3,
-          ...(pace.floorOn ? { reached_on: pace.floorOn } : {}),
-        },
-        { target: "zero", count: 0, ...(pace.zeroOn ? { reached_on: pace.zeroOn } : {}) },
+      targets: [
+        ...(toFloor
+          ? [
+              {
+                measure: "no_fix_yet",
+                start: 3,
+                count: pace.floor ?? 3,
+                ...(pace.floorOn ? { reached_on: pace.floorOn } : {}),
+              },
+            ]
+          : []),
+        { count: 0, ...(pace.zeroOn ? { reached_on: pace.zeroOn } : {}) },
       ],
-      chosen,
-      more_chosen: more,
+      points: [],
     },
   });
   const moves = {
     columns: [
-      { name: "moved_at", kind: "date" },
-      { name: "move", kind: "text" },
-      { name: "moves", kind: "count" },
+      { name: "moved_at", kind: "date", label: "Date moved" },
+      ...["new", "returned", "fixed", "dismissed", "first_scan", "returned_after_gap"].map(count),
     ],
-    rows: [...movesDay("2026-10-01"), ...movesDay("2026-10-02")],
+    rows: [movesDay("2026-10-01"), movesDay("2026-10-02")],
     truncated: false,
     notes: {},
   };
@@ -461,13 +458,15 @@ describe("the findings burndown", () => {
     from?: string;
     where?: { field: string; values: (string | boolean)[] }[];
     every?: object;
+    project?: { toward: { measure?: string }[] };
   };
   const answered =
     (pace: Pace, chosen: object[] = [], more = false) =>
     (path: string, init: unknown) => {
       if (path !== "/v1/query") return undefined;
       const query = (init as { body: Query }).body;
-      return { data: query.from === "moves" ? moves : backlog(pace, chosen, more) };
+      const toFloor = !!query.project?.toward.some((target) => target.measure);
+      return { data: query.from === "moves" ? moves : backlog(pace, chosen, more, toFloor) };
     };
   // The backlog queries the screen asked for, in order: its selection and
   // period, beside the dismissed issues every one leaves out.
@@ -507,7 +506,7 @@ describe("the findings burndown", () => {
     expect(file.replace(/\+/g, " ")).toContain(`"values":${JSON.stringify(BANDS.slice(0, 2))}`);
   });
 
-  it("opens in the builder with the moves it draws as bars, dismissed among them", async () => {
+  it("opens in the builder with the queries it draws, written out whole", async () => {
     scoped({ product: "sonic" });
     posts("POST", answered({ floorOn: "2026-11-10" }));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
@@ -515,8 +514,12 @@ describe("the findings burndown", () => {
     const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
       .filter((link) => link.textContent === "Open in builder")
       .flatMap((link) => new URL(link.href, "http://here").searchParams.getAll("q"));
+    const backlog = opened.find((text) => text.includes("FROM backlog")) ?? "";
+    expect(backlog).toContain(
+      "PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace",
+    );
     const moves = opened.find((text) => text.includes("FROM moves")) ?? "";
-    expect(moves).toContain("move IN ('new', 'returned', 'fixed', 'dismissed')");
+    expect(moves).toContain("COUNT(*) WHERE move = 'dismissed' AS dismissed");
   });
 
   it("prints its chart with no controls", async () => {
@@ -547,9 +550,8 @@ describe("the findings burndown", () => {
     expect(box?.checked).toBe(true);
     await act(async () => box?.click());
     await settle();
-    // The answer holds both targets, so turning the floor off asks nothing
-    // again.
-    expect(sent()).toHaveLength(2);
+    // Off, the backlog is projected toward zero alone, so it is asked again.
+    expect(burnsAsked(sent)).toHaveLength(2);
     expect(text()).toContain("Zero by 2026-10-09 at this pace.");
     expect(location()).toContain("no_fix_floor=false");
     expect(text()).toContain("to zero");

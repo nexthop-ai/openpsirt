@@ -48,10 +48,8 @@ func TestTheBacklogHoldsDismissedIssuesInAColumnOfTheirOwn(t *testing.T) {
 			if !slices.Equal(got.cells(), want) {
 				t.Errorf("the backlog%s answered %v, want %v", where, got.cells(), want)
 			}
-			// The pace is the backlog a burndown draws, so it is stated only
-			// where the query keeps that backlog alone.
-			if paced := got.Notes.Rate != nil; paced != (where == `,"where":[{"field":"dismissed","values":[false]}]`) {
-				t.Errorf("the backlog%s states a pace: %v", where, paced)
+			if got.Projection != nil {
+				t.Errorf("the backlog%s projects with no project asked", where)
 			}
 		}
 		moves := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"where":[{"field":"move","values":["dismissed"]}],`+
@@ -91,7 +89,7 @@ func TestTheBacklogByBuildDateReadsEachPeriodAtItsNewestBuild(t *testing.T) {
 		moves := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+
 			`"where":[{"field":"move","values":["new","baseline"]}],"every":{"column":"built_at","unit":"day","last":4}}`)
 		if want := []string{
-			day(3) + " new 0", day(3) + " baseline 2", day(2) + " new 0", day(2) + " baseline 0",
+			day(3) + " new <nil>", day(3) + " baseline 2", day(2) + " new 0", day(2) + " baseline 0",
 			day(1) + " new 0", day(1) + " baseline 0", day(0) + " new 0", day(0) + " baseline 0",
 		}; !slices.Equal(moves.cells(), want) {
 			t.Errorf("moves by build date answered %v, want %v", moves.cells(), want)
@@ -127,7 +125,7 @@ func TestTheBacklogByBuildDateReadsEachPeriodAtItsNewestBuild(t *testing.T) {
 		moved := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+
 			`"where":[{"field":"move","values":["returned","fixed"]}],"every":{"column":"built_at","unit":"day","last":3}}`)
 		if want := []string{
-			day(2) + " returned 0", day(2) + " fixed 0", day(1) + " returned 0", day(1) + " fixed 2",
+			day(2) + " returned <nil>", day(2) + " fixed <nil>", day(1) + " returned 0", day(1) + " fixed 2",
 			day(0) + " returned 2", day(0) + " fixed 0",
 		}; !slices.Equal(moved.cells(), want) {
 			t.Errorf("a fix and a return by build date answered %v, want %v", moved.cells(), want)
@@ -264,7 +262,7 @@ func TestAMonthIsACalendarMonthInUTCTheLastToDate(t *testing.T) {
 		backlog := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
 			`"where":[{"field":"dismissed","values":[false]}],"every":{"column":"as_of","unit":"month","last":2}}`)
 		if want := []string{lastMonthEnds + " 1", today + " 2"}; !slices.Equal(backlog.cells(), want) ||
-			backlog.Notes.Rate != nil || backlog.Notes.DayZero != lastMonth.Format(time.DateOnly) {
+			backlog.Projection != nil || backlog.Notes.DayZero != lastMonth.Format(time.DateOnly) {
 			t.Errorf("two months of the backlog answered %v with %+v, want %v and no pace", backlog.cells(), backlog.Notes, want)
 		}
 		moves := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+

@@ -283,7 +283,7 @@ func TestAnIssueCarriedAcrossARenamingUpgradeIsNeitherFixedNorNew(t *testing.T) 
 			t.Errorf("the trend ends at %d open with %d new and %d corrected, want 1, 0 and 1", open, fresh, corrected)
 		}
 
-		b, err := f.store.Burndown(ctx, who, f.scope, time.Time{}, "", finding.Within{}, true)
+		b, err := f.store.Burndown(ctx, who, f.scope, time.Time{}, "", finding.Within{})
 		if err != nil {
 			t.Fatal(err)
 		}

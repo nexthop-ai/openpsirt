@@ -37,6 +37,64 @@ function literal(value: unknown): string {
   return `'${String(value).replaceAll("'", "''")}'`;
 }
 
+// One count a query asks for, as the tree holds it: a measure's name, or a
+// measure with conditions and a name of its own.
+type Measure = NonNullable<ChartQuery["measures"]>[number];
+
+// A count's parts, whichever form it is held in.
+export function measureOf(measure: Measure): {
+  measure: string;
+  where: NonNullable<ChartQuery["where"]>;
+  as: string;
+} {
+  if (typeof measure === "string") return { measure, where: [], as: "" };
+  return { measure: measure.measure, where: measure.where ?? [], as: measure.as ?? "" };
+}
+
+// The name of a count's column: its own name, or its measure's.
+export function columnOf(measure: Measure): string {
+  const { measure: name, as } = measureOf(measure);
+  return as || name;
+}
+
+// Conditions joined by AND, each as = for one value and IN for several.
+function conditions(where: NonNullable<ChartQuery["where"]>): string {
+  return where
+    .map((condition) => {
+      const values = condition.values ?? [];
+      return values.length === 1
+        ? `${condition.field} = ${literal(values[0])}`
+        : `${condition.field} IN (${values.map(literal).join(", ")})`;
+    })
+    .join(" AND ");
+}
+
+// A count as SELECT writes it: its aggregate, its own WHERE and its name.
+function counted(measure: Measure, table: string): string {
+  const { measure: name, where, as } = measureOf(measure);
+  const words = [aggregate(name, table)];
+  if (where.length > 0) words.push(`WHERE ${conditions(where)}`);
+  if (as) words.push(`AS ${as}`);
+  return words.join(" ");
+}
+
+// The PROJECT clause: the count, its targets, the pace's window and the
+// line's name.
+function project(asked: NonNullable<ChartQuery["project"]>): string {
+  const toward = (asked.toward ?? []).map((target) =>
+    target.count !== undefined && target.count !== null
+      ? String(target.count)
+      : (target.measure ?? ""),
+  );
+  const words = [`PROJECT ${asked.measure} TOWARD ${toward.join(", ")}`];
+  if (asked.pace) {
+    const unit = asked.pace.unit.toUpperCase();
+    words.push(`PACE LAST ${asked.pace.last} ${unit}${asked.pace.last === 1 ? "" : "S"}`);
+  }
+  if (asked.as) words.push(`AS ${asked.as}`);
+  return words.join(" ");
+}
+
 // The EVERY clause: the column and unit, then where the periods start.
 function every(asked: NonNullable<ChartQuery["every"]>): string {
   const unit = asked.unit.toUpperCase();
@@ -54,20 +112,19 @@ export function queryText(tree: ChartQuery): string {
   const selected = [
     ...(tree.every ? [tree.every.column] : []),
     ...by,
-    ...measures.map((measure) => aggregate(measure, table)),
+    ...measures.map((measure) => counted(measure, table)),
   ];
   const clauses = [`SELECT ${selected.join(", ")}`, `FROM ${table}`];
-  const where = (tree.where ?? []).map((condition) => {
-    const values = condition.values ?? [];
-    return values.length === 1
-      ? `${condition.field} = ${literal(values[0])}`
-      : `${condition.field} IN (${values.map(literal).join(", ")})`;
-  });
-  if (where.length > 0) clauses.push(`WHERE ${where.join(" AND ")}`);
+  if ((tree.where ?? []).length > 0) clauses.push(`WHERE ${conditions(tree.where ?? [])}`);
   if (tree.every) clauses.push(every(tree.every));
+  if (tree.project) clauses.push(project(tree.project));
   if (by.length > 0) clauses.push(`GROUP BY ${by.join(", ")}`);
   if (tree.sort) {
-    const key = measures.includes(tree.sort.by) ? aggregate(tree.sort.by, table) : tree.sort.by;
+    // A count with a name of its own is ordered by the name; one without, by
+    // its aggregate.
+    const sorted = measures.find((measure) => columnOf(measure) === tree.sort?.by);
+    const key =
+      sorted !== undefined && !measureOf(sorted).as ? aggregate(tree.sort.by, table) : tree.sort.by;
     clauses.push(`ORDER BY ${key}${tree.sort.descending ? " DESC" : ""}`);
   }
   if (tree.limit) clauses.push(`LIMIT ${tree.limit}`);

@@ -18,8 +18,8 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
 
-// ProjectionDays is how many of the latest days a burndown's projection reads
-// its rate from: two weeks, long enough that one quiet weekend does not swing
+// ProjectionDays is how many of the latest days a projection reads its pace
+// from where nobody names another number: two weeks, long enough that one quiet weekend does not swing
 // it and short enough that a change of pace shows within the sprint it
 // happened in.
 const ProjectionDays = 14
@@ -96,18 +96,15 @@ func (p *BurnPoint) move(name, severity string) {
 	p.Moved[name][severity]++
 }
 
-// Projection is where the recent pace takes what is left, toward the floor
-// of what has no fixed version or toward zero.
+// Projection is where the recent pace takes a level, toward a target.
 type Projection struct {
-	// ToFloor is whether it aims at today's floor, and Target what it aims
-	// at: today's floor, or zero.
-	ToFloor bool
-	Target  int
-	// Days is how many days the rate was read over, which is fewer than
-	// ProjectionDays where the burndown holds fewer.
+	// Target is the count it aims at.
+	Target int
+	// Days is how many days the pace was read over, fewer than asked where
+	// fewer are held.
 	Days int
-	// Done and Added are the totals over those days: fixed and dismissed, and
-	// new and returned.
+	// Done and Added are the totals over those days: what left the level,
+	// and what joined it.
 	Done, Added int
 	// PerDay is the net pace, done less added, a day. Converging is whether
 	// it is above zero, and ReachedOn the day the line reaches the target at
@@ -129,15 +126,16 @@ type ChosenPackage struct {
 // start, each day after it, and where the recent pace takes it.
 type Burndown struct {
 	// Since is day 0's start, a midnight UTC, Start what was left then and
-	// StartNoFix the floor then.
-	Since      time.Time
-	Start      int
-	StartNoFix int
-	Points     []BurnPoint
-	Ahead      Projection
-	// Zero is the projection toward zero at the same pace, whichever target
-	// Ahead aims at, so a reader can turn the floor off without asking again.
-	Zero Projection
+	// StartNoFix the floor then, each split by the severity it held.
+	Since                time.Time
+	Start                int
+	StartNoFix           int
+	StartBySeverity      map[string]int
+	StartNoFixBySeverity map[string]int
+	Points               []BurnPoint
+	// Now is the moment the burndown was worked out at, which a projection
+	// of it counts its days from.
+	Now time.Time
 	// Chosen is the packages the narrowing chose by name or identifier, at
 	// most mostMatched of them, and MoreChosen whether it chose more.
 	Chosen     []ChosenPackage
@@ -149,22 +147,21 @@ const mostMatched = 20
 
 // Burndown works out the backlog of a selection day by day from day 0 through
 // today, narrowed as a trend narrows, to issues rated at least as severe as
-// least where one is named. With toFloor the projection aims at today's floor
-// of what has no fixed version; without it, at zero.
+// least where one is named. Where its pace takes it is Projected's.
 //
 // Day 0 is the day since falls on. Zero is the day the earliest finding in the
 // selection opened at any severity: the first scan that found anything there. A day 0 more
 // than 729 days back is moved to 729 days back, so at most MostBurndownDays are
 // drawn, today included.
 func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
-	least string, within Within, toFloor bool) (*Burndown, error) {
+	least string, within Within) (*Burndown, error) {
 
 	if subject.Kind != access.Person {
 		return nil, access.Denied("read how the backlog is burning down")
 	}
 	now := s.now().UTC()
 	until := now.Truncate(24 * time.Hour).Add(24 * time.Hour)
-	out := &Burndown{}
+	out := &Burndown{Now: now, StartBySeverity: map[string]int{}, StartNoFixBySeverity: map[string]int{}}
 	products, all := subject.Products()
 	if !all && len(products) == 0 {
 		out.Since = until.Add(-24 * time.Hour)
@@ -420,8 +417,10 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 			if from == 0 {
 				if is.left {
 					out.Start++
+					out.StartBySeverity[is.held]++
 					if !is.fixed {
 						out.StartNoFix++
+						out.StartNoFixBySeverity[is.held]++
 					}
 				}
 			}
@@ -493,8 +492,6 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 		}
 	}
 	out.Points = points
-	out.Ahead = projected(points, now, toFloor)
-	out.Zero = projected(points, now, false)
 	return out, nil
 }
 
@@ -548,32 +545,41 @@ func leftBy(rows []trendRow, after, through time.Time) leaving {
 	return byNothing
 }
 
-// projected is the pace of the latest days, and the day it reaches its
-// target: today's floor with toFloor, zero without.
-func projected(points []BurnPoint, now time.Time, toFloor bool) Projection {
-	recent := points[max(0, len(points)-ProjectionDays):]
-	out := Projection{Days: len(recent), ToFloor: toFloor}
-	if len(recent) == 0 {
+// Projected is the pace of the latest days of a level, and the day it
+// reaches a target from what it holds on the last day: done and added are
+// what left and joined it each day, and days how many of the latest are
+// read, every one where fewer are held. Now is the moment the days were
+// worked out at, whose day the date is counted from.
+func Projected(left int, done, added []int, days, target int, now time.Time) Projection {
+	from := max(0, len(done)-days)
+	out := Projection{Days: len(done) - from, Target: target}
+	if out.Days == 0 {
 		return out
 	}
-	last := points[len(points)-1]
-	if toFloor {
-		out.Target = last.NoFix
+	for i := from; i < len(done); i++ {
+		out.Done += done[i]
+		out.Added += added[i]
 	}
-	for _, p := range recent {
-		out.Done += p.Fixed + p.Dismissed
-		out.Added += p.New + p.Returned
-	}
-	out.PerDay = float64(out.Done-out.Added) / float64(len(recent))
+	out.PerDay = float64(out.Done-out.Added) / float64(out.Days)
 	out.Converging = out.PerDay > 0
-	if above := last.Left - out.Target; out.Converging && above > 0 {
-		days := float64(above) / out.PerDay
-		if days <= mostProjectionDays {
-			reached := now.Truncate(24 * time.Hour).Add(time.Duration(days*24) * time.Hour)
+	if above := left - out.Target; out.Converging && above > 0 {
+		ahead := float64(above) / out.PerDay
+		if ahead <= mostProjectionDays {
+			reached := now.Truncate(24 * time.Hour).Add(time.Duration(ahead*24) * time.Hour)
 			out.ReachedOn = &reached
 		}
 	}
 	return out
+}
+
+// Moves is each day's done, fixed and dismissed, and added, new and
+// returned, the moves a burndown's pace is read from. Marks are out of both.
+func Moves(points []BurnPoint) (done, added []int) {
+	done, added = make([]int, len(points)), make([]int, len(points))
+	for i, p := range points {
+		done[i], added[i] = p.Fixed+p.Dismissed, p.New+p.Returned
+	}
+	return done, added
 }
 
 // chosenPackages is the packages the rows sit on where the narrowing chose
