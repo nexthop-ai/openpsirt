@@ -96,6 +96,13 @@ func TestTheBacklogByBuildDateReadsEachPeriodAtItsNewestBuild(t *testing.T) {
 		}; !slices.Equal(moves.cells(), want) {
 			t.Errorf("moves by build date answered %v, want %v", moves.cells(), want)
 		}
+		// In weeks, the build's first upload is plotted in the week holding
+		// its build date, which ends today.
+		weekly := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+
+			`"where":[{"field":"move","values":["baseline"]}],"every":{"column":"built_at","unit":"week","last":2}}`)
+		if want := []string{day(7) + " baseline 0", day(0) + " baseline 2"}; !slices.Equal(weekly.cells(), want) {
+			t.Errorf("baselines by build date in weeks answered %v, want %v", weekly.cells(), want)
+		}
 
 		// Yesterday's upload moves the kernel past both issues, and today's
 		// moves it back: two fixed, then two returned.
@@ -252,8 +259,10 @@ func TestAMonthIsACalendarMonthInUTCTheLastToDate(t *testing.T) {
 			inMonth = now
 		}
 		openedAt(t, r, "CVE-2026-1000", inMonth)
+		// Filtered to what is not dismissed, which a daily backlog carries a
+		// pace for.
 		backlog := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
-			`"every":{"column":"as_of","unit":"month","last":2}}`)
+			`"where":[{"field":"dismissed","values":[false]}],"every":{"column":"as_of","unit":"month","last":2}}`)
 		if want := []string{lastMonthEnds + " 1", today + " 2"}; !slices.Equal(backlog.cells(), want) ||
 			backlog.Notes.Rate != nil || backlog.Notes.DayZero != lastMonth.Format(time.DateOnly) {
 			t.Errorf("two months of the backlog answered %v with %+v, want %v and no pace", backlog.cells(), backlog.Notes, want)
@@ -279,6 +288,12 @@ func TestAMonthIsACalendarMonthInUTCTheLastToDate(t *testing.T) {
 		if want := []string{monthBeforeEnds + " 2", lastMonthEnds + " 2", today + " 2"}; !slices.Equal(built.cells(), want) ||
 			built.Notes.DayZero != monthBefore.AddDate(0, 0, 20).Format(time.DateOnly) {
 			t.Errorf("the backlog by build date in months answered %v from %s, want %v", built.cells(), built.Notes.DayZero, want)
+		}
+		// The build's first upload is plotted in the month holding its build date.
+		baselines := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+
+			`"where":[{"field":"move","values":["baseline"]}],"every":{"column":"built_at","unit":"month"}}`)
+		if want := []string{monthBeforeEnds + " baseline 2", lastMonthEnds + " baseline 0", today + " baseline 0"}; !slices.Equal(baselines.cells(), want) {
+			t.Errorf("baselines by build date in months answered %v, want %v", baselines.cells(), want)
 		}
 	})
 }
