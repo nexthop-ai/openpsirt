@@ -15,7 +15,7 @@ form and draws its answer. It opens on a trend: open findings by severity,
 every week of the last 12, in the scope picked.
 
 1. From picks what is counted: Open findings, New and fixed findings, Code findings, or New and fixed code findings. The line under it says what that is.
-2. Over picks when: Now, on Open findings alone, or Every day or Every week; the other tables are read over periods only. A period draws a line over time; on Open findings it counts what was open as each day or week ended. Beside a period, by picks the date counted by, such as Calendar date or Build date, and Last how many periods.
+2. Over picks when: Now, on Open findings alone, or Every day or Every week; the other tables are read over periods only. A period draws a line over time; on Open findings it counts what was open as each day or week ended. Beside a period, by picks the date counted by, such as Scan date or Build date, and Last how many periods.
 3. By splits the count: a series, bar or slice per value, such as one per severity.
 4. Where keeps only what matches, such as one product, or critical and high.
 5. Show draws the answer. A dimmed type says what to change to get it; one that needs only Over changed is changed by pressing it.

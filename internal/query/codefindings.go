@@ -115,7 +115,7 @@ func codeFindingsTables() []VirtualTable {
 			Description: "The tier of the rule's weaknesses as rated now",
 		}}, codeSelection()...),
 		Time: []TimeColumn{{
-			Name: fieldAsOf, Label: "Calendar date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
+			Name: fieldAsOf, Label: "Scan date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
 			Description: "The moment the code findings are read at: each day's end, midnight UTC, through today's " +
 				"coming one. A code finding is dated by when the run that opened it was applied. A period holds its " +
 				"last snapshot",

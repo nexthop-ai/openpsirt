@@ -85,7 +85,7 @@ export const CATALOG: QueryCatalog = {
       time: [
         {
           name: "as_of",
-          label: "Calendar date",
+          label: "Scan date",
           description: "",
           kind: "snapshot",
           units: ["day", "week"],
@@ -146,7 +146,7 @@ export const CATALOG: QueryCatalog = {
       time: [
         {
           name: "as_of",
-          label: "Calendar date",
+          label: "Scan date",
           description: "",
           kind: "snapshot",
           units: ["day", "week"],

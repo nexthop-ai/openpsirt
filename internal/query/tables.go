@@ -257,7 +257,7 @@ func Tables() []VirtualTable {
 		}, selection()...),
 		Time: []TimeColumn{
 			{
-				Name: fieldAsOf, Label: "Calendar date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
+				Name: fieldAsOf, Label: "Scan date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
 				Description: "The moment the backlog is read at: each day's end, midnight UTC, through today's coming one. " +
 					"A period holds its last snapshot",
 			},

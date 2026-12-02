@@ -301,7 +301,7 @@ descriptions define names for the API and are never a hover here.
 | Write a query and run it. | In place of the chart, while the text is blank |
 | Showing the first 12 panels. The table and downloads have the rest. | Under small multiples past the bound |
 | Each issue once per component, however many builds have it | On hover over Issues at components |
-| As each day ended | On hover over Calendar date |
+| As each day ended | On hover over Scan date |
 | As each build left it | On hover over Build date |
 | When each open finding first showed up | On hover over Date opened |
 | When each one came in or left | On hover over Date moved |
