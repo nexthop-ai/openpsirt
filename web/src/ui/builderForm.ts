@@ -485,7 +485,16 @@ export function nextLayer(catalog: QueryCatalog, first: ChartQuery): ChartQuery 
 
 // One count as the form edits it: its measure, the one condition of its own
 // the form offers, and its name.
-export type CountForm = { measure: string; field: string; value: string; as: string };
+// held is every value of the condition as the text wrote it, kept until the
+// form changes the condition, so a count of several values the form does not
+// offer survives an edit of its name.
+export type CountForm = {
+  measure: string;
+  field: string;
+  value: string;
+  as: string;
+  held?: unknown[];
+};
 
 // A tree's counts as the form edits them.
 export function countsOf(tree: ChartQuery): CountForm[] {
@@ -496,6 +505,7 @@ export function countsOf(tree: ChartQuery): CountForm[] {
       measure: name,
       field: condition?.field ?? "",
       value: String(condition?.values?.[0] ?? ""),
+      ...((condition?.values ?? []).length > 1 ? { held: condition?.values ?? [] } : {}),
       as,
     };
   });
@@ -527,7 +537,7 @@ export function withCounts(
       : {
           measure: count.measure,
           ...(count.field && count.value
-            ? { where: [{ field: count.field, values: [valueOf(count)] }] }
+            ? { where: [{ field: count.field, values: count.held ?? [valueOf(count)] }] }
             : {}),
           ...(count.as ? { as: count.as } : {}),
         },

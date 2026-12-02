@@ -88,6 +88,7 @@ export function Counts({
                 onChange={(event) =>
                   set(at, {
                     field: event.target.value,
+                    held: undefined,
                     value:
                       valuesOf(fields.find((each) => each.name === event.target.value))[0] ?? "",
                   })
@@ -105,7 +106,7 @@ export function Counts({
               <select
                 aria-label={`Count ${at + 1} value`}
                 value={count.value}
-                onChange={(event) => set(at, { value: event.target.value })}
+                onChange={(event) => set(at, { value: event.target.value, held: undefined })}
               >
                 {valuesOf(field).map((value) => (
                   <option key={value} value={value}>
@@ -113,6 +114,14 @@ export function Counts({
                   </option>
                 ))}
               </select>
+            )}
+            {count.held && (
+              <span
+                className="hint"
+                title="The text names more values than the form offers; picking a value keeps that one alone"
+              >
+                and {count.held.length - 1} more
+              </span>
             )}
             <input
               type="text"

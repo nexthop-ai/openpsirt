@@ -114,7 +114,7 @@ for the table chosen.
 | A field taking one value replaces its value; any other field adds one | As the catalog states each field |
 | A sort or limit the text wrote is kept and has no control | The form offers what charts need; the text says the rest |
 | A count with no condition and no name is held as its measure alone | The text stays as short as the query |
-| A count's condition takes one value | The burndown's counts each name one band, one move or one fix state; text names several |
+| A count's condition takes one value in the form; one the text gave several keeps them all, says how many more, and is replaced by the one picked | The burndown's added and done each count two moves, and renaming one keeps what it counts |
 | A projection goes when its count or a target is no longer asked, or the query stops being projectable | The checker refuses it |
 | The pace of 14 days is written as no PACE | The server's default |
 

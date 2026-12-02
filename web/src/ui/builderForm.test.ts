@@ -519,6 +519,24 @@ describe("the counts and the projection", () => {
     });
   });
 
+  it("keeps a count of several values through an edit of its name", () => {
+    const moves: ChartQuery = {
+      from: "moves",
+      measures: [
+        { measure: "moves", where: [{ field: "move", values: ["new", "returned"] }], as: "added" },
+      ],
+      every: { column: "moved_at", unit: "day", last: 30 },
+    };
+    const [added] = countsOf(moves);
+    if (!added) throw new Error("no count read");
+    expect(withCounts(CATALOG, moves, [{ ...added, as: "arrived" }]).measures).toEqual([
+      { measure: "moves", where: [{ field: "move", values: ["new", "returned"] }], as: "arrived" },
+    ]);
+    expect(
+      withCounts(CATALOG, moves, [{ ...added, value: "new", held: undefined }]).measures,
+    ).toEqual([{ measure: "moves", where: [{ field: "move", values: ["new"] }], as: "added" }]);
+  });
+
   it("offers a condition on the fields the table counts by", () => {
     expect(countedFields(CATALOG, backlog).map((field) => field.name)).toEqual([
       "severity",
