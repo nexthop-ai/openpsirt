@@ -208,7 +208,7 @@ describe("the chart builder", () => {
       ),
     );
     await settle();
-    expect(mount.host().textContent).toContain("A layer counts every day, like the first query.");
+    expect(mount.host().textContent).toContain("Use every day here, like the first query.");
     const drawn = charts(mount.host())[0]?.option.series ?? [];
     expect(drawn.map((each) => each.name)).toEqual([high]);
   });
@@ -347,6 +347,10 @@ describe("the chart builder", () => {
     }
     expect(mount.host().querySelector(`a[href="${QUERIES_GUIDE}"]`)?.textContent).toBe(
       "How queries work",
+    );
+    // The head says nothing every screen already means.
+    expect(mount.host().querySelector(".screen-head")?.textContent).toBe(
+      "Build a chartHow queries work",
     );
     expect(textarea().placeholder).toContain("EVERY");
   });

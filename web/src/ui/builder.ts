@@ -120,7 +120,7 @@ const breakdownsBetween = (least: number, most: number): Need => ({
 });
 const TWO_MEASURES: Need = {
   holds: (shape) => shape.measures > 1,
-  change: () => "count a second measure in the text",
+  change: () => "add a second COUNT in the text",
   made: (shape) => ({ ...shape, measures: 2 }),
 };
 const SPLIT: Need = {
@@ -195,12 +195,12 @@ export function layerRefusal(first: ChartQuery, layer: ChartQuery): string | nul
   const a = first.every;
   const b = layer.every;
   if (!a || a.last === 1) return "Layers need a chart over time. Set Over on the first query.";
-  if (!b || b.last === 1) return "A layer needs Over, like the first query.";
-  if ((first.by?.length ?? 0) > 1) return "A chart of panels takes no layer.";
-  if ((layer.by?.length ?? 0) > 1) return "A layer takes one breakdown at most.";
-  if (a.unit !== b.unit) return `A layer counts every ${a.unit}, like the first query.`;
+  if (!b || b.last === 1) return "Set Over on this layer too.";
+  if ((first.by?.length ?? 0) > 1) return "Can't add layers to a chart split into panels.";
+  if ((layer.by?.length ?? 0) > 1) return "A layer can have one breakdown at most.";
+  if (a.unit !== b.unit) return `Use every ${a.unit} here, like the first query.`;
   if ((a.since ?? "") !== (b.since ?? "") || (a.last ?? 0) !== (b.last ?? 0)) {
-    return "A layer covers the same window as the first query.";
+    return "Use the same date range as the first query.";
   }
   return null;
 }

@@ -221,12 +221,12 @@ by move, over the same window, where the first reads the backlog.
 
 | Refused, in plain words | When |
 |---|---|
-| Layers need a chart over time | The first query has no EVERY, or one period |
-| A layer needs Over | The layer has no EVERY, or one period |
-| A layer counts every day, or week, like the first | The units differ |
-| A layer covers the same window | The since or last differs |
-| A chart of panels takes no layer | The first query has two breakdowns |
-| A layer takes one breakdown at most | The layer has two |
+| Layers need a chart over time. Set Over on the first query. | The first query has no EVERY, or one period |
+| Set Over on this layer too. | The layer has no EVERY, or one period |
+| Use every day here, like the first query. | The units differ; "week" where the first counts weeks |
+| Use the same date range as the first query. | The since or last differs |
+| Can't add layers to a chart split into panels. | The first query has two breakdowns |
+| A layer can have one breakdown at most. | The layer has two |
 
 | Rule | Reason |
 |---|---|
@@ -255,29 +255,36 @@ by move, over the same window, where the first reads the backlog.
 
 ## Screen copy
 
+Each string is said as one engineer says it to another. The words the
+screen's own labels use are kept; otherwise none of the query language's.
+The reader's visibility goes unsaid, because every screen counts under it.
+
 | Label | Says |
 |---|---|
 | Build a chart | The catalog entry and the screen's heading |
-| Counted with your own visibility. | Under the heading |
 | Query, Layer 2 | Each panel's heading |
 | From, Count, Over, By, Where, Show | The form's rows |
-| What to count: open findings, the findings that came and went, or code findings | On hover over From |
-| How to count them: each finding, each issue at a component, or distinct issues or components | On hover over Count |
-| Now counts what's open today, on open findings. Every day or Every week draws it over time | On hover over Over |
-| Splits the count into a series, bar or slice per value, such as one per severity | On hover over By |
-| Keeps only what matches, such as one product, or critical and high | On hover over Where |
-| How the answer is drawn. A dimmed type says what to change to get it | On hover over Show |
+| What to count: open findings, new and fixed ones, or code findings | On hover over From |
+| Count findings, issues at components, issues or components | On hover over Count |
+| Now, or a line over time: every day or every week | On hover over Over |
+| Split it up, say one line or bar per severity | On hover over By |
+| Only count what matches, say one product, or critical and high | On hover over Where |
+| Chart type. Hover a dimmed one to see what it needs | On hover over Show |
 | Now | Over's first choice |
 | by | Before the time column, over a period |
 | Start from | Before the examples |
-| How queries work | Under the heading, linking the published guide |
-| Left out …: this choice doesn't offer it. Undo | After a change that dropped a breakdown or filter |
+| How queries work | Under the heading, alone, linking the published guide |
+| Dropped …: not available here. Undo | After a change that dropped a breakdown or filter |
+| Replaces the chart | On hover over Start from |
+| Over 4,096 characters: too long to run or share as a link. | Under text past the bound |
+| Showing 500 of … rows. Downloads have them all. | Under an answer's table past its rows shown |
+| Only the first … groups. | Under a cut answer |
 | + Breakdown, + Filter | Adding one |
 | Run | Running the text |
 | + Add a layer, Copy link | Below the queries |
 | Open in builder | On each chart drawn from chart queries |
 | Write a query and run it. | In place of the chart, while the text is blank |
-| The first 12 panels. The table and its files have the rest. | Under small multiples past the bound |
+| Showing the first 12 panels. The table and downloads have the rest. | Under small multiples past the bound |
 
 ## Tests
 

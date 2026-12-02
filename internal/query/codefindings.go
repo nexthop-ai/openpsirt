@@ -98,7 +98,7 @@ func codeSelection() []Field {
 func codeFindingsTables() []VirtualTable {
 	findings := VirtualTable{
 		Name: CodeFindings, Label: "Code findings",
-		Summary: "Every code finding a security testing run reported and nobody has fixed, counted on each day",
+		Summary: "Code findings from security testing not fixed yet, as they stood each day",
 		Description: "One row for each code finding not fixed at a snapshot moment, counted once however many builds " +
 			"hold it. A decision answers a code finding without fixing it, and a run missing it fixes nothing. Read " +
 			"only over time, by a reader of security testing material; a product named whose security testing " +
@@ -129,7 +129,7 @@ func codeFindingsTables() []VirtualTable {
 	}
 	moves := VirtualTable{
 		Name: CodeMoves, Label: "New and fixed code findings",
-		Summary: "Each code finding opened or fixed, counted on the day it moved",
+		Summary: "Code findings opened or fixed, by the day it happened",
 		Description: "One row for each move of a code finding into or out of the set code_findings counts, on the " +
 			"day it moved. Read only over time, refused as code_findings is",
 		codeFindings: true,

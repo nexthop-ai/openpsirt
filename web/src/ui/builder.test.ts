@@ -210,37 +210,37 @@ describe("a layer over the first query", () => {
       "a layer with no time",
       backlog,
       { measures: ["findings"], by: ["severity"] },
-      "A layer needs Over, like the first query.",
+      "Set Over on this layer too.",
     ],
     [
       "another unit",
       backlog,
       { ...moves, every: { column: "moved_at", unit: "week", last: 30 } },
-      "A layer counts every day, like the first query.",
+      "Use every day here, like the first query.",
     ],
     [
       "another window",
       backlog,
       { ...moves, every: { column: "moved_at", unit: "day", last: 12 } },
-      "A layer covers the same window as the first query.",
+      "Use the same date range as the first query.",
     ],
     [
       "a window from a day against one of so many days",
       backlog,
       { ...moves, every: { column: "moved_at", unit: "day", since: "2026-11-01" } },
-      "A layer covers the same window as the first query.",
+      "Use the same date range as the first query.",
     ],
     [
       "a first query of panels",
       { ...backlog, by: ["severity", "fix_released"] },
       moves,
-      "A chart of panels takes no layer.",
+      "Can't add layers to a chart split into panels.",
     ],
     [
       "a layer of two breakdowns",
       backlog,
       { ...moves, by: ["move", "severity"] },
-      "A layer takes one breakdown at most.",
+      "A layer can have one breakdown at most.",
     ],
   ])("is refused for %s", (_, first, layer, said) => {
     expect(layerRefusal(first, layer)).toBe(said);

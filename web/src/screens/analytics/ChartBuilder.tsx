@@ -135,7 +135,7 @@ export function ChartBuilder() {
   };
 
   if (catalog.isError)
-    return <Failed error={catalog.error} what="The query catalog could not be read." />;
+    return <Failed error={catalog.error} what="Couldn't load the chart options." />;
   if (catalog.isPending || opened) return <Loading />;
   const cat = catalog.data;
   const labels = Object.fromEntries(
@@ -182,16 +182,13 @@ export function ChartBuilder() {
     <>
       <div className="screen-head">
         <h2>Build a chart</h2>
-        <p>
-          Counted with your own visibility.{" "}
-          <a className="linkish" href={QUERIES_GUIDE} target="_blank" rel="noreferrer noopener">
-            How queries work
-          </a>
-        </p>
+        <a className="linkish" href={QUERIES_GUIDE} target="_blank" rel="noreferrer noopener">
+          How queries work
+        </a>
       </div>
 
       <div className="controls builder-examples noprint" role="group" aria-label="Examples">
-        <span className="builder-name" title="Each replaces the chart with a starting point">
+        <span className="builder-name" title="Replaces the chart">
           Start from
         </span>
         {EXAMPLES.map((example) => (
@@ -269,7 +266,7 @@ export function ChartBuilder() {
                   }
                 }}
               />
-              <button type="submit" className="btn" title="Run the text and fill the form from it">
+              <button type="submit" className="btn" title="Run the query and update the form">
                 Run
               </button>
             </form>
@@ -279,8 +276,7 @@ export function ChartBuilder() {
             </p>
             {tooLong(draft) && (
               <p className="hint" role="alert">
-                Over {TEXT_LIMIT.toLocaleString()} characters, so it can&rsquo;t run or travel in a
-                link.
+                Over {TEXT_LIMIT.toLocaleString()} characters: too long to run or share as a link.
               </p>
             )}
             {answer?.isError && <Failed error={answer.error} what="The query was refused." />}
@@ -300,8 +296,8 @@ export function ChartBuilder() {
           disabled={!canLayer}
           title={
             canLayer
-              ? "A further query on the same time axis"
-              : "Layers need a chart over time with one breakdown at most"
+              ? "Add another query to this chart"
+              : "Only on a chart over time, with one breakdown at most"
           }
           onClick={() =>
             first && write([...linked, { text: queryText(nextLayer(cat, first)), show: "bars" }])
@@ -316,7 +312,7 @@ export function ChartBuilder() {
             disabled={longest}
             title={
               longest
-                ? `A query over ${TEXT_LIMIT.toLocaleString()} characters can't travel in a link`
+                ? `Over ${TEXT_LIMIT.toLocaleString()} characters: too long for a link`
                 : "Copy a link to this chart"
             }
             onClick={async () => {

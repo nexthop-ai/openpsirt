@@ -34,7 +34,7 @@
   },
   {
     "name": "Open now by ecosystem",
-    "says": "What is open now in each ecosystem, the 20 largest",
+    "says": "Open now in each ecosystem, the 20 largest",
     "layers": [
       {
         "tree": {
@@ -50,7 +50,7 @@
   },
   {
     "name": "Burndown",
-    "says": "What is left undismissed each day of the last 90, with what came in and went out",
+    "says": "Open and not dismissed, each day for 90 days, with what came in and went out",
     "layers": [
       {
         "tree": {
@@ -78,7 +78,7 @@
   },
   {
     "name": "Open by build date",
-    "says": "Open findings by severity as each week's builds left them",
+    "says": "Open findings by severity, by build date, every week",
     "layers": [
       {
         "tree": {
@@ -94,7 +94,7 @@
   },
   {
     "name": "Code findings",
-    "says": "Code findings not fixed, by tier, every week of the last 12",
+    "says": "Unfixed code findings by tier, every week of the last 12",
     "layers": [
       {
         "tree": {

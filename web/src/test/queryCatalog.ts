@@ -61,7 +61,7 @@ export const CATALOG: QueryCatalog = {
     {
       name: "backlog",
       label: "Open findings over time",
-      summary: "Every issue open at a component, counted on each day",
+      summary: "Open issues as they stood each day, once per component",
       description: "",
       measures: [
         {
@@ -104,7 +104,7 @@ export const CATALOG: QueryCatalog = {
     {
       name: "moves",
       label: "New and fixed findings",
-      summary: "Each issue at a component that moved, counted when it moved",
+      summary: "Issues that came in or left, by when it happened",
       description: "",
       measures: [
         { name: "moves", label: "Moves", description: "", breakdowns: ["move", "severity"] },
@@ -130,7 +130,7 @@ export const CATALOG: QueryCatalog = {
     {
       name: "code_findings",
       label: "Code findings",
-      summary: "Every code finding nobody has fixed, counted on each day",
+      summary: "Code findings not fixed yet, as they stood each day",
       description: "",
       measures: [
         {

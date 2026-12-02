@@ -233,7 +233,7 @@ func severityOf(breakdown bool, held string) Field {
 func Tables() []VirtualTable {
 	backlog := VirtualTable{
 		Name: Backlog, Label: "Open findings over time",
-		Summary: "Every issue open at a component, counted on each day or at each build date",
+		Summary: "Open issues as they stood each day or at each build, once per component",
 		Description: "One row for each issue at a component open at a snapshot moment, counted by identity, with " +
 			"whether a dismissal in force answers it. Read only over time",
 		Measures: []Measure{{
@@ -274,7 +274,7 @@ func Tables() []VirtualTable {
 	}
 	moves := VirtualTable{
 		Name: Moves, Label: "New and fixed findings",
-		Summary: "Each issue at a component that arrived, returned, was fixed or was dismissed, counted when it moved",
+		Summary: "Issues that came in, came back, got fixed or got dismissed, by when it happened",
 		Description: "One row for each move of an issue at a component into or out of the backlog a burndown draws, " +
 			"the open issues no dismissal answers, counted by identity. A move out is counted only where it has held " +
 			"through now. Read only over time",

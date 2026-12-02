@@ -359,7 +359,7 @@ func Current() Catalog {
 			"and in none where that is before the first period",
 	}
 	return Catalog{
-		Label: "Open findings", Summary: "Every finding open now: one component at one place in one build",
+		Label: "Open findings", Summary: "Everything open now, one finding per component in each build",
 		OverTime: Backlog, Measures: measures, Fields: fields, Time: []TimeColumn{opened},
 	}
 }

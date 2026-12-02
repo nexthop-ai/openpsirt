@@ -87,7 +87,7 @@ export function Drawn({
       <EChart build={build} label={label} height={height} />
       {panels?.more && (
         <p className="hint">
-          The first {MOST_PANELS} panels. The table and its files have the rest.
+          Showing the first {MOST_PANELS} panels. The table and downloads have the rest.
         </p>
       )}
     </>
@@ -129,11 +129,11 @@ export function AnswerTable({ answer, name }: { answer: Answer; name: string }) 
       </Wide>
       {rows.length > ROWS_SHOWN && (
         <p className="hint">
-          The first {ROWS_SHOWN} of {rows.length.toLocaleString()} rows. The files have all of them.
+          Showing {ROWS_SHOWN} of {rows.length.toLocaleString()} rows. Downloads have them all.
         </p>
       )}
       {answer.truncated && (
-        <p className="hint">Cut at {answer.notes.limit?.toLocaleString()} groups.</p>
+        <p className="hint">Only the first {answer.notes.limit?.toLocaleString()} groups.</p>
       )}
     </>
   );

@@ -39,13 +39,12 @@ import {
 
 // What each row of the form does, said on hover over its name.
 export const ROW_HELP = {
-  From: "What to count: open findings, the findings that came and went, or code findings",
-  Count:
-    "How to count them: each finding, each issue at a component, or distinct issues or components",
-  Over: "Now counts what's open today, on open findings. Every day or Every week draws it over time",
-  By: "Splits the count into a series, bar or slice per value, such as one per severity",
-  Where: "Keeps only what matches, such as one product, or critical and high",
-  Show: "How the answer is drawn. A dimmed type says what to change to get it",
+  From: "What to count: open findings, new and fixed ones, or code findings",
+  Count: "Count findings, issues at components, issues or components",
+  Over: "Now, or a line over time: every day or every week",
+  By: "Split it up, say one line or bar per severity",
+  Where: "Only count what matches, say one product, or critical and high",
+  Show: "Chart type. Hover a dimmed one to see what it needs",
 } as const;
 
 // A row's name, with what the row does on hover.
@@ -164,7 +163,7 @@ export function LayerForm({
             ))}
           </select>
         )}
-        {by.length === 0 && more.length === 0 && <span className="hint">None offered</span>}
+        {by.length === 0 && more.length === 0 && <span className="hint">None available</span>}
       </div>
       <Where catalog={catalog} tree={tree} onTree={plain} />
       {layer ? (
@@ -195,8 +194,7 @@ export function LayerForm({
       )}
       {lost && (
         <p className="hint" role="status">
-          Left out {lost.names.join(" and ")}: this choice doesn&rsquo;t offer{" "}
-          {lost.names.length === 1 ? "it" : "them"}.{" "}
+          Dropped {lost.names.join(" and ")}: not available here.{" "}
           <button
             type="button"
             className="linkish"
