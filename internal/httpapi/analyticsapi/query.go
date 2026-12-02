@@ -716,7 +716,7 @@ func registerQuery(api huma.API, in core.Deps) {
 			"out.\n\n" +
 			"A count may hold conditions of its own and a name: `{\"measure\":\"issues_at_components\"," +
 			"\"where\":[{\"field\":\"fix_released\",\"values\":[false]}],\"as\":\"no_fix_yet\"}`, in text " +
-			"`COUNT(*) WHERE fix_released = FALSE AS no_fix_yet`. A screen heads each column with its name.\n\n" +
+			"`COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet`. A screen heads each column with its name.\n\n" +
 			"`project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward " +
 			"one or more targets, each another count or a number, and answers `projection`: the pace, the day " +
 			"each target is reached, and the projected line's points. On `backlog` the query keeps `dismissed` " +

@@ -108,7 +108,7 @@ type Field struct {
 	// Needs is a filter only meaningful beside a filter on another field,
 	// which it refines.
 	Needs string
-	// Counted is a field a count's own WHERE may name: one whose value is
+	// Counted is a field a count's own FILTER may name: one whose value is
 	// fixed for each thing the table counts, so a condition on it picks
 	// whole rows of the count.
 	Counted bool

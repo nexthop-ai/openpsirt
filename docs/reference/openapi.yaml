@@ -35480,7 +35480,7 @@ paths:
 
         `code_releases` is the code findings each tagged release of one product holds now, read by a reader of security testing material. It names one product, breaks down by `release` first, and takes neither `every` nor `project`. A count's own `where` names one `state` (`open`, `dismissed`, `not-security` or `no-longer-detected`) or `tier` values, never both. Without `limit` the answer is the newest releases a chart plots; with it, the first that many releases in the order asked, out of the most a chart plots. `limit` counts releases, and `truncated` says releases were left out.
 
-        A count may hold conditions of its own and a name: `{"measure":"issues_at_components","where":[{"field":"fix_released","values":[false]}],"as":"no_fix_yet"}`, in text `COUNT(*) WHERE fix_released = FALSE AS no_fix_yet`. A screen heads each column with its name.
+        A count may hold conditions of its own and a name: `{"measure":"issues_at_components","where":[{"field":"fix_released","values":[false]}],"as":"no_fix_yet"}`, in text `COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet`. A screen heads each column with its name.
 
         `project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward one or more targets, each another count or a number, and answers `projection`: the pace, the day each target is reached, and the projected line's points. On `backlog` the query keeps `dismissed` false and holds no `fix_released` filter, since the pace is read from every move of the selection.
 

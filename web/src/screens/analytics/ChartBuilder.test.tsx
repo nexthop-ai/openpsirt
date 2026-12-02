@@ -680,16 +680,20 @@ describe("the chart builder", () => {
     expect(valuesOf("done")).toEqual(["fixed", "dismissed"]);
     await act(async () => chip("added", "returned").click());
     await settle();
-    expect(textarea(1).value).toContain("COUNT(*) WHERE move = 'new' AS added");
+    expect(textarea(1).value).toContain("COUNT(*) FILTER (WHERE move = 'new') AS added");
     change(adding("added"), "fixed");
     await settle();
-    expect(textarea(1).value).toContain("COUNT(*) WHERE move IN ('new', 'fixed') AS added");
+    expect(textarea(1).value).toContain(
+      "COUNT(*) FILTER (WHERE move IN ('new', 'fixed')) AS added",
+    );
     await act(async () => chip("done", "dismissed").click());
     await settle();
-    expect(textarea(1).value).toContain("COUNT(*) WHERE move = 'fixed' AS done");
+    expect(textarea(1).value).toContain("COUNT(*) FILTER (WHERE move = 'fixed') AS done");
     change(adding("done"), "dismissed");
     await settle();
-    expect(textarea(1).value).toContain("COUNT(*) WHERE move IN ('fixed', 'dismissed') AS done");
+    expect(textarea(1).value).toContain(
+      "COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done",
+    );
     expect(valuesOf("added")).toEqual(["new", "fixed"]);
   });
 });

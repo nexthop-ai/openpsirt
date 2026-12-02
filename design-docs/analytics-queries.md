@@ -238,7 +238,7 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | `EVERY column unit` | Divides a time column into periods of the unit, groups by it without `GROUP BY`, and answers every period, a period with nothing in it as zero | No: this product's own |
 | `SINCE DATE '…'` | The day the first period starts | No: this product's own. `DATE '…'` is SQL's date literal |
 | `LAST n units` | The last n periods, the last ending today; the units are EVERY's own | No: this product's own |
-| `COUNT(…) WHERE …` | The rows of the group the count's own conditions keep, on top of the query's `WHERE` | No: SQL writes it `COUNT(*) FILTER (WHERE …)`, which three of the four engines lack |
+| `COUNT(…) FILTER (WHERE …)` | The rows of the group the count's own conditions keep, on top of the query's `WHERE` | Yes. It runs as a `CASE` inside the count, since MySQL and MariaDB lack `FILTER` |
 | `AS name` | Names a count's column | Yes |
 | `PROJECT count TOWARD target, …` | Projects a count at its recent pace toward each target, another count or a number | No: this product's own |
 | `PACE LAST n DAYS` | The latest days the pace is read over | No: this product's own |
@@ -271,7 +271,7 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | Grouped columns in `SELECT`, in order | `by` |
 | `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves`, `FROM code_releases` | `from`; `FROM open_findings` writes none |
 | `COUNT(*)` | `findings` in `measures`; `issues_at_components` on `backlog`, `moves` on `moves`, `code_findings` on `code_findings` and `code_releases`, `code_moves` on `code_moves` |
-| `COUNT(*) WHERE … AS name` | An object in `measures`: `measure`, `where` as the query's conditions write it, `as` |
+| `COUNT(*) FILTER (WHERE …) AS name` | An object in `measures`: `measure`, `where` as the query's conditions write it, `as` |
 | `COUNT(*)` with neither | The measure's name alone |
 | `COUNT(DISTINCT issue)` | `issues` |
 | `COUNT(DISTINCT component)` | `components` |
@@ -310,9 +310,9 @@ The burndown's backlog, and a quarter of weekly moves (§ Tables over time,
 
 ```sql
 SELECT as_of, COUNT(*) AS open,
-       COUNT(*) WHERE fix_released = FALSE AS no_fix_yet,
-       COUNT(*) WHERE severity = 'critical' AS critical,
-       COUNT(*) WHERE severity = 'high' AS high
+       COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet,
+       COUNT(*) FILTER (WHERE severity = 'critical') AS critical,
+       COUNT(*) FILTER (WHERE severity = 'high') AS high
 FROM backlog
 WHERE product = 'mine' AND severity IN ('critical', 'high') AND dismissed = FALSE
 EVERY as_of DAY SINCE DATE '2026-01-05'
@@ -473,7 +473,7 @@ it with no fix released.
 |---|---|
 | A count's conditions hold on top of the query's `where` | One selection, cut further for one column |
 | A count's own `where` takes the fields the catalog marks counted, which the catalog lists as `counted` | On `open_findings`, any other field would split the first level, which groups the findings each count reads; on a table over time, only what the computation splits by |
-| A severity condition on a count keeps the bands named, never a band and every worse one | It picks rows the query already counts, so a set of bands is a column, as `COUNT(*) WHERE severity = 'high'` reads |
+| A severity condition on a count keeps the bands named, never a band and every worse one | It picks rows the query already counts, so a set of bands is a column, as `COUNT(*) FILTER (WHERE severity = 'high')` reads |
 | A condition names each field once, and its values pass the checks a filter's do | One condition per field, as in the query's `where` |
 | A field a time column does not offer is refused in a count's `where` as in the query's | `fix_released` by `built_at` is no more known in a count |
 | `as` is a lower-case letter, then lower-case letters, digits and underscores, at most 60 | A name the text writes back; its column in a statement takes a prefix of two characters, and the engines bound an identifier at 63 |
@@ -711,7 +711,7 @@ reader of security testing material in the product.
 
 ```sql
 SELECT release, released_on, COUNT(*) AS not_fixed,
-       COUNT(*) WHERE state = 'open' AS open
+       COUNT(*) FILTER (WHERE state = 'open') AS open
 FROM code_releases WHERE product = 'sonic'
 GROUP BY release, released_on ORDER BY release
 ```

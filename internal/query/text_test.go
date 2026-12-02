@@ -290,7 +290,10 @@ func TestEverySQLConstructNotOfferedIsRefusedByName(t *testing.T) {
 		{"SELECT COUNT(1) FROM open_findings", 14, "expected * or DISTINCT, found the number 1"},
 		{"SELECT COUNT(ALL severity) FROM open_findings", 14, "ALL is not offered"},
 		{"SELECT COUNT(*) OVER () FROM open_findings", 17, "OVER is not offered"},
-		{"SELECT COUNT(*) FILTER (WHERE held) FROM open_findings", 17, "FILTER is not offered"},
+		{"SELECT COUNT(*) WHERE severity = 'high' AS high FROM open_findings", 17,
+			"a count's own conditions are written FILTER (WHERE …)"},
+		{"SELECT COUNT(*) FILTER (severity = 'high') FROM open_findings", 25, `expected WHERE, found severity`},
+		{"SELECT COUNT(*) FILTER (WHERE severity = 'high' FROM open_findings", 49, `expected AND or ")", found FROM`},
 		{s + "LIMIT ALL", 42, "ALL is not offered"},
 		{s + "LIMIT 1.5", 42, "a number other than a whole number is not offered"},
 		{s + "LIMIT 1e3", 42, "a number other than a whole number is not offered"},
@@ -480,7 +483,10 @@ func render(t Tree) string {
 	var columns []string
 	columns = append(columns, t.By...)
 	for _, m := range t.Measures {
-		column := aggregates[m.Name] + conditions(m.Where)
+		column := aggregates[m.Name]
+		if len(m.Where) > 0 {
+			column += " FILTER (" + strings.TrimPrefix(conditions(m.Where), " ") + ")"
+		}
 		if m.As != "" {
 			column += " AS " + m.As
 		}

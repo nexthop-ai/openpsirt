@@ -291,9 +291,9 @@ describe("the backlog over time", () => {
     // the bands and the arrivals are drawn from one backlog text and one
     // moves text, each the same text wherever it is drawn.
     expect([...new Set(queriesAsked(sent, "backlog"))]).toEqual([
-      "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) WHERE severity = 'critical' AS critical, " +
-        "COUNT(*) WHERE severity = 'high' AS high, COUNT(*) WHERE severity = 'medium' AS medium, " +
-        "COUNT(*) WHERE severity = 'low' AS low FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 30 DAYS",
+      "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, " +
+        "COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, " +
+        "COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 30 DAYS",
     ]);
     expect(new Set(queriesAsked(sent, "moves")).size).toBe(1);
     expect(queriesAsked(sent, "moves").some((asked) => asked.includes("AS new_critical"))).toBe(
@@ -488,7 +488,7 @@ describe("the findings burndown", () => {
       "PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace",
     );
     const moves = opened.find((text) => text.includes("FROM moves")) ?? "";
-    expect(moves).toContain("COUNT(*) WHERE move = 'dismissed' AS dismissed");
+    expect(moves).toContain("COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed");
   });
 
   it("prints its chart with no controls", async () => {

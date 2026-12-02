@@ -276,7 +276,7 @@
         "as": "at_this_pace"
       }
     },
-    "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) WHERE fix_released = FALSE AS no_fix_yet, COUNT(*) WHERE severity IN ('critical', 'high') AS worst FROM backlog WHERE dismissed = FALSE EVERY as_of DAY LAST 30 DAYS PROJECT open TOWARD no_fix_yet, 0 PACE LAST 2 WEEKS AS at_this_pace"
+    "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet, COUNT(*) FILTER (WHERE severity IN ('critical', 'high')) AS worst FROM backlog WHERE dismissed = FALSE EVERY as_of DAY LAST 30 DAYS PROJECT open TOWARD no_fix_yet, 0 PACE LAST 2 WEEKS AS at_this_pace"
   },
   {
     "tree": {
@@ -300,7 +300,7 @@
       },
       "limit": 5
     },
-    "text": "SELECT ecosystem, COUNT(DISTINCT issue), COUNT(*) WHERE severity = 'low' AS low_findings FROM open_findings GROUP BY ecosystem ORDER BY low_findings DESC LIMIT 5"
+    "text": "SELECT ecosystem, COUNT(DISTINCT issue), COUNT(*) FILTER (WHERE severity = 'low') AS low_findings FROM open_findings GROUP BY ecosystem ORDER BY low_findings DESC LIMIT 5"
   },
   {
     "tree": {
@@ -343,6 +343,6 @@
       "where": [{ "field": "product", "values": ["mine"] }],
       "sort": { "by": "release" }
     },
-    "text": "SELECT release, released_on, COUNT(*), COUNT(*) WHERE state = 'open' AS open FROM code_releases WHERE product = 'mine' GROUP BY release, released_on ORDER BY release"
+    "text": "SELECT release, released_on, COUNT(*), COUNT(*) FILTER (WHERE state = 'open') AS open FROM code_releases WHERE product = 'mine' GROUP BY release, released_on ORDER BY release"
   }
 ]

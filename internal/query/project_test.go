@@ -12,7 +12,7 @@ import (
 )
 
 // burndownText is the burndown written out, as the screen sends it.
-const burndownText = "SELECT as_of, COUNT(*) AS open, COUNT(*) WHERE fix_released = FALSE AS no_fix_yet " +
+const burndownText = "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet " +
 	"FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
 
 func checkedText(t *testing.T, text string) (Checked, error) {
@@ -49,23 +49,23 @@ func TestACountsOwnWhereIsRefusedWhatItCannotCount(t *testing.T) {
 	for _, c := range []struct {
 		text, says string
 	}{
-		{"SELECT as_of, COUNT(*) WHERE product = 'x' AS mine" + over,
-			`a count's own WHERE on backlog takes severity, fix_released, dismissed, and "product" is not one of them`},
-		{"SELECT as_of, COUNT(*) WHERE dismissed = FALSE AND dismissed = TRUE AS both" + over,
+		{"SELECT as_of, COUNT(*) FILTER (WHERE product = 'x') AS mine" + over,
+			`a count's own FILTER on backlog takes severity, fix_released, dismissed, and "product" is not one of them`},
+		{"SELECT as_of, COUNT(*) FILTER (WHERE dismissed = FALSE AND dismissed = TRUE) AS both" + over,
 			"the count both conditions dismissed twice"},
-		{"SELECT as_of, COUNT(*) WHERE severity IN ('critical', 'high', 'medium', 'low') AS all_bands" + over,
+		{"SELECT as_of, COUNT(*) FILTER (WHERE severity IN ('critical', 'high', 'medium', 'low')) AS all_bands" + over,
 			"names 4 values"},
 		{"SELECT as_of, COUNT(*), COUNT(*)" + over, "the measure issues_at_components is named twice"},
-		{"SELECT as_of, COUNT(*) AS open, COUNT(*) WHERE severity = 'low' AS open" + over, "two counts are named open"},
+		{"SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'low') AS open" + over, "two counts are named open"},
 		{"SELECT as_of, COUNT(*) AS severity" + over, "severity is a column of backlog"},
 		{"SELECT as_of, COUNT(*) AS as_of" + over, "as_of is a column of backlog"},
 		{"SELECT as_of, COUNT(*) AS " + strings.Repeat("n", 61) + over, "60 at most"},
-		{"SELECT built_at, COUNT(*) WHERE fix_released = FALSE AS no_fix FROM backlog EVERY built_at DAY",
+		{"SELECT built_at, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix FROM backlog EVERY built_at DAY",
 			"fix_released over built_at is not offered"},
-		{"SELECT COUNT(*) WHERE product = 'x' AS mine FROM open_findings",
-			`a count's own WHERE on open_findings takes severity, and "product" is not one of them`},
-		{"SELECT as_of, COUNT(*) WHERE severity = 'low' AS low FROM code_findings WHERE product = 'x' EVERY as_of DAY LAST 2 DAYS",
-			"a count's own WHERE on code_findings takes no field"},
+		{"SELECT COUNT(*) FILTER (WHERE product = 'x') AS mine FROM open_findings",
+			`a count's own FILTER on open_findings takes severity, and "product" is not one of them`},
+		{"SELECT as_of, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM code_findings WHERE product = 'x' EVERY as_of DAY LAST 2 DAYS",
+			"a count's own FILTER on code_findings takes no field"},
 	} {
 		if _, err := checkedText(t, c.text); err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s answered %v, want a refusal saying %q", c.text, err, c.says)
@@ -74,7 +74,7 @@ func TestACountsOwnWhereIsRefusedWhatItCannotCount(t *testing.T) {
 }
 
 func TestProjectIsRefusedWhatCannotBeProjected(t *testing.T) {
-	const counts = "SELECT as_of, COUNT(*) AS open, COUNT(*) WHERE fix_released = FALSE AS no_fix_yet FROM backlog "
+	const counts = "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog "
 	const kept = counts + "WHERE dismissed = FALSE EVERY as_of DAY "
 	for _, c := range []struct {
 		text, says string
@@ -101,7 +101,7 @@ func TestProjectIsRefusedWhatCannotBeProjected(t *testing.T) {
 		{kept + "PROJECT open TOWARD 0 PACE LAST 14 WEEKS", "PACE reads from 1 to 91 days"},
 		{kept + "PROJECT open TOWARD 0 AS open", "open names a column already"},
 		{kept + "PROJECT open TOWARD 0 AS severity", "severity names a column already"},
-		{"SELECT as_of, COUNT(*) AS open, COUNT(*) WHERE severity = 'low' AS projected FROM backlog " +
+		{"SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'low') AS projected FROM backlog " +
 			"WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD 0", "projected names a column already"},
 		{kept + "PROJECT open TOWARD 0 PACE LAST 2635249153387078803 WEEKS", "PACE reads from 1 to 91 days"},
 		{"SELECT severity, COUNT(*) AS open FROM open_findings GROUP BY severity", ""},
@@ -145,8 +145,8 @@ func TestProjectIsRefusedWhatCannotBeProjected(t *testing.T) {
 }
 
 func TestACountsOwnWhereKeepsOnlyTheRowsItNames(t *testing.T) {
-	q, err := checkedText(t, "SELECT as_of, COUNT(*) AS all_open, COUNT(*) WHERE severity IN ('critical', 'high') AS worst, "+
-		"COUNT(*) WHERE fix_released = FALSE AND severity = 'low' AS low_no_fix FROM backlog WHERE dismissed = FALSE EVERY as_of DAY")
+	q, err := checkedText(t, "SELECT as_of, COUNT(*) AS all_open, COUNT(*) FILTER (WHERE severity IN ('critical', 'high')) AS worst, "+
+		"COUNT(*) FILTER (WHERE fix_released = FALSE AND severity = 'low') AS low_no_fix FROM backlog WHERE dismissed = FALSE EVERY as_of DAY")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestACountsOwnWhereKeepsOnlyTheRowsItNames(t *testing.T) {
 }
 
 func TestAMoveThePeriodCannotCompareIsUnknown(t *testing.T) {
-	q, err := checkedText(t, "SELECT moved_at, COUNT(*) WHERE move = 'baseline' AS first, COUNT(*) WHERE move IN ('new', 'baseline') AS came "+
+	q, err := checkedText(t, "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'baseline') AS first, COUNT(*) FILTER (WHERE move IN ('new', 'baseline')) AS came "+
 		"FROM moves EVERY moved_at DAY")
 	if err != nil {
 		t.Fatal(err)

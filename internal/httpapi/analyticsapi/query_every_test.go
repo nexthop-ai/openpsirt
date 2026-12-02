@@ -263,7 +263,7 @@ func TestAQueryOverTimeAnswersAPeriodARowAndAValueARow(t *testing.T) {
 				n, daily.Projection)
 		}
 		projected := askOver(t, r, "private", `{"text":"SELECT as_of, COUNT(*) AS open, `+
-			`COUNT(*) WHERE fix_released = FALSE AS no_fix_yet FROM backlog WHERE product = 'mine' `+
+			`COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'mine' `+
 			`AND dismissed = FALSE EVERY as_of DAY SINCE DATE '`+since+`' PROJECT open TOWARD no_fix_yet, 0"}`)
 		p := projected.Projection
 		if p == nil || p.Measure != "open" || p.Name != "projected" || p.Label != "Projected" ||

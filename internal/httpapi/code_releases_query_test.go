@@ -65,9 +65,9 @@ func TestCodeReleasesAnswerWhatTheReleaseLineAnswers(t *testing.T) {
 
 		var line releasesRead
 		httpapitest.Read(t, r, "security-testing-reader", releasesOf, &line)
-		got := askReleases(t, r, "SELECT release, released_on, COUNT(*) AS not_fixed, COUNT(*) WHERE state = 'open' AS open, "+
-			"COUNT(*) WHERE state = 'no-longer-detected' AS no_longer_detected, "+
-			"COUNT(*) WHERE tier = 'memory-safety' AS memory_safety FROM code_releases "+
+		got := askReleases(t, r, "SELECT release, released_on, COUNT(*) AS not_fixed, COUNT(*) FILTER (WHERE state = 'open') AS open, "+
+			"COUNT(*) FILTER (WHERE state = 'no-longer-detected') AS no_longer_detected, "+
+			"COUNT(*) FILTER (WHERE tier = 'memory-safety') AS memory_safety FROM code_releases "+
 			"WHERE product = 'mine' GROUP BY release, released_on ORDER BY release")
 		var want, said []string
 		for _, each := range line.Releases {
@@ -172,9 +172,9 @@ func TestCodeReleasesAreRefusedWhatTheyCannotAnswer(t *testing.T) {
 				"GROUP BY release first"},
 			{"SELECT release, COUNT(*) FROM code_releases WHERE product = 'mine' EVERY released_on DAY LAST 3 DAYS GROUP BY release",
 				"leave EVERY out"},
-			{"SELECT release, COUNT(*) WHERE state IN ('open', 'dismissed') FROM code_releases WHERE product = 'mine' " +
+			{"SELECT release, COUNT(*) FILTER (WHERE state IN ('open', 'dismissed')) FROM code_releases WHERE product = 'mine' " +
 				"GROUP BY release", "a count names one state"},
-			{"SELECT release, tier, COUNT(*) WHERE state = 'open' FROM code_releases WHERE product = 'mine' GROUP BY release, tier",
+			{"SELECT release, tier, COUNT(*) FILTER (WHERE state = 'open') FROM code_releases WHERE product = 'mine' GROUP BY release, tier",
 				"never both"},
 		} {
 			body, err := json.Marshal(map[string]string{"text": c.text})

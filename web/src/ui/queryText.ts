@@ -69,11 +69,12 @@ function conditions(where: NonNullable<ChartQuery["where"]>): string {
     .join(" AND ");
 }
 
-// A count as SELECT writes it: its aggregate, its own WHERE and its name.
+// A count as SELECT writes it: its aggregate, its own conditions in
+// FILTER (WHERE …) and its name.
 function counted(measure: Measure, table: string): string {
   const { measure: name, where, as } = measureOf(measure);
   const words = [aggregate(name, table)];
-  if (where.length > 0) words.push(`WHERE ${conditions(where)}`);
+  if (where.length > 0) words.push(`FILTER (WHERE ${conditions(where)})`);
   if (as) words.push(`AS ${as}`);
   return words.join(" ");
 }

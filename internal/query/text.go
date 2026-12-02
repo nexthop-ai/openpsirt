@@ -228,9 +228,10 @@ var keywords = map[string]bool{
 	// equivalent.
 	"EVERY": true, "SINCE": true, "LAST": true, "DATE": true,
 	"DAY": true, "DAYS": true, "WEEK": true, "WEEKS": true, "MONTH": true, "MONTHS": true,
-	// AS names a count's column, as in SQL; PROJECT and the words of its
-	// clause are this product's own.
-	"AS": true, "PROJECT": true, "TOWARD": true, "PACE": true,
+	// FILTER (WHERE …) holds a count's own conditions and AS names its
+	// column, as in SQL; PROJECT and the words of its clause are this
+	// product's own.
+	"FILTER": true, "AS": true, "PROJECT": true, "TOWARD": true, "PACE": true,
 }
 
 // tables is every table a query reads FROM, in capitals, with its name.
@@ -259,7 +260,7 @@ var notOffered = func() map[string]string {
 			"INSERT", "UPDATE", "DELETE", "DROP", "CREATE", "ALTER", "TRUNCATE", "GRANT", "REVOKE", "MERGE",
 			"REPLACE", "CALL", "EXEC", "EXECUTE", "SET", "SHOW", "DESCRIBE", "EXPLAIN", "VALUES", "TABLE",
 			"INTO", "LOCK", "FOR", "COPY", "LOAD", "HANDLER", "DO", "PREPARE", "DECLARE"},
-		"is not offered": {"HAVING", "OFFSET", "NULLS", "FETCH", "WINDOW", "OVER", "PARTITION", "QUALIFY", "FILTER",
+		"is not offered": {"HAVING", "OFFSET", "NULLS", "FETCH", "WINDOW", "OVER", "PARTITION", "QUALIFY",
 			"ROLLUP", "CUBE", "GROUPING", "TOP", "ROWS", "CASE", "WHEN", "THEN", "ELSE", "END", "CAST", "EXISTS",
 			"ALL", "ANY", "SOME", "INTERVAL", "DIV", "MOD", "XOR", "UNKNOWN", "SAMPLE", "TABLESAMPLE"},
 		"is not offered: a column is named by its catalog name": {"CURRENT_USER", "CURRENT_ROLE", "SESSION_USER",
@@ -797,7 +798,8 @@ func (p *parser) columns(t *Tree) ([]placed, error) {
 }
 
 // count reads one count SELECT names: its aggregate, the conditions it
-// alone counts under, joined by AND, and the name AS gives its column.
+// alone counts under in FILTER (WHERE …), joined by AND, and the name AS
+// gives its column.
 func (p *parser) count() (MeasureAsked, error) {
 	name, err := p.aggregate()
 	if err != nil {
@@ -805,6 +807,18 @@ func (p *parser) count() (MeasureAsked, error) {
 	}
 	m := MeasureAsked{Name: name}
 	if p.isWord("WHERE") {
+		return m, &SyntaxError{p.peek().pos, "a count's own conditions are written FILTER (WHERE …): " +
+			"COUNT(*) FILTER (WHERE severity = 'critical')"}
+	}
+	if p.isWord("FILTER") {
+		p.at++
+		if !p.isMark("(") {
+			return m, p.fail(`"("`)
+		}
+		p.at++
+		if !p.isWord("WHERE") {
+			return m, p.fail("WHERE")
+		}
 		p.at++
 		for {
 			c, err := p.condition()
@@ -817,6 +831,10 @@ func (p *parser) count() (MeasureAsked, error) {
 			}
 			p.at++
 		}
+		if !p.isMark(")") {
+			return m, p.fail(`AND or ")"`)
+		}
+		p.at++
 	}
 	if p.isWord("AS") {
 		p.at++

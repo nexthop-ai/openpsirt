@@ -163,7 +163,7 @@ each tier: it keeps the first n in the order asked, out of the newest 50.
 `truncated` says releases were left out.
 
 ```sql
-SELECT release, COUNT(*) AS not_fixed, COUNT(*) WHERE state = 'open' AS open
+SELECT release, COUNT(*) AS not_fixed, COUNT(*) FILTER (WHERE state = 'open') AS open
 FROM code_releases WHERE product = 'mine' GROUP BY release ORDER BY release
 ```
 
@@ -386,7 +386,7 @@ naming the character it starts at.
 | `COUNT(DISTINCT issue)` | Counts distinct issues | `issues` |
 | `COUNT(DISTINCT component)` | Counts distinct components | `components` |
 | `COUNT(DISTINCT product, issue, component)` | Counts issues at components, once in each product | `issues_at_components` |
-| `COUNT(*) WHERE severity = 'high' AS high` | A filtered count: only what its own conditions keep, on top of the query's `WHERE`, in a column of its own name | A count's `where` and `as` |
+| `COUNT(*) FILTER (WHERE severity = 'high') AS high` | A filtered count: only what its own conditions keep, on top of the query's `WHERE`, in a column of its own name | A count's `where` and `as` |
 | `AS name` after a count | The count's column name: a lower-case letter, then lower-case letters, digits and underscores, 60 at most | A count's `as` |
 | `PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace` | Where the latest pace takes one count, and the day it reaches each target; after `EVERY` | `project` |
 | `FROM open_findings`, `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves` | The one table | `from` |
@@ -599,11 +599,11 @@ with no fix yet, projected at the last fortnight's pace:
 
 ```sql
 SELECT as_of, COUNT(*) AS open,
-       COUNT(*) WHERE severity = 'critical' AS critical,
-       COUNT(*) WHERE severity = 'high' AS high,
-       COUNT(*) WHERE severity = 'medium' AS medium,
-       COUNT(*) WHERE severity = 'low' AS low,
-       COUNT(*) WHERE fix_released = FALSE AS no_fix_yet
+       COUNT(*) FILTER (WHERE severity = 'critical') AS critical,
+       COUNT(*) FILTER (WHERE severity = 'high') AS high,
+       COUNT(*) FILTER (WHERE severity = 'medium') AS medium,
+       COUNT(*) FILTER (WHERE severity = 'low') AS low,
+       COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet
 FROM backlog WHERE product = 'mine' AND dismissed = FALSE
 EVERY as_of DAY SINCE DATE '2026-11-01'
 PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
@@ -614,14 +614,14 @@ and what was done:
 
 ```sql
 SELECT moved_at,
-       COUNT(*) WHERE move = 'new' AS new,
-       COUNT(*) WHERE move = 'returned' AS returned,
-       COUNT(*) WHERE move = 'fixed' AS fixed,
-       COUNT(*) WHERE move = 'dismissed' AS dismissed,
-       COUNT(*) WHERE move = 'baseline' AS first_scan,
-       COUNT(*) WHERE move = 'returned_after_gap' AS returned_after_a_gap,
-       COUNT(*) WHERE move IN ('new', 'returned') AS added,
-       COUNT(*) WHERE move IN ('fixed', 'dismissed') AS done
+       COUNT(*) FILTER (WHERE move = 'new') AS new,
+       COUNT(*) FILTER (WHERE move = 'returned') AS returned,
+       COUNT(*) FILTER (WHERE move = 'fixed') AS fixed,
+       COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed,
+       COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan,
+       COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap,
+       COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added,
+       COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done
 FROM moves WHERE product = 'mine'
 EVERY moved_at DAY SINCE DATE '2026-11-01'
 ```

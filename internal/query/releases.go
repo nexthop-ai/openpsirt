@@ -290,7 +290,7 @@ func (s *Store) RunCodeReleases(ctx context.Context, subject access.Subject, q C
 	return out, nil
 }
 
-// releaseCount is one count of a release: in the state its own WHERE names,
+// releaseCount is one count of a release: in the state its own FILTER names,
 // or not fixed in the tiers it keeps, within one tier where the row is one.
 func releaseCount(m checkedMeasure, r analysis.Release, tier string) int64 {
 	for _, c := range m.where {

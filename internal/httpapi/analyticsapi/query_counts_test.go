@@ -18,7 +18,7 @@ func TestACountsOwnWhereCountsWhatTheSameWhereOfAQueryCounts(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		r.ScannedTwoIssues(t)
 		together := ask(t, r, "private", `{"text":"SELECT fix_state, COUNT(DISTINCT issue) AS every_issue, `+
-			`COUNT(DISTINCT issue) WHERE severity = 'high' AS high, COUNT(*) WHERE severity IN ('low') AS low_findings `+
+			`COUNT(DISTINCT issue) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity IN ('low')) AS low_findings `+
 			`FROM open_findings GROUP BY fix_state ORDER BY fix_state"}`)
 		apart := func(where string) map[string]string {
 			body := `{"measures":["issues","findings"],"by":["fix_state"]` + where + `}`

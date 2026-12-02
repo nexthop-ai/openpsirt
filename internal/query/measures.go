@@ -118,7 +118,7 @@ func checkCountWhere(table measureTable, a MeasureAsked, lim Limits) ([]checkedC
 	for _, c := range a.Where {
 		f := table.field(c.Field)
 		if f == nil || !f.Counted {
-			return nil, refusal.Errorf("a count's own WHERE on %s takes %s, and %q is not one of them",
+			return nil, refusal.Errorf("a count's own FILTER on %s takes %s, and %q is not one of them",
 				table.name, countedNames(table), c.Field)
 		}
 		if seen[f.Name] {

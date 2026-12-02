@@ -515,18 +515,18 @@ func TestMeasureTheEstate(t *testing.T) {
 			// The two texts the burndown sheet sends: filtered counts in
 			// place of breakdowns, and the projection.
 			{"burndown text, backlog", chart(t, e, db, parsed(t, "SELECT as_of, COUNT(*) AS open, "+
-				"COUNT(*) WHERE severity = 'critical' AS critical, COUNT(*) WHERE severity = 'high' AS high, "+
-				"COUNT(*) WHERE severity = 'medium' AS medium, COUNT(*) WHERE severity = 'low' AS low, "+
-				"COUNT(*) WHERE fix_released = FALSE AS no_fix_yet FROM backlog WHERE product = '"+
+				"COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, "+
+				"COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, "+
+				"COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = '"+
 				e.w.Product.Name+"' AND dismissed = FALSE EVERY as_of DAY "+
 				"PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"))},
 			{"burndown text, moves", chart(t, e, db, parsed(t, "SELECT moved_at, "+
-				"COUNT(*) WHERE move = 'new' AS new, COUNT(*) WHERE move = 'returned' AS returned, "+
-				"COUNT(*) WHERE move = 'fixed' AS fixed, COUNT(*) WHERE move = 'dismissed' AS dismissed, "+
-				"COUNT(*) WHERE move = 'baseline' AS first_scan, "+
-				"COUNT(*) WHERE move = 'returned_after_gap' AS returned_after_a_gap, "+
-				"COUNT(*) WHERE move IN ('new', 'returned') AS added, "+
-				"COUNT(*) WHERE move IN ('fixed', 'dismissed') AS done FROM moves WHERE product = '"+
+				"COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, "+
+				"COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, "+
+				"COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, "+
+				"COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, "+
+				"COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, "+
+				"COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves WHERE product = '"+
 				e.w.Product.Name+"' EVERY moved_at DAY"))},
 		} {
 			took, n := median(t, asked.read)

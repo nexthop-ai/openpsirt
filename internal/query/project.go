@@ -105,7 +105,7 @@ func checkProject(c *Checked, t Tree, lim Limits) error {
 		if e.fixReleased != nil {
 			return refusal.Errorf("the pace is read from every move of the selection, and a fix_released condition " +
 				"keeps one side of what moved: leave it out of WHERE, and name that side as a target, such as " +
-				"COUNT(*) WHERE fix_released = FALSE AS no_fix_yet")
+				"COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet")
 		}
 	}
 	out := &projectChecked{measure: at, days: finding.ProjectionDays, name: projectedName}

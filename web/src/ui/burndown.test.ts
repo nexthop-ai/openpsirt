@@ -278,19 +278,19 @@ describe("the burndown chart", () => {
     const asked = burndownQueries(where, "2026-10-01");
     expect(queryText(asked.backlog)).toBe(
       "SELECT as_of, COUNT(*) AS open, " +
-        "COUNT(*) WHERE severity = 'critical' AS critical, COUNT(*) WHERE severity = 'high' AS high, " +
-        "COUNT(*) WHERE severity = 'medium' AS medium, COUNT(*) WHERE severity = 'low' AS low, " +
-        "COUNT(*) WHERE fix_released = FALSE AS no_fix_yet " +
+        "COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, " +
+        "COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, " +
+        "COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet " +
         "FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY SINCE DATE '2026-10-01' " +
         "PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace",
     );
     expect(queryText(asked.moves)).toBe(
-      "SELECT moved_at, COUNT(*) WHERE move = 'new' AS new, COUNT(*) WHERE move = 'returned' AS returned, " +
-        "COUNT(*) WHERE move = 'fixed' AS fixed, COUNT(*) WHERE move = 'dismissed' AS dismissed, " +
-        "COUNT(*) WHERE move = 'baseline' AS first_scan, " +
-        "COUNT(*) WHERE move = 'returned_after_gap' AS returned_after_a_gap, " +
-        "COUNT(*) WHERE move IN ('new', 'returned') AS added, " +
-        "COUNT(*) WHERE move IN ('fixed', 'dismissed') AS done " +
+      "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, " +
+        "COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, " +
+        "COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, " +
+        "COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, " +
+        "COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, " +
+        "COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done " +
         "FROM moves WHERE product = 'sonic' EVERY moved_at DAY SINCE DATE '2026-10-01'",
     );
     expect(burndownQueries(where, "", false).backlog.project?.toward).toEqual([
