@@ -453,6 +453,89 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#a-first-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A first trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The tables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#open-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#open-findings-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open findings over time
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#new-and-fixed-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New and fixed findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#code-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#new-and-fixed-code-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New and fixed code findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#credentials" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -759,6 +842,89 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#a-first-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A first trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The tables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#open-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#open-findings-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open findings over time
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#new-and-fixed-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New and fixed findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#code-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#new-and-fixed-code-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New and fixed code findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#credentials" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -896,6 +1062,246 @@ query written as text in a small part of SQL.
 The server checks it, adds your visibility and answers a table. No SQL reaches
 the database from a caller: the text is read into the JSON object, and checked
 as that object is.</p>
+<h2 id="a-first-trend">A first trend<a class="headerlink" href="#a-first-trend" title="Permanent link">&para;</a></h2>
+<p>The chart builder, under Analytics as "Build a chart", writes a query from a
+form and draws its answer. It opens on a trend: open findings by severity,
+every week of the last 12, in the scope picked.</p>
+<ol>
+<li>From picks what is counted: Open findings, New and fixed findings, Code findings, or New and fixed code findings. The line under it says what that is.</li>
+<li>Over picks when: Now, on Open findings alone, or Every day or Every week; the other tables are read over periods only. A period draws a line over time; on Open findings it counts what was open as each day or week ended. Beside a period, by picks the date counted by, such as Scan date or Build date, and Last how many periods.</li>
+<li>By splits the count: a series, bar or slice per value, such as one per severity.</li>
+<li>Where keeps only what matches, such as one product, or critical and high.</li>
+<li>Show draws the answer. A dimmed type says what to change to get it; one that needs only Over changed is changed by pressing it.</li>
+</ol>
+<p>The row of examples above the form starts from a common chart in one press:
+open findings by severity every week, new against fixed, what is open now by
+ecosystem, the burndown, open findings by build date, and code findings. Each
+replaces the chart on the screen. Copy link keeps a chart; there is no saving.</p>
+<p>Every change in the form rewrites the query's text, and text written by hand
+runs on Run or Ctrl+Enter and fills the form. The opening chart, as text:</p>
+<pre><code class="language-sql">SELECT as_of, severity, COUNT(*) FROM backlog
+EVERY as_of WEEK LAST 12 WEEKS GROUP BY severity
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT as_of, severity, COUNT(*)</code></td>
+<td>The answer's columns: the period, the breakdown, then the count</td>
+</tr>
+<tr>
+<td><code>FROM backlog</code></td>
+<td>The table: open findings over time</td>
+</tr>
+<tr>
+<td><code>EVERY as_of WEEK</code></td>
+<td>One row per week, by calendar date, a week dated by its last day</td>
+</tr>
+<tr>
+<td><code>LAST 12 WEEKS</code></td>
+<td>The last 12 of them, the last ending today</td>
+</tr>
+<tr>
+<td><code>GROUP BY severity</code></td>
+<td>One series per band; the columns <code>SELECT</code> names before <code>COUNT</code>, but the <code>EVERY</code> column</td>
+</tr>
+</tbody>
+</table>
+<p>Narrowed to one product, critical and high only, by day:</p>
+<pre><code class="language-sql">SELECT as_of, severity, COUNT(*) FROM backlog
+WHERE product = 'mine' AND severity IN ('critical', 'high')
+EVERY as_of DAY LAST 30 DAYS GROUP BY severity
+</code></pre>
+<p>What is open now, with no <code>EVERY</code>, the ten largest ecosystems:</p>
+<pre><code class="language-sql">SELECT ecosystem, COUNT(*) FROM open_findings
+GROUP BY ecosystem ORDER BY COUNT(*) DESC LIMIT 10
+</code></pre>
+<h2 id="the-tables">The tables<a class="headerlink" href="#the-tables" title="Permanent link">&para;</a></h2>
+<p>A query reads one table. <code>open_findings</code> answers what is open now; the others
+answer over time and need <code>EVERY</code>.</p>
+<h3 id="open-findings">Open findings<a class="headerlink" href="#open-findings" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>open_findings</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>An open finding you may read: one component at one occurrence in one build</td>
+</tr>
+<tr>
+<td>Time column</td>
+<td><code>opened_at</code>, the day the finding opened</td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>What is open now, by any breakdown; what is open now by the week it opened; release over release</td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td><code>severity</code>, <code>product</code>, <code>ecosystem</code>, <code>fix_state</code>, <code>exploited</code>, <code>held</code>, and <code>branch_or_tag</code>, <code>variant</code> and <code>release</code> beside one product</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT fix_state, COUNT(DISTINCT issue) FROM open_findings
+WHERE severity = 'critical' GROUP BY fix_state
+</code></pre>
+<h3 id="open-findings-over-time">Open findings over time<a class="headerlink" href="#open-findings-over-time" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>backlog</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>An issue at a component open at a snapshot, once however many builds hold it</td>
+</tr>
+<tr>
+<td>Time columns</td>
+<td><code>as_of</code>, each day's end; <code>built_at</code>, each build as its newest upload by build date left it</td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>How many are open, and how that moves; the burndown with <code>dismissed = FALSE</code></td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td><code>severity</code>, <code>fix_released</code>, <code>dismissed</code>; by <code>built_at</code>, <code>severity</code> alone</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT as_of, fix_released, COUNT(*) FROM backlog
+WHERE dismissed = FALSE EVERY as_of WEEK LAST 26 WEEKS GROUP BY fix_released
+</code></pre>
+<h3 id="new-and-fixed-findings">New and fixed findings<a class="headerlink" href="#new-and-fixed-findings" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>moves</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>A move of an issue at a component into or out of the backlog no dismissal answers</td>
+</tr>
+<tr>
+<td>Time columns</td>
+<td><code>moved_at</code>, the day it moved; <code>built_at</code>, the build date it came with</td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>What arrives and what leaves each period: <code>new</code>, <code>returned</code>, <code>fixed</code>, <code>dismissed</code>, <code>baseline</code>, <code>returned_after_gap</code></td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td><code>move</code>, <code>severity</code>; by <code>built_at</code>, <code>move</code> alone</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT moved_at, move, COUNT(*) FROM moves
+WHERE move IN ('new', 'fixed') EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
+</code></pre>
+<h3 id="code-findings">Code findings<a class="headerlink" href="#code-findings" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>code_findings</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>A code finding not fixed at a snapshot, once however many builds hold it</td>
+</tr>
+<tr>
+<td>Time column</td>
+<td><code>as_of</code>, each day's end</td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>How much security testing found and nobody fixed, by tier, series or method</td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td>One of <code>tier</code>, <code>series</code>, <code>method</code></td>
+</tr>
+<tr>
+<td>Needs</td>
+<td><code>SINCE</code> or <code>LAST</code>, and reading security testing material</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT as_of, tier, COUNT(*) FROM code_findings
+EVERY as_of WEEK LAST 12 WEEKS GROUP BY tier
+</code></pre>
+<h3 id="new-and-fixed-code-findings">New and fixed code findings<a class="headerlink" href="#new-and-fixed-code-findings" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>code_moves</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>A code finding opened or fixed, on the day it moved</td>
+</tr>
+<tr>
+<td>Time column</td>
+<td><code>moved_at</code></td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>Whether code findings are fixed as fast as they open</td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td><code>move</code>: <code>opened</code>, <code>fixed</code></td>
+</tr>
+<tr>
+<td>Needs</td>
+<td><code>SINCE</code> or <code>LAST</code>, and reading security testing material</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT moved_at, move, COUNT(*) FROM code_moves
+EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
+</code></pre>
 <h2 id="credentials">Credentials<a class="headerlink" href="#credentials" title="Permanent link">&para;</a></h2>
 <p>A query is a person's read. Send it from a signed-in session, or with a
 personal token as a bearer token: create one while signed in with
@@ -1210,8 +1616,12 @@ no-fix floor, what has no fixed version today, then zero, each with
 <td><code>fix_released</code> and <code>dismissed</code> are refused, and <code>severity</code> on <code>moves</code></td>
 </tr>
 <tr>
-<td>The catalog's <code>label</code></td>
-<td>The name a screen shows <code>open_findings</code> by, as each table states its own</td>
+<td>The catalog's <code>label</code> and <code>summary</code></td>
+<td>The name a screen shows <code>open_findings</code> by and one line saying what it answers, as each table states its own</td>
+</tr>
+<tr>
+<td>The catalog's <code>over_time</code></td>
+<td>The table counting what <code>open_findings</code> counts now, over time: <code>backlog</code></td>
 </tr>
 <tr>
 <td>The catalog's time columns</td>
