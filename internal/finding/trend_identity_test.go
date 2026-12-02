@@ -174,11 +174,12 @@ func TestAnIssueFixedBeforeTheWindowThatComesBackInItIsReturned(t *testing.T) {
 
 func TestTheFirstStepCountsWhatMovedInIt(t *testing.T) {
 	// The first step differs from the window's start, so an issue arriving
-	// in it is counted.
+	// in it is counted. The window opens at midday, so the scan an hour after
+	// it falls in the first step whatever the hour the test runs; opened from
+	// the clock, it falls on the next day from 23:00.
 	each(t, func(t *testing.T, f *fixture) {
-		now := time.Now().UTC()
-		since := now.Add(-30 * 24 * time.Hour)
-		f.scannedAt(t, twoConsumers(), now.Add(-40*24*time.Hour), found("CVE-2026-1", libnl))
+		since := time.Now().UTC().Truncate(24 * time.Hour).Add(-30*24*time.Hour + 12*time.Hour)
+		f.scannedAt(t, twoConsumers(), since.Add(-10*24*time.Hour), found("CVE-2026-1", libnl))
 		f.scannedAt(t, twoConsumers(), since.Add(time.Hour), found("CVE-2026-1", libnl), found("CVE-2026-2", teamd))
 
 		points, err := backlogSteps(t.Context(), f.store, f.holding(t, access.PublicTriage), finding.Scope{}, since, finding.Within{})

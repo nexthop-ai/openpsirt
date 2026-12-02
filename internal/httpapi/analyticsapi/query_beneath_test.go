@@ -108,7 +108,7 @@ func TestAQueryBeneathAComponentIsAskedOfOneBuild(t *testing.T) {
 		})
 		// The outsider reads another product and not this one. Whether the build
 		// holds the name is a fact about this product, so the answer is the one
-		// a product nobody declared gets, byte for byte.
+		// a product nobody declared gets, but for the query it states.
 		t.Run("AQueryBeneathAComponentAnswersAnUnreadableProductAlikeWhateverItHolds", func(t *testing.T) {
 			for _, asked := range beneathAsked {
 				undeclared := asked.ask(t, r, "outsider", strings.Replace(oneBuild, `["mine"]`, `["nobody-declared-this"]`, 1)+
@@ -120,7 +120,7 @@ func TestAQueryBeneathAComponentIsAskedOfOneBuild(t *testing.T) {
 					got := asked.ask(t, r, "outsider", oneBuild+","+beneathOf("beneath", beneath))
 					// A file names the product it was asked of, so only the
 					// rows are compared there.
-					if got.Code != undeclared.Code || (!strings.Contains(asked.name, "file") && got.Body != undeclared.Body) {
+					if got.Code != undeclared.Code || (!strings.Contains(asked.name, "file") && unasked(t, got.Body) != unasked(t, undeclared.Body)) {
 						t.Errorf("%s beneath %s answered %d %s, where a product nobody declared answers %d %s",
 							asked.name, beneath, got.Code, got.Body, undeclared.Code, undeclared.Body)
 					}

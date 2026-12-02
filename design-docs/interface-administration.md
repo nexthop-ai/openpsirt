@@ -27,6 +27,7 @@ role on.
 |---|---|
 | A report is its own page at `/analytics/<name>` | Printable, linkable, quotable |
 | The catalog holds the list and files reachable nowhere else; an unnamed question is asked on the findings list | The filters live there |
+| "Build a chart" heads the catalog and opens the chart builder; every chart drawn from chart queries offers "Open in builder" (`design-docs/interface-chart-builder.md`) | A count nobody named is drawn there |
 | A report about the thing stood on stays on that screen and is listed in the catalog; one spanning things lives only there. Release comparison keeps its address and gains an entry arriving with the product chosen | |
 | An entry that cannot answer at the selection is listed with a tag beside its name saying it needs a product or a build; the name stays drawn as a name, and pressing it opens the scope picker | A missing report reads as nonexistent |
 | Grouped by question: program, controls, coverage, releases, records; an entry leading to an audit log filter sits with its question | |

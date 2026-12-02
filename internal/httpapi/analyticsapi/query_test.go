@@ -418,7 +418,7 @@ func TestAQueryCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 		}
 
 		// A product somebody may not read holds nothing for them, answered
-		// byte for byte as one never declared, for a query and its file
+		// as one never declared in everything but the query it states, for a query and its file
 		// alike, however it is narrowed or broken down.
 		for _, rest := range []string{
 			``,
@@ -436,7 +436,7 @@ func TestAQueryCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 					if got.Code != http.StatusOK || file.Code != http.StatusOK {
 						t.Fatalf("%s answered %d and its file %d: %s", body, got.Code, file.Code, got.Body.String())
 					}
-					answers[product] = got.Body.String()
+					answers[product] = unasked(t, got.Body.String())
 					records, err := csvlib.NewReader(strings.NewReader(file.Body.String())).ReadAll()
 					if err != nil {
 						t.Fatal(err)

@@ -10,6 +10,7 @@ const answer = (columns: string[], rows: unknown[][]): Answer =>
     columns: columns.map((name) => ({ name, kind: "count" })),
     rows,
     truncated: false,
+    query: {},
     notes: {},
   }) as unknown as Answer;
 

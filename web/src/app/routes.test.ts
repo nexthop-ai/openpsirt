@@ -101,6 +101,13 @@ const SAMPLES: Record<string, () => string[]> = {
   ],
   personAt: () => [routes.personAt(odd)],
   advisoryAt: () => [routes.advisoryAt(odd)],
+  chartBuilderAt: () => [
+    routes.chartBuilderAt(),
+    routes.chartBuilderAt([
+      { text: odd, show: "lines" },
+      { text: odd, show: odd },
+    ]),
+  ],
   analyticsReportAt: () => [
     routes.analyticsReportAt(odd),
     routes.analyticsReportAt(odd, { branch_or_tag: "", variant: odd, series: odd, beneath: odd }),

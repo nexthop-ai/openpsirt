@@ -64,6 +64,12 @@ type TimeColumn struct {
 	why   string
 }
 
+// Lacks is the fields of its table a query over the column may neither break
+// down by nor filter on.
+func (c TimeColumn) Lacks() []string {
+	return append([]string{}, c.lacks...)
+}
+
 // VirtualTable is a table a query reads FROM that is never stored: its row
 // measure, its columns and its time columns.
 type VirtualTable struct {
@@ -79,6 +85,13 @@ type VirtualTable struct {
 	codeFindings bool
 	oneBreakdown bool
 }
+
+// OneBreakdown is whether a query of the table breaks it down one way at
+// most.
+func (t *VirtualTable) OneBreakdown() bool { return t.oneBreakdown }
+
+// Windowed is whether EVERY over the table names SINCE or LAST.
+func (t *VirtualTable) Windowed() bool { return t.codeFindings }
 
 // measure is the table's measure of this name, or nil.
 func (t *VirtualTable) measure(name string) *Measure {

@@ -467,6 +467,17 @@ describe("the Dependencies trend", () => {
       .map(([, init]) => (init as { body: Asked & { sort?: object } }).body)
       .find((query) => query.by?.includes("release"));
     expect(releases?.sort).toEqual({ by: "release", descending: true });
+    // The builder opens on the releases the chart draws, by name, so a
+    // product with many tags is not refused there and each release is whole.
+    const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
+      .filter((link) => link.textContent === "Open in builder")
+      .map((link) => new URL(link.href, "http://here").searchParams.get("q") ?? "");
+    const byRelease = opened.filter((text) => text.includes("GROUP BY release"));
+    expect(byRelease.length).toBeGreaterThan(0);
+    for (const text of byRelease) {
+      expect(text).toContain("release IN ('v1', 'v2')");
+      expect(text).not.toContain("LIMIT");
+    }
   });
 
   it("labels each release by the name its tag is shown as", async () => {

@@ -464,6 +464,18 @@ describe("the findings burndown", () => {
     expect(file.replace(/\+/g, " ")).toContain(`"values":${JSON.stringify(BANDS.slice(0, 2))}`);
   });
 
+  it("opens in the builder with the moves it draws as bars, dismissed among them", async () => {
+    scoped({ product: "sonic" });
+    posts("POST", answered({ floorOn: "2026-11-10" }));
+    mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
+    await settle();
+    const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
+      .filter((link) => link.textContent === "Open in builder")
+      .flatMap((link) => new URL(link.href, "http://here").searchParams.getAll("q"));
+    const moves = opened.find((text) => text.includes("FROM moves")) ?? "";
+    expect(moves).toContain("move IN ('new', 'returned', 'fixed', 'dismissed')");
+  });
+
   it("prints its chart with no controls", async () => {
     posts("POST", answered({ floorOn: "2026-11-10" }));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));

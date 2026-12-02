@@ -128,6 +128,8 @@ type join struct {
 // Catalog is every table a query may read FROM: the measures and fields of
 // open_findings, and the tables read over time.
 type Catalog struct {
+	// Label is the name a screen shows open_findings by.
+	Label    string
 	Measures []Measure
 	Fields   []Field
 	// Time is the time columns of open_findings.
@@ -351,5 +353,5 @@ func Current() Catalog {
 			"identifying name, is in the period its earliest open finding opened in, with every later finding of it, " +
 			"and in none where that is before the first period",
 	}
-	return Catalog{Measures: measures, Fields: fields, Time: []TimeColumn{opened}}
+	return Catalog{Label: "Open findings", Measures: measures, Fields: fields, Time: []TimeColumn{opened}}
 }

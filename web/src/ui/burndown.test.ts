@@ -66,6 +66,7 @@ function burndown(
       ];
     }),
     truncated: false,
+    query: {},
     notes: {
       day_0: notes.since ?? points[0]?.at ?? "",
       start: notes.start ?? 0,
@@ -94,6 +95,7 @@ function burndown(
     ],
     rows: points.flatMap((p) => MOVES.map((move) => [p.at, move, p[move]])),
     truncated: false,
+    query: {},
     notes: {},
   };
   return burndownOf(backlog, moves, projection.to_floor);

@@ -13902,6 +13902,8 @@ export interface components {
             columns: components["schemas"]["QueryColumnBody"][] | null;
             /** @description What the answer says about itself */
             notes: components["schemas"]["QueryNotesBody"];
+            /** @description The query answered, as members: what its text wrote where it was sent as text */
+            query: components["schemas"]["QueryBody"];
             /** @description One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind */
             rows: (unknown[] | null)[] | null;
             /** @description Whether more groups matched than the limit let through */
@@ -13943,6 +13945,8 @@ export interface components {
             readonly $schema?: string;
             /** @description Every field a query of open_findings breaks down by or filters on */
             fields: components["schemas"]["QueryFieldBody"][] | null;
+            /** @description The name a screen shows open_findings by */
+            label: string;
             /** @description How large a query may be */
             limits: components["schemas"]["QueryLimitsBody"];
             /** @description Every measure of open_findings, what is open now */
@@ -13951,6 +13955,8 @@ export interface components {
             tables: components["schemas"]["QueryTableBody"][] | null;
             /** @description The time columns of open_findings, one of which EVERY may divide */
             time: components["schemas"]["QueryTimeBody"][] | null;
+            /** @description Every unit EVERY divides a time column into */
+            units: components["schemas"]["QueryUnitBody"][] | null;
         };
         QueryChosenBody: {
             /** @description The package identifier's type */
@@ -14120,8 +14126,12 @@ export interface components {
             measures: components["schemas"]["QueryMeasureBody"][] | null;
             /** @description The name a query reads FROM */
             name: string;
+            /** @description Whether a query of it breaks down one way at most */
+            one_breakdown: boolean;
             /** @description Its time columns, one of which EVERY divides */
             time: components["schemas"]["QueryTimeBody"][] | null;
+            /** @description Whether EVERY over it names SINCE or LAST */
+            windowed: boolean;
         };
         QueryTimeBody: {
             /** @description What moment it holds */
@@ -14133,6 +14143,8 @@ export interface components {
             kind: "event" | "snapshot";
             /** @description The name a screen shows */
             label: string;
+            /** @description The fields of its table a query over it may neither break down by nor filter on */
+            lacks: string[] | null;
             /** @description The name EVERY divides */
             name: string;
             /** @description The units it is divided by */
@@ -14151,6 +14163,19 @@ export interface components {
             reached_on?: string;
             /** @description What the projection aims at: no_fix_floor, today's issues at components with no fix released, or zero */
             target: string;
+        };
+        QueryUnitBody: {
+            /** @description The name a screen shows a series by the unit by */
+            label: string;
+            /**
+             * Format: int64
+             * @description The most periods of the unit LAST takes
+             */
+            most: number;
+            /** @description The unit EVERY names */
+            name: string;
+            /** @description The name a screen shows a count of the unit by */
+            periods: string;
         };
         QueueOutputBody: {
             /**

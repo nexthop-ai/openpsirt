@@ -122,6 +122,7 @@ type QueryChosenBody struct {
 
 // QueryAnswerBody is a query's answer as a table.
 type QueryAnswerBody struct {
+	Query     QueryBody         `json:"query" doc:"The query answered, as members: what its text wrote where it was sent as text"`
 	Columns   []QueryColumnBody `json:"columns" doc:"Over time, the time column first; then the breakdowns, then the measures, in the order each row holds them"`
 	Rows      [][]any           `json:"rows" doc:"One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind"`
 	Truncated bool              `json:"truncated" doc:"Whether more groups matched than the limit let through"`
@@ -158,16 +159,19 @@ type QueryTimeBody struct {
 	Description string         `json:"description" doc:"What moment it holds"`
 	Kind        core.QueryTime `json:"kind" doc:"event: a period holds every row whose moment falls in it. snapshot: a period holds its last snapshot, so a week is not counted seven times"`
 	Units       []string       `json:"units" doc:"The units it is divided by"`
+	Lacks       []string       `json:"lacks" doc:"The fields of its table a query over it may neither break down by nor filter on"`
 }
 
 // QueryTableBody is one table of the catalog read over time.
 type QueryTableBody struct {
-	Name        string             `json:"name" doc:"The name a query reads FROM"`
-	Label       string             `json:"label" doc:"The name a screen shows"`
-	Description string             `json:"description" doc:"What one row is"`
-	Time        []QueryTimeBody    `json:"time" doc:"Its time columns, one of which EVERY divides"`
-	Measures    []QueryMeasureBody `json:"measures" doc:"Its measures: COUNT(*) of its rows"`
-	Fields      []QueryFieldBody   `json:"fields" doc:"Every column it breaks down by or filters on"`
+	Name         string             `json:"name" doc:"The name a query reads FROM"`
+	Label        string             `json:"label" doc:"The name a screen shows"`
+	Description  string             `json:"description" doc:"What one row is"`
+	Time         []QueryTimeBody    `json:"time" doc:"Its time columns, one of which EVERY divides"`
+	Measures     []QueryMeasureBody `json:"measures" doc:"Its measures: COUNT(*) of its rows"`
+	Fields       []QueryFieldBody   `json:"fields" doc:"Every column it breaks down by or filters on"`
+	OneBreakdown bool               `json:"one_breakdown" doc:"Whether a query of it breaks down one way at most"`
+	Windowed     bool               `json:"windowed" doc:"Whether EVERY over it names SINCE or LAST"`
 }
 
 // QueryLimitsBody is how large a query may be.
@@ -177,12 +181,22 @@ type QueryLimitsBody struct {
 	Breakdowns   int `json:"breakdowns" doc:"The most breakdowns one query asks for"`
 }
 
+// QueryUnitBody is one unit EVERY divides a time column into.
+type QueryUnitBody struct {
+	Name    string `json:"name" doc:"The unit EVERY names"`
+	Label   string `json:"label" doc:"The name a screen shows a series by the unit by"`
+	Periods string `json:"periods" doc:"The name a screen shows a count of the unit by"`
+	Most    int    `json:"most" doc:"The most periods of the unit LAST takes"`
+}
+
 // QueryCatalogBody is every name a query may use.
 type QueryCatalogBody struct {
+	Label    string             `json:"label" doc:"The name a screen shows open_findings by"`
 	Measures []QueryMeasureBody `json:"measures" doc:"Every measure of open_findings, what is open now"`
 	Fields   []QueryFieldBody   `json:"fields" doc:"Every field a query of open_findings breaks down by or filters on"`
 	Time     []QueryTimeBody    `json:"time" doc:"The time columns of open_findings, one of which EVERY may divide"`
 	Tables   []QueryTableBody   `json:"tables" doc:"Every table read over time, each with its own time columns, measures and fields"`
+	Units    []QueryUnitBody    `json:"units" doc:"Every unit EVERY divides a time column into"`
 	Limits   QueryLimitsBody    `json:"limits" doc:"How large a query may be"`
 }
 
@@ -571,6 +585,7 @@ func registerQuery(api huma.API, in core.Deps) {
 			return nil, err
 		}
 		out := QueryAnswerBody{
+			Query:   asked.tree,
 			Columns: make([]QueryColumnBody, 0, len(table.Columns)), Rows: table.Rows,
 			Truncated: table.Truncated, Notes: notesBody(asked.checked, table.Notes),
 		}
@@ -666,14 +681,19 @@ func registerQuery(api huma.API, in core.Deps) {
 		}
 		cat := query.Shipped()
 		out := QueryCatalogBody{
-			Measures: measuresBody(cat.Measures), Fields: fieldsBody(cat.Fields),
+			Label: cat.Label, Measures: measuresBody(cat.Measures), Fields: fieldsBody(cat.Fields),
 			Time: timesBody(cat.Time), Tables: make([]QueryTableBody, 0, len(cat.Tables)),
 			Limits: QueryLimitsBody{Groups: lim.Groups, FilterValues: lim.FilterValues, Breakdowns: lim.Breakdowns},
 		}
-		for _, table := range cat.Tables {
+		for _, unit := range query.Units() {
+			out.Units = append(out.Units, QueryUnitBody{Name: unit.Name, Label: unit.Label, Periods: unit.Periods, Most: unit.Most})
+		}
+		for i := range cat.Tables {
+			table := &cat.Tables[i]
 			out.Tables = append(out.Tables, QueryTableBody{
 				Name: table.Name, Label: table.Label, Description: table.Description,
 				Measures: measuresBody(table.Measures), Fields: fieldsBody(table.Fields), Time: timesBody(table.Time),
+				OneBreakdown: table.OneBreakdown(), Windowed: table.Windowed(),
 			})
 		}
 		return &struct{ Body QueryCatalogBody }{Body: out}, nil
@@ -686,6 +706,7 @@ func timesBody(columns []query.TimeColumn) []QueryTimeBody {
 	for _, c := range columns {
 		out = append(out, QueryTimeBody{
 			Name: c.Name, Label: c.Label, Description: c.Description, Kind: core.QueryTime(c.Kind), Units: c.Units,
+			Lacks: c.Lacks(),
 		})
 	}
 	return out

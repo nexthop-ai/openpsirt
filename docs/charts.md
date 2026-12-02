@@ -120,6 +120,17 @@ What is left in one product, critical and high, by band and fix, from 1 March:
 
 ```json
 {
+  "query": {
+    "from": "backlog",
+    "every": {"column": "as_of", "unit": "day", "since": "2026-03-01"},
+    "measures": ["issues_at_components"],
+    "by": ["severity", "fix_released"],
+    "where": [
+      {"field": "product", "values": ["mine"]},
+      {"field": "severity", "values": ["critical", "high"]},
+      {"field": "dismissed", "values": [false]}
+    ]
+  },
   "columns": [
     {"name": "as_of", "kind": "date"},
     {"name": "severity", "kind": "text"},
@@ -157,6 +168,10 @@ no-fix floor, what has no fixed version today, then zero, each with
 |---|---|
 | Breakdowns | `severity`, `fix_released` and `dismissed` on `backlog`; `move` and `severity` on `moves`; one of `tier`, `series` and `method` on `code_findings`; `move` on `code_moves` |
 | By `built_at` | `fix_released` and `dismissed` are refused, and `severity` on `moves` |
+| The catalog's `label` | The name a screen shows `open_findings` by, as each table states its own |
+| The catalog's time columns | Each states `lacks`, the fields of its table a query over it may neither break down by nor filter on |
+| The catalog's units | Each unit `every` divides by, with `label` for a series by it, `periods` for a count of it, and `most`, the largest `last` it takes |
+| The catalog's tables | Each states `one_breakdown`, whether a query of it breaks down one way at most, and `windowed`, whether `every` names `since` or `last` |
 | `code_findings`, `code_moves` | Need a `since` or `last`. With a `product` filter, a reader of the product who does not read its security testing material is refused with 403; with none, every product whose security testing material you read is counted. `notes` carries `analyzer_changes`, each run that changed what is compared, and `no_longer_detected`, how many a comparable run did not see now |
 | `sort`, `limit` | Refused; rows come in the order of the periods |
 | A product you cannot read | No rows, as one never declared |
@@ -254,6 +269,7 @@ comments, and a second statement.
 
 ```json
 {
+  "query": {"measures": ["findings"], "by": ["severity"]},
   "columns": [{"name": "severity", "kind": "text"}, {"name": "findings", "kind": "count"}],
   "rows": [["high", 3], ["low", 3], ["critical", 1]],
   "truncated": false,
@@ -267,6 +283,7 @@ comments, and a second statement.
 | `rows` | One row per group, each value in its column's kind |
 | `truncated` | Whether more groups matched than the limit let through |
 | `notes.limit` | The limit in force: the one asked for, or the deployment's bound. Not over time |
+| `query` | The query answered, as JSON members: the one its text wrote where it was sent as text |
 
 Every response also carries a `$schema` link, left out of the examples here.
 
@@ -338,6 +355,7 @@ SELECT severity, COUNT(*) FROM open_findings GROUP BY severity
 
 ```json
 {
+  "query": {"measures": ["findings"], "by": ["severity"]},
   "columns": [{"name": "severity", "kind": "text"}, {"name": "findings", "kind": "count"}],
   "rows": [["high", 3], ["low", 3], ["critical", 1]],
   "truncated": false,
@@ -373,6 +391,17 @@ LIMIT 10
 
 ```json
 {
+  "query": {
+    "measures": ["issues"],
+    "by": ["ecosystem", "fix_state"],
+    "where": [
+      {"field": "severity", "values": ["critical", "high"]},
+      {"field": "product", "values": ["mine"]},
+      {"field": "branch_or_tag", "values": ["master"]}
+    ],
+    "sort": {"by": "issues", "descending": true},
+    "limit": 10
+  },
   "columns": [
     {"name": "ecosystem", "kind": "text"},
     {"name": "fix_state", "kind": "text"},
@@ -396,6 +425,7 @@ SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = T
 
 ```json
 {
+  "query": {"measures": ["components"], "by": ["product"], "where": [{"field": "exploited", "values": [true]}]},
   "columns": [{"name": "product", "kind": "text"}, {"name": "components", "kind": "count"}],
   "rows": [["mine", 1]],
   "truncated": false,

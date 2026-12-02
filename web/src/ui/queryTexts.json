@@ -1,0 +1,111 @@
+[
+  {
+    "tree": { "measures": ["findings"], "by": ["severity"] },
+    "text": "SELECT severity, COUNT(*) FROM open_findings GROUP BY severity"
+  },
+  {
+    "tree": { "measures": ["issues_at_components", "issues", "components"] },
+    "text": "SELECT COUNT(DISTINCT product, issue, component), COUNT(DISTINCT issue), COUNT(DISTINCT component) FROM open_findings"
+  },
+  {
+    "tree": {
+      "measures": ["issues"],
+      "by": ["ecosystem", "fix_state"],
+      "where": [
+        { "field": "severity", "values": ["critical", "high"] },
+        { "field": "product", "values": ["o'brien"] },
+        { "field": "branch_or_tag", "values": ["master"] },
+        { "field": "exploited", "values": [true] },
+        { "field": "held", "values": [true, false] }
+      ],
+      "sort": { "by": "issues", "descending": true },
+      "limit": 10
+    },
+    "text": "SELECT ecosystem, fix_state, COUNT(DISTINCT issue) FROM open_findings WHERE severity IN ('critical', 'high') AND product = 'o''brien' AND branch_or_tag = 'master' AND exploited = TRUE AND held IN (TRUE, FALSE) GROUP BY ecosystem, fix_state ORDER BY COUNT(DISTINCT issue) DESC LIMIT 10"
+  },
+  {
+    "tree": {
+      "measures": ["issues_at_components"],
+      "by": ["release", "severity"],
+      "where": [{ "field": "product", "values": ["mine"] }],
+      "sort": { "by": "release", "descending": true }
+    },
+    "text": "SELECT release, severity, COUNT(DISTINCT product, issue, component) FROM open_findings WHERE product = 'mine' GROUP BY release, severity ORDER BY release DESC"
+  },
+  {
+    "tree": {
+      "measures": ["findings"],
+      "by": ["product"],
+      "sort": { "by": "product" }
+    },
+    "text": "SELECT product, COUNT(*) FROM open_findings GROUP BY product ORDER BY product"
+  },
+  {
+    "tree": {
+      "from": "backlog",
+      "measures": ["issues_at_components"],
+      "by": ["severity", "fix_released"],
+      "where": [
+        { "field": "product", "values": ["mine"] },
+        { "field": "severity", "values": ["critical", "high"] },
+        { "field": "dismissed", "values": [false] }
+      ],
+      "every": { "column": "as_of", "unit": "day", "since": "2026-01-05" }
+    },
+    "text": "SELECT as_of, severity, fix_released, COUNT(*) FROM backlog WHERE product = 'mine' AND severity IN ('critical', 'high') AND dismissed = FALSE EVERY as_of DAY SINCE DATE '2026-01-05' GROUP BY severity, fix_released"
+  },
+  {
+    "tree": {
+      "from": "backlog",
+      "measures": ["issues_at_components"],
+      "by": ["severity"],
+      "every": { "column": "as_of", "unit": "day", "last": 1 }
+    },
+    "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+  },
+  {
+    "tree": {
+      "from": "moves",
+      "measures": ["moves"],
+      "by": ["move"],
+      "where": [{ "field": "product", "values": ["mine"] }],
+      "every": { "column": "moved_at", "unit": "week", "last": 12 }
+    },
+    "text": "SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'mine' EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move"
+  },
+  {
+    "tree": {
+      "from": "backlog",
+      "measures": ["issues_at_components"],
+      "every": { "column": "built_at", "unit": "week" }
+    },
+    "text": "SELECT built_at, COUNT(*) FROM backlog EVERY built_at WEEK"
+  },
+  {
+    "tree": {
+      "from": "code_findings",
+      "measures": ["code_findings"],
+      "by": ["tier"],
+      "where": [{ "field": "product", "values": ["mine"] }],
+      "every": { "column": "as_of", "unit": "day", "last": 30 }
+    },
+    "text": "SELECT as_of, tier, COUNT(*) FROM code_findings WHERE product = 'mine' EVERY as_of DAY LAST 30 DAYS GROUP BY tier"
+  },
+  {
+    "tree": {
+      "measures": ["findings"],
+      "by": ["severity"],
+      "every": { "column": "opened_at", "unit": "week", "last": 12 }
+    },
+    "text": "SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at WEEK LAST 12 WEEKS GROUP BY severity"
+  },
+  {
+    "tree": {
+      "from": "code_moves",
+      "measures": ["code_moves"],
+      "by": ["move"],
+      "every": { "column": "moved_at", "unit": "week", "last": 12 }
+    },
+    "text": "SELECT moved_at, move, COUNT(*) FROM code_moves EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move"
+  }
+]

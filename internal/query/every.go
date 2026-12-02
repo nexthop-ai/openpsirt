@@ -27,12 +27,36 @@ type Every struct {
 	Last *int
 }
 
-// mostPeriods is how many periods of each unit EVERY answers at most: two
-// years of days, the widest a burndown is drawn over, and the weeks inside
-// them.
-var mostPeriods = map[string]int{
-	UnitDay:  finding.MostBurndownDays,
-	UnitWeek: finding.MostBurndownDays / 7,
+// Unit is one unit EVERY divides a time column into, as a client names it.
+type Unit struct {
+	Name string
+	// Label names the unit's series, as a screen offers it.
+	Label string
+	// Periods names a count of the unit.
+	Periods string
+	// Most is how many periods of it EVERY answers at most.
+	Most int
+}
+
+// Units is every unit EVERY divides by, in the order a client offers them:
+// two years of days at most, the widest a burndown is drawn over, and the
+// weeks inside them.
+func Units() []Unit {
+	return []Unit{
+		{Name: UnitDay, Label: "Daily", Periods: "Days", Most: finding.MostBurndownDays},
+		{Name: UnitWeek, Label: "Weekly", Periods: "Weeks", Most: finding.MostBurndownDays / 7},
+	}
+}
+
+// mostPeriods is how many periods of a unit EVERY answers at most, zero for
+// a unit it does not divide by.
+func mostPeriods(unit string) int {
+	for _, each := range Units() {
+		if each.Name == unit {
+			return each.Most
+		}
+	}
+	return 0
 }
 
 // everyChecked is a query over a table read over time with its columns,
@@ -180,7 +204,7 @@ func checkPeriod(table string, columns []TimeColumn, every Every) (period, error
 		}
 		out.since = day
 	case every.Last != nil:
-		most := mostPeriods[unit]
+		most := mostPeriods(unit)
 		if *every.Last < 1 || *every.Last > most {
 			return out, refusal.Errorf("LAST takes from 1 to %d periods of a %s: send a number in that range", most, unit)
 		}

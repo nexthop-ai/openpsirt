@@ -201,7 +201,7 @@ func TestAQueryOverTimeCountsOnlyWhatTheReaderMaySee(t *testing.T) {
 				fmt.Sprintf(each.query, whereProduct("mine")))
 			never := httpapitest.AsPerson(t, r, "outsider", http.MethodPost, "/v1/query",
 				fmt.Sprintf(each.query, whereProduct("never-declared")))
-			if unseen.Body.String() != never.Body.String() {
+			if unasked(t, unseen.Body.String()) != unasked(t, never.Body.String()) {
 				t.Errorf("%s answered an unseen product and an undeclared one differently:\n%s\n%s",
 					each.table, unseen.Body.String(), never.Body.String())
 			}
@@ -435,6 +435,13 @@ func TestAQueryOverTimeIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		var body struct {
+			Label string `json:"label"`
+			Units []struct {
+				Name    string `json:"name"`
+				Label   string `json:"label"`
+				Periods string `json:"periods"`
+				Most    int    `json:"most"`
+			} `json:"units"`
 			Time []struct {
 				Name  string   `json:"name"`
 				Kind  string   `json:"kind"`
@@ -446,11 +453,14 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 					Name  string   `json:"name"`
 					Kind  string   `json:"kind"`
 					Units []string `json:"units"`
+					Lacks []string `json:"lacks"`
 				} `json:"time"`
 				Measures []struct {
 					Name       string   `json:"name"`
 					Breakdowns []string `json:"breakdowns"`
 				} `json:"measures"`
+				OneBreakdown bool `json:"one_breakdown"`
+				Windowed     bool `json:"windowed"`
 			} `json:"tables"`
 		}
 		httpapitest.Read(t, r, "reader", "/v1/query/catalog", &body)
@@ -470,6 +480,45 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 			"open_findings.opened_at event day,week",
 		}) {
 			t.Errorf("the catalog lists the time columns %v", listed)
+		}
+		// A client offers what each table takes: the code finding tables are
+		// split one way and read over a window, and the backlog and moves are
+		// neither.
+		var shapes []string
+		for _, table := range body.Tables {
+			shapes = append(shapes, fmt.Sprintf("%s one=%t windowed=%t", table.Name, table.OneBreakdown, table.Windowed))
+		}
+		if !slices.Equal(shapes, []string{
+			"backlog one=false windowed=false", "moves one=false windowed=false",
+			"code_findings one=true windowed=true", "code_moves one=true windowed=true",
+		}) {
+			t.Errorf("the catalog states the tables' shapes as %v", shapes)
+		}
+		// A client offers over each time column only the fields it has.
+		var lacking []string
+		for _, table := range body.Tables {
+			for _, c := range table.Time {
+				lacking = append(lacking, table.Name+"."+c.Name+" lacks "+strings.Join(c.Lacks, ","))
+			}
+		}
+		if !slices.Equal(lacking, []string{
+			"backlog.as_of lacks ", "backlog.built_at lacks fix_released,dismissed",
+			"moves.moved_at lacks ", "moves.built_at lacks severity", "code_findings.as_of lacks ",
+			"code_moves.moved_at lacks ",
+		}) {
+			t.Errorf("the catalog lists the fields each column lacks as %v", lacking)
+		}
+		// A client names open_findings and each unit, and bounds LAST, as the
+		// checker does.
+		if body.Label != "Open findings" {
+			t.Errorf("the catalog names open_findings %q", body.Label)
+		}
+		var units []string
+		for _, unit := range body.Units {
+			units = append(units, fmt.Sprintf("%s %s %s %d", unit.Name, unit.Label, unit.Periods, unit.Most))
+		}
+		if !slices.Equal(units, []string{"day Daily Days 730", "week Weekly Weeks 104"}) {
+			t.Errorf("the catalog lists the units %v", units)
 		}
 		if m := body.Tables[0].Measures; len(m) != 1 || m[0].Name != "issues_at_components" ||
 			!slices.Equal(m[0].Breakdowns, []string{"severity", "fix_released", "dismissed"}) {

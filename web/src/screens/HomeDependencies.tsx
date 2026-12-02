@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { runQuery, type Answer } from "../api/chartQuery";
+import { OpenInBuilder } from "../ui/OpenInBuilder";
 import { useBranchesAndTagsResolving } from "../api/catalog";
 import { unwrap } from "../api/queries";
 import { counted, type Holding } from "../app/families";
@@ -115,14 +116,14 @@ export function DependencyFigures({
   // The backlog and its moves at the axis picked: by build date in weeks, each
   // period the newest build's exposure in it, or by scan date in the step
   // picked.
+  const asked =
+    axis === "built"
+      ? trendQueries(where, "built_at", "week", BUILT_WEEKS)
+      : trendQueries(where, "as_of", step, stepLast(step));
   const plotted = useQuery({
     queryKey: ["home", "trend", scope, axis, step],
     enabled: figures,
     queryFn: async () => {
-      const asked =
-        axis === "built"
-          ? trendQueries(where, "built_at", "week", BUILT_WEEKS)
-          : trendQueries(where, "as_of", step, stepLast(step));
       const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
       return stepsOf(backlog, moves);
     },
@@ -137,6 +138,14 @@ export function DependencyFigures({
     enabled: figures && !!at.product,
     queryFn: async () => releasesOf(await runQuery(releasesQuery(where)), RELEASES_DRAWN),
   });
+  // The releases the chart draws, as the builder opens them: those tags by
+  // name, so the builder draws each whole and the text stays under the groups
+  // bound however many tags a product has. A limit would count rows, and a
+  // release missing a band would let an older one in, cut partway.
+  const releasesOpened = releasesQuery([
+    ...(where ?? []),
+    { field: "release", values: (releases.data ?? []).map((release) => release.branch_or_tag) },
+  ]);
   // Two releases is the fewest that is a shape. One bar reads as broken
   // rather than as sparse, so the calendar stays until there are two.
   const byRelease = (releases.data ?? []).length >= 2;
@@ -348,6 +357,16 @@ export function DependencyFigures({
             </span>
             {!byRelease && <AxisSwitch axis={axis} onAxis={setAxis} />}
             {!byRelease && axis === "scanned" && <StepSwitch step={step} onStep={setStep} />}
+            <OpenInBuilder
+              layers={
+                byRelease
+                  ? [{ tree: releasesOpened, show: "stacked" }]
+                  : [
+                      { tree: asked.backlog, show: "lines" },
+                      { tree: asked.moves, show: "bars" },
+                    ]
+              }
+            />
           </header>
           {releases.isError ? (
             <Failed error={releases.error} what="The release trend could not be read." />
@@ -390,6 +409,13 @@ export function DependencyFigures({
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
               Open, by severity{byRelease ? " · release over release" : ""}
             </span>
+            <OpenInBuilder
+              layers={[
+                byRelease
+                  ? { tree: releasesOpened, show: "stacked" }
+                  : { tree: asked.backlog, show: "area" },
+              ]}
+            />
           </header>
           {byRelease ? (
             <Reading query={releases} what="The release trend could not be read.">
@@ -418,6 +444,7 @@ export function DependencyFigures({
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
               Open now
             </span>
+            <OpenInBuilder layers={[{ tree: openNowQuery(where), show: "ring" }]} />
           </header>
           <Reading query={trend} what="The trend could not be read.">
             {() => (

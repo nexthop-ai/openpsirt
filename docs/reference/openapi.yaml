@@ -10871,6 +10871,9 @@ components:
         notes:
           $ref: "#/components/schemas/QueryNotesBody"
           description: What the answer says about itself
+        query:
+          $ref: "#/components/schemas/QueryBody"
+          description: "The query answered, as members: what its text wrote where it was sent as text"
         rows:
           description: One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind
           items:
@@ -10885,6 +10888,7 @@ components:
           description: Whether more groups matched than the limit let through
           type: boolean
       required:
+        - query
         - columns
         - rows
         - truncated
@@ -10955,6 +10959,9 @@ components:
           type:
             - array
             - "null"
+        label:
+          description: The name a screen shows open_findings by
+          type: string
         limits:
           $ref: "#/components/schemas/QueryLimitsBody"
           description: How large a query may be
@@ -10979,11 +10986,20 @@ components:
           type:
             - array
             - "null"
+        units:
+          description: Every unit EVERY divides a time column into
+          items:
+            $ref: "#/components/schemas/QueryUnitBody"
+          type:
+            - array
+            - "null"
       required:
+        - label
         - measures
         - fields
         - time
         - tables
+        - units
         - limits
       type: object
     QueryChosenBody:
@@ -11272,6 +11288,9 @@ components:
         name:
           description: The name a query reads FROM
           type: string
+        one_breakdown:
+          description: Whether a query of it breaks down one way at most
+          type: boolean
         time:
           description: Its time columns, one of which EVERY divides
           items:
@@ -11279,6 +11298,9 @@ components:
           type:
             - array
             - "null"
+        windowed:
+          description: Whether EVERY over it names SINCE or LAST
+          type: boolean
       required:
         - name
         - label
@@ -11286,6 +11308,8 @@ components:
         - time
         - measures
         - fields
+        - one_breakdown
+        - windowed
       type: object
     QueryTimeBody:
       additionalProperties: false
@@ -11302,6 +11326,13 @@ components:
         label:
           description: The name a screen shows
           type: string
+        lacks:
+          description: The fields of its table a query over it may neither break down by nor filter on
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         name:
           description: The name EVERY divides
           type: string
@@ -11318,6 +11349,7 @@ components:
         - description
         - kind
         - units
+        - lacks
       type: object
     QueryTowardBody:
       additionalProperties: false
@@ -11336,6 +11368,28 @@ components:
       required:
         - target
         - count
+      type: object
+    QueryUnitBody:
+      additionalProperties: false
+      properties:
+        label:
+          description: The name a screen shows a series by the unit by
+          type: string
+        most:
+          description: The most periods of the unit LAST takes
+          format: int64
+          type: integer
+        name:
+          description: The unit EVERY names
+          type: string
+        periods:
+          description: The name a screen shows a count of the unit by
+          type: string
+      required:
+        - name
+        - label
+        - periods
+        - most
       type: object
     QueueOutputBody:
       additionalProperties: false

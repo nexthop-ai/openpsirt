@@ -60,7 +60,8 @@ type BurnNotes = {
 
 export type Burndown = Result<BurnNotes>;
 
-const FLOWS = ["new", "returned", "fixed", "dismissed"] as const;
+// The moves drawn as bars: what joins the backlog and what leaves it.
+export const FLOWS = ["new", "returned", "fixed", "dismissed"] as const;
 const MARKS = ["baseline", "returned_after_gap"] as const;
 
 // The two queries the chart is drawn from, over one selection from one day 0:
@@ -97,6 +98,25 @@ function count(cell: unknown): number {
   return typeof cell === "number" ? cell : 0;
 }
 
+// Where a daily backlog's notes say its pace takes it: toward the no-fix
+// floor, or toward zero with the floor off.
+export function projectionOf(notes: Answer["notes"], toNoFix: boolean): Projection {
+  const toward = (notes.toward ?? []).find(
+    (each) => each.target === (toNoFix ? "no_fix_floor" : "zero"),
+  );
+  const rate = notes.rate;
+  return {
+    to_floor: toNoFix,
+    target: toward?.count ?? 0,
+    days: rate?.days ?? 0,
+    done: rate?.done ?? 0,
+    added: rate?.added ?? 0,
+    per_day: rate?.per_day ?? 0,
+    converging: rate?.converging ?? false,
+    ...(toward?.reached_on ? { reached_on: toward.reached_on } : {}),
+  };
+}
+
 // The burndown's two answers as one result: a row a day, what is left, the
 // no-fix floor and each band summed from the backlog, and each move from the
 // moves, with day 0, the start and the projection toward the target asked
@@ -118,10 +138,6 @@ export function burndownOf(backlog: Answer, moves: Answer, toNoFix: boolean): Bu
   for (const row of named(moves)) add(row.moved_at, String(row.move ?? ""), count(row.moves));
   const series = ["left", "no_fix", ...FLOWS, ...MARKS, ...BANDS];
   const notes = backlog.notes;
-  const toward = (notes.toward ?? []).find(
-    (each) => each.target === (toNoFix ? "no_fix_floor" : "zero"),
-  );
-  const rate = notes.rate;
   return result(
     [{ name: "day", type: "date" }],
     series.map((name) => ({ name, type: "count" as const })),
@@ -130,16 +146,7 @@ export function burndownOf(backlog: Answer, moves: Answer, toNoFix: boolean): Bu
       since: notes.day_0 ?? "",
       start: notes.start ?? 0,
       start_no_fix: notes.start_no_fix ?? 0,
-      projection: {
-        to_floor: toNoFix,
-        target: toward?.count ?? 0,
-        days: rate?.days ?? 0,
-        done: rate?.done ?? 0,
-        added: rate?.added ?? 0,
-        per_day: rate?.per_day ?? 0,
-        converging: rate?.converging ?? false,
-        ...(toward?.reached_on ? { reached_on: toward.reached_on } : {}),
-      },
+      projection: projectionOf(notes, toNoFix),
       chosen: notes.chosen ?? [],
       more_chosen: notes.more_chosen ?? false,
     },

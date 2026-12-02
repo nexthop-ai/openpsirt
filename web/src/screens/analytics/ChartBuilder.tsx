@@ -1,0 +1,312 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
+import {
+  type Answer,
+  type ChartQuery,
+  queryCatalog,
+  runText,
+  textFile,
+} from "../../api/chartQuery";
+import { scopeQuery, useScope } from "../../app/scope";
+import {
+  type ChartType,
+  type Linked,
+  LAYER_TYPES,
+  chartParams,
+  layerRefusal,
+  linkedLayers,
+  shapeOf,
+  tooLong,
+  typeDrawn,
+  typesFor,
+} from "../../ui/builder";
+import { eventColumn, firstTree, nextLayer } from "../../ui/builderForm";
+import { Downloads } from "../../ui/Downloads";
+import { Failed } from "../../ui/Failed";
+import { Loading } from "../../ui/Loading";
+import { TEXT_LIMIT, queryText } from "../../ui/queryText";
+import { LayerForm } from "./BuilderLayer";
+import { AnswerTable, Drawn } from "./BuilderDrawn";
+
+// Whether a query's text holds nothing to run.
+function blank(text: string): boolean {
+  return text.trim() === "";
+}
+
+// The chart builder: a query built from the catalog or written as text, drawn
+// as a chart its shape takes, with further queries over the same periods
+// layered on axes of their own. The chart travels in its address: each
+// query's text and how it is drawn.
+export function ChartBuilder() {
+  const at = useScope();
+  const [params, setParams] = useSearchParams();
+  const linked = useMemo(() => linkedLayers(params), [params]);
+  const catalog = useQuery({
+    queryKey: ["query", "catalog"],
+    queryFn: queryCatalog,
+    staleTime: Infinity,
+  });
+
+  // Opened with no chart in its address, the builder starts from the issues
+  // open now in the scope picked, each level a filter that can be removed.
+  const opened = linked.length === 0;
+  const scope = JSON.stringify(scopeQuery(at));
+  useEffect(() => {
+    if (!opened) return;
+    const first = firstTree(JSON.parse(scope) as Record<string, string>);
+    setParams(chartParams([{ text: queryText(first), show: "" }]), { replace: true });
+  }, [opened, scope, setParams]);
+
+  const answers = useQueries({
+    queries: linked.map((layer) => ({
+      queryKey: ["query", "text", layer.text],
+      queryFn: () => runText(layer.text),
+      enabled: !blank(layer.text) && !tooLong(layer.text),
+      retry: false,
+      placeholderData: keepPreviousData,
+    })),
+  });
+
+  // The tree each query last answered as. A query refused keeps the form it
+  // had, so a filter the server refuses can be taken back from the form.
+  // Taken from the answers as they arrive, while rendering, so the form never
+  // draws a step behind them.
+  const [held, setHeld] = useState<{ key: string; trees: (ChartQuery | undefined)[] }>({
+    key: "",
+    trees: [],
+  });
+  const answered = answers.map((each) => (each.isPlaceholderData ? undefined : each.data?.query));
+  const answeredKey = JSON.stringify(answered);
+  if (held.key !== answeredKey) {
+    setHeld({ key: answeredKey, trees: answered.map((tree, i) => tree ?? held.trees[i]) });
+  }
+  const trees = held.trees;
+  const setTrees = (change: (trees: (ChartQuery | undefined)[]) => (ChartQuery | undefined)[]) =>
+    setHeld((now) => ({ ...now, trees: change(now.trees) }));
+
+  // Text being written, by query, until it is run.
+  const [drafts, setDrafts] = useState<(string | undefined)[]>([]);
+  const [copied, setCopied] = useState(false);
+
+  const write = (next: Linked[]) => {
+    setCopied(false);
+    setParams(chartParams(next), { replace: true });
+  };
+  const setTree = (i: number, tree: ChartQuery) => {
+    setTrees((held) => held.map((each, at) => (at === i ? tree : each)));
+    setDrafts((held) => held.map((each, at) => (at === i ? undefined : each)));
+    write(linked.map((layer, at) => (at === i ? { ...layer, text: queryText(tree) } : layer)));
+  };
+  const run = (i: number) => {
+    const text = drafts[i];
+    setDrafts((held) => held.map((each, at) => (at === i ? undefined : each)));
+    if (text !== undefined)
+      write(linked.map((layer, at) => (at === i ? { ...layer, text } : layer)));
+    else void answers[i]?.refetch();
+  };
+  const setShow = (i: number, show: ChartType) =>
+    write(linked.map((layer, at) => (at === i ? { ...layer, show } : layer)));
+  const remove = (i: number) => {
+    setTrees((held) => held.filter((_, at) => at !== i));
+    setDrafts((held) => held.filter((_, at) => at !== i));
+    write(linked.filter((_, at) => at !== i));
+  };
+
+  if (catalog.isError)
+    return <Failed error={catalog.error} what="The query catalog could not be read." />;
+  if (catalog.isPending || opened) return <Loading />;
+  const cat = catalog.data;
+  const labels = Object.fromEntries(
+    [...(cat.measures ?? []), ...(cat.tables ?? []).flatMap((table) => table.measures ?? [])].map(
+      (measure) => [measure.name, measure.label],
+    ),
+  );
+
+  const first = trees[0];
+  const shapes = linked.map((_, i) => {
+    const tree = trees[i];
+    return tree ? shapeOf(tree, eventColumn(cat, tree)) : undefined;
+  });
+  const types = linked.map((_, i) => {
+    const shape = shapes[i];
+    if (!shape) return [] as ChartType[];
+    return i === 0 ? typesFor(shape) : [...LAYER_TYPES];
+  });
+  const shows = linked.map((layer, i) => {
+    const shape = shapes[i];
+    if (!shape) return "table" as ChartType;
+    if (i === 0) return typeDrawn(layer.show, shape);
+    return LAYER_TYPES.find((type) => type === layer.show) ?? "lines";
+  });
+  const refusals = linked.map((_, i) => {
+    const tree = trees[i];
+    return i === 0 || !first || !tree ? null : layerRefusal(first, tree);
+  });
+  const layersDrawn = linked.flatMap(
+    (_, i): { answer: Answer; show: ChartType; labels: Record<string, string> }[] => {
+      const answer = answers[i]?.data;
+      return i > 0 && answer && !refusals[i] && !answers[i]?.isError
+        ? [{ answer, show: shows[i] ?? "lines", labels }]
+        : [];
+    },
+  );
+  const canLayer = !!first && !!shapes[0]?.overTime && (first.by?.length ?? 0) < 2;
+  const longest = linked.some((layer) => tooLong(layer.text));
+  const head = answers[0];
+
+  return (
+    <>
+      <div className="screen-head">
+        <h2>Build a chart</h2>
+        <p>Counted with your own visibility.</p>
+      </div>
+
+      {linked.map((layer, i) => {
+        const tree = trees[i];
+        const answer = answers[i];
+        const draft = drafts[i] ?? layer.text;
+        return (
+          <section key={i} className="panel builder-layer">
+            <header>
+              <h3>{i === 0 ? "Query" : `Layer ${i + 1}`}</h3>
+              {i > 0 && (
+                <button type="button" className="linkish" onClick={() => remove(i)}>
+                  Remove layer
+                </button>
+              )}
+              <span className="noprint" style={{ marginLeft: "auto" }}>
+                {!tooLong(layer.text) && (
+                  <Downloads href={(format) => textFile(layer.text, format)} />
+                )}
+              </span>
+            </header>
+            {tree ? (
+              <LayerForm
+                catalog={cat}
+                tree={tree}
+                show={shows[i] ?? "table"}
+                types={types[i] ?? []}
+                onTree={(next) => setTree(i, next)}
+                onShow={(show) => setShow(i, show)}
+              />
+            ) : (
+              !answer?.isPending &&
+              !blank(layer.text) && <p className="hint">Fix the text and run it to use the form.</p>
+            )}
+            <form
+              className="builder-text"
+              onSubmit={(event) => {
+                event.preventDefault();
+                run(i);
+              }}
+            >
+              <textarea
+                aria-label="Query text"
+                spellCheck={false}
+                rows={3}
+                value={draft}
+                onChange={(event) =>
+                  setDrafts((held) => {
+                    const next = [...held];
+                    next[i] = event.target.value;
+                    return next;
+                  })
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                    event.preventDefault();
+                    run(i);
+                  }
+                }}
+              />
+              <button type="submit" className="btn" title="Run the text and fill the form from it">
+                Run
+              </button>
+            </form>
+            {tooLong(draft) && (
+              <p className="hint" role="alert">
+                Over {TEXT_LIMIT.toLocaleString()} characters, so it can&rsquo;t run or travel in a
+                link.
+              </p>
+            )}
+            {answer?.isError && <Failed error={answer.error} what="The query was refused." />}
+            {refusals[i] && (
+              <p className="hint" role="alert">
+                {refusals[i]}
+              </p>
+            )}
+          </section>
+        );
+      })}
+
+      <div className="controls builder-actions noprint">
+        <button
+          type="button"
+          className="btn quiet"
+          disabled={!canLayer}
+          title={
+            canLayer
+              ? "A further query on the same time axis"
+              : "Layers need a chart over time with one breakdown at most"
+          }
+          onClick={() =>
+            first && write([...linked, { text: queryText(nextLayer(cat, first)), show: "bars" }])
+          }
+        >
+          + Add a layer
+        </button>
+        {navigator.clipboard && (
+          <button
+            type="button"
+            className="btn quiet"
+            disabled={longest}
+            title={
+              longest
+                ? `A query over ${TEXT_LIMIT.toLocaleString()} characters can't travel in a link`
+                : "Copy a link to this chart"
+            }
+            onClick={async () => {
+              await navigator.clipboard.writeText(window.location.href);
+              setCopied(true);
+            }}
+          >
+            {copied ? "Link copied" : "Copy link"}
+          </button>
+        )}
+      </div>
+
+      <section className="panel">
+        {blank(linked[0]?.text ?? "") ? (
+          <p className="hint">Write a query and run it.</p>
+        ) : !head || head.isPending ? (
+          tooLong(linked[0]?.text ?? "") ? null : (
+            <Loading />
+          )
+        ) : head.isError || !head.data || !shapes[0] ? null : (
+          <>
+            <Drawn
+              first={head.data}
+              show={shows[0] ?? "table"}
+              shape={shapes[0]}
+              layers={layersDrawn}
+              labels={labels}
+            />
+            <AnswerTable answer={head.data} name="Answer" />
+          </>
+        )}
+        {answers.slice(1).map((each, i) =>
+          each.data && !each.isError ? (
+            <div key={i + 1} className="builder-answer">
+              <h4>Layer {i + 2}</h4>
+              <AnswerTable answer={each.data} name={`Layer ${i + 2}`} />
+            </div>
+          ) : null,
+        )}
+      </section>
+    </>
+  );
+}

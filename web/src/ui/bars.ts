@@ -61,7 +61,7 @@ export function acrossResult(releases: Release[]): BarResult {
 
 // What the chart shows, for a screen reader: each release and its total.
 export function barsLabel(bars: BarResult, what: string): string {
-  const names = values(bars, "release");
+  const names = values(bars, bars.columns[0]?.name ?? "");
   const totals = names.map((_, i) =>
     bars.notes.parts.reduce((sum, part) => sum + (counts(bars, part.key)[i] ?? 0), 0),
   );
@@ -74,16 +74,22 @@ export function barsLabel(bars: BarResult, what: string): string {
 export const BARS = { top: 30, plot: 130, slider: 196, height: 226 } as const;
 
 // The chart's option, from the result, the page's token values and whether
-// it is drawn for paper. A part
-// stacks on the one before it; a lone part with nothing in it still draws a
-// sliver, so its release is visibly there.
-export function barsOption(bars: BarResult, paint: Paint, paper = false): ChartOption {
-  const names = values(bars, "release").map(String);
+// it is drawn for paper. A part stacks on the one before it, or stands beside
+// it where grouped; a lone part with nothing in it still draws a sliver, so
+// its release is visibly there. The steps are the first column, whatever it
+// names.
+export function barsOption(
+  bars: BarResult,
+  paint: Paint,
+  paper = false,
+  grouped = false,
+): ChartOption {
+  const names = values(bars, bars.columns[0]?.name ?? "").map(String);
   const lone = bars.notes.parts.length === 1;
   const series: Series[] = bars.notes.parts.map((part) => ({
     type: "bar",
     name: part.label,
-    stack: "total",
+    ...(grouped ? {} : { stack: "total" }),
     barMaxWidth: 48,
     ...(lone ? { barMinHeight: 1 } : {}),
     color: paint(part.color),
