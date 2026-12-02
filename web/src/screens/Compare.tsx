@@ -123,7 +123,7 @@ export function Compare() {
       {figures && <HeldLine at={dependencies} />}
       <Unread of={releases} what="The releases could not be read." />
       {figures && (releases.data?.items ?? []).some((build) => build.kind === "tag") && (
-        <div className="card">
+        <div className="panel">
           <header>
             <h3>Open findings by release</h3>
             <span style={{ marginLeft: "auto" }}>
