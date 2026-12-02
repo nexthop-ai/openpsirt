@@ -97,6 +97,7 @@ Every screen works on a phone (REQ-55).
 | A small screen is shaped for review and respond: read a finding, agree or send back, see what is assigned. Wide-only screens stay wide and say so | Nobody triages three hundred findings on a phone |
 | A table wider than its box says so at every width, in a note above it pinned while it scrolls, with the clipped edge shaded; only tables that are wider, measured by the table itself | A stylesheet cannot ask, and a note over a table that fits teaches people to skip notes |
 | A table that scrolls takes a tab stop while there is somewhere to scroll | Arrow keys move a box only once it has focus |
+| On a narrow screen a panel's header wraps: title, eyebrow and controls each take the line they need | Held on one line, a header holding a switch runs out of its panel |
 | Headings and field labels are noun phrases (REQ-60); the explanation sits under them; a card always has a name of its own | Somebody scanning reads thirty names, never thirty sentences |
 | Labels use the conventional word (REQ-60): Reject, Trend, Assignments, Unassigned, Justification, Path, EPSS, Occurrences, Access, Lapsed decisions, Submit. A caption is a sentence at most | |
 | Every text and number box says it is not a credential in the four attributes password managers read | `autocomplete` alone is ignored for saved logins; this deployment holds no password |
