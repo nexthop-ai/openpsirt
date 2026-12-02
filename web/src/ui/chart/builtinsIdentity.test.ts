@@ -21,6 +21,7 @@ import { type Definition, definitionParams, linkedDefinition } from "./definitio
 import { optionOf } from "./draw";
 import { said } from "./recorded";
 import { tableOf } from "./table";
+import { BANDS } from "../severities";
 
 const product = [{ field: "product", values: ["sonic"] }];
 const weeks = { unit: "week", last: 3 };
@@ -47,13 +48,16 @@ const BUILT_IN: [string, Definition][] = [
 
 const PERIODS = ["2026-01-04", "2026-01-11", "2026-01-18"];
 
+// Two values of a breakdown: the ends of the ladder, so a band's color is set.
+const TWO_VALUES = [BANDS[0], BANDS[BANDS.length - 1]].map(String);
+
 // An answer to a query's text with every column filled: each period, two
 // values of each breakdown, and a different count in every cell.
 function filled(text: string): Answer {
   const columns = columnsOf(text);
   let rows: Record<string, unknown>[] = [{}];
   for (const column of columns.filter((each) => each.kind !== "count")) {
-    const values = column.kind === "date" ? PERIODS : ["critical", "low"];
+    const values = column.kind === "date" ? PERIODS : TWO_VALUES;
     rows = rows.flatMap((row) => values.map((value) => ({ ...row, [column.name]: value })));
   }
   let n = 0;
