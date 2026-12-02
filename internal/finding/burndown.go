@@ -174,31 +174,64 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 	if err != nil {
 		return nil, err
 	}
-	if since.IsZero() {
-		first, err := s.firstOpened(ctx, narrow, within)
-		if err != nil {
-			return nil, err
-		}
-		if first == nil {
-			out.Since = until.Add(-24 * time.Hour)
-			return out, nil
-		}
-		since = *first
+	earliest := until.Add(-MostBurndownDays * 24 * time.Hour)
+	// With no day 0 asked for, the moments are read from the earliest day
+	// drawn, and day 0 is the earliest opening among them. Every finding
+	// opened since that day closed after it, so the read is the one day 0
+	// asks for, and the first opening is not read as a statement of its own
+	// over every finding of the selection.
+	fromFirst := since.IsZero()
+	if fromFirst {
+		since = earliest
 	}
 	since = since.UTC().Truncate(24 * time.Hour)
-	if earliest := until.Add(-MostBurndownDays * 24 * time.Hour); since.Before(earliest) {
+	if since.Before(earliest) {
 		since = earliest
 	}
 	if !since.Before(until) {
 		since = until.Add(-24 * time.Hour)
 	}
-	days := int(until.Sub(since) / (24 * time.Hour))
-	out.Since = since
 
 	rows, err := s.momentsOf(ctx, narrow, within, builds, since, false, true)
 	if err != nil {
 		return nil, err
 	}
+	if fromFirst {
+		var first *time.Time
+		for i := range rows {
+			if at := rows[i].OpenedAt; !at.IsZero() && (first == nil || at.Before(*first)) {
+				first = &at
+			}
+		}
+		if first == nil {
+			// Nothing open since the earliest day drawn: day 0 is the first
+			// opening of the selection, if it holds any.
+			if first, err = s.firstOpened(ctx, narrow, within); err != nil {
+				return nil, err
+			}
+			if first == nil {
+				out.Since = until.Add(-24 * time.Hour)
+				return out, nil
+			}
+		}
+		if day := first.UTC().Truncate(24 * time.Hour); day.After(since) {
+			since = day
+			if !since.Before(until) {
+				since = until.Add(-24 * time.Hour)
+			}
+			// A moment closing at the first opening's midnight is outside
+			// what day 0 reads.
+			kept := rows[:0]
+			for _, row := range rows {
+				if row.ClosedAt == nil || row.ClosedAt.After(since) {
+					kept = append(kept, row)
+				}
+			}
+			rows = kept
+		}
+	}
+	days := int(until.Sub(since) / (24 * time.Hour))
+	out.Since = since
 	// What the name or prefix chose, before the floor narrows it: a name
 	// whose issues are all below the floor still names its package.
 	out.Chosen, out.MoreChosen = chosenPackages(rows, within)

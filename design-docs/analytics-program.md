@@ -217,6 +217,7 @@ and `moves` (`design-docs/analytics-queries.md` § Tables over time).
 | Rule | Reason |
 |---|---|
 | Day 0 is a picked day, or the day the earliest finding in the selection opened at any severity | Every severity of one selection is drawn from one day, so switching the severity never moves the axis |
+| With no day picked, the moments are read from 729 days back and day 0 is the earliest opening among them; the first opening is read on its own only where none is | Every finding opened since that day closed after it, so the read is the one day 0 asks for. Read on its own, the first opening cost a pass over every finding of the selection: 1.0 s on PostgreSQL over 8,069,776 findings, 26 to 31 s on MySQL over 2,017,318 (`design-docs/analytics-measurements.md` § A twenty-two build estate) |
 | Steps are days ending at midnight UTC, from day 0's start through the coming midnight | The trend's steps |
 | A day 0 more than 729 days back is moved to 729 days back, so at most 730 days are drawn, today included, and the answer and the file name the day used | Two years is the widest window (`design-docs/analytics.md` § The period a report covers) |
 | What was left at day 0's start, and what had no fix then, is stated beside the first day | The lines start from it |
