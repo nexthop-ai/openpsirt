@@ -12,6 +12,7 @@ import {
   columnsOf,
   fromOf,
   leftOut,
+  nowOffered,
   periodOf,
   summaryOf,
   tables,
@@ -375,21 +376,19 @@ describe("Over, whatever From says", () => {
     });
   });
 
-  it("reads Now on a table over time only as its last day", () => {
+  it("offers Now on open findings alone, and reads one day on another table as a period", () => {
     const moves: ChartQuery = {
       from: "moves",
       measures: ["moves"],
       by: ["move"],
-      every: { column: "moved_at", unit: "week", last: 12 },
+      every: { column: "moved_at", unit: "day", last: 1 },
     };
-    const today = withNow(CATALOG, moves);
-    expect(today.every).toEqual({ column: "moved_at", unit: "day", last: 1 });
-    expect(periodOf(today)).toBe("now");
-    expect(withPeriod(CATALOG, today, "week").every).toEqual({
-      column: "moved_at",
-      unit: "week",
-      last: 12,
-    });
+    expect(nowOffered(CATALOG, now)).toBe(true);
+    expect(nowOffered(CATALOG, weekly)).toBe(true);
+    expect(nowOffered(CATALOG, moves)).toBe(false);
+    expect(nowOffered(CATALOG, { from: "code_findings" })).toBe(false);
+    expect(periodOf(moves)).toBe("day");
+    expect(periodOf({ ...weekly, every: { column: "as_of", unit: "day", last: 1 } })).toBe("day");
   });
 
   it("counts open findings by the date each opened beside the backlog's columns", () => {

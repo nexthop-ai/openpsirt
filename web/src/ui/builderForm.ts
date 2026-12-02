@@ -226,27 +226,27 @@ export function withFrom(catalog: QueryCatalog, tree: ChartQuery, from: string):
   return withTable(catalog, tree, over ? catalog.over_time : from);
 }
 
-// What Over says of a tree: now, where it runs over no periods or over the
-// last day alone, or the unit of its periods.
+// What Over says of a tree: now, where it runs over no periods, or the unit
+// of its periods.
 export const NOW = "now";
 export function periodOf(tree: ChartQuery): string {
-  const every = tree.every;
-  if (!every || (every.last === 1 && every.unit === "day")) return NOW;
-  return every.unit;
+  return tree.every ? tree.every.unit : NOW;
 }
 
-// A tree counting what holds now: open findings with no periods, from open
-// findings or the table counting them over time; the last day on any other
-// table, which runs over periods always.
-export function withNow(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
+// Whether Over offers Now on a tree's table: open findings, and the table
+// counting them over time, which Now moves back to open findings. Any other
+// table is read over time only, and its last day alone counts so little of
+// a period that Now there would mislead.
+export function nowOffered(catalog: QueryCatalog, tree: ChartQuery): boolean {
   const from = tree.from || OPEN_FINDINGS;
-  if (from === OPEN_FINDINGS || from === catalog.over_time) {
-    const rest: ChartQuery = { ...tree };
-    delete rest.every;
-    return withTable(catalog, rest, OPEN_FINDINGS);
-  }
-  const column = tree.every?.column ?? offered(catalog, from).time[0]?.name ?? "";
-  return kept(catalog, { ...tree, every: { column, unit: "day", last: 1 } });
+  return from === OPEN_FINDINGS || from === catalog.over_time;
+}
+
+// A tree counting what is open now: open findings with no periods.
+export function withNow(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
+  const rest: ChartQuery = { ...tree };
+  delete rest.every;
+  return withTable(catalog, rest, OPEN_FINDINGS);
 }
 
 // A tree over periods of a unit. Open findings now move to the table counting

@@ -29,23 +29,27 @@ export const TYPE_WORDS: Record<ChartType, string> = {
 export const LAYER_TYPES: readonly ChartType[] = ["lines", "bars"];
 
 // What a query's answer is shaped as: whether it runs over periods, whether
-// a period holds the rows whose moment falls in it, and how many breakdowns
-// and measures it holds. One period, as what is open now, is no time axis.
+// a period holds the rows whose moment falls in it, how many breakdowns and
+// measures it holds, and whether Over offers Now on its table. One period, as
+// what is open now, is no time axis.
 export type Shape = {
   overTime: boolean;
   event: boolean;
   breakdowns: number;
   measures: number;
+  now: boolean;
 };
 
-// The shape of a tree, given whether its time column is an event column.
-export function shapeOf(tree: ChartQuery, event: boolean): Shape {
+// The shape of a tree, given whether its time column is an event column and
+// whether its table offers Now.
+export function shapeOf(tree: ChartQuery, event: boolean, now: boolean): Shape {
   const every = tree.every;
   return {
     overTime: !!every && every.last !== 1,
     event: !!every && event,
     breakdowns: tree.by?.length ?? 0,
     measures: tree.measures?.length ?? 0,
+    now,
   };
 }
 
@@ -72,13 +76,13 @@ export const TYPES: readonly ChartType[] = [
 
 // One thing a type needs of a shape, the words saying what to change to have
 // it, and the shape that change makes. The rule and its words sit together,
-// so a note never says a change the rule does not take. Over says whether
-// Over is the change, so the form can make it.
+// so a note never says a change the rule does not take. Over says the Over
+// change that alone meets it on the shape, so the form can make it.
 type Need = {
   holds: (shape: Shape) => boolean;
   change: (shape: Shape) => string;
   made: (shape: Shape) => Shape;
-  over?: "now" | "every";
+  over?: (shape: Shape) => "now" | "every" | null;
 };
 
 // Words asking for a number of breakdowns from a shape holding another.
@@ -95,13 +99,14 @@ const OVER_TIME: Need = {
   holds: (shape) => shape.overTime,
   change: () => "set Over to Every day or Every week",
   made: (shape) => ({ ...shape, overTime: true }),
-  over: "every",
+  over: () => "every",
 };
+// A table read over time offers no Now, so what holds now is open findings.
 const NOW: Need = {
   holds: (shape) => !shape.overTime,
-  change: () => "set Over to Now",
-  made: (shape) => ({ ...shape, overTime: false, event: false }),
-  over: "now",
+  change: (shape) => (shape.now ? "set Over to Now" : "set From to Open findings and Over to Now"),
+  made: (shape) => ({ ...shape, overTime: false, event: false, now: true }),
+  over: (shape) => (shape.now ? "now" : null),
 };
 const EVENTS: Need = {
   holds: (shape) => shape.event,
@@ -163,7 +168,7 @@ export function typeNote(type: ChartType, shape: Shape): string | null {
 export function overFor(type: ChartType, shape: Shape): "now" | "every" | null {
   const lack = lacking(type, shape);
   const [only] = lack;
-  return lack.length === 1 && only?.over ? only.over : null;
+  return lack.length === 1 ? (only?.over?.(shape) ?? null) : null;
 }
 
 // The types a shape may be drawn as, in the order offered.

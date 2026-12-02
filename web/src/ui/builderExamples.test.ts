@@ -21,8 +21,8 @@ describe("the builder's examples", () => {
     // A type the shape takes, whether its time column is an event column
     // or not.
     expect([
-      ...typesFor(shapeOf(layer.tree, false)),
-      ...typesFor(shapeOf(layer.tree, true)),
+      ...typesFor(shapeOf(layer.tree, false, true)),
+      ...typesFor(shapeOf(layer.tree, true, true)),
     ]).toContain(layer.show);
   });
 

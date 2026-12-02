@@ -21,6 +21,7 @@ import {
   leftOut,
   moreFilters,
   moreBreakdowns,
+  nowOffered,
   offered,
   periodOf,
   summaryOf,
@@ -41,7 +42,7 @@ export const ROW_HELP = {
   From: "What to count: open findings, the findings that came and went, or code findings",
   Count:
     "How to count them: each finding, each issue at a component, or distinct issues or components",
-  Over: "Now counts what's open today. Every day or Every week draws it over time",
+  Over: "Now counts what's open today, on open findings. Every day or Every week draws it over time",
   By: "Splits the count into a series, bar or slice per value, such as one per severity",
   Where: "Keeps only what matches, such as one product, or critical and high",
   Show: "How the answer is drawn. A dimmed type says what to change to get it",
@@ -267,9 +268,10 @@ function Show({
   );
 }
 
-// The periods a query is divided into: now, or every day or week, by the
-// time column chosen where more than one counts them, over a window. A
-// period on open findings reads the table counting them over time.
+// The periods a query is divided into: now, on open findings alone, or every
+// day or week, by the time column chosen where more than one counts them,
+// over a window. A period on open findings reads the table counting them
+// over time.
 function Over({
   catalog,
   tree,
@@ -289,8 +291,6 @@ function Over({
   );
   const columns = columnsOf(catalog, tree);
   const window = every?.since ? "since" : every?.last ? "last" : "start";
-  // A count of periods being typed that is not yet a query of its own.
-  const [typed, setTyped] = useState<string | null>(null);
   return (
     <>
       <label>
@@ -306,9 +306,11 @@ function Over({
             )
           }
         >
-          <option value={NOW} title="What holds today">
-            Now
-          </option>
+          {nowOffered(catalog, tree) && (
+            <option value={NOW} title="What's open today">
+              Now
+            </option>
+          )}
           {(catalog.units ?? [])
             .filter((unit) => offeredUnits.has(unit.name))
             .map((unit) => (
@@ -367,20 +369,10 @@ function Over({
               className="builder-count"
               min={1}
               max={unitOf(every.unit)?.most}
-              value={typed ?? every.last ?? ""}
+              value={every.last ?? ""}
               onChange={(event) => {
                 const last = Number(event.target.value);
-                // The last day alone is Now, which hides this field, so a
-                // count starting with 1 waits until it is left.
-                if (Number.isInteger(last) && last > 0 && !(last === 1 && every.unit === "day")) {
-                  setTyped(null);
-                  set({ ...every, last });
-                } else setTyped(event.target.value);
-              }}
-              onBlur={() => {
-                const last = Number(typed);
-                setTyped(null);
-                if (typed !== null && Number.isInteger(last) && last > 0) set({ ...every, last });
+                if (Number.isInteger(last) && last > 0) set({ ...every, last });
               }}
             />
           )}

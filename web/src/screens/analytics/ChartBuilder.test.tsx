@@ -317,6 +317,24 @@ describe("the chart builder", () => {
     expect(textarea().value).toBe(queryText(scoped));
   });
 
+  it("offers no Now on a table read over time, and says to change From for a ring", async () => {
+    server(MOVES_WEEKLY);
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(MOVES_WEEKLY), show: "" }])),
+    );
+    await settle();
+    const over = [...mount.host().querySelectorAll('select[aria-label="Over"] option')].map(
+      (option) => option.getAttribute("value"),
+    );
+    expect(over).toEqual(["day", "week"]);
+    const ring = [
+      ...mount.host().querySelectorAll<HTMLButtonElement>('[aria-label="Show"] .chip'),
+    ].find((each) => each.textContent === "Ring");
+    expect(ring?.title).toBe("Ring: set From to Open findings and Over to Now");
+    await act(async () => ring?.click());
+    expect(textarea().value).toBe(queryText(MOVES_WEEKLY));
+  });
+
   it("says what each row does on hover, and links the guide", async () => {
     server(BY_SEVERITY);
     mount.render(

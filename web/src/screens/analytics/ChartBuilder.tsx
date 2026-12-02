@@ -23,7 +23,7 @@ import {
   tooLong,
   typeDrawn,
 } from "../../ui/builder";
-import { eventColumn, firstTree, nextLayer } from "../../ui/builderForm";
+import { eventColumn, firstTree, nextLayer, nowOffered } from "../../ui/builderForm";
 import { EXAMPLES, exampleLayers } from "../../ui/builderExamples";
 import { Downloads } from "../../ui/Downloads";
 import { Failed } from "../../ui/Failed";
@@ -147,7 +147,7 @@ export function ChartBuilder() {
   const first = trees[0];
   const shapes = linked.map((_, i) => {
     const tree = trees[i];
-    return tree ? shapeOf(tree, eventColumn(cat, tree)) : undefined;
+    return tree ? shapeOf(tree, eventColumn(cat, tree), nowOffered(cat, tree)) : undefined;
   });
   const shows = linked.map((layer, i) => {
     const shape = shapes[i];
@@ -171,7 +171,9 @@ export function ChartBuilder() {
   // an answer kept while the next one is read is never drawn in the next
   // one's shape: a count by band on a time axis.
   const headQuery = answers[0]?.data?.query;
-  const headShape = headQuery ? shapeOf(headQuery, eventColumn(cat, headQuery)) : undefined;
+  const headShape = headQuery
+    ? shapeOf(headQuery, eventColumn(cat, headQuery), nowOffered(cat, headQuery))
+    : undefined;
   const canLayer = !!first && !!shapes[0]?.overTime && (first.by?.length ?? 0) < 2;
   const longest = linked.some((layer) => tooLong(layer.text));
   const head = answers[0];
