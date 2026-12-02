@@ -14,6 +14,7 @@ justifies. `make measure` re-runs the harness-driven ones.
 - [Component and upgrade views](#component-and-upgrade-views)
 - [A year of nightly scans](#a-year-of-nightly-scans)
 - [Replaced inventory check](#replaced-inventory-check)
+- [Two checks at once](#two-checks-at-once)
 - [Remediation beside a check](#remediation-beside-a-check)
 - [Time to fix from publication](#time-to-fix-from-publication)
 - [Statements matched by name](#statements-matched-by-name)
@@ -256,6 +257,30 @@ The scanner's own run is left out.
 | Single samples | An order of magnitude, as elsewhere here |
 | The check is a scan's apply twice over | Both inventories are fanned out over every occurrence, then compared |
 | The scanner's run dominates | A scan of the image takes minutes; the check's writes are a second |
+
+## Two checks at once
+
+Justifies taking a check's undated issues after its reads, in order of their
+identifiers (`design-docs/findings-closure.md` § Replaced inventories). Model:
+two builds of the full-size switch image, each with its inventory replaced by
+one moving every tenth package, checked at once as two workers check them;
+both report the same 6,843 issues, one at every package: 1,141 undated and
+first seen long before, one in a hundred published while the replaced
+inventory was current, the rest published long before. Medians of five runs on
+the test servers, which other runs shared.
+
+| Engine | Longest take, taken first | Taken last, in order | Both checks, taken first | Taken last, in order |
+|---|---:|---:|---:|---:|
+| PostgreSQL 16 | 900 ms | 48 ms | 1.93 s | 0.79 s |
+| MySQL 8.4 | 685 ms | 11 ms | 1.84 s | 0.64 s |
+| MariaDB 11.4 | 434 ms | 2.5 ms | 1.01 s | 0.56 s |
+
+| Reading | Detail |
+|---|---|
+| Taken first | The second check's take waits out the first check's reading of both inventories, which grows with the build: 600 ms to 1,081 ms on PostgreSQL across the five |
+| Taken last, in order | It waits out only the first check's writes: 45 ms to 56 ms on PostgreSQL across the five |
+| Taken last, in map order | Two checks took the same issues in batches in different orders, and the server broke the deadlock after its timeout, a second on PostgreSQL, before the check went again |
+| SQLite | Not measured: one connection runs one check at a time |
 
 ## Remediation beside a check
 

@@ -376,6 +376,36 @@ func TestADayZeroMoreThanTheWidestWindowBackIsMovedToItsStart(t *testing.T) {
 	})
 }
 
+// The moments are read from the earliest day drawn, so a finding that closed
+// before it is not among them; it still opened before day 0 would.
+func TestHistoryClosedBeforeTheWidestWindowKeepsDayZeroAtItsStart(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.scannedAt(t, twoConsumers(), ago(800), found("CVE-2026-1", libnl))
+		f.closeIt(t, "CVE-2026-1", finding.Upgraded, ago(760))
+		f.scannedAt(t, twoConsumers(), ago(100), found("CVE-2026-2", teamd))
+		b := f.burndown(t, "", finding.Within{})
+		want := time.Now().UTC().Truncate(24 * time.Hour).Add(-(finding.MostBurndownDays - 1) * 24 * time.Hour)
+		if !b.Since.Equal(want) || len(b.Points) != finding.MostBurndownDays {
+			t.Errorf("started on %s over %d days, want %s over %d", b.Since, len(b.Points), want, finding.MostBurndownDays)
+		}
+	})
+}
+
+func TestASelectionWhoseHistoryAllClosedBeforeTheWidestWindowStartsThere(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.scannedAt(t, twoConsumers(), ago(800), found("CVE-2026-1", libnl))
+		f.closeIt(t, "CVE-2026-1", finding.Upgraded, ago(760))
+		b := f.burndown(t, "", finding.Within{})
+		want := time.Now().UTC().Truncate(24 * time.Hour).Add(-(finding.MostBurndownDays - 1) * 24 * time.Hour)
+		if !b.Since.Equal(want) || len(b.Points) != finding.MostBurndownDays {
+			t.Errorf("started on %s over %d days, want %s over %d", b.Since, len(b.Points), want, finding.MostBurndownDays)
+		}
+		if got := burnedOver(b); got.left != 0 {
+			t.Errorf("counted %+v, want nothing left", got)
+		}
+	})
+}
+
 func TestAChosenNameIsNamedWhereNothingOfItReachesTheSeverity(t *testing.T) {
 	each(t, func(t *testing.T, f *fixture) {
 		low := found("CVE-2026-9", teamd)

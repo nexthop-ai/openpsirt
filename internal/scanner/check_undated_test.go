@@ -47,8 +47,13 @@ func undatedMatch(t *testing.T, w *fixture.World) (*checkFixture, *scanner.Check
 // yet run.
 func undatedBefore(t *testing.T, w *fixture.World, name string) *checkFixture {
 	t.Helper()
+	return undatedIn(t, replacedInventory(t, w), name)
+}
+
+// undatedIn is undatedBefore over this replaced inventory.
+func undatedIn(t *testing.T, f *checkFixture, name string) *checkFixture {
+	t.Helper()
 	ctx := t.Context()
-	f := replacedInventory(t, w)
 	f.since = f.arrived.Add(12 * time.Hour)
 	if _, err := f.db.NewUpdate().Table("scan_run").
 		Set(`"database_version" = ?`, f.since.Format(time.RFC3339)).

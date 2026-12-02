@@ -174,31 +174,79 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 	if err != nil {
 		return nil, err
 	}
-	if since.IsZero() {
-		first, err := s.firstOpened(ctx, narrow, within)
-		if err != nil {
-			return nil, err
-		}
-		if first == nil {
-			out.Since = until.Add(-24 * time.Hour)
-			return out, nil
-		}
-		since = *first
+	earliest := until.Add(-MostBurndownDays * 24 * time.Hour)
+	// With no day 0 asked for, the moments are read from the earliest day
+	// drawn, and day 0 is the earliest opening among them. Every finding
+	// opened since that day closed after it, so the read is the one day 0
+	// asks for, and the first opening is not read as a statement of its own
+	// over every finding of the selection.
+	fromFirst := since.IsZero()
+	if fromFirst {
+		since = earliest
 	}
 	since = since.UTC().Truncate(24 * time.Hour)
-	if earliest := until.Add(-MostBurndownDays * 24 * time.Hour); since.Before(earliest) {
+	if since.Before(earliest) {
 		since = earliest
 	}
 	if !since.Before(until) {
 		since = until.Add(-24 * time.Hour)
 	}
-	days := int(until.Sub(since) / (24 * time.Hour))
-	out.Since = since
 
 	rows, err := s.momentsOf(ctx, narrow, within, builds, since, false, true)
 	if err != nil {
 		return nil, err
 	}
+	if fromFirst {
+		var first *time.Time
+		for i := range rows {
+			if at := rows[i].OpenedAt; !at.IsZero() && (first == nil || at.Before(*first)) {
+				first = &at
+			}
+		}
+		if first == nil {
+			// Nothing open since the earliest day drawn: day 0 is the first
+			// opening of the selection, if it holds any.
+			if first, err = s.firstOpened(ctx, narrow, within, `1 = 1`); err != nil {
+				return nil, err
+			}
+			if first == nil {
+				out.Since = until.Add(-24 * time.Hour)
+				return out, nil
+			}
+		}
+		day := first.UTC().Truncate(24 * time.Hour)
+		if day.After(since) {
+			// A finding that closed by the earliest day drawn is not among
+			// the moments, and opened before it: where the selection holds
+			// one, day 0 stays the earliest day drawn. Through the group
+			// index this is a range of each build that is empty unless the
+			// history reaches back that far.
+			older, err := s.firstOpened(ctx, narrow, within, `"f"."closed_at" <= ?`, since)
+			if err != nil {
+				return nil, err
+			}
+			if older != nil {
+				day = since
+			}
+		}
+		if day.After(since) {
+			since = day
+			if !since.Before(until) {
+				since = until.Add(-24 * time.Hour)
+			}
+			// A moment closing at the first opening's midnight is outside
+			// what day 0 reads.
+			kept := rows[:0]
+			for _, row := range rows {
+				if row.ClosedAt == nil || row.ClosedAt.After(since) {
+					kept = append(kept, row)
+				}
+			}
+			rows = kept
+		}
+	}
+	days := int(until.Sub(since) / (24 * time.Hour))
+	out.Since = since
 	// What the name or prefix chose, before the floor narrows it: a name
 	// whose issues are all below the floor still names its package.
 	out.Chosen, out.MoreChosen = chosenPackages(rows, within)
@@ -277,59 +325,33 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 		closure  *trendRow
 	}
 	var absent []comeBack
-	present := make([]bool, days+1)
-	// fixed is whether an open finding of the issue had a fixed version.
-	fixed := make([]bool, days+1)
-	left := make([]bool, days+1)
-	held := make([]string, days+1)
-	ranked := make([]int, days+1)
-	// heldOpen and rankedOpen are the severity an open issue held, answered
-	// or not: an issue open in two products takes the strictest band.
-	heldOpen := make([]string, days+1)
-	rankedOpen := make([]int, days+1)
+	counts := newDayCounts(days)
+	var cuts []int
+	var lows, highs []int
 	for _, one := range identities {
-		clear(present)
-		clear(fixed)
-		clear(left)
-		clear(held)
-		clear(ranked)
-		clear(heldOpen)
-		clear(rankedOpen)
 		group := rows[one.from:one.to]
+		// Each row's open boundaries: opened at or before, and closed after
+		// or not at all.
+		lows, highs = lows[:0], highs[:0]
+		for i := range group {
+			row := &group[i]
+			lo, hi := boundaryAtOrAfter(since, day, row.OpenedAt), days
+			if row.ClosedAt != nil {
+				hi = min(hi, boundaryAtOrAfter(since, day, *row.ClosedAt)-1)
+			}
+			lows, highs = append(lows, max(lo, 0)), append(highs, hi)
+		}
 		// The latest moment the issue was left in the backlog, which says
 		// whether a leaving has held through now.
 		var lastLeft time.Time
 		baseline := map[int]bool{}
 		for i := range group {
 			row := &group[i]
-			spans := answered[row.moment()]
-			// The boundaries the row is open at: opened at or before, and
-			// closed after or not at all.
-			lo, hi := boundaryAtOrAfter(since, day, row.OpenedAt), days
-			if row.ClosedAt != nil {
-				hi = min(hi, boundaryAtOrAfter(since, day, *row.ClosedAt)-1)
-			}
-			for j := max(lo, 0); j <= hi; j++ {
-				at := bound(j)
-				if rank := Ranks(row.Severity); !present[j] || rank > rankedOpen[j] {
-					heldOpen[j], rankedOpen[j] = row.Severity, rank
-				}
-				present[j] = true
-				if !fixed[j] && row.fixedAt(at) {
-					fixed[j] = true
-				}
-				if spans.covered(at) < row.Findings {
-					rank := Ranks(row.Severity)
-					if !left[j] || rank > ranked[j] {
-						left[j], held[j], ranked[j] = true, row.Severity, rank
-					}
-				}
-			}
 			end := now
 			if row.ClosedAt != nil && row.ClosedAt.Before(end) {
 				end = *row.ClosedAt
 			}
-			if last := spans.lastLeft(row.OpenedAt, end, row.Findings, row.ClosedAt == nil); last.After(lastLeft) {
+			if last := answered[row.moment()].lastLeft(row.OpenedAt, end, row.Findings, row.ClosedAt == nil); last.After(lastLeft) {
 				lastLeft = last
 			}
 			if row.OpenedRunID != nil {
@@ -340,68 +362,119 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 				}
 			}
 		}
-		if left[0] {
-			out.Start++
-			if !fixed[0] {
-				out.StartNoFix++
+		// The boundaries the issue's state can change at: a row opening or
+		// closing, a fixed version becoming available, and a dismissal
+		// starting or stopping. Between two the state is the same, so it is
+		// worked out once a stretch and counted over the stretch, never once
+		// a day: an issue open for two years is a stretch or two.
+		cuts = append(cuts[:0], 0)
+		for i := range group {
+			row := &group[i]
+			cuts = append(cuts, lows[i], highs[i]+1)
+			if row.FixUnplaced == 0 && row.FixedFrom != nil {
+				cuts = append(cuts, firstBoundaryAfter(since, day, *row.FixedFrom))
+			}
+			for _, span := range answered[row.moment()] {
+				cuts = append(cuts, boundaryAtOrAfter(since, day, span.from))
+				if span.to != nil {
+					cuts = append(cuts, boundaryAtOrAfter(since, day, *span.to))
+				}
 			}
 		}
-		for k := 0; k < days; k++ {
-			was, is := left[k], left[k+1]
-			if is {
-				points[k].Left++
-				points[k].BySeverity[held[k+1]]++
-				if !fixed[k+1] {
-					points[k].NoFix++
-					points[k].NoFixBySeverity[held[k+1]]++
+		slices.Sort(cuts)
+		cuts = slices.Compact(cuts)
+		stateAt := func(j int) burnState {
+			at := bound(j)
+			var st burnState
+			for i := range group {
+				if j < lows[i] || j > highs[i] {
+					continue
 				}
-			} else if present[k+1] {
-				points[k].AnsweredBySeverity[heldOpen[k+1]]++
-				if !fixed[k+1] {
-					points[k].AnsweredNoFixBySeverity[heldOpen[k+1]]++
+				row := &group[i]
+				if rank := Ranks(row.Severity); !st.present || rank > st.rankedOpen {
+					st.heldOpen, st.rankedOpen = row.Severity, rank
+				}
+				st.present = true
+				if !st.fixed && row.fixedAt(at) {
+					st.fixed = true
+				}
+				if answered[row.moment()].covered(at) < row.Findings {
+					rank := Ranks(row.Severity)
+					if !st.left || rank > st.ranked {
+						st.left, st.held, st.ranked = true, row.Severity, rank
+					}
 				}
 			}
+			return st
+		}
+		var was burnState
+		for c, from := range cuts {
+			if from > days {
+				break
+			}
+			to := days + 1
+			if c+1 < len(cuts) {
+				to = min(cuts[c+1], to)
+			}
+			is := stateAt(from)
+			if from == 0 {
+				if is.left {
+					out.Start++
+					if !is.fixed {
+						out.StartNoFix++
+					}
+				}
+			}
+			// Boundary j closes day j-1.
+			counts.hold(max(from, 1)-1, to-1, is)
+			if from == 0 {
+				was = is
+				continue
+			}
+			k := from - 1
 			switch {
-			case is && !was:
+			case is.left && !was.left:
 				switch {
 				case before[one.id] != nil || !one.minOpened.After(bound(k)):
 					// Back from absent after a sharp removal is the inventory
 					// put right; anything else back is returned, a dismissal
 					// that stopped standing included.
-					if !present[k] {
-						absent = append(absent, comeBack{k, held[k+1], lastClosure(group, before[one.id], bound(k))})
+					if !was.present {
+						absent = append(absent, comeBack{k, is.held, lastClosure(group, before[one.id], bound(k))})
 					} else {
 						points[k].Returned++
-						points[k].move(MovedReturned, held[k+1])
+						points[k].move(MovedReturned, is.held)
 					}
 				case baseline[k]:
 					points[k].Baseline++
-					points[k].move(MovedBaseline, held[k+1])
+					points[k].move(MovedBaseline, is.held)
 				default:
 					points[k].New++
-					points[k].move(MovedNew, held[k+1])
+					points[k].move(MovedNew, is.held)
 				}
-			case was && !is:
+			case was.left && !is.left:
 				// Done only where it has stayed done through now.
 				if lastLeft.After(bound(k + 1)) {
-					continue
+					break
 				}
-				if present[k+1] {
+				if is.present {
 					points[k].Dismissed++
-					points[k].move(MovedDismissed, held[k])
-					continue
+					points[k].move(MovedDismissed, was.held)
+					break
 				}
 				switch leftBy(group, bound(k), bound(k+1)) {
 				case byFix:
 					points[k].Fixed++
-					points[k].move(MovedFixed, held[k])
+					points[k].move(MovedFixed, was.held)
 				case byStatement:
 					points[k].Dismissed++
-					points[k].move(MovedDismissed, held[k])
+					points[k].move(MovedDismissed, was.held)
 				}
 			}
+			was = is
 		}
 	}
+	counts.into(points)
 	closures := make([]*trendRow, 0, len(absent))
 	for _, r := range absent {
 		closures = append(closures, r.closure)
@@ -538,14 +611,15 @@ func chosenPackages(rows []trendRow, within Within) ([]ChosenPackage, bool) {
 	return out, false
 }
 
-// firstOpened is when the earliest finding the narrowing reads opened, or nil
-// where it reads none. It ignores a severity floor, so every floor of one
-// selection draws from one day 0.
+// firstOpened is when the earliest finding the narrowing reads opened, of
+// those meeting a condition, or nil where it reads none. It ignores a severity
+// floor, so every floor of one selection draws from one day 0.
 //
 // With a prefix, grouped by component and each component's identifier read
 // after: grouped on the identifier, a long text, MariaDB took 1.0 s after a
 // year of history against 0.14 s on the component.
-func (s *Store) firstOpened(ctx context.Context, narrow trendNarrowing, within Within) (*time.Time, error) {
+func (s *Store) firstOpened(ctx context.Context, narrow trendNarrowing, within Within, when string,
+	args ...any) (*time.Time, error) {
 	var read []struct {
 		Purl   string    `bun:"purl"`
 		Opened time.Time `bun:"opened"`
@@ -558,7 +632,7 @@ func (s *Store) firstOpened(ctx context.Context, narrow trendNarrowing, within W
 	if !within.Purl.Empty() {
 		q = q.ColumnExpr(`"f"."component_id" AS "component_id"`).GroupExpr(`"f"."component_id"`)
 	}
-	q, err := narrow(ctx, q, `"f"."opened_at" IS NOT NULL`)
+	q, err := narrow(ctx, q, `"f"."opened_at" IS NOT NULL AND `+when, args...)
 	if err != nil {
 		return nil, err
 	}

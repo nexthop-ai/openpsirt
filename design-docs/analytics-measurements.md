@@ -16,6 +16,8 @@ Benchmark runs behind the analytics rules.
 - [Build date axis](#build-date-axis)
 - [No-fix floor](#no-fix-floor)
 - [Deadline compliance](#deadline-compliance)
+- [A twenty-two build estate](#a-twenty-two-build-estate)
+- [Many products](#many-products)
 
 ## Early grouping
 
@@ -537,9 +539,9 @@ median of five reads after a warm one.
 
 | Reading | Detail |
 |---|---|
-| The fix columns cost the burndown a read of each finding from the table | Neither column is in the group index, so the moments are no longer read from the index alone: 610 ms against 785 for the product |
+| The fix columns, read from the table, cost the burndown a read of each finding | 610 ms against 785 for the product; the group index holds both, so the moments are read from it alone (§ A twenty-two build estate) |
 | Beneath the root the walk hides the cost | The walk dominates: 1,971 ms against 1,945, within noise |
-| Beneath a leaf package PostgreSQL loses the index-only plan | The moments statement turns to a sequential scan, 71 ms against 181, and the burndown about 245 ms against 297, on a loaded host |
+| Read from the table, beneath a leaf package PostgreSQL loses the index-only plan | The moments statement turns to a sequential scan, 71 ms against 181, and the burndown about 245 ms against 297, on a loaded host |
 | The trend keeps the index-only read | It reads no fix column |
 
 | Caveat | Detail |
@@ -603,3 +605,124 @@ Every read answered the same figures before and after, on every engine.
 | SQLite reads a period through the issue index | A bound on when a row closed makes it scan `finding_vulnerability_idx` and take each row from the table: 829 ms against 727 ms for the lifetime, and 1,778 ms before |
 | The deferrals join the finding in the order the planner picks | SQLite, in one run: 767 ms for the lifetime and 852 ms for 90 days, against 873 ms and 898 ms with the decision occurrence forced outermost |
 
+## A twenty-two build estate
+
+Justifies the register's page chosen before its rows are read
+(`design-docs/analytics-controls.md` § The disposition register), the fixes'
+occurrences joined to their builds on an expression and the issues still open
+left out before grouping (`design-docs/analytics-program.md` § Remediation
+metrics), day 0 read from the moments (`design-docs/analytics-program.md`
+§ Day 0 and steps), the fix columns in the group index and the burndown's
+state worked out at the days it can change (`design-docs/analytics.md`
+§ Computed on demand), and the occurrence index holding the visibility and
+the component (`design-docs/database-schema.md` § Indexes).
+`TestMeasureTheEstate` builds it; its counts are divided by
+`OPENPSIRT_TEST_ESTATE_DIVISOR`, ten where unset.
+
+### Shape
+
+One product of 22 variants of one branch, each holding the full-size image
+uploaded twice. Three large builds each hold 1,550,000 findings, 190,000 open;
+nineteen small builds each hold 180,000, 62,000 open. Each piece of work sits
+at seven occurrences. The kernel's identity holds 4,000 open issues in every
+build, one triage decision standing at each, and a twenty-fifth of the closed
+history. Closed history is thirty generations 20 days apart, closed by
+upgrades, removals, revisions, replacements and unexplained disappearances;
+every generation but the last two stands at the earlier upload's versions, and
+the last two at the versions held now, and fix 2,000 issues everywhere. At
+divisor one: 8,069,776 findings, 1,747,896 open, 26,000 issues.
+
+PostgreSQL 17 on a disk-backed volume, 1 GB of shared buffers, `work_mem`
+4 MB; MySQL 8.4 and MariaDB 11.4 with a 1 GB buffer pool. Each figure is the
+median of five reads; a read whose first run passes a minute is that one run.
+Each engine ran alone on a shared host.
+
+### Results
+
+The register and remediation, before and after.
+PostgreSQL at divisor one, 8,069,776 findings:
+
+| Read | Before | After |
+|---|--:|--:|
+| Register, first page and count | 4.16 s | 1.18 s |
+| Remediation, 30 days | 6.35 s | 3.44 s |
+
+The servers at divisor four, 2,017,318 findings, and SQLite at divisor ten,
+806,874:
+
+| Read | MySQL before | After | MariaDB before | After | SQLite before | After |
+|---|--:|--:|--:|--:|--:|--:|
+| Register, first page and count | 16.6 s | 5.5 s | 14.0 s | 2.7 s | 548 ms | 259 ms |
+| Remediation, 30 days | 161.7 s, one read | 4.3 s | 5.1 s | 3.0 s | 1.23 s | 916 ms |
+
+The moments and the indexes, from separate runs of the estate before and after
+the fix columns joined the group index, the occurrence index took the
+visibility and the component, and the burndown's state was worked out at the
+days it can change:
+
+| Read | PostgreSQL before | After | MySQL before | After | MariaDB before | After | SQLite before | After |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| Effort, 90 days | 1.70 s | 1.56 s | 531 ms | 417 ms | 224 ms | 140 ms | 61 ms | 46 ms |
+| Home, open now | 6.76 s | 1.82 s | 1.32 s | 1.28 s | 999 ms | 950 ms | 461 ms | 397 ms |
+| Home, backlog by build date | 1.84 s | 1.53 s | 1.03 s | 1.11 s | 855 ms | 859 ms | 372 ms | 350 ms |
+| Home, moves by build date | 1.74 s | 1.56 s | 1.00 s | 1.10 s | 864 ms | 882 ms | 332 ms | 348 ms |
+| Burndown, backlog by day | 14.4 s | 8.7 s | 22.2 s | 6.2 s | 11.6 s | 3.6 s | 2.33 s | 2.19 s |
+| Burndown, moves by day | 14.5 s | 8.9 s | 7.3 s | 6.0 s | 5.6 s | 3.5 s | 2.31 s | 2.18 s |
+
+| PostgreSQL index at divisor one | Before | After |
+|---|--:|--:|
+| Group | 342 MiB | 357 MiB |
+| Occurrence's rows | 1,457 MiB | 1,675 MiB |
+| The table | 1,928 MiB | 1,928 MiB |
+
+| Reading | Detail |
+|---|---|
+| Register | The page was read with every join for every finding of the build, then sorted; the count joined the decisions at every occurrence to count nothing |
+| Time to fix on MySQL | InnoDB sampled 20 index pages and estimated 455 findings a build where 91,696 stood; MySQL read every finding of the product through the build index and tested each against the closing issues, 147 s for the statement. Joined on an expression, 5.0 s |
+| Time to fix | 11,144 issues closing somewhere in the month held 3,278,900 occurrences, and 424 were fixed. Left out while open, the grouping reads the rest alone |
+| Time to fix, still open asked of each row | PostgreSQL hashes a `NOT IN` only where it expects the list to fit in working memory; asked of every open occurrence ungrouped, it searched the list once per row, and the read was stopped past 3 minutes |
+| Day 0 | A minimum over every finding of the selection: 1.0 s on PostgreSQL through the group index alone, 26 to 31 s on MySQL |
+| Home, open now on PostgreSQL | 1,549,995 moments of the open findings; with the fix columns read from the table, each build's range was read through the component index and every finding fetched |
+| Burndown on PostgreSQL | 1,445,008 reduced moments. Read a day at a time, each issue cost 730 steps and a map write for every day it stood open |
+| Effort | 4,000 decision occurrences each joined to 85 findings at the occurrence across the builds, 340,880 rows: read from the table before, from the occurrence index alone after |
+| Effort beside the open occurrences | The visibility and the component after the closing time in the index on open occurrences took SQLite's effort from 68 ms to 144 ms; after the row in the occurrence index, to 45 ms |
+| Build date on MySQL | 1.03 s and 1.00 s against 1.11 s and 1.10 s: the group index is wider by the fix columns, and its reads take the difference |
+| Writing | Seeding the estate took 14 min 24 s before and 13 min 10 s after on PostgreSQL: the wider indexes cost no write measurably |
+| Day 0 by the clock | Fixture times are relative to the run, so a run either side of midnight draws one day more or fewer |
+| MySQL burndown | 7.3 s to 53 s between runs of one statement shape before, with the buffer pool smaller than the indexes it reads |
+
+
+## Many products
+
+Justifies a scope's builds and the issues closing in it bound as lists in
+remediation (`design-docs/analytics-program.md` § Remediation metrics).
+`TestMeasureRemediationAcrossManyProducts` builds 200 products of five builds,
+each build 40 packages of 10 issues, beside one product of five builds of 40
+packages of 200 issues: 440,000 findings over 2,000 issues. Half of each
+build's findings closed by an upgrade in the last 30 days, on 1,000 issues
+closed everywhere; the other half open on the other 1,000. Each figure is the
+median of five reads of 30 days, each engine alone on a shared host, on the
+servers of § A twenty-two build estate.
+
+| Read | Engine | Builds joined by index | Builds joined on an expression | Builds and closing issues listed |
+|---|---|--:|--:|--:|
+| One small product | SQLite | 195 ms | 565 ms | 11 ms |
+| | PostgreSQL 17 | 111 ms | 78 ms | 15 ms |
+| | MySQL 8.4 | 41 ms | 205 ms | 13 ms |
+| | MariaDB 11.4 | 41 ms | 295 ms | 12 ms |
+| The large product | SQLite | 258 ms | 635 ms | 109 ms |
+| | PostgreSQL 17 | 149 ms | 118 ms | 67 ms |
+| | MySQL 8.4 | 900 ms | 682 ms | 108 ms |
+| | MariaDB 11.4 | 198 ms | 378 ms | 184 ms |
+| Every product | SQLite | 1.27 s | 1.34 s | 1.53 s |
+| | PostgreSQL 17 | 445 ms | 625 ms | 480 ms |
+| | MySQL 8.4 | 1.08 s | 883 ms | 896 ms |
+| | MariaDB 11.4 | 1.12 s | 851 ms | 781 ms |
+
+| Reading | Detail |
+|---|---|
+| Joined on an expression | No engine reaches a small product's findings build by build; each reads the occurrences of every issue closing anywhere and filters after |
+| The scope's builds listed, the closing issues asked as a subquery | MySQL probes the subquery once per occurrence, through every closed occurrence of its issue across the deployment: 176 ms for one small product, and 204 ms with the subquery grouped |
+| The scope's builds listed on the occurrences alone | MySQL 38 ms, MariaDB 112 ms against 41 ms, SQLite 208 ms against 195 ms |
+| Every product | Nothing is listed; the figures are the expression join and the open issues left out: 1.53 s against 1.27 s on SQLite and 480 ms against 445 ms on PostgreSQL. Joined by index, MySQL read a 22-build product's findings build by build, 147 s against 5.0 s (§ A twenty-two build estate) |
+| The estate's product | Its 11,144 issues closing in the month at divisor one pass the bound on a listed set, so they are asked as a subquery |

@@ -127,6 +127,12 @@ func (s *Store) Register(ctx context.Context, subject access.Subject, buildID in
 //
 // Its own statement because it is its own cost: a scan of every finding in
 // the build, which is a quarter of a million rows on a real image.
+//
+// Counted over the build's findings with only the joins a narrowing reads.
+// Every other join is to one row or none, so it changes no count: the issue
+// and the component a finding names, its consumer, the rating and the one
+// decision on the record at the occurrence. Joined anyway, every finding of
+// the build is matched to the decisions at its occurrence to count nothing.
 func (s *Store) registerSize(ctx context.Context, subject access.Subject,
 	buildID int64, only Registering) (int, error) {
 
@@ -134,10 +140,10 @@ func (s *Store) registerSize(ctx context.Context, subject access.Subject,
 	if err != nil {
 		return 0, err
 	}
-	// Counted over the same statement the page reads, narrowing included:
-	// counted over the build instead, a filtered page said how many rows the
-	// build holds and every later offset was a page of a different list.
-	total, err := only.narrow(s.registerJoins(productID, narrow)).ColumnExpr(`"f"."id"`).Count(ctx)
+	// Counted over the same narrowing the page reads: counted over the build
+	// instead, a filtered page said how many rows the build holds and every
+	// later offset was a page of a different list.
+	total, err := only.narrow(s.registerKeys(productID, narrow, only, false)).ColumnExpr(`"f"."id"`).Count(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("count what this build holds: %w", err)
 	}
@@ -190,10 +196,20 @@ func (s *Store) RegisterPage(ctx context.Context, subject access.Subject, buildI
 	}
 	limit = database.AWholeBuild.Of(limit)
 
+	// The page's findings are chosen first, ordered and cut on the columns
+	// the order reads, and everything else a row states is read for them
+	// alone: joined before the cut, the decision at every occurrence, the
+	// statement and the agreements were read for every finding of the build
+	// to keep a page of them.
+	keys := only.narrow(s.registerKeys(productID, narrow, only, true)).
+		ColumnExpr(`"f"."id" AS "id"`).
+		OrderExpr(registerOrder).
+		Limit(int64(limit)).Offset(int64(offset))
 	var rows []registerRow
-	err = only.narrow(s.registerQuery(productID, narrow)).
-		Limit(int64(limit)).Offset(int64(offset)).
-		Scan(ctx, &rows)
+	err = s.registerQuery(productID, func(q *bun.SelectQuery) *bun.SelectQuery {
+		return q.TableExpr(`(?) AS "pg"`, keys).
+			Join(`JOIN "finding" AS "f" ON "f"."id" = "pg"."id"`)
+	}).Scan(ctx, &rows)
 	if err != nil {
 		return nil, fmt.Errorf("read what was decided about this build: %w", err)
 	}
@@ -385,8 +401,43 @@ func registerState(word DecisionStanding) (string, bool) {
 	}
 }
 
-// registerJoins is what both the page and the count read from: the build's
-// findings with everything a row or a filter is asked about joined in.
+// registerOrder is the register's order: by issue, the name the build
+// stated for the component, the occurrence, and the finding, which makes it
+// total, so no row is repeated or skipped from one page to the next.
+var registerOrder = `"v"."identifier", ` + registerComponent + `, "f"."occurrence_identity", "f"."id"`
+
+// registerComponent is the name the build stated for the component, which a
+// row shows and the order reads.
+var registerComponent = graph.StatedName("sn", `"f"."build_id"`, `"f"."component_id"`, "c")
+
+// registerKeys is the build's findings narrowed for a reader, with what the
+// narrowing reads and, where ordered, what the order reads, and nothing else:
+// the issue, the component and the name the build stated for it, and the
+// decision on the record only where a narrowing asks about it.
+func (s *Store) registerKeys(productID int64, narrow func(*bun.SelectQuery) *bun.SelectQuery,
+	only Registering, ordered bool) *bun.SelectQuery {
+
+	var q *bun.SelectQuery
+	if len(only.States) > 0 || len(only.Outcomes) > 0 {
+		q = s.registerJoins(productID, narrow)
+	} else {
+		q = narrow(s.db.NewSelect())
+		if ordered || only.Issue != "" {
+			q = q.Join(`JOIN "vulnerability" AS "v" ON "v"."id" = "f"."vulnerability_id"`)
+		}
+		if ordered || only.Component != "" {
+			q = q.Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`)
+		}
+	}
+	if ordered {
+		q = q.Join(graph.StatedJoin("sn", `"f"."build_id"`, `"f"."component_id"`))
+	}
+	return q
+}
+
+// registerJoins is the build's findings with everything a row or a filter is
+// asked about joined in: what a row is read from, and what the page and the
+// count are narrowed over where a narrowing asks about the decision.
 //
 // One spelling, because the count is a statement of its own and a narrowing
 // applied to one and not the other is a page of one list with the total of
@@ -478,7 +529,7 @@ func (s *Store) registerQuery(productID int64,
 		ColumnExpr(`"v"."identifier" AS "vulnerability"`).
 		ColumnExpr(rating.EffectiveExpr + ` AS "severity"`).
 		Join(graph.StatedJoin("sn", `"f"."build_id"`, `"f"."component_id"`)).
-		ColumnExpr(graph.StatedName("sn", `"f"."build_id"`, `"f"."component_id"`, "c") + ` AS "component"`).
+		ColumnExpr(registerComponent + ` AS "component"`).
 		ColumnExpr(graph.StatedVersion("sn", `"f"."build_id"`, `"f"."component_id"`, "c") + ` AS "version"`).
 		ColumnExpr(`"c"."purl" AS "purl"`).
 		ColumnExpr(`"f"."occurrence_identity" AS "occurrence_identity"`).
@@ -528,7 +579,7 @@ func (s *Store) registerQuery(productID int64,
 		ColumnExpr(WordsColumn + ` AS "stated_words"`).
 		ColumnExpr(NotesColumn + ` AS "stated_notes"`).
 		ColumnExpr(`COALESCE("sr"."document", '') AS "stated_file"`).
-		OrderExpr(`"v"."identifier", "component", "f"."occurrence_identity"`)
+		OrderExpr(registerOrder)
 }
 
 // onTheRecord opens the case expression each of the decision occurrence's own

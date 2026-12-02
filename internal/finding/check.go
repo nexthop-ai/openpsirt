@@ -6,7 +6,9 @@ package finding
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -245,17 +247,25 @@ func knownIssues(ctx context.Context, db bun.IDB, reported []Reported) (map[stri
 // merge committed between the read and the check's commit finds no match to
 // rewrite, and the match keeps an opening or an issue the read assumed. The
 // write repeats the condition read, so it matches fewer rows where either
-// moved. It writes a fresh value, because MySQL and MariaDB skip a write that
-// changes nothing and a cluster never certifies a row nothing changed.
-func takeUndated(ctx context.Context, tx bun.IDB, known map[string]issueDating) error {
+// moved, whenever in the transaction it runs. It writes a fresh value, because
+// MySQL and MariaDB skip a write that changes nothing and a cluster never
+// certifies a row nothing changed.
+//
+// held is the issues the check's own merges took and rewrote, each to the
+// issue it stands as, which a merge leaves taken and which no longer match
+// what was read: they are left out, and redateHeld reads them again.
+func takeUndated(ctx context.Context, tx bun.IDB, known map[string]issueDating, held map[int64]int64) error {
 	seen := map[int64]bool{}
 	var undated []int64
 	for _, d := range known {
-		if d.published == nil && !seen[d.issue] {
+		if _, merged := held[d.issue]; d.published == nil && !seen[d.issue] && !merged {
 			seen[d.issue] = true
 			undated = append(undated, d.issue)
 		}
 	}
+	// In one order, so two checks taking the same issues queue rather than
+	// each holding a batch the other waits on.
+	slices.Sort(undated)
 	taken := int64(0)
 	err := database.IDsInBatches(ctx, undated, func(ctx context.Context, batch []int64) error {
 		res, err := tx.NewUpdate().Table("vulnerability").
@@ -277,6 +287,97 @@ func takeUndated(ctx context.Context, tx bun.IDB, known map[string]issueDating) 
 		return database.ErrGoAgain
 	}
 	return nil
+}
+
+// opensAt is when a match of an issue so dated opens over a replaced
+// inventory, and whether that falls inside what the check covers.
+func (r Replaced) opensAt(d issueDating) (time.Time, bool) {
+	when := d.at()
+	if d.unknown(r.ReplacedAt) {
+		// The widest stretch it could have been held over; the date pass
+		// corrects it once OSV dates the issue.
+		when = r.ArrivedAt
+		if r.Since != nil && r.Since.After(when) {
+			when = *r.Since
+		}
+	}
+	return when, (r.Since == nil || !when.Before(r.Since.Add(-r.Lag))) && when.Before(r.ReplacedAt)
+}
+
+// opening is when a match of one issue opens, and whether it is written.
+type opening struct {
+	when time.Time
+	in   bool
+}
+
+// redateHeld dates the issues the check's own merges took as each stands now,
+// which nothing else can move until the check commits. It goes again where
+// one gained a date its merges do not explain: the date pass dated it between
+// the read and the merge, and a name left out as undated may be one to write.
+func (s *Store) redateHeld(ctx context.Context, tx bun.IDB, known map[string]issueDating,
+	held map[int64]int64, r Replaced) (map[int64]opening, error) {
+	if len(held) == 0 {
+		return nil, nil
+	}
+	// An issue kept carries a date its merges explain: one an issue merged
+	// into it held when read, or one an issue the check itself first
+	// recorded came with.
+	read := map[int64]bool{}
+	carried := map[int64]bool{}
+	for _, d := range known {
+		read[d.issue] = true
+		if kept, ok := held[d.issue]; ok && d.published != nil {
+			carried[kept] = true
+		}
+	}
+	for id, kept := range held {
+		if !read[id] {
+			carried[kept] = true
+		}
+	}
+	ids := make([]int64, 0, len(held))
+	for id := range held {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	out := map[int64]opening{}
+	err := database.IDsInBatches(ctx, ids, func(ctx context.Context, batch []int64) error {
+		var now []struct {
+			ID          int64      `bun:"id"`
+			IssueID     int64      `bun:"issue_id"`
+			PublishedAt *time.Time `bun:"published_at"`
+			AskedAt     *time.Time `bun:"dates_asked_at"`
+			FirstSeenAt time.Time  `bun:"first_seen_at"`
+		}
+		if err := tx.NewSelect().
+			TableExpr(`"vulnerability" AS "v"`).
+			Join(`JOIN "vulnerability" AS "s" ON "s"."id" = "v"."issue_id"`).
+			ColumnExpr(`"v"."id" AS "id"`).
+			ColumnExpr(`"s"."id" AS "issue_id"`).
+			ColumnExpr(`"s"."published_at" AS "published_at"`).
+			ColumnExpr(`"s"."dates_asked_at" AS "dates_asked_at"`).
+			ColumnExpr(`"s"."first_seen_at" AS "first_seen_at"`).
+			Where(`"v"."id" IN (?)`, bun.List(batch)).
+			Scan(ctx, &now); err != nil {
+			return err
+		}
+		for _, n := range now {
+			if n.PublishedAt != nil && !carried[held[n.ID]] {
+				return database.ErrGoAgain
+			}
+			when, in := r.opensAt(issueDating{issue: n.IssueID, published: n.PublishedAt,
+				asked: n.AskedAt, firstSeen: n.FirstSeenAt})
+			out[n.ID] = opening{when: when, in: in}
+		}
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, database.ErrGoAgain) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("read when the issues a check merged were published: %w", err)
+	}
+	return out, nil
 }
 
 // CheckReplaced records what a replaced inventory held that no scan saw: the
@@ -309,8 +410,38 @@ func (s *Store) CheckReplaced(ctx context.Context, r Replaced, runID int64, repo
 		if err != nil {
 			return err
 		}
-		if err := takeUndated(ctx, tx, known); err != nil {
-			return err
+		// The undated issues are taken last, after the inventories are read
+		// and before the matches are written, so a check holds them while it
+		// writes and not while it reads two inventories: two checks of
+		// different builds read the same undated issues, and taken first,
+		// each waited out the other's whole check.
+		var merged []*Vulnerabilities
+		// Each absorbed issue maps to the issue that stands, following a
+		// chain of merges within the check: one merge's issue kept can be the
+		// next one's absorbed, and the date lands on the last.
+		held := func() map[int64]int64 {
+			into := map[int64]int64{}
+			for _, interned := range merged {
+				for gone, kept := range interned.absorbed {
+					into[gone] = kept
+				}
+			}
+			out := map[int64]int64{}
+			for gone := range into {
+				kept := gone
+				for hops := 0; hops <= len(into); hops++ {
+					next, ok := into[kept]
+					if !ok || next == kept {
+						break
+					}
+					kept = next
+				}
+				out[gone], out[kept] = kept, kept
+			}
+			return out
+		}
+		taken := func() error {
+			return takeUndated(ctx, tx, known, held())
 		}
 		var kept []Reported
 		published := map[string]time.Time{}
@@ -319,16 +450,8 @@ func (s *Store) CheckReplaced(ctx context.Context, r Replaced, runID int64, repo
 			if !ok {
 				continue
 			}
-			when := d.at()
-			if d.unknown(r.ReplacedAt) {
-				// The widest stretch it could have been held over; the date
-				// pass corrects it once OSV dates the issue.
-				when = r.ArrivedAt
-				if r.Since != nil && r.Since.After(when) {
-					when = *r.Since
-				}
-			}
-			if (r.Since != nil && when.Before(r.Since.Add(-r.Lag))) || !when.Before(r.ReplacedAt) {
+			when, in := r.opensAt(d)
+			if !in {
 				continue
 			}
 			kept = append(kept, one)
@@ -336,22 +459,31 @@ func (s *Store) CheckReplaced(ctx context.Context, r Replaced, runID int64, repo
 		}
 		checked.Dated = len(kept)
 		if len(kept) == 0 {
-			return nil
+			return taken()
 		}
 
 		before, err := s.readRun(ctx, tx, r.BuildID, runID, kept, graph.AtScan(r.ScanID))
 		if err != nil {
 			return err
 		}
+		merged = append(merged, before.interned)
 		after, err := s.readRun(ctx, tx, r.BuildID, runID, kept, graph.AtScan(r.ReplacementID))
 		if err != nil {
 			return err
 		}
+		merged = append(merged, after.interned)
 		publishedOf := map[int64]time.Time{}
 		for name, when := range published {
 			if id, ok := before.vulnerabilities[name]; ok {
 				publishedOf[id] = when
 			}
+		}
+		// An issue the check's own merges took is dated as it stands now,
+		// taken: a merge carries the absorbed issue's date onto one with
+		// none, and the date pass may have dated it before the merge took it.
+		redated, err := s.redateHeld(ctx, tx, known, held(), r)
+		if err != nil {
+			return err
 		}
 		wantBefore, err := before.wanted(kept)
 		if err != nil {
@@ -417,6 +549,12 @@ func (s *Store) CheckReplaced(ctx context.Context, r Replaced, runID int64, repo
 					k.occurrence.consumerID, before.present.nameOf(k.occurrence.consumerID), under)
 			}
 			opened := publishedOf[k.vulnerabilityID]
+			if again, ok := redated[k.vulnerabilityID]; ok {
+				if !again.in {
+					continue
+				}
+				opened = again.when
+			}
 			if opened.Before(r.ArrivedAt) {
 				opened = r.ArrivedAt
 			}
@@ -429,12 +567,17 @@ func (s *Store) CheckReplaced(ctx context.Context, r Replaced, runID int64, repo
 			writing = append(writing, f)
 			issues = append(issues, k.vulnerabilityID)
 		}
+		var covered stretches
+		if len(writing) > 0 {
+			if covered, err = coveredOver(ctx, tx, r.BuildID, issues); err != nil {
+				return err
+			}
+		}
+		if err := taken(); err != nil {
+			return err
+		}
 		if len(writing) == 0 {
 			return Reranked(ctx, tx, before.interned.Moved(), before.startedAt, r.BuildID)
-		}
-		covered, err := coveredOver(ctx, tx, r.BuildID, issues)
-		if err != nil {
-			return err
 		}
 		fresh := writing[:0]
 		for _, f := range writing {

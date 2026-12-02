@@ -27,7 +27,8 @@ func upV0160(ctx context.Context, sqldb *sql.DB) error {
 //
 //   - A finding whose fix state is absent states unknown, a code finding
 //     excepted.
-//   - The finding group index holds the deadline.
+//   - The finding group index holds the deadline, the fix state and the fix
+//     date; the occurrence index holds the visibility and the component.
 //   - Findings are indexed on their occurrence identity, issue and closing
 //     time together.
 //
