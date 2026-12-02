@@ -14122,8 +14122,12 @@ export interface components {
             measures: components["schemas"]["QueryMeasureBody"][] | null;
             /** @description The name a query reads FROM */
             name: string;
+            /** @description Whether a query of it breaks down one way at most */
+            one_breakdown: boolean;
             /** @description Its time columns, one of which EVERY divides */
             time: components["schemas"]["QueryTimeBody"][] | null;
+            /** @description Whether EVERY over it names SINCE or LAST */
+            windowed: boolean;
         };
         QueryTimeBody: {
             /** @description What moment it holds */

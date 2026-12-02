@@ -451,6 +451,8 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 					Name       string   `json:"name"`
 					Breakdowns []string `json:"breakdowns"`
 				} `json:"measures"`
+				OneBreakdown bool `json:"one_breakdown"`
+				Windowed     bool `json:"windowed"`
 			} `json:"tables"`
 		}
 		httpapitest.Read(t, r, "reader", "/v1/query/catalog", &body)
@@ -470,6 +472,19 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 			"open_findings.opened_at event day,week",
 		}) {
 			t.Errorf("the catalog lists the time columns %v", listed)
+		}
+		// A client offers what each table takes: the code finding tables are
+		// split one way and read over a window, and the backlog and moves are
+		// neither.
+		var shapes []string
+		for _, table := range body.Tables {
+			shapes = append(shapes, fmt.Sprintf("%s one=%t windowed=%t", table.Name, table.OneBreakdown, table.Windowed))
+		}
+		if !slices.Equal(shapes, []string{
+			"backlog one=false windowed=false", "moves one=false windowed=false",
+			"code_findings one=true windowed=true", "code_moves one=true windowed=true",
+		}) {
+			t.Errorf("the catalog states the tables' shapes as %v", shapes)
 		}
 		if m := body.Tables[0].Measures; len(m) != 1 || m[0].Name != "issues_at_components" ||
 			!slices.Equal(m[0].Breakdowns, []string{"severity", "fix_released", "dismissed"}) {

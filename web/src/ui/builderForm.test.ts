@@ -8,6 +8,7 @@ import { BANDS } from "./severities";
 import {
   breakdowns,
   chips,
+  moreBreakdowns,
   eventColumn,
   firstTree,
   nextLayer,
@@ -140,10 +141,8 @@ describe("the builder's form", () => {
       "high",
     );
     expect(less.where?.at(-1)).toEqual({ field: "severity", values: ["low"] });
-    expect(withoutValue(CATALOG, tree, "product", "sonic").where?.map((c) => c.field)).toEqual([
-      "branch_or_tag",
-      "variant",
-    ]);
+    // A branch and a variant name nothing without their product.
+    expect(withoutValue(CATALOG, tree, "product", "sonic").where).toBeUndefined();
   });
 
   it("lays the backlog's moves over it, by move, on the same periods", () => {
@@ -174,5 +173,69 @@ describe("the builder's form", () => {
       false,
     );
     expect(eventColumn(CATALOG, { every: { column: "opened_at", unit: "day" } })).toBe(true);
+  });
+
+  it("names the least band kept, whatever order the text named the bands in", () => {
+    const tree: ChartQuery = {
+      from: "backlog",
+      measures: ["issues_at_components"],
+      where: [{ field: "severity", values: [...BANDS.slice(0, 2)].reverse() }],
+      every: { column: "as_of", unit: "day", last: 30 },
+    };
+    expect(chips(CATALOG, tree).map((chip) => chip.said)).toEqual([`${BANDS[1]} and worse`]);
+  });
+
+  it("says a boolean's value in the words the form offers it in", () => {
+    const tree: ChartQuery = {
+      measures: ["findings"],
+      where: [
+        { field: "product", values: ["sonic"] },
+        { field: "exploited", values: [false] },
+      ],
+    };
+    expect(chips(CATALOG, tree).map((chip) => chip.said)).toEqual(["sonic", "No"]);
+    expect(chips(CATALOG, withValue(CATALOG, tree, "exploited", true)).at(-1)?.said).toBe("Yes");
+  });
+
+  it("drops what needs one product with the product, and offers it only beside one", () => {
+    const scoped = firstTree({ product: "sonic", branch_or_tag: "master", variant: "broadcom" });
+    const withRelease = withBy(CATALOG, scoped, ["severity", "release"]);
+    expect(withRelease.by).toEqual(["severity", "release"]);
+    const without = withoutValue(CATALOG, withRelease, "product", "sonic");
+    expect(without.where).toBeUndefined();
+    expect(without.by).toEqual(["severity"]);
+    expect(moreBreakdowns(CATALOG, without).map((field) => field.name)).toEqual([
+      "product",
+      "ecosystem",
+    ]);
+    expect(moreBreakdowns(CATALOG, scoped).map((field) => field.name)).toContain("release");
+  });
+
+  it("offers a table split one way no second breakdown, and keeps its first", () => {
+    const code: ChartQuery = {
+      from: "code_findings",
+      measures: ["code_findings"],
+      by: ["tier"],
+      every: { column: "as_of", unit: "day", last: 30 },
+    };
+    expect(moreBreakdowns(CATALOG, code)).toEqual([]);
+    expect(withBy(CATALOG, code, ["tier", "series"]).by).toEqual(["tier"]);
+    expect(moreBreakdowns(CATALOG, { ...code, by: [] }).map((field) => field.name)).toEqual([
+      "tier",
+      "series",
+    ]);
+  });
+
+  it("drops a filter refining another with the one it refines", () => {
+    const tree: ChartQuery = {
+      from: "backlog",
+      measures: ["issues_at_components"],
+      where: [
+        { field: "beneath", values: ["libnl"] },
+        { field: "beneath_version", values: ["3.7.0"] },
+      ],
+      every: { column: "as_of", unit: "day", last: 30 },
+    };
+    expect(withoutValue(CATALOG, tree, "beneath", "libnl").where).toBeUndefined();
   });
 });

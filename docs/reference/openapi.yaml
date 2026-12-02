@@ -11276,6 +11276,9 @@ components:
         name:
           description: The name a query reads FROM
           type: string
+        one_breakdown:
+          description: Whether a query of it breaks down one way at most
+          type: boolean
         time:
           description: Its time columns, one of which EVERY divides
           items:
@@ -11283,6 +11286,9 @@ components:
           type:
             - array
             - "null"
+        windowed:
+          description: Whether EVERY over it names SINCE or LAST
+          type: boolean
       required:
         - name
         - label
@@ -11290,6 +11296,8 @@ components:
         - time
         - measures
         - fields
+        - one_breakdown
+        - windowed
       type: object
     QueryTimeBody:
       additionalProperties: false

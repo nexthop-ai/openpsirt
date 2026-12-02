@@ -98,5 +98,14 @@
       "every": { "column": "opened_at", "unit": "week", "last": 12 }
     },
     "text": "SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at WEEK LAST 12 WEEKS GROUP BY severity"
+  },
+  {
+    "tree": {
+      "from": "code_moves",
+      "measures": ["code_moves"],
+      "by": ["move"],
+      "every": { "column": "moved_at", "unit": "week", "last": 12 }
+    },
+    "text": "SELECT moved_at, move, COUNT(*) FROM code_moves EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move"
   }
 ]

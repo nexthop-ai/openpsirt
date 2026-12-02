@@ -67,6 +67,31 @@ func TestTheTextTheChartBuilderWritesReadsBackAsItsTree(t *testing.T) {
 	if len(pairs) == 0 {
 		t.Fatal("no pairs were found, so this checked nothing")
 	}
+	// Every table and measure the catalog offers is written by some pair, so a
+	// measure the writer has no aggregate for fails here, where the parser
+	// would refuse its bare name.
+	written := map[string]bool{}
+	for _, pair := range pairs {
+		from := pair.Tree.From
+		if from == "" {
+			from = OpenFindings
+		}
+		for _, m := range pair.Tree.Measures {
+			written[from+"."+m] = true
+		}
+	}
+	cat := Shipped()
+	offered := map[string][]Measure{OpenFindings: cat.Measures}
+	for _, table := range cat.Tables {
+		offered[table.Name] = table.Measures
+	}
+	for table, measures := range offered {
+		for _, m := range measures {
+			if !written[table+"."+m.Name] {
+				t.Errorf("no pair writes %s on %s, so nothing holds the text the builder writes for it", m.Name, table)
+			}
+		}
+	}
 	for _, pair := range pairs {
 		got, err := Parse(pair.Text)
 		if err != nil {

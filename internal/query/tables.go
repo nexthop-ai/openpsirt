@@ -80,6 +80,13 @@ type VirtualTable struct {
 	oneBreakdown bool
 }
 
+// OneBreakdown is whether a query of the table breaks it down one way at
+// most.
+func (t *VirtualTable) OneBreakdown() bool { return t.oneBreakdown }
+
+// Windowed is whether EVERY over the table names SINCE or LAST.
+func (t *VirtualTable) Windowed() bool { return t.codeFindings }
+
 // measure is the table's measure of this name, or nil.
 func (t *VirtualTable) measure(name string) *Measure {
 	for i := range t.Measures {

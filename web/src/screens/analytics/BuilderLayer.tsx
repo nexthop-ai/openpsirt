@@ -4,11 +4,12 @@
 import { useState } from "react";
 import type { ChartQuery, QueryCatalog } from "../../api/chartQuery";
 import { TYPE_WORDS, type ChartType } from "../../ui/builder";
+import { MOST_DAYS } from "./Window";
 import {
   type Every,
-  breakdowns,
   chips,
   filters,
+  moreBreakdowns,
   offered,
   tables,
   withBy,
@@ -40,8 +41,7 @@ export function LayerForm({
 }) {
   const table = offered(catalog, tree.from);
   const by = tree.by ?? [];
-  const more = breakdowns(catalog, tree).filter((field) => !by.includes(field.name));
-  const full = by.length >= catalog.limits.breakdowns;
+  const more = moreBreakdowns(catalog, tree);
   const labelOf = (name: string) =>
     table.fields.find((field) => field.name === name)?.label ?? name;
   return (
@@ -108,7 +108,7 @@ export function LayerForm({
             <span aria-hidden>&times;</span>
           </button>
         ))}
-        {more.length > 0 && !full && (
+        {more.length > 0 && (
           <select
             aria-label="Add a breakdown"
             value=""
@@ -198,7 +198,7 @@ function Over({
           >
             <option value="last">Last</option>
             <option value="since">Since</option>
-            <option value="start">From the start</option>
+            {!table.windowed && <option value="start">From the start</option>}
           </select>
           {window === "last" && (
             <input
@@ -206,7 +206,7 @@ function Over({
               aria-label={every.unit === "day" ? "Days" : "Weeks"}
               className="builder-count"
               min={1}
-              max={every.unit === "day" ? 730 : 104}
+              max={every.unit === "day" ? MOST_DAYS : Math.floor(MOST_DAYS / 7)}
               value={every.last ?? ""}
               onChange={(event) => {
                 const last = Number(event.target.value);

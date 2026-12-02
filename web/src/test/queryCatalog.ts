@@ -67,7 +67,12 @@ export const CATALOG: QueryCatalog = {
         field("fix_released", { kind: "boolean", one: true }),
         field("dismissed", { kind: "boolean", one: true }),
         field("product", { breakdown: false, one: true }),
+        field("branch_or_tag", { breakdown: false, one: true, needs_product: true }),
+        field("beneath", { breakdown: false, one: true }),
+        field("beneath_version", { breakdown: false, one: true, needs: "beneath" }),
       ],
+      one_breakdown: false,
+      windowed: false,
       time: [
         {
           name: "as_of",
@@ -97,12 +102,39 @@ export const CATALOG: QueryCatalog = {
         field("severity", { values: BANDS, and_worse: true }),
         field("product", { breakdown: false, one: true }),
       ],
+      one_breakdown: false,
+      windowed: false,
       time: [
         {
           name: "moved_at",
           label: "Moved at",
           description: "",
           kind: "event",
+          units: ["day", "week"],
+        },
+      ],
+    },
+    {
+      name: "code_findings",
+      label: "Code findings",
+      description: "",
+      measures: [
+        {
+          name: "code_findings",
+          label: "Code findings",
+          description: "",
+          breakdowns: ["tier", "series"],
+        },
+      ],
+      fields: [field("tier"), field("series"), field("product", { breakdown: false, one: true })],
+      one_breakdown: true,
+      windowed: true,
+      time: [
+        {
+          name: "as_of",
+          label: "As of",
+          description: "",
+          kind: "snapshot",
           units: ["day", "week"],
         },
       ],

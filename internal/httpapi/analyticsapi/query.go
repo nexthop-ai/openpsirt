@@ -163,12 +163,14 @@ type QueryTimeBody struct {
 
 // QueryTableBody is one table of the catalog read over time.
 type QueryTableBody struct {
-	Name        string             `json:"name" doc:"The name a query reads FROM"`
-	Label       string             `json:"label" doc:"The name a screen shows"`
-	Description string             `json:"description" doc:"What one row is"`
-	Time        []QueryTimeBody    `json:"time" doc:"Its time columns, one of which EVERY divides"`
-	Measures    []QueryMeasureBody `json:"measures" doc:"Its measures: COUNT(*) of its rows"`
-	Fields      []QueryFieldBody   `json:"fields" doc:"Every column it breaks down by or filters on"`
+	Name         string             `json:"name" doc:"The name a query reads FROM"`
+	Label        string             `json:"label" doc:"The name a screen shows"`
+	Description  string             `json:"description" doc:"What one row is"`
+	Time         []QueryTimeBody    `json:"time" doc:"Its time columns, one of which EVERY divides"`
+	Measures     []QueryMeasureBody `json:"measures" doc:"Its measures: COUNT(*) of its rows"`
+	Fields       []QueryFieldBody   `json:"fields" doc:"Every column it breaks down by or filters on"`
+	OneBreakdown bool               `json:"one_breakdown" doc:"Whether a query of it breaks down one way at most"`
+	Windowed     bool               `json:"windowed" doc:"Whether EVERY over it names SINCE or LAST"`
 }
 
 // QueryLimitsBody is how large a query may be.
@@ -672,10 +674,12 @@ func registerQuery(api huma.API, in core.Deps) {
 			Time: timesBody(cat.Time), Tables: make([]QueryTableBody, 0, len(cat.Tables)),
 			Limits: QueryLimitsBody{Groups: lim.Groups, FilterValues: lim.FilterValues, Breakdowns: lim.Breakdowns},
 		}
-		for _, table := range cat.Tables {
+		for i := range cat.Tables {
+			table := &cat.Tables[i]
 			out.Tables = append(out.Tables, QueryTableBody{
 				Name: table.Name, Label: table.Label, Description: table.Description,
 				Measures: measuresBody(table.Measures), Fields: fieldsBody(table.Fields), Time: timesBody(table.Time),
+				OneBreakdown: table.OneBreakdown(), Windowed: table.Windowed(),
 			})
 		}
 		return &struct{ Body QueryCatalogBody }{Body: out}, nil

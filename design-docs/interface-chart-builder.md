@@ -17,7 +17,8 @@ REQ-50: each query's answer downloads as CSV and JSON, through the same check
 and visibility as the chart.
 
 REQ-60: every filter in force is a chip, removed one value at a time, each
-breakdown is a chip removed on its own, and the form uses the catalog's labels.
+breakdown is a chip removed on its own, and the form names measures, fields,
+tables over time and time columns by the catalog's labels.
 
 REQ-54: a chart over time runs by calendar day or week, or by build date, on
 the time columns each table over time offers, counted as those tables count.
@@ -70,8 +71,8 @@ for the table chosen.
 |---|---|
 | From | Open findings, and each table read over time |
 | Count | The table's measures |
-| Over | Now, on open findings; the table's time columns; then Daily or Weekly, and Last so many periods, Since a day, or From the start |
-| By | A chip per breakdown, and the breakdowns every measure asked supports, up to the catalog's bound |
+| Over | Now, on open findings; the table's time columns; then Daily or Weekly, and Last so many periods, Since a day, or From the start where the table is not read over a window only |
+| By | A chip per breakdown, and the breakdowns every measure asked supports, up to the catalog's bound, or one on a table split one way |
 | Where | A chip per value kept, and every field the table filters on; a closed field offers its values, a boolean Yes and No, an open field a typed value |
 | Show | The chart types the query's shape takes (§ Chart types) |
 
@@ -80,7 +81,10 @@ for the table chosen.
 | A table over time is opened over the last 30 days, or over the window the query had | Every table over time requires EVERY |
 | A change of table keeps each breakdown and filter the new table offers, and drops the rest | The checker refuses a name the table does not hold |
 | EVERY drops a sort and a limit | The checker refuses both over time |
-| A filter keeping a band and every worse one is one chip, named for its least band, and is removed whole | The table refuses any other set of bands |
+| A filter keeping a band and every worse one is one chip, named for its least band in the ladder's order, and is removed whole | The table refuses any other set of bands; text may name them in any order |
+| A boolean chip says Yes or No | As the form offers it |
+| A field needing one product is offered only beside a product filter naming one, and goes with that product | The checker refuses it alone |
+| A filter refining another goes with the one it refines | The checker refuses it alone |
 | A field taking one value replaces its value; any other field adds one | As the catalog states each field |
 | A sort or limit the text wrote is kept and has no control | The form offers what charts need; the text says the rest |
 

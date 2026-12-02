@@ -712,7 +712,7 @@ notes.
 | Rows | One row per group, or per period and value of each breakdown, each value in its column's kind |
 | Truncated | Whether more groups matched than the limit let through; never over time |
 | Notes | The limit in force, the one asked for or the groups bound, cut or not; over time, no limit, and what § Notes lists |
-| Query | The checked query as a tree, the one its text wrote where it was sent as text |
+| Query | The query as a tree, as sent or as its text wrote it: the values in the order written, before a band filter is put in the ladder's order |
 
 A date is written as 2026-03-31. A day or a week is dated by its last day.
 

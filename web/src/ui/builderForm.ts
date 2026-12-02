@@ -14,8 +14,16 @@ type Time = NonNullable<QueryCatalog["time"]>[number];
 type Condition = NonNullable<ChartQuery["where"]>[number];
 export type Every = NonNullable<ChartQuery["every"]>;
 
-// What one table offers: its measures, fields and time columns.
-type Offered = { measures: Measure[]; fields: Field[]; time: Time[]; overTime: boolean };
+// What one table offers: its measures, fields and time columns, whether it is
+// read over time, split one way at most, and read over a window only.
+type Offered = {
+  measures: Measure[];
+  fields: Field[];
+  time: Time[];
+  overTime: boolean;
+  oneBreakdown: boolean;
+  windowed: boolean;
+};
 
 // What the catalog offers for the table a tree reads: open findings, or one
 // of the tables read over time, which take EVERY always.
@@ -27,6 +35,8 @@ export function offered(catalog: QueryCatalog, from: string | undefined): Offere
       fields: catalog.fields ?? [],
       time: catalog.time ?? [],
       overTime: false,
+      oneBreakdown: false,
+      windowed: false,
     };
   }
   const table = (catalog.tables ?? []).find((each) => each.name === name);
@@ -35,6 +45,8 @@ export function offered(catalog: QueryCatalog, from: string | undefined): Offere
     fields: table?.fields ?? [],
     time: table?.time ?? [],
     overTime: true,
+    oneBreakdown: table?.one_breakdown ?? false,
+    windowed: table?.windowed ?? false,
   };
 }
 
@@ -58,6 +70,27 @@ export function breakdowns(catalog: QueryCatalog, tree: ChartQuery): Field[] {
   );
 }
 
+// Whether a tree names exactly one product, which a field whose values repeat
+// across products needs beside it.
+function oneProduct(tree: ChartQuery): boolean {
+  return (tree.where ?? []).some(
+    (condition) => condition.field === "product" && (condition.values ?? []).length === 1,
+  );
+}
+
+// The breakdowns the form offers to add: those the tree may take that it does
+// not hold, none past the table's or the deployment's bound, and none needing
+// one product where the tree names none.
+export function moreBreakdowns(catalog: QueryCatalog, tree: ChartQuery): Field[] {
+  const by = tree.by ?? [];
+  const most = offered(catalog, tree.from).oneBreakdown ? 1 : catalog.limits.breakdowns;
+  if (by.length >= most) return [];
+  const product = oneProduct(tree);
+  return breakdowns(catalog, tree).filter(
+    (field) => !by.includes(field.name) && (product || !field.needs_product),
+  );
+}
+
 // The fields a tree may filter on.
 export function filters(catalog: QueryCatalog, tree: ChartQuery): Field[] {
   return offered(catalog, tree.from).fields.filter((field) => field.filter);
@@ -74,12 +107,23 @@ export function eventColumn(catalog: QueryCatalog, tree: ChartQuery): boolean {
 
 // A tree with what its table and measures no longer offer left out: a
 // breakdown, a filter, a sort on either, and the sort and limit EVERY refuses.
+// A field needing one product goes where the tree names none, a filter needing
+// another goes without it, and a table split one way keeps the first.
 function kept(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
-  const by = new Set(breakdowns(catalog, tree).map((field) => field.name));
-  const filtered = new Set(filters(catalog, tree).map((field) => field.name));
+  const table = offered(catalog, tree.from);
+  const product = oneProduct(tree);
+  const allowed = (field: Field | undefined) => !!field && (product || !field.needs_product);
+  const by = new Map(breakdowns(catalog, tree).map((field) => [field.name, field]));
+  const filtered = new Map(filters(catalog, tree).map((field) => [field.name, field]));
   const out: ChartQuery = { ...tree };
-  const keptBy = (tree.by ?? []).filter((name) => by.has(name));
-  const keptWhere = (tree.where ?? []).filter((condition) => filtered.has(condition.field));
+  const keptBy = (tree.by ?? [])
+    .filter((name) => allowed(by.get(name)))
+    .slice(0, table.oneBreakdown ? 1 : undefined);
+  const named = new Set((tree.where ?? []).map((condition) => condition.field));
+  const keptWhere = (tree.where ?? []).filter((condition) => {
+    const field = filtered.get(condition.field);
+    return allowed(field) && (!field?.needs || named.has(field.needs));
+  });
   if (keptBy.length > 0) out.by = keptBy;
   else delete out.by;
   if (keptWhere.length > 0) out.where = keptWhere;
@@ -208,10 +252,20 @@ export function chips(
     const label = field?.label ?? condition.field;
     const values = condition.values ?? [];
     if (field?.and_worse) {
-      const least = String(values.at(-1) ?? "");
+      // The least band kept, in the catalog's order, whatever order the
+      // text named them in.
+      const held = values.map((value) => String(value).toLowerCase());
+      const least =
+        (field.values ?? []).filter((band) => held.includes(band)).at(-1) ??
+        String(values.at(-1) ?? "");
       return [{ field: condition.field, label, value: least, said: `${least} and worse` }];
     }
-    return values.map((value) => ({ field: condition.field, label, value, said: String(value) }));
+    return values.map((value) => ({
+      field: condition.field,
+      label,
+      value,
+      said: value === true ? "Yes" : value === false ? "No" : String(value),
+    }));
   });
 }
 
