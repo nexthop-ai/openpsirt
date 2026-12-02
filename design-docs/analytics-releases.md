@@ -56,7 +56,9 @@ document; the comparison screen keeps all three sets.
 
 A branch beside the last release cut from it: *8 criticals now, v2.4.1 shipped
 with 4*, from scans already collected, as issues at components at or above the
-minimum severity, named beside the number (REQ-30).
+minimum severity, named beside the number (REQ-30). The API answers it; no
+screen draws the comparison. The release page reads its counts of the build
+asked for, once per variant, for its open figures.
 
 | Rule | Reason |
 |---|---|
@@ -64,11 +66,10 @@ minimum severity, named beside the number (REQ-30).
 | The release is the newest scanned tag cut from this branch; with none, the comparison is absent and says what is missing | Zeroes report a clean release that does not exist |
 | A tag is not compared against itself | |
 | A build nothing has scanned, or whose every upload was refused, says nothing is scanned there yet | |
-| The count carries its list, worst first, bounded to the worst few; the linked list is where it is worked | |
-| The component name shrinks with an ellipsis, whole on the title | |
+| The count carries its list, worst first, bounded to the worst few; the findings list is where it is worked | |
 | A row carries the version | A group is keyed on the fold |
 | Anything agreed to is absent from the list | Agreeing is deciding to ship with it |
-| Read through the findings list's reader at the same line, and linked without the list's defaults | The list it opens is the list it counts |
+| Read through the findings list's reader at the same line | The findings list asked the same way is the list it counts |
 
 ## Known issues at release
 

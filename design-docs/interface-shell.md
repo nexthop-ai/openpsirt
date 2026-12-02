@@ -162,8 +162,8 @@ are asked occasionally and are the slowest read.
 ### Dependencies figures
 
 Open issues, known exploited, overdue and due soon, then the trend of open, new,
-returned and corrected issues, severity over time, open issues by severity, and
-release readiness. Each counts dependency findings, drawn under `design-docs/interface.md`
+returned and corrected issues, severity over time, and open issues by severity.
+Each counts dependency findings, drawn under `design-docs/interface.md`
 § Families a reader holds at the picked scope.
 
 | Rule | Reason |
@@ -174,7 +174,6 @@ release readiness. Each counts dependency findings, drawn under `design-docs/int
 
 | Panel | Rule |
 |---|---|
-| Release readiness | The picked branch against the last release cut from it, band by band, the move shown as a direction colored by meaning (fewer is better). Drawn only for a whole build on a branch |
 | Overdue and due soon | One read of the deadline list, each tile opening the list it counts. The read is capped and ordered soonest first, so a cut page holding a row still due holds every overdue row. Overdue is a floor only where the whole cut page is overdue; due soon wherever the page is cut. The all-products figure follows the same rule over its own read |
 
 ### Security testing figures
