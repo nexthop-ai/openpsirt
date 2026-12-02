@@ -88,7 +88,7 @@ alike; § Burndown adds what a dismissal answers.
 
 | Rule | Reason |
 |---|---|
-| A step is a day or a week, asked as the last 1 to 730 days or 1 to 104 weeks; a week is its last day's backlog and every move in it | Two years is the widest window (`design-docs/analytics.md` § The period a report covers) |
+| A step is a day or a week, asked as the last 1 to 730 days or 1 to 104 weeks; a week is its last day's backlog and every move in it. A chart query also steps by calendar month (`design-docs/analytics-queries.md` § Every) | Two years is the widest window (`design-docs/analytics.md` § The period a report covers) |
 | Steps end at midnight UTC, the last at the coming one; each point is dated by its last day | A day holds whole days, and a fix at 23:00 lands on its own date |
 | A step holds the interval after the previous step's end, up to and including its own end | A moment on a boundary belongs to the step it ends |
 | The read covers findings open at day 0's start or opened since, through now; whether an issue was present before day 0 is asked of the findings closed before it, for the issues the read did not reach opened at or before day 0's start | Cost follows day 0, not the deployment's age (REQ-74) |
@@ -117,7 +117,7 @@ inside one step. The query language reads it as `backlog` and `moves` every
 | Rule | Reason |
 |---|---|
 | Any selection: every product, a product, a branch or tag, or one build, on products the reader may read | The same question at every scope Home offers |
-| A period is a day or a week ending at midnight UTC, the last at the coming one, as on the calendar; every period from the one holding the earliest build time through today is a point unless `last` or `since` bounds them, each dated by its last day; Home asks the last twelve weeks | A chart's axis has every period, and a week with no build reads as the one before; each period reads every build, so the cost follows the window, and twelve weeks read in under two thirds of a second on every engine (`design-docs/analytics-measurements.md` § Build date axis) |
+| A period is a day, a week or a calendar month ending at midnight UTC, the last at the coming one, as on the calendar; every period from the one holding the earliest build time through today is a point unless `last` or `since` bounds them, each dated by its last day; Home asks the last twelve weeks | A chart's axis has every period, and a week with no build reads as the one before; each period reads every build, so the cost follows the window, and twelve weeks read in under two thirds of a second on every engine (`design-docs/analytics-measurements.md` § Build date axis) |
 | At a point, each build is read as its newest upload built by the step's end; a build with none by then adds nothing | Builds are released at different dates, and each counts as what it shipped then |
 | An inventory is current from its arrival until the next applied one arrives | The replaced-inventory check reads currency the same way (`design-docs/findings-closure.md` § Replaced inventories) |
 | A replaced inventory is read at the start of the last successful scan of its build, other than a check, that started while it was current | What was known of it then; dating it today would cost a scan each (REQ-54) |

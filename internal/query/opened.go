@@ -41,7 +41,7 @@ func dayOf(n int64) string {
 // that is before the first.
 func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked) (Table, error) {
 	p := q.opened
-	length := unitDays[p.unit]
+	step := unitSteps[p.unit]
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	last := dayNumber(today)
 	earliest := today.AddDate(0, 0, 1-finding.MostBurndownDays)
@@ -60,7 +60,10 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 	if readable, ok := finding.NewStore(s.db).OpenReadable(subject); ok {
 		day := database.DayNumber(s.db, database.Composed(`"f"."opened_at"`))
 		over := &openedPeriods{day: day, from: dayNumber(from), period: func(day string) string {
-			return database.PeriodEnd(database.Composed(day), last, length)
+			if step.Month {
+				return database.MonthEnd(s.db, database.Composed(day))
+			}
+			return database.PeriodEnd(database.Composed(day), last, step.Days)
 		}}
 		second := s.levels(q, readable, over)
 		third := s.db.NewSelect().TableExpr(`(?) AS "answer"`, second).
@@ -89,7 +92,8 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 			if err != nil {
 				return Table{}, err
 			}
-			end, opened := row[0].(int64), row[1].(int64)
+			// The month holding today ends on today.
+			end, opened := min(row[0].(int64), last), row[1].(int64)
 			if first < 0 || opened < first {
 				first = opened
 			}
@@ -129,12 +133,9 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 	}
 	zero := time.Unix(start*24*60*60, 0).UTC()
 	out.Notes.DayZero = &zero
-	var ends []int64
-	for end := last; end >= start; end -= int64(length) {
-		ends = append(ends, end)
-	}
-	for i := len(ends) - 1; i >= 0; i-- {
-		end := ends[i]
+	day := 24 * time.Hour
+	for _, at := range step.Ends(zero, today.Add(day)) {
+		end := dayNumber(at.Add(-day))
 		for k, values := range combos {
 			row := append([]any{dayOf(end)}, values...)
 			if c, held := counts[end][k]; held {

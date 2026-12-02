@@ -227,7 +227,7 @@ var keywords = map[string]bool{
 	// EVERY and the words of its clause are this product's own; SQL has no
 	// equivalent.
 	"EVERY": true, "SINCE": true, "LAST": true, "DATE": true,
-	"DAY": true, "DAYS": true, "WEEK": true, "WEEKS": true,
+	"DAY": true, "DAYS": true, "WEEK": true, "WEEKS": true, "MONTH": true, "MONTHS": true,
 }
 
 // tables is every table a query reads FROM, in capitals, with its name.
@@ -237,7 +237,7 @@ var tables = map[string]string{
 }
 
 // units is every unit EVERY divides by, in capitals, and LAST's plural of it.
-var units = map[string]string{"DAY": "DAYS", "WEEK": "WEEKS"}
+var units = map[string]string{"DAY": "DAYS", "WEEK": "WEEKS", "MONTH": "MONTHS"}
 
 // notOffered is every SQL word the grammar refuses, with why or what to
 // write instead. None is a name, so a word SQL gives a meaning is never read
@@ -574,7 +574,7 @@ func (p *parser) every(t *Tree) (placed, error) {
 	}
 	unit := p.peek()
 	if unit.kind != tokenWord || units[unit.word] == "" {
-		return placed{}, p.fail("DAY or WEEK")
+		return placed{}, p.fail("DAY, WEEK or MONTH")
 	}
 	p.at++
 	t.Every = &Every{Column: column.name, Unit: strings.ToLower(unit.word)}

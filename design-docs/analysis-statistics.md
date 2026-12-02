@@ -47,7 +47,7 @@ SELECT move, COUNT(*) FROM code_moves WHERE product = 'sonic'
 
 | Table | Part | Holds |
 |---|---|---|
-| `code_findings` | A row per period, a day or a week, and part of the split | Its last day; the code findings not fixed at its end |
+| `code_findings` | A row per period, a day, a week or a calendar month, and part of the split | Its last day; the code findings not fixed at its end |
 | `code_findings` | By `tier` | Memory safety, input, resource, other: the tier of the rule's weaknesses (`design-docs/analysis-queue.md` § Weakness families), every tier named, zero included |
 | `code_findings` | By `series` | Each series with a code finding counted anywhere in the window, zero in the periods it has none |
 | `code_findings` | By `method` | Every testing method, zero included |
@@ -58,7 +58,7 @@ SELECT move, COUNT(*) FROM code_moves WHERE product = 'sonic'
 |---|---|
 | Not fixed runs from a code finding's opening until a person closes it as fixed | A decision answers a code finding and closes nothing; absence closes nothing |
 | A day's opened and fixed are the difference between its set and the day before's, so the three numbers agree; the first day has no difference | |
-| A week's moves are its days' moves summed | `code_moves` is an event table, as `moves` is |
+| A week's or a month's moves are its days' moves summed | `code_moves` is an event table, as `moves` is |
 | `code_moves` breaks down by move alone | The computation splits what is not fixed, never what moved |
 | Counted by occurrence, once however many builds in the scope hold it, and not fixed while any of them holds it unfixed (REQ-17) | A code finding carried to the next build is one piece of work |
 | Plotted on when a run was applied, the time a code finding opened, as the dependency trend is | A built-time axis would differ from every other chart |
@@ -69,8 +69,8 @@ SELECT move, COUNT(*) FROM code_moves WHERE product = 'sonic'
 | No table of presence spans; every step is worked out from opening and closing times (REQ-74) | A return after absence is mostly analyzer nondeterminism, and absence closes nothing |
 | Each occurrence's steps are spans from its findings' openings and closings, read in one statement and counted in the application | A statement per step is hundreds of round trips; one statement takes 46 ms on PostgreSQL and 257 ms on MySQL 8.4 for 104 weeks of 4,000 code findings on a 16,000-component build (`design-docs/analysis-measurements.md` § Trend of code findings) |
 | Each count is kept as its change at each step and summed once | Visiting every occurrence at every step read 104 weeks as 728 days in 597 to 744 ms a table on PostgreSQL, against 202 to 325 ms in weekly steps; summed, the work follows the findings and the steps apart, unmeasured |
-| Worked out daily from day 0 whatever the unit, a week read from its days | One answer per day keeps a weekly and a daily chart in agreement |
-| A window is `since` or `last`, up to 730 days or 104 weeks; neither is refused; a `since` further back reads the last 730 days | Two years is the backlog's widest window (`design-docs/analytics-queries.md` § Every); with neither, day 0 would be the oldest code finding's opening |
+| Worked out daily from day 0 whatever the unit, a week or a month read from its days | One answer per day keeps a weekly and a daily chart in agreement |
+| A window is `since` or `last`, up to 730 days, 104 weeks or 24 months; neither is refused; a `since` further back reads the last 730 days | Two years is the backlog's widest window (`design-docs/analytics-queries.md` § Every); with neither, day 0 would be the oldest code finding's opening |
 
 ## Analyzer markers
 

@@ -74,7 +74,7 @@ describe("a bound the interface stops at", () => {
         };
       }
     ).components.schemas.QueryEvery?.properties.last?.description;
-    expect(every).toContain(`up to ${MOST_DAYS} days or ${MOST_WEEKS} weeks`);
+    expect(every).toContain(`up to ${MOST_DAYS} days, ${MOST_WEEKS} weeks`);
   });
 
   it("offers no report window longer than the server answers", () => {

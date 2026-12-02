@@ -33,6 +33,22 @@
     ]
   },
   {
+    "name": "Fixed each month",
+    "says": "Findings fixed each month, the last 12",
+    "layers": [
+      {
+        "tree": {
+          "from": "moves",
+          "measures": ["moves"],
+          "where": [{ "field": "move", "values": ["fixed"] }],
+          "every": { "column": "moved_at", "unit": "month", "last": 12 }
+        },
+        "text": "SELECT moved_at, COUNT(*) FROM moves WHERE move = 'fixed' EVERY moved_at MONTH LAST 12 MONTHS",
+        "show": "bars"
+      }
+    ]
+  },
+  {
     "name": "Open now by ecosystem",
     "says": "Open now in each ecosystem, the 20 largest",
     "layers": [

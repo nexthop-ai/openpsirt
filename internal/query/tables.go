@@ -42,12 +42,16 @@ func TimeKinds() []TimeKind { return []TimeKind{Event, Snapshot} }
 
 // The units EVERY divides a time column into.
 const (
-	UnitDay  = "day"
-	UnitWeek = "week"
+	UnitDay   = "day"
+	UnitWeek  = "week"
+	UnitMonth = "month"
 )
 
-// unitDays is how many days a unit of the calendar spans.
-var unitDays = map[string]int{UnitDay: 1, UnitWeek: 7}
+// unitSteps is how each unit divides a trend's days: a day, seven days
+// counted back from today, or a calendar month in UTC.
+var unitSteps = map[string]finding.Step{
+	UnitDay: finding.Daily, UnitWeek: {Days: 7}, UnitMonth: finding.Monthly,
+}
 
 // TimeColumn is a column of a table holding a moment, which EVERY divides
 // into periods.
@@ -257,12 +261,12 @@ func Tables() []VirtualTable {
 		}, selection()...),
 		Time: []TimeColumn{
 			{
-				Name: fieldAsOf, Label: "Scan date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
+				Name: fieldAsOf, Label: "Scan date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek, UnitMonth},
 				Description: "The moment the backlog is read at: each day's end, midnight UTC, through today's coming one. " +
 					"A period holds its last snapshot",
 			},
 			{
-				Name: fieldBuiltAt, Label: "Build date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
+				Name: fieldBuiltAt, Label: "Build date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek, UnitMonth},
 				Description: "The build date the backlog is read at: at each period's end, every build is read as its newest " +
 					"upload built by then leaves it, a replaced upload as of its last scan and the current one now. A period " +
 					"holds its last snapshot, so a period holding no build time reads what the one before read. " +
@@ -295,11 +299,11 @@ func Tables() []VirtualTable {
 		}, selection()...),
 		Time: []TimeColumn{
 			{
-				Name: fieldMovedAt, Label: "Date moved", Kind: Event, Units: []string{UnitDay, UnitWeek},
+				Name: fieldMovedAt, Label: "Date moved", Kind: Event, Units: []string{UnitDay, UnitWeek, UnitMonth},
 				Description: "The day the move happened, midnight UTC to midnight UTC. A period holds every move in it",
 			},
 			{
-				Name: fieldBuiltAt, Label: "Build date", Kind: Event, Units: []string{UnitDay, UnitWeek},
+				Name: fieldBuiltAt, Label: "Build date", Kind: Event, Units: []string{UnitDay, UnitWeek, UnitMonth},
 				Description: "The build date a move is seen at: each move between one period's snapshot of the backlog by " +
 					"build date and the next, which holds every open issue at a component, dismissed or not. A dismissal is " +
 					"no move by build date, and fixed counts an issue that left by a fix whether a dismissal answered it. " +
@@ -401,7 +405,11 @@ func (s *Store) RunEvery(ctx context.Context, subject access.Subject, q Checked,
 	if len(b.Points) == 0 {
 		return out, nil
 	}
-	for _, period := range periods(len(b.Points), unitDays[e.unit]) {
+	ends := make([]time.Time, len(b.Points))
+	for i, p := range b.Points {
+		ends[i] = p.At
+	}
+	for _, period := range periods(ends, unitSteps[e.unit]) {
 		at := lastDay(b.Points[period.to-1].At)
 		if e.table.Name == Backlog {
 			out.Rows = append(out.Rows, e.backlogRows(at, b.Points[period.to-1])...)
@@ -427,8 +435,7 @@ func (s *Store) runBuilt(ctx context.Context, subject access.Subject, q Checked,
 	within finding.Within) (Table, error) {
 	out := Table{Columns: columnsEvery(q)}
 	e := q.every
-	trended, err := ingest.NewStore(s.db).BuiltTrend(ctx, subject, scope, within,
-		time.Duration(unitDays[e.unit])*24*time.Hour, e.since)
+	trended, err := ingest.NewStore(s.db).BuiltTrend(ctx, subject, scope, within, unitSteps[e.unit], e.since)
 	if err != nil {
 		return Table{}, err
 	}
@@ -456,15 +463,23 @@ func (s *Store) runBuilt(ctx context.Context, subject access.Subject, q Checked,
 // to to, exclusive.
 type span struct{ from, to int }
 
-// periods divides days into periods of length days, the last ending today
-// and the first holding what is left over.
-func periods(days, length int) []span {
+// periods divides a trend's days, each given by the midnight ending it and
+// the last ending today, into the periods of a step: the days each period
+// holds, oldest first. Days in periods of several end on the last day and
+// every whole period before it, so the first holds what is left over; a
+// month holds the days of its calendar month.
+func periods(ends []time.Time, step finding.Step) []span {
 	var out []span
-	for to := days; to > 0; to -= length {
-		out = append(out, span{from: max(0, to-length), to: to})
+	if len(ends) == 0 {
+		return out
 	}
-	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
-		out[i], out[j] = out[j], out[i]
+	last := ends[len(ends)-1]
+	for i, end := range ends {
+		if i > 0 && step.End(end, last).Equal(step.End(ends[i-1], last)) {
+			out[len(out)-1].to = i + 1
+			continue
+		}
+		out = append(out, span{from: i, to: i + 1})
 	}
 	return out
 }

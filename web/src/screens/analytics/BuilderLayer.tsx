@@ -47,7 +47,7 @@ import { queryText } from "../../ui/queryText";
 export const ROW_HELP = {
   From: "What to count: open findings, new and fixed ones, or code findings",
   Count: "Count findings, issues at components, issues or components",
-  Over: "Now, or a line over time: every day or every week",
+  Over: "Now, or a line over time: every day, week or month",
   By: "Split it up, say one line or bar per severity",
   Where: "Only count what matches, say one product, or critical and high",
   Show: "Chart type. Hover a dimmed one to see what it needs",
@@ -121,7 +121,7 @@ export function LayerForm({
     if (over === "now") return withNow(catalog, tree);
     const every = tree.every;
     if (every?.last === 1)
-      return withEvery(catalog, tree, { ...every, last: firstLast(every.unit) });
+      return withEvery(catalog, tree, { ...every, last: firstLast(catalog, every.unit) });
     return withPeriod(catalog, tree, "week");
   };
   // The Over change that draws a type, where one does: the tree it makes,
@@ -391,7 +391,7 @@ function Over({
             onChange={(event) => {
               const { column: name, unit } = every;
               if (event.target.value === "last") {
-                set({ column: name, unit, last: firstLast(unit) });
+                set({ column: name, unit, last: firstLast(catalog, unit) });
               } else if (event.target.value === "since") {
                 set({ column: name, unit, since: daysAgo(30) });
               } else set({ column: name, unit });

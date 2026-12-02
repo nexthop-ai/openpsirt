@@ -177,13 +177,9 @@ function kept(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
 // The window a table over time starts with: the last twelve weeks.
 const FIRST_WINDOW = { unit: "week", last: 12 } as const;
 
-// The periods a unit starts with when Over turns to it.
-// eslint-disable-next-line no-restricted-syntax -- keyed on the query catalog's unit names, which have no generated union
-const FIRST_LAST: Record<string, number> = { day: 30, week: 12 };
-
-// How many periods of a unit a window starts with.
-export function firstLast(unit: string): number {
-  return FIRST_LAST[unit] ?? FIRST_WINDOW.last;
+// How many periods of a unit a window starts with, as the catalog says.
+export function firstLast(catalog: QueryCatalog, unit: string): number {
+  return (catalog.units ?? []).find((each) => each.name === unit)?.window ?? FIRST_WINDOW.last;
 }
 
 // A tree reading another table: its measure, and a time column where the
@@ -206,7 +202,7 @@ export function withTable(catalog: QueryCatalog, tree: ChartQuery, from: string)
     // A table read over a window only takes no window from the start.
     const held = windowOf(window);
     next.every = {
-      ...(table.windowed && !held.since && !held.last ? { last: firstLast(unit) } : held),
+      ...(table.windowed && !held.since && !held.last ? { last: firstLast(catalog, unit) } : held),
       column: column.name,
       unit,
     };
@@ -268,7 +264,7 @@ export function withNow(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
 // them over time, keeping what it offers; a window held is kept, and a tree
 // that held none starts on the unit's first window.
 export function withPeriod(catalog: QueryCatalog, tree: ChartQuery, unit: string): ChartQuery {
-  const last = firstLast(unit);
+  const last = firstLast(catalog, unit);
   if (periodOf(tree) === NOW) {
     const from = tree.from || OPEN_FINDINGS;
     const to = from === OPEN_FINDINGS ? catalog.over_time : from;

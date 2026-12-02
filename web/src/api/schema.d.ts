@@ -13990,12 +13990,12 @@ export interface components {
             column: string;
             /**
              * Format: int64
-             * @description How many periods, the last ending today: up to 730 days or 104 weeks. Sent instead of since
+             * @description How many periods, the last ending today: up to 730 days, 104 weeks or 24 months. Months start on the first of the earliest. Sent instead of since
              */
             last?: number;
             /** @description The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened, or by built_at the day of the earliest build */
             since?: string;
-            /** @description The period: day or week. A week ends on the day it is dated by, the last one today */
+            /** @description The period: day, week or month. A week is the seven days ending on the day it is dated by, the last one today. A month is a calendar month in UTC, dated by its last day, and the current month runs to today */
             unit: string;
         };
         QueryFieldBody: {
@@ -14182,6 +14182,11 @@ export interface components {
             name: string;
             /** @description The name a screen shows a count of the unit by */
             periods: string;
+            /**
+             * Format: int64
+             * @description The periods of the unit a screen starts a chart on, as LAST names them
+             */
+            window: number;
         };
         QueueOutputBody: {
             /**

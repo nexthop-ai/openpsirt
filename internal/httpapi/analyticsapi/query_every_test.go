@@ -373,8 +373,8 @@ func TestAQueryOverTimeIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 			`{"from":"backlog","measures":["issues_at_components"]}`:                                                   "backlog is read only over time",
 			`{"measures":["findings"],` + day + `}`:                                                                    `"as_of\" is none: send opened_at`,
 			backlog + `"every":{"column":"moved_at","unit":"day"}}`:                                                    "is none: send as_of",
-			backlog + `"every":{"column":"as_of","unit":"release"}}`:                                                   "as_of is divided by day or week",
-			backlog + `"every":{"column":"as_of","unit":"month"}}`:                                                     "as_of is divided by day or week",
+			backlog + `"every":{"column":"as_of","unit":"release"}}`:                                                   "as_of is divided by day, week or month",
+			backlog + `"every":{"column":"as_of","unit":"year"}}`:                                                      "as_of is divided by day, week or month",
 			backlog + `"every":{"column":"as_of","unit":"day","last":731}}`:                                            "from 1 to 730 periods of a day",
 			backlog + `"every":{"column":"as_of","unit":"week","last":0}}`:                                             "from 1 to 104 periods of a week",
 			backlog + `"every":{"column":"as_of","unit":"day","last":3,"since":"2026-01-01"}}`:                         "SINCE and LAST both bound",
@@ -414,7 +414,7 @@ func TestAQueryOverTimeIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 		}
 		for text, says := range map[string]string{
 			"SELECT COUNT(DISTINCT issue) FROM backlog EVERY as_of DAY": "COUNT(DISTINCT …) is not offered on backlog",
-			"SELECT COUNT(*) FROM backlog EVERY as_of RELEASE":          "expected DAY or WEEK, found RELEASE",
+			"SELECT COUNT(*) FROM backlog EVERY as_of RELEASE":          "expected DAY, WEEK or MONTH, found RELEASE",
 			"SELECT COUNT(*) FROM open_findings EVERY as_of DAY":        `is none: send opened_at`,
 			"SELECT COUNT(*) FROM backlog":                              "backlog is read only over time: add EVERY as_of DAY",
 		} {
@@ -443,6 +443,7 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 				Label   string `json:"label"`
 				Periods string `json:"periods"`
 				Most    int    `json:"most"`
+				Window  int    `json:"window"`
 			} `json:"units"`
 			Time []struct {
 				Name  string   `json:"name"`
@@ -478,10 +479,10 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 			listed = append(listed, "open_findings."+c.Name+" "+c.Kind+" "+strings.Join(c.Units, ","))
 		}
 		if !slices.Equal(listed, []string{
-			"backlog.as_of snapshot day,week", "backlog.built_at snapshot day,week",
-			"moves.moved_at event day,week", "moves.built_at event day,week", "code_findings.as_of snapshot day,week",
-			"code_moves.moved_at event day,week",
-			"open_findings.opened_at event day,week",
+			"backlog.as_of snapshot day,week,month", "backlog.built_at snapshot day,week,month",
+			"moves.moved_at event day,week,month", "moves.built_at event day,week,month", "code_findings.as_of snapshot day,week,month",
+			"code_moves.moved_at event day,week,month",
+			"open_findings.opened_at event day,week,month",
 		}) {
 			t.Errorf("the catalog lists the time columns %v", listed)
 		}
@@ -519,9 +520,9 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 		}
 		var units []string
 		for _, unit := range body.Units {
-			units = append(units, fmt.Sprintf("%s %s %s %d", unit.Name, unit.Label, unit.Periods, unit.Most))
+			units = append(units, fmt.Sprintf("%s %s %s %d %d", unit.Name, unit.Label, unit.Periods, unit.Most, unit.Window))
 		}
-		if !slices.Equal(units, []string{"day Every day Days 730", "week Every week Weeks 104"}) {
+		if !slices.Equal(units, []string{"day Every day Days 730 30", "week Every week Weeks 104 12", "month Every month Months 24 12"}) {
 			t.Errorf("the catalog lists the units %v", units)
 		}
 		// A client says what each table answers beside its label, and finds

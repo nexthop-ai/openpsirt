@@ -115,7 +115,7 @@ func builtTrend(t *testing.T, w *world.World, who access.Subject, scope finding.
 func builtTrendSince(t *testing.T, w *world.World, who access.Subject, scope finding.Scope,
 	within finding.Within, since time.Time) []finding.Point {
 	t.Helper()
-	trended, err := ingest.NewStore(w.DB.DB).BuiltTrend(t.Context(), who, scope, within, day, since)
+	trended, err := ingest.NewStore(w.DB.DB).BuiltTrend(t.Context(), who, scope, within, finding.Daily, since)
 	if err != nil {
 		t.Fatal(err)
 	}

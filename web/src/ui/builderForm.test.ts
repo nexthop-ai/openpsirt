@@ -377,10 +377,16 @@ describe("Over, whatever From says", () => {
     );
   });
 
-  it("starts each unit's window in one place", () => {
-    expect(firstLast("day")).toBe(30);
-    expect(firstLast("week")).toBe(12);
-    expect(withPeriod(CATALOG, now, "week").every?.last).toBe(firstLast("week"));
+  it("starts each unit's window where the catalog says", () => {
+    expect(firstLast(CATALOG, "day")).toBe(30);
+    expect(firstLast(CATALOG, "week")).toBe(12);
+    expect(firstLast(CATALOG, "month")).toBe(12);
+    expect(withPeriod(CATALOG, now, "week").every?.last).toBe(firstLast(CATALOG, "week"));
+    expect(withPeriod(CATALOG, now, "month").every).toEqual({
+      column: "as_of",
+      unit: "month",
+      last: 12,
+    });
   });
 
   it("changes the unit of a trend and keeps its window, bounded by the unit's most", () => {

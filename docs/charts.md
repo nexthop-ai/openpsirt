@@ -15,7 +15,7 @@ form and draws its answer. It opens on a trend: open findings by severity,
 every week of the last 12, in the scope picked.
 
 1. From picks what is counted: Open findings, New and fixed findings, Code findings, or New and fixed code findings. The line under it says what that is.
-2. Over picks when: Now, on Open findings alone, or Every day or Every week; the other tables are read over periods only. A period draws a line over time; on Open findings it counts what was open as each day or week ended. Beside a period, by picks the date counted by, such as Scan date or Build date, and Last how many periods.
+2. Over picks when: Now, on Open findings alone, or Every day, Every week or Every month; the other tables are read over periods only. A period draws a line over time; on Open findings it counts what was open as each day, week or month ended. Beside a period, by picks the date counted by, such as Scan date or Build date, and Last how many periods.
 3. By splits the count: a series, bar or slice per value, such as one per severity.
 4. Where keeps only what matches, such as one product, or critical and high.
 5. Show draws the answer. A dimmed type says what to change to get it; one that needs only Over changed is changed by pressing it.
@@ -47,6 +47,13 @@ Narrowed to one product, critical and high only, by day:
 SELECT as_of, severity, COUNT(*) FROM backlog
 WHERE product = 'mine' AND severity IN ('critical', 'high')
 EVERY as_of DAY LAST 30 DAYS GROUP BY severity
+```
+
+Findings fixed each calendar month of the last year, this month to date:
+
+```sql
+SELECT moved_at, COUNT(*) FROM moves WHERE move = 'fixed'
+EVERY moved_at MONTH LAST 12 MONTHS
 ```
 
 What is open now, with no `EVERY`, the ten largest ecosystems:
@@ -206,22 +213,22 @@ from the history when asked, `backlog` and `moves` with the burndown's rules.
 | `code_findings` | Each code finding not fixed at a snapshot | `code_findings` |
 | `code_moves` | Each code finding opened or fixed | `code_moves` |
 
-A query over one names `every`, which divides a time column into days or
-weeks. Each period comes back as a row, and each value of a breakdown in it,
+A query over one names `every`, which divides a time column into days, weeks
+or calendar months. Each period comes back as a row, and each value of a breakdown in it,
 with nothing in it as zero; the time column comes first.
 
 | Key of `every` | Holds | Left out |
 |---|---|---|
 | `column` | `as_of` or `built_at` on `backlog`, `moved_at` or `built_at` on `moves`, `opened_at` on `open_findings`, `as_of` on `code_findings`, `moved_at` on `code_moves` | Refused |
-| `unit` | `day` or `week`; a week is dated by its last day, the last one today | Refused |
+| `unit` | `day`, `week` or `month`; a week is the seven days ending on its last day, the last one today; a month is a calendar month in UTC, this one to date; each is dated by its last day, the current one today | Refused |
 | `since` | The day the first period starts, today or earlier; one more than 730 days back reads the last 730 | The day the earliest finding opened, or by `built_at` the earliest build date; on `code_findings` and `code_moves`, one of `since` and `last` is required |
-| `last` | How many periods, the last ending today: up to 730 days or 104 weeks | |
+| `last` | How many periods, the last ending today: up to 730 days, 104 weeks or 24 months; `LAST 12 MONTHS` starts on the first of the month 11 before this one | |
 
 | Column | Holds | Use |
 |---|---|---|
-| `as_of` | The day a `backlog` or `code_findings` row was read at; a week holds its last day | `every` |
+| `as_of` | The day a `backlog` or `code_findings` row was read at; a week or a month holds its last day | `every` |
 | `built_at` | On `backlog`, each build as its newest upload by build date left it at the period's end; on `moves`, the build date a move came with | `every` |
-| `moved_at` | The day a move happened; a week holds every move in it | `every` |
+| `moved_at` | The day a move happened; a week or a month holds every move in it | `every` |
 | `severity` | `critical`, `high`, `medium`, `low` | Break down `backlog` and `moves`; filter either as a band and every worse one: `["critical", "high"]` |
 | `fix_released` | `true` where a fixed version was out | Break down or filter `backlog` |
 | `dismissed` | `true` where a dismissal answered the issue at the component | Break down or filter `backlog` |
@@ -288,7 +295,7 @@ What is left in one product, critical and high, by band and fix, from 1 March:
 }
 ```
 
-The rows are cut here. On a daily backlog by `as_of` with `dismissed = false`, `notes` carries what was in it at
+The rows are cut here. On a daily backlog by `as_of` with `dismissed = false`, and never by week or month, `notes` carries what was in it at
 day 0's start, the latest 14 days' pace, and where that pace takes it: the
 no-fix floor, what has no fixed version today, then zero, each with
 `reached_on` where it is reached. `chosen` names the packages a `component` or
@@ -301,7 +308,7 @@ no-fix floor, what has no fixed version today, then zero, each with
 | The catalog's `label` and `summary` | The name a screen shows `open_findings` by and one line saying what it answers, as each table states its own |
 | The catalog's `over_time` | The table counting what `open_findings` counts now, over time: `backlog` |
 | The catalog's time columns | Each states `lacks`, the fields of its table a query over it may neither break down by nor filter on |
-| The catalog's units | Each unit `every` divides by, with `label` for a series by it, `periods` for a count of it, and `most`, the largest `last` it takes |
+| The catalog's units | Each unit `every` divides by, with `label` for a series by it, `periods` for a count of it, `most`, the largest `last` it takes, and `window`, the `last` a chart starts on |
 | The catalog's tables | Each states `one_breakdown`, whether a query of it breaks down one way at most, and `windowed`, whether `every` names `since` or `last` |
 | `code_findings`, `code_moves` | Need a `since` or `last`. With a `product` filter, a reader of the product who does not read its security testing material is refused with 403; with none, every product whose security testing material you read is counted. `notes` carries `analyzer_changes`, each run that changed what is compared, and `no_longer_detected`, how many a comparable run did not see now |
 | `sort`, `limit` | Refused; rows come in the order of the periods |
@@ -368,9 +375,9 @@ naming the character it starts at.
 | `COUNT(DISTINCT component)` | Counts distinct components | `components` |
 | `COUNT(DISTINCT product, issue, component)` | Counts issues at components, once in each product | `issues_at_components` |
 | `FROM open_findings`, `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves` | The one table | `from` |
-| `EVERY as_of DAY`, `EVERY moved_at WEEK`, `EVERY opened_at WEEK` | Divides the time column into periods; this product's own, not SQL | `every` |
+| `EVERY as_of DAY`, `EVERY moved_at WEEK`, `EVERY opened_at MONTH` | Divides the time column into periods; this product's own, not SQL | `every` |
 | `SINCE DATE '2026-03-01'` | The first period starts that day | `every.since` |
-| `LAST 12 WEEKS` | The last 12 periods, in EVERY's unit | `every.last` |
+| `LAST 12 WEEKS` | The last 12 periods, in EVERY's unit: `DAYS`, `WEEKS` or `MONTHS` | `every.last` |
 | `WHERE` conditions joined by `AND` | Keeps rows every condition holds for | `where` |
 | `column = 'value'`, `column IN ('a', 'b')` | Keeps rows holding the value, or one of them | One condition's `values` |
 | `TRUE`, `FALSE` | A boolean value | `true`, `false` |
@@ -598,7 +605,7 @@ syntax.
 | Text longer than 4,096 characters | Fewer filter values |
 | `text` beside `measures` or another key of the object | The text alone, or the object without it |
 | `backlog`, `moves`, `code_findings` or `code_moves` without `every`, or `every` on `open_findings` naming anything but `opened_at` | `every` on those tables, or `opened_at` |
-| A column `every` does not divide, a unit other than `day` or `week`, or `since` beside `last` | The table's time column, `day` or `week`, one bound |
+| A column `every` does not divide, a unit other than `day`, `week` or `month`, or `since` beside `last` | The table's time column, `day`, `week` or `month`, one bound |
 | A field its time column does not offer, such as `dismissed` by `built_at` | The field left out, or the other time column |
 | `code_findings` or `code_moves` without `since` or `last`, `code_findings` broken down two ways, `code_moves` broken down by anything but `move`, or `beneath` on either with no product | What the refusal names |
 | A severity filter over time that skips a band | Every band from `critical` down to the least kept |

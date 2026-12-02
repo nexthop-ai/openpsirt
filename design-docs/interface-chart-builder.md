@@ -21,7 +21,7 @@ breakdown is a chip removed on its own, and the form names tables, measures,
 fields, time columns and units by the catalog's labels, and bounds a count of
 periods by the catalog's most.
 
-REQ-54: a chart over time runs by calendar day or week, or by build date, on
+REQ-54: a chart over time runs by calendar day, week or month, or by build date, on
 the time columns each table over time offers, counted as those tables count.
 
 ## Contents
@@ -93,7 +93,7 @@ for the table chosen.
 | From on Open findings keeps a query over periods over periods, on the table counting them over time | A trend stays a trend |
 | Over offers no Now on a table read over time but the one counting open findings | On a table of moves its last day alone counts today's moves, a period's fraction nobody asks for; the code finding tables are counted over time only |
 | A query over its last day alone reads as Every day, Last 1 | Over says what the text says |
-| A period starts on the last 30 days or the last 12 weeks, one window per unit held in one place; a unit changed keeps the window, cut to the unit's most | |
+| A period starts on the catalog's window for its unit: the last 30 days, 12 weeks or 12 months; a unit changed keeps the window, cut to the unit's most | The catalog holds each unit's window beside its most, so a unit the server adds starts on its own window |
 | A table over time opened from another keeps the window the query had, or starts on the last 12 weeks | Every table over time requires EVERY |
 | A table read over a window only is opened over the unit's first window where the query had no window | The checker refuses EVERY over it with neither SINCE nor LAST |
 | A change of table keeps each breakdown and filter the new table offers, and drops the rest | The checker refuses a name the table does not hold |
@@ -134,6 +134,7 @@ opening query is.
 |---|---|---|
 | Open by severity | Open findings by severity, every week of the last 12 | Lines |
 | New against fixed | New and fixed findings, by move, every week of the last 12 | Bars |
+| Fixed each month | Findings fixed each month, the last 12 | Bars |
 | Open now by ecosystem | Issues at components open now by ecosystem, the 20 largest | Bars |
 | Burndown | Open findings no dismissal answers by severity, every day of the last 90; new, returned, fixed and dismissed findings over the same days | Lines; bars |
 | Open by build date | Open findings by severity as each week's builds left them | Lines |
@@ -181,8 +182,8 @@ to change: the change nearest its shape, as one or two steps joined by "and".
 
 | Type | Needs | Said where the shape lacks it |
 |---|---|---|
-| Lines | Over a period; two breakdowns at most | "Lines: set Over to Every day or Every week"; over one period, "Lines: set Last above 1" |
-| Stacked area | Over a period; one or two breakdowns | "Stacked area: set Over to Every day or Every week and add a breakdown" |
+| Lines | Over a period; two breakdowns at most | "Lines: set Over to Every day, week or month"; over one period, "Lines: set Last above 1" |
+| Stacked area | Over a period; one or two breakdowns | "Stacked area: set Over to Every day, week or month and add a breakdown" |
 | Bars | Now with one or two breakdowns; or over an event column | "Bars: set Over to Now"; on code findings, "Bars: count new and fixed code findings" |
 | Stacked bars | Now with two breakdowns, or one and two measures; or over an event column with a breakdown or two measures | "Stacked bars: add a second breakdown" |
 | Ring | Now with one breakdown | "Ring: set Over to Now"; on a table of moves, "Ring: set From to Open findings and Over to Now"; on code findings, "Ring: not for code findings, which are counted over time only" |
@@ -232,7 +233,7 @@ by move, over the same window, where the first reads the backlog.
 |---|---|
 | Layers need a chart over time. Set Over on the first query. | The first query has no EVERY, or one period |
 | Set Over on this layer too. | The layer has no EVERY, or one period |
-| Use every day here, like the first query. | The units differ; "week" where the first counts weeks |
+| Use every day here, like the first query. | The units differ; "week" or "month" where the first counts those |
 | Use the same date range as the first query. | The since or last differs |
 | Can't add layers to a chart split into panels. | The first query has two breakdowns |
 | A layer can have one breakdown at most. | The layer has two |
@@ -276,7 +277,7 @@ descriptions define names for the API and are never a hover here.
 | From, Count, Over, By, Where, Show | The form's rows |
 | What to count: open findings, new and fixed ones, or code findings | On hover over From |
 | Count findings, issues at components, issues or components | On hover over Count |
-| Now, or a line over time: every day or every week | On hover over Over |
+| Now, or a line over time: every day, week or month | On hover over Over |
 | Split it up, say one line or bar per severity | On hover over By |
 | Only count what matches, say one product, or critical and high | On hover over Where |
 | Chart type. Hover a dimmed one to see what it needs | On hover over Show |
@@ -314,7 +315,7 @@ descriptions define names for the API and are never a hover here.
 | `TestAnAnswerStatesItsQueryAsMembers` | An answer states the tree its text wrote |
 | "the types a query's shape takes" | Every type against every shape, and the default |
 | "what a type needs of a shape" | Every type listed; a note exactly where the shape cannot draw the type; every note's changes, made, drawing it; the words; no "set Over to Now" on a table offering no Now; no open findings in a code finding table's notes; Last over one period; the Over change made only where Over alone is lacking |
-| "Over, whatever From says", "From" | Open findings now to the backlog on a period and back on Now, both sides in the shared text fixture; what is kept and left out; a count left out named; a unit's window held in one place; Now offered on open findings alone; Date opened beside the backlog's columns; From keeping a trend |
+| "Over, whatever From says", "From" | Open findings now to the backlog on a period and back on Now, both sides in the shared text fixture; what is kept and left out; a count left out named; each unit's window read from the catalog; Now offered on open findings alone; Date opened beside the backlog's columns; From keeping a trend |
 | "the builder's examples", `TestEveryChartBuilderExampleRunsAsItsTree` | Each example's tree written as its text and drawn as a type its shape takes, with its own time column and table; the server answering each text and stating its tree |
 | `TestTheQueryCatalogListsEveryTableOverTime` | A label and summary for every table, a summary of open findings, and `over_time` |
 | "a layer over the first query" | Each refusal |
@@ -329,7 +330,6 @@ descriptions define names for the API and are never a hover here.
 | No saving | A chart is kept as its link |
 | No conversion offline | Text fills the form only by running it; the server offers no operation that parses without running |
 | Typed values | An open field's value is typed; nothing offers the values a reader holds, such as their products |
-| Units | Over offers the units the language divides by, days and weeks; there is no month |
 | Components now | Open findings break down by no component, so no example counts what is open by component |
 | The guide's version | "How queries work" opens the latest published guide, which may describe a later release than the one running |
 | No total over a window | A table read over time has no chart of one window's total, such as a ring of a quarter's moves; its query runs over periods |

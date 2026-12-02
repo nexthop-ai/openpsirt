@@ -11067,14 +11067,14 @@ components:
           description: "The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, moved_at on code_moves, opened_at on open_findings"
           type: string
         last:
-          description: "How many periods, the last ending today: up to 730 days or 104 weeks. Sent instead of since"
+          description: "How many periods, the last ending today: up to 730 days, 104 weeks or 24 months. Months start on the first of the earliest. Sent instead of since"
           format: int64
           type: integer
         since:
           description: The day the first period starts, as a date such as 2026-03-31, today or earlier. A day more than 729 days back is moved to 729 days back. Absent with last absent, the day the earliest finding in the selection opened, or by built_at the day of the earliest build
           type: string
         unit:
-          description: "The period: day or week. A week ends on the day it is dated by, the last one today"
+          description: "The period: day, week or month. A week is the seven days ending on the day it is dated by, the last one today. A month is a calendar month in UTC, dated by its last day, and the current month runs to today"
           type: string
       required:
         - column
@@ -11397,11 +11397,16 @@ components:
         periods:
           description: The name a screen shows a count of the unit by
           type: string
+        window:
+          description: The periods of the unit a screen starts a chart on, as LAST names them
+          format: int64
+          type: integer
       required:
         - name
         - label
         - periods
         - most
+        - window
       type: object
     QueueOutputBody:
       additionalProperties: false

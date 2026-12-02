@@ -173,6 +173,13 @@ func TestEachGrammarRuleWritesItsTree(t *testing.T) {
 		"SELECT moved_at, move, COUNT(*) FROM code_moves EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move": {
 			From: CodeMoves, Measures: []string{"code_moves"}, By: []string{"move"},
 			Every: &Every{Column: "moved_at", Unit: "week", Last: &twelve}},
+		"SELECT as_of, COUNT(*) FROM backlog EVERY as_of MONTH LAST 12 MONTHS": {
+			From: Backlog, Measures: []string{"issues_at_components"},
+			Every: &Every{Column: "as_of", Unit: "month", Last: &twelve}},
+		"SELECT COUNT(*) FROM open_findings EVERY opened_at month last 1 month": {
+			Measures: []string{"findings"}, Every: &Every{Column: "opened_at", Unit: "month", Last: &one}},
+		"SELECT COUNT(*) FROM moves EVERY moved_at MONTH SINCE DATE '2026-01-15'": {
+			From: Moves, Measures: []string{"moves"}, Every: &Every{Column: "moved_at", Unit: "month", Since: "2026-01-15"}},
 		// Names the catalog does not hold are written into the tree, for the
 		// checker to refuse.
 		"SELECT colour, COUNT(*) FROM open_findings WHERE shape = 'x' GROUP BY colour": {
@@ -319,8 +326,9 @@ func TestATokenNotExpectedIsRefusedWithWhatWasExpected(t *testing.T) {
 		{"SELECT COUNT(*) FROM open_findings WHERE held = TRUE AND", 57, "expected a column name"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held = TRUE held", 54, "expected AND, EVERY, GROUP BY, ORDER BY, LIMIT"},
 		{"SELECT COUNT(*) FROM backlog EVERY", 35, "expected a time column, found the end of the query"},
-		{"SELECT COUNT(*) FROM backlog EVERY as_of HOUR", 42, "expected DAY or WEEK, found HOUR"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of HOUR", 42, "expected DAY, WEEK or MONTH, found HOUR"},
 		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY LAST 3 WEEKS", 53, "expected DAYS, the unit EVERY divides by, found WEEKS"},
+		{"SELECT COUNT(*) FROM backlog EVERY as_of MONTH LAST 3 WEEKS", 55, "expected MONTHS, the unit EVERY divides by, found WEEKS"},
 		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY LAST DAYS", 51, "expected a whole number of periods, found DAYS"},
 		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY SINCE '2026-01-05'", 52, "expected DATE and a date in single quotes"},
 		{"SELECT COUNT(*) FROM backlog EVERY as_of DAY SINCE DATE 20260105", 57, "expected a date in single quotes"},

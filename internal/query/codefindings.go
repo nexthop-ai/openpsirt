@@ -115,7 +115,7 @@ func codeFindingsTables() []VirtualTable {
 			Description: "The tier of the rule's weaknesses as rated now",
 		}}, codeSelection()...),
 		Time: []TimeColumn{{
-			Name: fieldAsOf, Label: "Scan date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek},
+			Name: fieldAsOf, Label: "Scan date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek, UnitMonth},
 			Description: "The moment the code findings are read at: each day's end, midnight UTC, through today's " +
 				"coming one. A code finding is dated by when the run that opened it was applied. A period holds its " +
 				"last snapshot",
@@ -145,7 +145,7 @@ func codeFindingsTables() []VirtualTable {
 				"in the day. The first day has nothing before it, so nothing moves in it",
 		}}, selected...),
 		Time: []TimeColumn{{
-			Name: fieldMovedAt, Label: "Date moved", Kind: Event, Units: []string{UnitDay, UnitWeek},
+			Name: fieldMovedAt, Label: "Date moved", Kind: Event, Units: []string{UnitDay, UnitWeek, UnitMonth},
 			Description: "The day the move happened, midnight UTC to midnight UTC. A period holds every move in it",
 		}},
 	}
@@ -206,7 +206,7 @@ func (s *Store) RunCodeFindings(ctx context.Context, subject access.Subject, q C
 		}
 		sort.Strings(series)
 	}
-	for _, period := range periods(len(trended.Points), unitDays[e.unit]) {
+	for _, period := range periods(trendEnds(trended.Points), unitSteps[e.unit]) {
 		p := trended.Points[period.to-1]
 		at := lastDay(p.At)
 		if len(e.by) == 0 {
@@ -227,6 +227,15 @@ func (s *Store) RunCodeFindings(ctx context.Context, subject access.Subject, q C
 	return out, nil
 }
 
+// trendEnds is the midnight ending each day of the code finding trend.
+func trendEnds(points []analysis.TrendPoint) []time.Time {
+	out := make([]time.Time, len(points))
+	for i, p := range points {
+		out[i] = p.At
+	}
+	return out
+}
+
 // codeMoveRows is each period's moves, summed over its days: one row, or
 // one for each move kept. The first day is no move, having nothing before it.
 func (e *everyChecked) codeMoveRows(points []analysis.TrendPoint) [][]any {
@@ -235,7 +244,7 @@ func (e *everyChecked) codeMoveRows(points []analysis.TrendPoint) [][]any {
 		kept = e.moves
 	}
 	var rows [][]any
-	for _, period := range periods(len(points), unitDays[e.unit]) {
+	for _, period := range periods(trendEnds(points), unitSteps[e.unit]) {
 		at := lastDay(points[period.to-1].At)
 		moved := map[string]int64{}
 		for i := max(period.from, 1); i < period.to; i++ {

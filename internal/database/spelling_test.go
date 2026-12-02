@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect"
@@ -120,6 +121,46 @@ func TestADayNumberCountsWholeDaysSinceTheEpochInUTC(t *testing.T) {
 			}
 			if got != c.want {
 				t.Errorf("%s is day %d, want %d", c.moment, got, c.want)
+			}
+		}
+	})
+}
+
+func TestAMonthEndsOnTheLastDayOfItsCalendarMonth(t *testing.T) {
+	// Each engine finds a month its own way, so each answers the same table:
+	// the last and first day of a month, a leap February and a common one,
+	// and December into January.
+	cases := []struct{ day, want string }{
+		{"1970-01-01", "1970-01-31"},
+		{"2026-01-31", "2026-01-31"},
+		{"2026-02-01", "2026-02-28"},
+		{"2026-02-28", "2026-02-28"},
+		{"2028-02-28", "2028-02-29"},
+		{"2028-02-29", "2028-02-29"},
+		{"2028-03-01", "2028-03-31"},
+		{"2026-04-15", "2026-04-30"},
+		{"2026-12-31", "2026-12-31"},
+		{"2027-01-01", "2027-01-31"},
+		{"2000-02-10", "2000-02-29"},
+		{"2100-02-10", "2100-02-28"},
+	}
+	number := func(day string) int64 {
+		at, err := time.Parse(time.DateOnly, day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return at.Unix() / (24 * 60 * 60)
+	}
+	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		for _, c := range cases {
+			var got int64
+			day := database.Composed(fmt.Sprintf("(%d)", number(c.day)))
+			if err := db.DB.NewSelect().ColumnExpr(database.MonthEnd(db.DB, day)).
+				Scan(t.Context(), &got); err != nil {
+				t.Fatalf("%s: %v", c.day, err)
+			}
+			if want := number(c.want); got != want {
+				t.Errorf("%s ends its month on day %d, want %d (%s)", c.day, got, want, c.want)
 			}
 		}
 	})
