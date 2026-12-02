@@ -333,7 +333,7 @@ export function DependencyFigures({
       </div>
       <HeldLine at={dependencies} />
 
-      <div className="panels">
+      <div className="panels trends">
         <div className="panel wide">
           <header>
             <h3>
@@ -390,7 +390,7 @@ export function DependencyFigures({
           )}
         </div>
 
-        <div className="panel wide">
+        <div className="panel">
           <header>
             <h3>Severity over time</h3>
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
