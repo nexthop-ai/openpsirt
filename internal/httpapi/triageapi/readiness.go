@@ -104,8 +104,9 @@ func registerReadiness(api huma.API, in core.Deps) {
 			"`minimum_severity` names.\n\n" +
 			"`blocking` is the worst few of what the count is made of: the work nobody has agreed to ship " +
 			"with, worst first, read through the findings list's own reader with the same " +
-			"line — so the list it opens is the list it counts. Anything agreed is absent, " +
-			"because agreeing is the decision to ship with it. `blockers` says how many " +
+			"line — so the findings list asked with the same states is the list it counts. " +
+			"Anything agreed is absent, because agreeing is the decision to ship with it. " +
+			"`blockers` says how many " +
 			"there are altogether.",
 		Tags: []string{"Findings"},
 	}, core.AnyPerson, "Answers only what you may see."), func(ctx context.Context, input *struct {

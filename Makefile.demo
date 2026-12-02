@@ -518,10 +518,9 @@ demo-seed:
 	@for variant in binary container; do \
 	  $(call seed-upload,$(DEMO_URL),,$(DEMO_URL),$(DEMO_DIR)/openpsirt-$$variant.cdx.json,openpsirt,main,$$variant); \
 	done
-	@# The tag as well, so there is something released to compare the branch
-	@# against. Release readiness is a branch beside the last release cut from
-	@# it, and a deployment with only branches cannot show it at all — which
-	@# is also true of the alert about a critical on something shipped.
+	@# The tag as well, so there is something released: a deployment with
+	@# only branches has no release page to open and never raises the alert
+	@# about a critical on something shipped.
 	@for variant in binary container; do \
 	  $(call seed-upload,$(DEMO_URL),,$(DEMO_URL),$(DEMO_DIR)/openpsirt-$$variant.cdx.json,openpsirt,v1.0,$$variant); \
 	done
