@@ -80,7 +80,7 @@ for the table chosen.
 | Control | Offers |
 |---|---|
 | From | Open findings, then each table read over time but the one counting open findings over time, by the catalog's labels; under it, the catalog's summary of the table read |
-| Count | A row of counts: each a measure of the table, a condition of its own on one field the catalog marks counted, and a name; "+ Count" adds one, a chip removes one |
+| Count | A row of counts: each a measure of the table, a condition of its own on one field the catalog marks counted, and a name; "+ Count" adds one, a chip removes one. The condition's values are chips, each removed by its ×, and "+ Value" adds one the field offers |
 | Project | On the first query, where it is read by scan date with no breakdown on a table that projects: the count projected, the targets in order as chips, zero or another count, the pace from the last 7, 14 or 28 days or 4 or 13 weeks, and the line's name |
 | Over | Now on open findings, and each unit the table's time columns divide by, by the catalog's unit labels; over a period, the time column where more than one counts it, then Last so many periods up to the unit's most, Since a day, or From the start where the table is not read over a window only |
 | By | A chip per breakdown, and the breakdowns every measure asked supports, up to the catalog's bound, or one on a table split one way |
@@ -114,7 +114,7 @@ for the table chosen.
 | A field taking one value replaces its value; any other field adds one | As the catalog states each field |
 | A sort or limit the text wrote is kept and has no control | The form offers what charts need; the text says the rest |
 | A count with no condition and no name is held as its measure alone | The text stays as short as the query |
-| A count's condition takes one value in the form; one the text gave several keeps them all, says how many more, and is replaced by the one picked | The burndown's added and done each count two moves, and renaming one keeps what it counts |
+| A count's condition holds every value the text gives, and the form writes back every value it holds; a condition left with no value counts everything | The burndown's added and done each count two moves |
 | A projection goes when its count or a target is no longer asked, or the query stops being projectable | The checker refuses it |
 | The pace of 14 days is written as no PACE | The server's default |
 
@@ -391,8 +391,8 @@ descriptions define names for the API and are never a hover here.
 | `TestReleaseComparisonsChartCountsEachTagAsTheReleasesListDoes` | Release comparison's query counts each tagged build as the releases list does, in release order, on every engine |
 | "the burndown chart" | The panels, axes, flows, running totals, marks, readout, dates and paper of the burndown drawn by the renderer |
 | "small multiples", "an answer over time", "an answer without time" | Small multiples moving pointer, zoom and date range together; series named as the query names them; layers on their own axes and in their own panels; no two series of a layered chart in one color in either look; the projection drawn through the server's points; a null as a gap and a dash; each display setting; one period read as now |
-| "the counts and the projection" | A count's condition and name read and written, a bare count held as its measure, the fields offered, where a query may project, and a projection dropped with its count or a breakdown |
-| "the chart builder" | Opening on the scope, names and the period bound from the catalog, the form writing the text, Run filling the form, a refusal, layers, blank text, the bound with no run, file or link; Over moving to a period and back with the summary under From; no option's hover a catalog description or summary; hover help on every row and the guide's link; an example replacing every query; Show listing every type, a dimmed one's note, and the one-press Over change; no one-press change whose query would not draw the type; one period widened to its first window for Lines; the form kept after an example already on screen; the left-out note gone once another query is on screen; no Now on a table of moves, and its ring's note |
+| "the counts and the projection" | A count's condition and name read and written, every value of a condition held, added and removed, a bare count held as its measure, the fields offered, where a query may project, and a projection dropped with its count or a breakdown |
+| "the chart builder" | Opening on the scope, names and the period bound from the catalog, the form writing the text, Run filling the form, a refusal, layers, blank text, the bound with no run, file or link; Over moving to a period and back with the summary under From; no option's hover a catalog description or summary; hover help on every row and the guide's link; an example replacing every query; Show listing every type, a dimmed one's note, and the one-press Over change; no one-press change whose query would not draw the type; one period widened to its first window for Lines; the form kept after an example already on screen; the left-out note gone once another query is on screen; no Now on a table of moves, and its ring's note; the burndown example's counts, values and projection in the form; its added and done edited value by value in the form, the text following |
 
 ## Limits
 
@@ -406,7 +406,7 @@ descriptions define names for the API and are never a hover here.
 | No total over a window | A table read over time has no chart of one window's total, such as a ring of a quarter's moves; its query runs over periods |
 | The link as a whole | Each text is bounded; several near the bound percent-encode past what a load balancer commonly takes in one request line |
 | Sort and limit | The form has no control for them; the text sets them |
-| A count's conditions | The form offers one condition per count, on one value; the text sets several |
+| A count's conditions | The form offers one condition per count; the text sets several |
 | One period | A query over one period draws as what is open now, its date left off |
 | Builds on a branch on Release comparison | Its chart counts open findings by release, which holds tags alone; a branch has no order among releases |
 | The projection in words | The builder draws the projected line and names no day; the sentence saying where the pace takes the backlog is the burndown sheet's |

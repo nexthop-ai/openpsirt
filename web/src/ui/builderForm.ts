@@ -485,16 +485,9 @@ export function nextLayer(catalog: QueryCatalog, first: ChartQuery): ChartQuery 
 
 // One count as the form edits it: its measure, the one condition of its own
 // the form offers, and its name.
-// held is every value of the condition as the text wrote it, kept until the
-// form changes the condition, so a count of several values the form does not
-// offer survives an edit of its name.
-export type CountForm = {
-  measure: string;
-  field: string;
-  value: string;
-  as: string;
-  held?: unknown[];
-};
+// A count's condition holds every value it names, as words: a boolean's are
+// "true" and "false".
+export type CountForm = { measure: string; field: string; values: string[]; as: string };
 
 // A tree's counts as the form edits them.
 export function countsOf(tree: ChartQuery): CountForm[] {
@@ -504,8 +497,7 @@ export function countsOf(tree: ChartQuery): CountForm[] {
     return {
       measure: name,
       field: condition?.field ?? "",
-      value: String(condition?.values?.[0] ?? ""),
-      ...((condition?.values ?? []).length > 1 ? { held: condition?.values ?? [] } : {}),
+      values: (condition?.values ?? []).map(String),
       as,
     };
   });
@@ -527,17 +519,17 @@ export function withCounts(
 ): ChartQuery {
   const fields = countedFields(catalog, tree);
   // A boolean field's value is a boolean, which the form holds as its words.
-  const valueOf = (count: CountForm): unknown =>
+  const valuesOf = (count: CountForm): unknown[] =>
     fields.find((field) => field.name === count.field)?.kind === "boolean"
-      ? count.value === "true"
-      : count.value;
+      ? count.values.map((value) => value === "true")
+      : count.values;
   const measures = counts.map((count) =>
     !count.field && !count.as
       ? count.measure
       : {
           measure: count.measure,
-          ...(count.field && count.value
-            ? { where: [{ field: count.field, values: count.held ?? [valueOf(count)] }] }
+          ...(count.field && count.values.length > 0
+            ? { where: [{ field: count.field, values: valuesOf(count) }] }
             : {}),
           ...(count.as ? { as: count.as } : {}),
         },

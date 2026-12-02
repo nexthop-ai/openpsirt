@@ -85,14 +85,12 @@ export function Counts({
                 aria-label={`Count ${at + 1} only where`}
                 title="Count only what holds this, on top of the query's filters"
                 value={count.field}
-                onChange={(event) =>
-                  set(at, {
-                    field: event.target.value,
-                    held: undefined,
-                    value:
-                      valuesOf(fields.find((each) => each.name === event.target.value))[0] ?? "",
-                  })
-                }
+                onChange={(event) => {
+                  const first = valuesOf(
+                    fields.find((each) => each.name === event.target.value),
+                  )[0];
+                  set(at, { field: event.target.value, values: first ? [first] : [] });
+                }}
               >
                 <option value="">Everything</option>
                 {fields.map((each) => (
@@ -102,26 +100,39 @@ export function Counts({
                 ))}
               </select>
             )}
-            {field && (
+            {field &&
+              count.values.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="chip"
+                  aria-pressed
+                  aria-label={`Count ${at + 1} value ${value}`}
+                  title="Stop counting this value"
+                  onClick={() => set(at, { values: count.values.filter((each) => each !== value) })}
+                >
+                  {field.labels?.[value] ?? value}
+                  <span aria-hidden>&times;</span>
+                </button>
+              ))}
+            {field && valuesOf(field).some((value) => !count.values.includes(value)) && (
               <select
-                aria-label={`Count ${at + 1} value`}
-                value={count.value}
-                onChange={(event) => set(at, { value: event.target.value, held: undefined })}
+                aria-label={`Count ${at + 1} add a value`}
+                title="Count this value as well"
+                value=""
+                onChange={(event) =>
+                  event.target.value && set(at, { values: [...count.values, event.target.value] })
+                }
               >
-                {valuesOf(field).map((value) => (
-                  <option key={value} value={value}>
-                    {field.labels?.[value] ?? value}
-                  </option>
-                ))}
+                <option value="">+ Value</option>
+                {valuesOf(field)
+                  .filter((value) => !count.values.includes(value))
+                  .map((value) => (
+                    <option key={value} value={value}>
+                      {field.labels?.[value] ?? value}
+                    </option>
+                  ))}
               </select>
-            )}
-            {count.held && (
-              <span
-                className="hint"
-                title="The text names more values than the form offers; picking a value keeps that one alone"
-              >
-                and {count.held.length - 1} more
-              </span>
             )}
             <input
               type="text"
@@ -161,7 +172,7 @@ export function Counts({
           onTree(
             withCounts(catalog, tree, [
               ...counts,
-              { measure: counts[0]?.measure ?? "", field: "", value: "", as: "" },
+              { measure: counts[0]?.measure ?? "", field: "", values: [], as: "" },
             ]),
           )
         }

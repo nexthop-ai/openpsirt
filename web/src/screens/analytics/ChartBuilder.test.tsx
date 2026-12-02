@@ -625,7 +625,7 @@ describe("the chart builder", () => {
       mount.host().querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
     expect(input("Count 1 name")?.value).toBe("open");
     expect(select("Count 2 only where")?.value).toBe("severity");
-    expect(select("Count 2 value")?.value).toBe("critical");
+    expect(mount.host().querySelector('.chip[aria-label="Count 2 value critical"]')).not.toBeNull();
     expect(select("Project")?.value).toBe("open");
     const targets = [...mount.host().querySelectorAll(".chip[aria-pressed]")].map(
       (chip) => chip.textContent,
@@ -639,5 +639,57 @@ describe("the chart builder", () => {
     await settle();
     expect(textarea().value).not.toContain("PROJECT");
     expect(sentTexts(sent)).toContain(burndown.layers[0]?.text);
+  });
+
+  it("edits every value of the burndown's added and done in the form, and writes them", async () => {
+    const burndown = EXAMPLES.find((example) => example.name === "Burndown");
+    if (!burndown) throw new Error("no burndown example");
+    server(...burndown.layers.map((layer) => layer.tree));
+    mount.render(
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(
+          linkOf(burndown.layers.map((layer) => ({ text: layer.text, show: layer.show }))),
+        ),
+      ),
+    );
+    await settle();
+    // The count named so, and a control of its own by the words its label ends in.
+    const count = (named: string) => {
+      const found = [...mount.host().querySelectorAll<HTMLElement>(".builder-measure")].find(
+        (each) =>
+          each.querySelector<HTMLInputElement>('input[aria-label$=" name"]')?.value === named,
+      );
+      if (!found) throw new Error(`no count named ${named}`);
+      return found;
+    };
+    const valuesOf = (named: string) =>
+      [...count(named).querySelectorAll<HTMLElement>(".chip[aria-pressed]")].map((chip) =>
+        (chip.getAttribute("aria-label") ?? "").replace(/^Count \d+ value /, ""),
+      );
+    const chip = (named: string, value: string) => {
+      const found = count(named).querySelector<HTMLButtonElement>(
+        `.chip[aria-label$=" value ${value}"]`,
+      );
+      if (!found) throw new Error(`no ${value} on ${named}`);
+      return found;
+    };
+    const adding = (named: string) =>
+      count(named).querySelector<HTMLSelectElement>('select[aria-label$=" add a value"]');
+    expect(valuesOf("added")).toEqual(["new", "returned"]);
+    expect(valuesOf("done")).toEqual(["fixed", "dismissed"]);
+    await act(async () => chip("added", "returned").click());
+    await settle();
+    expect(textarea(1).value).toContain("COUNT(*) WHERE move = 'new' AS added");
+    change(adding("added"), "fixed");
+    await settle();
+    expect(textarea(1).value).toContain("COUNT(*) WHERE move IN ('new', 'fixed') AS added");
+    await act(async () => chip("done", "dismissed").click());
+    await settle();
+    expect(textarea(1).value).toContain("COUNT(*) WHERE move = 'fixed' AS done");
+    change(adding("done"), "dismissed");
+    await settle();
+    expect(textarea(1).value).toContain("COUNT(*) WHERE move IN ('fixed', 'dismissed') AS done");
+    expect(valuesOf("added")).toEqual(["new", "fixed"]);
   });
 });

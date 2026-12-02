@@ -498,9 +498,14 @@ describe("the counts and the projection", () => {
 
   it("reads a count's condition and name, and holds a bare count as its measure", () => {
     const tree = withCounts(CATALOG, backlog, [
-      { measure: "issues_at_components", field: "", value: "", as: "open" },
-      { measure: "issues_at_components", field: "fix_released", value: "false", as: "no_fix_yet" },
-      { measure: "issues_at_components", field: "", value: "", as: "" },
+      { measure: "issues_at_components", field: "", values: [], as: "open" },
+      {
+        measure: "issues_at_components",
+        field: "fix_released",
+        values: ["false"],
+        as: "no_fix_yet",
+      },
+      { measure: "issues_at_components", field: "", values: [], as: "" },
     ]);
     expect(tree.measures).toEqual([
       { measure: "issues_at_components", as: "open" },
@@ -514,12 +519,12 @@ describe("the counts and the projection", () => {
     expect(countsOf(tree)[1]).toEqual({
       measure: "issues_at_components",
       field: "fix_released",
-      value: "false",
+      values: ["false"],
       as: "no_fix_yet",
     });
   });
 
-  it("keeps a count of several values through an edit of its name", () => {
+  it("holds every value of a count's condition, added and removed", () => {
     const moves: ChartQuery = {
       from: "moves",
       measures: [
@@ -529,12 +534,22 @@ describe("the counts and the projection", () => {
     };
     const [added] = countsOf(moves);
     if (!added) throw new Error("no count read");
+    expect(added.values).toEqual(["new", "returned"]);
     expect(withCounts(CATALOG, moves, [{ ...added, as: "arrived" }]).measures).toEqual([
       { measure: "moves", where: [{ field: "move", values: ["new", "returned"] }], as: "arrived" },
     ]);
     expect(
-      withCounts(CATALOG, moves, [{ ...added, value: "new", held: undefined }]).measures,
-    ).toEqual([{ measure: "moves", where: [{ field: "move", values: ["new"] }], as: "added" }]);
+      withCounts(CATALOG, moves, [{ ...added, values: ["new", "returned", "fixed"] }]).measures,
+    ).toEqual([
+      {
+        measure: "moves",
+        where: [{ field: "move", values: ["new", "returned", "fixed"] }],
+        as: "added",
+      },
+    ]);
+    expect(withCounts(CATALOG, moves, [{ ...added, values: ["returned"] }]).measures).toEqual([
+      { measure: "moves", where: [{ field: "move", values: ["returned"] }], as: "added" },
+    ]);
   });
 
   it("offers a condition on the fields the table counts by", () => {
@@ -547,8 +562,13 @@ describe("the counts and the projection", () => {
 
   it("projects only by scan date with no breakdown, and drops a projection whose count goes", () => {
     const named = withCounts(CATALOG, backlog, [
-      { measure: "issues_at_components", field: "", value: "", as: "open" },
-      { measure: "issues_at_components", field: "fix_released", value: "false", as: "no_fix_yet" },
+      { measure: "issues_at_components", field: "", values: [], as: "open" },
+      {
+        measure: "issues_at_components",
+        field: "fix_released",
+        values: ["false"],
+        as: "no_fix_yet",
+      },
     ]);
     expect(projectable(named)).toBe(true);
     expect(projectable({ ...named, by: ["severity"] })).toBe(false);
