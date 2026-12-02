@@ -8,7 +8,6 @@ import {
   uploadsAt,
   unmatchedComponentsAt,
   analyticsReportAt,
-  branchesAndTagsAt,
   type Build,
   plannedUpgradesAt,
 } from "../../app/routes";
@@ -246,12 +245,6 @@ export const GROUPS: Group[] = [
         name: "Release comparison",
         answers: "Fixed, new and still present between two builds, and what stands about each.",
         to: (at) => comparisonAt(at.product ?? ""),
-        needs: "product",
-      },
-      {
-        name: "Release readiness",
-        answers: "A branch against the last release cut from it. On the branches and tags list.",
-        to: (at) => branchesAndTagsAt(at.product ?? ""),
         needs: "product",
       },
       {

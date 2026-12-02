@@ -18,7 +18,7 @@ import (
 //
 // "8 criticals now, v2.4.1 shipped with 4" is read at the moment there is no
 // time to go and assemble what the 8 are, so readiness lists the work behind
-// the blocker count and the panel names what the count is made of.
+// the blocker count, naming what the count is made of.
 func TestReadinessSaysWhatIsBlocking(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		r.ScannedTwoIssues(t)

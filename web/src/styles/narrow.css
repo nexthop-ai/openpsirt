@@ -86,6 +86,11 @@
   .panels {
     grid-template-columns: 1fr;
   }
+  /* A panel's title, eyebrow and controls wrap onto lines of their own.
+     Held on one line, a header holding a switch runs out of the panel. */
+  .panel > header {
+    flex-wrap: wrap;
+  }
   .findings .tablewrap {
     display: none;
   }

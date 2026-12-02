@@ -106,6 +106,17 @@ a.kpi:hover {
     grid-column: span 1;
   }
 }
+/* Home's dependency trends: the trend across the row, then severity over time
+   beside the ring. Three panels in a fitted grid leave the ring alone in a
+   row of four. */
+.panels.trends {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+@media (width <= 900px) {
+  .panels.trends {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .panel > header {
   display: flex;
   align-items: baseline;

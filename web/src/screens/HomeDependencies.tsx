@@ -3,15 +3,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { runQuery, type Answer } from "../api/chartQuery";
 import { OpenInBuilder } from "../ui/OpenInBuilder";
 import { useBranchesAndTagsResolving } from "../api/catalog";
 import { unwrap } from "../api/queries";
 import { counted, type Holding } from "../app/families";
-import { comparisonAt } from "../app/routes";
-import { findingsPath, scopeQuery, useScope, type Scoped } from "../app/scope";
+import { findingsPath, scopeQuery, useScope } from "../app/scope";
 import {
   Mix,
   Pace,
@@ -33,8 +32,6 @@ import { Failed } from "../ui/Failed";
 import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
 import { Reading } from "../ui/Reading";
-import { Severity } from "../ui/Severity";
-import { BANDS } from "../ui/severities";
 import { mixReading, paceReading, settled } from "../ui/trend";
 import {
   openNowQuery,
@@ -44,12 +41,11 @@ import {
   trendQueries,
   whereOf,
 } from "../ui/trendSteps";
-import { Wide } from "../ui/Wide";
 import { SOON_DAYS } from "./FindingsFilters";
 
 // Home's Dependencies figures: the estate's open, known exploited, overdue and
-// due soon, the trends and release readiness, all counting dependency findings
-// at the picked scope. Drawn only where the reader counts them there; elsewhere
+// due soon, and the trends, all counting dependency findings at the picked
+// scope. Drawn only where the reader counts them there; elsewhere
 // the family's one line stands in their place.
 
 // The most of the deadline list the tiles read. The response carries the
@@ -72,19 +68,6 @@ const noMoves: Answer = { columns: [], rows: [], notes: {} } as unknown as Answe
 // opens ask the same question.
 function runningOut(at: Parameters<typeof findingsPath>[0], within: string): string {
   return findingsPath(at, true, { running: within, state: "undecided" });
-}
-
-// The findings list, narrowed to what the readiness panel counts as blocking:
-// everything nobody has agreed to, above the product's line as the list is by
-// default. The count takes none of the list's other defaults, so neither does
-// the link.
-export function blockingPath(at: Parameters<typeof findingsPath>[0]): string {
-  const asked = new URLSearchParams([
-    ["state", "undecided"],
-    ["state", "waiting"],
-    ["state", "lapsed"],
-  ]);
-  return findingsPath(at, true, asked);
 }
 
 // The Dependencies figures, under the scope the head names.
@@ -350,7 +333,7 @@ export function DependencyFigures({
       </div>
       <HeldLine at={dependencies} />
 
-      <div className="panels">
+      <div className="panels trends">
         <div className="panel wide">
           <header>
             <h3>
@@ -407,7 +390,7 @@ export function DependencyFigures({
           )}
         </div>
 
-        <div className="panel wide">
+        <div className="panel">
           <header>
             <h3>Severity over time</h3>
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
@@ -459,8 +442,6 @@ export function DependencyFigures({
             )}
           </Reading>
         </div>
-
-        <Readiness at={at} />
       </div>
     </>
   );
@@ -481,193 +462,6 @@ function axisLeast(axis: TrendAxis): number | undefined {
 // The periods' plural, as a reading counts them.
 function axisUnit(axis: TrendAxis, step: TrendStep): string {
   return axis === "scanned" ? stepUnit(step) : "weeks";
-}
-
-// A branch beside the last release cut from it: is what we are about to ship
-// better or worse than what we last shipped.
-//
-// Drawn only where the question has an answer. It needs a whole build picked,
-// because a count across products is not a release; and it needs a branch,
-// because a tag is one frozen point and is not cut into anything. Where a
-// branch has released nothing that has been scanned, the panel says so rather
-// than drawing zeroes — a release that shipped clean and a release nobody
-// scanned are not the same answer.
-function Readiness({ at }: { at: Scoped }) {
-  const whole = !!at.product && !!at.branch_or_tag && !!at.variant;
-  const ready = useQuery({
-    queryKey: ["readiness", at],
-    enabled: whole,
-    queryFn: async () =>
-      unwrap(
-        await api.GET(
-          "/v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/readiness",
-          {
-            params: {
-              path: {
-                product: at.product ?? "",
-                branch_or_tag: at.branch_or_tag ?? "",
-                variant: at.variant ?? "",
-              },
-            },
-          },
-        ),
-      ),
-  });
-
-  if (!whole) {
-    return (
-      <div className="panel">
-        <header>
-          <h3>Release readiness</h3>
-        </header>
-        <p className="reading">Pick a branch and a variant to compare.</p>
-      </div>
-    );
-  }
-  if (ready.isPending) return null;
-  if (ready.isError) {
-    return (
-      <div className="panel">
-        <header>
-          <h3>Release readiness</h3>
-        </header>
-        <Failed error={ready.error} what="The comparison could not be read." />
-      </div>
-    );
-  }
-  // A tag is not compared against itself, and the panel is absent rather than
-  // present and explaining itself on every visit.
-  if (ready.data?.now?.kind === "tag") return null;
-
-  const now = ready.data?.now;
-  const shipped = ready.data?.shipped;
-  const minimum = ready.data?.minimum_severity;
-  const blocking = ready.data?.blocking ?? [];
-
-  return (
-    <div className="panel">
-      <header>
-        <h3>Release readiness</h3>
-        <span className="eyebrow" style={{ marginLeft: "auto" }}>
-          {at.branch_or_tag} · {at.variant}
-        </span>
-      </header>
-      {shipped ? (
-        <>
-          {/* Wrapped like every other table on the page: on a narrow screen a
-              wide table scrolls sideways and says so. */}
-          <Wide>
-            <table className="plain">
-              <thead>
-                <tr>
-                  <th />
-                  <th className="num">Now</th>
-                  <th className="num">{shipped.branch_or_tag_name || shipped.branch_or_tag}</th>
-                  <th className="num">Change</th>
-                </tr>
-              </thead>
-              <tbody>
-                {BANDS.map((band) => (
-                  <tr key={band}>
-                    <td style={{ textTransform: "capitalize" }}>{band}</td>
-                    <td className="num">{now?.[band] ?? 0}</td>
-                    <td className="num hint">{shipped[band] ?? 0}</td>
-                    <td className="num">
-                      <Change from={shipped[band] ?? 0} to={now?.[band] ?? 0} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Wide>
-          <p className="reading">
-            {reading(
-              now?.critical ?? 0,
-              shipped.critical ?? 0,
-              shipped.branch_or_tag_name || shipped.branch_or_tag || "",
-            )}
-            {minimum ? ` Counted at ${minimum} and above.` : ""}
-          </p>
-        </>
-      ) : (
-        <p className="reading">{ready.data?.why || "Nothing to compare against yet."}</p>
-      )}
-      {/* What the count is made of. A number read at the moment there is no
-          time to go and assemble the list is a number nobody can act on, and
-          this is the screen a release conversation happens in. Anything
-          agreed to is absent: agreeing is the decision to ship with it. */}
-      {blocking.length > 0 && (
-        <>
-          <p className="reading" style={{ marginBottom: 4 }}>
-            <b>{(ready.data?.blockers ?? 0).toLocaleString()} nobody has agreed to ship with</b>
-            {(ready.data?.blockers ?? 0) > blocking.length && (
-              <span className="hint"> · the worst {blocking.length} shown</span>
-            )}
-          </p>
-          <ul className="plain">
-            {blocking.map((row) => (
-              /* Keyed on the version too, because that is what the group is
-                 keyed on: one issue at three versions of one component is
-                 three rows. */
-              <li key={`${row.vulnerability} ${row.component} ${row.version ?? ""}`}>
-                <Severity word={row.severity} /> <span className="id">{row.vulnerability}</span>{" "}
-                {/* The component is the part that varies, and a Debian kernel
-                    package is forty-four characters of it. It shrinks and
-                    ellipsizes like the varying part of every other panel list;
-                    given `.id` alone it could do neither and ran out of the
-                    panel. The whole of it is on the title. */}
-                <span className="what id" title={`${row.component} ${row.version ?? ""}`.trim()}>
-                  {row.component}
-                  {row.version && <span className="hint"> {row.version}</span>}
-                </span>
-                {row.state && <span className="hint"> · {row.state}</span>}
-                {row.due && <span className="hint"> · due {row.due}</span>}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {at.product && (
-        <footer>
-          <Link
-            to={blockingPath({
-              product: at.product,
-              branch_or_tag: at.branch_or_tag,
-              variant: at.variant,
-            })}
-            className="linkish"
-          >
-            Work what is blocking →
-          </Link>
-          <Link to={comparisonAt(at.product)} className="linkish">
-            Release comparison →
-          </Link>
-        </footer>
-      )}
-    </div>
-  );
-}
-
-// The move, said as a direction rather than as a signed number. Fewer is
-// better here, so the color follows the meaning and not the arithmetic.
-function Change({ from, to }: { from: number; to: number }) {
-  const by = to - from;
-  if (by === 0) return <span className="hint">same</span>;
-  return (
-    <span style={{ color: by > 0 ? "var(--sev-high)" : "var(--ok)", fontWeight: 600 }}>
-      {by > 0 ? "+" : "−"}
-      {Math.abs(by)}
-    </span>
-  );
-}
-
-// One sentence somebody can repeat in a meeting.
-function reading(now: number, shipped: number, release: string): string {
-  if (now === shipped) return `${now} critical now, the same as ${release} shipped with.`;
-  if (now > shipped) {
-    return `${now} critical now against ${shipped} in ${release} — ${now - shipped} more than last shipped.`;
-  }
-  return `${now} critical now against ${shipped} in ${release} — ${shipped - now} fewer than last shipped.`;
 }
 
 // A tile's figure without the scope. Nothing where no scope is selected,

@@ -266,8 +266,8 @@ func TestAReleaseIsNotComparedAgainstItself(t *testing.T) {
 		if ready.Why == "" {
 			t.Error("no comparison and nothing said about why")
 		}
-		// Its own count is still answered — the panel may be hidden, and the
-		// number is not wrong.
+		// Its own count is still answered: the release page reads a tag's
+		// counts from it.
 		if ready.Now.ByBand["critical"] != 1 {
 			t.Errorf("the release's own count is %v", ready.Now.ByBand)
 		}

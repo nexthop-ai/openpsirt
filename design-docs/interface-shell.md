@@ -162,8 +162,8 @@ are asked occasionally and are the slowest read.
 ### Dependencies figures
 
 Open issues, known exploited, overdue and due soon, then the trend of open, new,
-returned and corrected issues, severity over time, open issues by severity, and
-release readiness. Each counts dependency findings, drawn under `design-docs/interface.md`
+returned and corrected issues, severity over time, and open issues by severity.
+Each counts dependency findings, drawn under `design-docs/interface.md`
 § Families a reader holds at the picked scope.
 
 | Rule | Reason |
@@ -171,10 +171,10 @@ release readiness. Each counts dependency findings, drawn under `design-docs/int
 | Open is the backlog's last day at every scope, dismissed issues included, counting an issue at each component | A tile switching unit as the picker moves quotes two figures for one word |
 | The trend panel plots by build date unless Scan date is picked: the last twelve weeks, to scale in time; by scan date, the query catalog's window of daily steps, or of weekly or monthly ones once switched; severity over time follows it | Each build reads as what it shipped then (`design-docs/analytics-program.md` § Build date axis); a team fixing dozens a day sees its work by the scan day (§ Trends) |
 | Known exploited is drawn only with a product picked | The list across products counts a row per product |
+| The trend spans the row; severity over time sits beside the ring, two parts to one, in one column on a narrow screen | A fitted grid of three panels leaves one alone in a row |
 
 | Panel | Rule |
 |---|---|
-| Release readiness | The picked branch against the last release cut from it, band by band, the move shown as a direction colored by meaning (fewer is better). Drawn only for a whole build on a branch |
 | Overdue and due soon | One read of the deadline list, each tile opening the list it counts. The read is capped and ordered soonest first, so a cut page holding a row still due holds every overdue row. Overdue is a floor only where the whole cut page is overdue; due soon wherever the page is cut. The all-products figure follows the same rule over its own read |
 
 ### Security testing figures

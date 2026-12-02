@@ -18,8 +18,7 @@ import (
 type BuildCountsBody struct {
 	core.BuildNamesBody
 	// Kind says whether this is a branch or a tag. The comparison only means
-	// something for a branch, and a screen asks before drawing the panel at
-	// all rather than drawing one that explains why it is empty.
+	// something for a branch: for a tag Shipped is absent and Why says so.
 	Kind     core.LineKind `json:"kind,omitempty"`
 	Critical int           `json:"critical"`
 	High     int           `json:"high"`
@@ -62,7 +61,7 @@ type BlockingBody struct {
 	// issue and the fold — the source package at the version it was built at —
 	// so one issue at three versions of one component is three rows here.
 	// Without it they arrive identical: four rows reading "CVE-2026-46595
-	// golang.org/x/crypto", differing only in a count the panel does not draw.
+	// golang.org/x/crypto", differing only in their occurrence counts.
 	Version string `json:"version,omitempty" doc:"The version this sits at, which is what tells two rows of one component apart"`
 	core.PackageKindBody
 	Severity    string                 `json:"severity,omitempty"`
@@ -75,12 +74,11 @@ type BlockingBody struct {
 // blocking is how many of the worst are listed.
 //
 // A release conversation reads the top of this and the number beside it; the
-// findings list is where the whole of it is worked, and the panel links to it.
-// The worst few: against a blocker count in the thousands, a longer list is an
-// arbitrary page of the findings list rather than what the count is made of,
-// and it costs the panel the comparison it is named after — which is what the
-// rest of the panel draws. What this answers is a number somebody can act on
-// without assembling it, and the worst few are that.
+// findings list, asked with the same states, is where the whole of it is
+// worked. The worst few: against a blocker count in the thousands, a longer
+// list is an arbitrary page of the findings list rather than what the count is
+// made of. What this answers is a number somebody can act on without
+// assembling it, and the worst few are that.
 const blocking = 5
 
 func registerReadiness(api huma.API, in core.Deps) {
@@ -106,8 +104,9 @@ func registerReadiness(api huma.API, in core.Deps) {
 			"`minimum_severity` names.\n\n" +
 			"`blocking` is the worst few of what the count is made of: the work nobody has agreed to ship " +
 			"with, worst first, read through the findings list's own reader with the same " +
-			"line — so the list it opens is the list it counts. Anything agreed is absent, " +
-			"because agreeing is the decision to ship with it. `blockers` says how many " +
+			"line — so the findings list asked with the same states is the list it counts. " +
+			"Anything agreed is absent, because agreeing is the decision to ship with it. " +
+			"`blockers` says how many " +
 			"there are altogether.",
 		Tags: []string{"Findings"},
 	}, core.AnyPerson, "Answers only what you may see."), func(ctx context.Context, input *struct {
