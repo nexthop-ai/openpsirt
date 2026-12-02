@@ -397,3 +397,24 @@
 .builder-numbers {
   margin-bottom: 14px;
 }
+/* A chart type the query cannot draw yet: dimmed as a disabled chip is, and
+   still pressed, because pressing it says what to change. */
+.chip[aria-disabled="true"] {
+  opacity: var(--dim);
+  cursor: help;
+}
+/* What the table chosen answers, under the row naming it. */
+.builder-summary {
+  margin: -4px 0 8px;
+}
+.builder-name {
+  color: var(--muted);
+  cursor: help;
+}
+.builder-examples {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.builder-grammar code {
+  font-size: var(--step--1);
+}

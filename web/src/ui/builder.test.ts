@@ -9,9 +9,13 @@ import {
   defaultType,
   layerRefusal,
   linkedLayers,
+  TYPES,
+  lacking,
+  overFor,
   shapeOf,
   tooLong,
   typeDrawn,
+  typeNote,
   typesFor,
 } from "./builder";
 import { TEXT_LIMIT } from "./queryText";
@@ -85,6 +89,69 @@ describe("the types a query's shape takes", () => {
       breakdowns: 1,
       measures: 1,
     });
+  });
+});
+
+describe("what a type needs of a shape", () => {
+  // Every shape a query can take: with or without time, over an event column
+  // or not, none to three breakdowns, one or two measures.
+  const shapes = [false, true].flatMap((overTime) =>
+    [false, true].flatMap((event) =>
+      [0, 1, 2, 3].flatMap((breakdowns) =>
+        [1, 2].map((measures) => shape({ overTime, event, breakdowns, measures })),
+      ),
+    ),
+  );
+
+  it("lists every type, and says nothing of one the shape takes", () => {
+    expect(TYPES).toHaveLength(8);
+    for (const given of shapes) {
+      for (const type of TYPES) {
+        expect(typeNote(type, given) === null, `${type} ${JSON.stringify(given)}`).toBe(
+          typesFor(given).includes(type),
+        );
+      }
+    }
+  });
+
+  it("names changes that, made, draw the type", () => {
+    let noted = 0;
+    for (const given of shapes) {
+      for (const type of TYPES) {
+        const lack = lacking(type, given);
+        if (lack.length === 0) continue;
+        noted++;
+        const made = lack.reduce((at, need) => need.made(at), given);
+        expect(typesFor(made), `${typeNote(type, given)} from ${JSON.stringify(given)}`).toContain(
+          type,
+        );
+      }
+    }
+    expect(noted).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [
+      "heatmap",
+      shape({ overTime: true, breakdowns: 1 }),
+      "Heatmap: set Over to Now and add a second breakdown",
+    ],
+    ["ring", shape({ overTime: true, breakdowns: 1 }), "Ring: set Over to Now"],
+    ["ring", shape({}), "Ring: add a breakdown"],
+    ["lines", shape({ breakdowns: 1 }), "Lines: set Over to Every day or Every week"],
+    ["area", shape({}), "Stacked area: set Over to Every day or Every week and add a breakdown"],
+    ["number", shape({ breakdowns: 2 }), "Number: remove the breakdowns"],
+    ["lines", shape({ overTime: true, breakdowns: 3 }), "Lines: remove a breakdown"],
+    ["bars", shape({ overTime: true, breakdowns: 1 }), "Bars: set Over to Now"],
+  ] as const)("says what %s needs", (type, given, said) => {
+    expect(typeNote(type, given)).toBe(said);
+  });
+
+  it("makes the change itself only where Over alone is the change", () => {
+    expect(overFor("ring", shape({ overTime: true, breakdowns: 1 }))).toBe("now");
+    expect(overFor("lines", shape({ breakdowns: 1 }))).toBe("every");
+    expect(overFor("heatmap", shape({ overTime: true, breakdowns: 1 }))).toBeNull();
+    expect(overFor("ring", shape({ breakdowns: 1 }))).toBeNull();
   });
 });
 

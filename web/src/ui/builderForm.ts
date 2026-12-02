@@ -50,13 +50,30 @@ export function offered(catalog: QueryCatalog, from: string | undefined): Offere
   };
 }
 
-// The tables a query may read, as the catalog names them: open findings
-// first.
-export function tables(catalog: QueryCatalog): { name: string; label: string }[] {
+// The tables From offers, as the catalog names them and says what each
+// answers: open findings first, which reads the table counting them over time
+// when Over is a period, so that table is not offered on its own.
+export function tables(catalog: QueryCatalog): { name: string; label: string; summary: string }[] {
   return [
-    { name: OPEN_FINDINGS, label: catalog.label },
-    ...(catalog.tables ?? []).map((table) => ({ name: table.name, label: table.label })),
+    { name: OPEN_FINDINGS, label: catalog.label, summary: catalog.summary },
+    ...(catalog.tables ?? [])
+      .filter((table) => table.name !== catalog.over_time)
+      .map((table) => ({ name: table.name, label: table.label, summary: table.summary })),
   ];
+}
+
+// The table From shows for a tree: open findings for the table counting them
+// over time.
+export function fromOf(catalog: QueryCatalog, tree: ChartQuery): string {
+  const from = tree.from || OPEN_FINDINGS;
+  return from === catalog.over_time ? OPEN_FINDINGS : from;
+}
+
+// What the table a tree reads answers, in the catalog's words.
+export function summaryOf(catalog: QueryCatalog, tree: ChartQuery): string {
+  const from = tree.from || OPEN_FINDINGS;
+  if (from === OPEN_FINDINGS) return catalog.summary;
+  return (catalog.tables ?? []).find((table) => table.name === from)?.summary ?? "";
 }
 
 // The breakdowns a tree may add: fields its table breaks down by that every
@@ -156,8 +173,12 @@ function kept(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
   return out;
 }
 
-// The window a table over time starts with: the last thirty days.
-const FIRST_WINDOW = { unit: "day", last: 30 } as const;
+// The window a table over time starts with: the last twelve weeks.
+const FIRST_WINDOW = { unit: "week", last: 12 } as const;
+
+// The periods a unit starts with when Over turns to it.
+// eslint-disable-next-line no-restricted-syntax -- keyed on the query catalog's unit names, which have no generated union
+const FIRST_LAST: Record<string, number> = { day: 30, week: 12 };
 
 // A tree reading another table: its measure, and a time column where the
 // table is read over time, keeping the window asked where there was one.
@@ -175,12 +196,15 @@ export function withTable(catalog: QueryCatalog, tree: ChartQuery, from: string)
   const column = table.time.find((time) => time.name === tree.every?.column) ?? table.time[0];
   if (table.overTime && column) {
     const window = tree.every ?? FIRST_WINDOW;
+    const unit = column.units?.includes(window.unit) ? window.unit : (column.units?.[0] ?? "day");
     // A table read over a window only takes no window from the start.
     const held = windowOf(window);
     next.every = {
-      ...(table.windowed && !held.since && !held.last ? { last: FIRST_WINDOW.last } : held),
+      ...(table.windowed && !held.since && !held.last
+        ? { last: FIRST_LAST[unit] ?? FIRST_WINDOW.last }
+        : held),
       column: column.name,
-      unit: column.units?.includes(window.unit) ? window.unit : (column.units?.[0] ?? "day"),
+      unit,
     };
   } else if (!table.time.some((time) => time.name === tree.every?.column)) {
     delete next.every;
@@ -193,6 +217,100 @@ function windowOf(every: { since?: string; last?: number }): { since?: string; l
   if (every.since) return { since: every.since };
   if (every.last) return { last: every.last };
   return {};
+}
+
+// The table From names: open findings over time where the tree runs over
+// periods, so a trend stays a trend.
+export function withFrom(catalog: QueryCatalog, tree: ChartQuery, from: string): ChartQuery {
+  const over = from === OPEN_FINDINGS && periodOf(tree) !== NOW;
+  return withTable(catalog, tree, over ? catalog.over_time : from);
+}
+
+// What Over says of a tree: now, where it runs over no periods or over the
+// last day alone, or the unit of its periods.
+export const NOW = "now";
+export function periodOf(tree: ChartQuery): string {
+  const every = tree.every;
+  if (!every || (every.last === 1 && every.unit === "day")) return NOW;
+  return every.unit;
+}
+
+// A tree counting what holds now: open findings with no periods, from open
+// findings or the table counting them over time; the last day on any other
+// table, which runs over periods always.
+export function withNow(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
+  const from = tree.from || OPEN_FINDINGS;
+  if (from === OPEN_FINDINGS || from === catalog.over_time) {
+    const rest: ChartQuery = { ...tree };
+    delete rest.every;
+    return withTable(catalog, rest, OPEN_FINDINGS);
+  }
+  const column = tree.every?.column ?? offered(catalog, from).time[0]?.name ?? "";
+  return kept(catalog, { ...tree, every: { column, unit: "day", last: 1 } });
+}
+
+// A tree over periods of a unit. Open findings now move to the table counting
+// them over time, keeping what it offers; a window held is kept, and a tree
+// that held none starts on the unit's first window.
+export function withPeriod(catalog: QueryCatalog, tree: ChartQuery, unit: string): ChartQuery {
+  const last = FIRST_LAST[unit] ?? FIRST_WINDOW.last;
+  if (periodOf(tree) === NOW) {
+    const from = tree.from || OPEN_FINDINGS;
+    const to = from === OPEN_FINDINGS ? catalog.over_time : from;
+    const time = offered(catalog, to).time.find((each) => each.units?.includes(unit));
+    if (!time) return tree;
+    return withTable(catalog, { ...tree, every: { column: time.name, unit, last } }, to);
+  }
+  const every = tree.every;
+  if (!every) return tree;
+  const most = (catalog.units ?? []).find((each) => each.name === unit)?.most;
+  const window = windowOf(every);
+  return withEvery(catalog, tree, {
+    column: every.column,
+    unit,
+    ...(window.last && most && window.last > most ? { last: most } : window),
+  });
+}
+
+// The time columns a tree's periods may be counted by, with the table each
+// is on: open findings by when each opened beside the table counting them
+// over time.
+export function columnsOf(catalog: QueryCatalog, tree: ChartQuery): (Time & { table: string })[] {
+  const from = tree.from || OPEN_FINDINGS;
+  const family =
+    from === OPEN_FINDINGS || from === catalog.over_time
+      ? [catalog.over_time, OPEN_FINDINGS]
+      : [from];
+  const unit = tree.every?.unit;
+  return family.flatMap((table) =>
+    offered(catalog, table)
+      .time.filter((time) => !unit || (time.units ?? []).includes(unit))
+      .map((time) => ({ ...time, table })),
+  );
+}
+
+// A tree counted by another time column, on the table holding it.
+export function withColumn(
+  catalog: QueryCatalog,
+  tree: ChartQuery,
+  table: string,
+  column: string,
+): ChartQuery {
+  const every = tree.every;
+  if (!every) return tree;
+  return withTable(catalog, { ...tree, every: { ...every, column } }, table);
+}
+
+// The breakdowns and filters a change left out, by the labels they had.
+export function leftOut(catalog: QueryCatalog, before: ChartQuery, after: ChartQuery): string[] {
+  const fields = offered(catalog, before.from).fields;
+  const labelOf = (name: string) => fields.find((field) => field.name === name)?.label ?? name;
+  const by = (before.by ?? []).filter((name) => !(after.by ?? []).includes(name));
+  const kept = new Set((after.where ?? []).map((condition) => condition.field));
+  const where = (before.where ?? [])
+    .map((condition) => condition.field)
+    .filter((name) => !kept.has(name));
+  return [...new Set([...by, ...where])].map(labelOf);
 }
 
 // A tree counting another measure.
@@ -293,17 +411,29 @@ export function chips(
   });
 }
 
-// The query the builder opens on with no link: the issues open now by
-// severity, narrowed to the scope picked, each level a filter of its own.
-export function firstTree(scope: Record<string, string | undefined>): ChartQuery {
+// A tree narrowed to the scope picked, each level a filter of its own after
+// those it holds.
+export function scoped(tree: ChartQuery, scope: Record<string, string | undefined>): ChartQuery {
   const where = (["product", "branch_or_tag", "variant"] as const)
     .filter((field) => !!scope[field])
     .map((field) => ({ field, values: [scope[field] ?? ""] }));
-  return {
-    measures: ["issues_at_components"],
-    by: ["severity"],
-    ...(where.length > 0 ? { where } : {}),
-  };
+  const all = [...(tree.where ?? []), ...where];
+  return all.length > 0 ? { ...tree, where: all } : tree;
+}
+
+// The query the builder opens on with no link: the issues at components
+// open each week of the last twelve, by severity, narrowed to the scope
+// picked.
+export function firstTree(scope: Record<string, string | undefined>): ChartQuery {
+  return scoped(
+    {
+      from: "backlog",
+      measures: ["issues_at_components"],
+      by: ["severity"],
+      every: { column: "as_of", unit: "week", last: 12 },
+    },
+    scope,
+  );
 }
 
 // A layer to draw over a first query: its moves over the same periods, by

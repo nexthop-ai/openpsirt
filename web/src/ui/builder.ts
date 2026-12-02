@@ -58,25 +58,117 @@ export function multiples(shape: Shape): boolean {
   return shape.overTime && shape.breakdowns === 2;
 }
 
+// Every type, in the order the form lists them.
+export const TYPES: readonly ChartType[] = [
+  "lines",
+  "area",
+  "bars",
+  "stacked",
+  "ring",
+  "heatmap",
+  "number",
+  "table",
+];
+
+// One thing a type needs of a shape, the words saying what to change to have
+// it, and the shape that change makes. The rule and its words sit together,
+// so a note never says a change the rule does not take. Over says whether
+// Over is the change, so the form can make it.
+type Need = {
+  holds: (shape: Shape) => boolean;
+  change: (shape: Shape) => string;
+  made: (shape: Shape) => Shape;
+  over?: "now" | "every";
+};
+
+// Words asking for a number of breakdowns from a shape holding another.
+function breakdownWords(have: number, want: number): string {
+  if (want > have) {
+    if (want - have === 2) return "add two breakdowns";
+    return have === 0 ? "add a breakdown" : "add a second breakdown";
+  }
+  if (want === 0) return "remove the breakdowns";
+  return have - want === 1 ? "remove a breakdown" : "remove two breakdowns";
+}
+
+const OVER_TIME: Need = {
+  holds: (shape) => shape.overTime,
+  change: () => "set Over to Every day or Every week",
+  made: (shape) => ({ ...shape, overTime: true }),
+  over: "every",
+};
+const NOW: Need = {
+  holds: (shape) => !shape.overTime,
+  change: () => "set Over to Now",
+  made: (shape) => ({ ...shape, overTime: false, event: false }),
+  over: "now",
+};
+const EVENTS: Need = {
+  holds: (shape) => shape.event,
+  change: () => "count new and fixed findings, or open findings by Date opened",
+  made: (shape) => ({ ...shape, event: true }),
+};
+const breakdownsBetween = (least: number, most: number): Need => ({
+  holds: (shape) => shape.breakdowns >= least && shape.breakdowns <= most,
+  change: (shape) => breakdownWords(shape.breakdowns, shape.breakdowns < least ? least : most),
+  made: (shape) => ({ ...shape, breakdowns: Math.min(most, Math.max(least, shape.breakdowns)) }),
+});
+const TWO_MEASURES: Need = {
+  holds: (shape) => shape.measures > 1,
+  change: () => "count a second measure in the text",
+  made: (shape) => ({ ...shape, measures: 2 }),
+};
+const SPLIT: Need = {
+  holds: (shape) => shape.breakdowns > 0 || shape.measures > 1,
+  change: () => "add a breakdown",
+  made: (shape) => ({ ...shape, breakdowns: Math.max(1, shape.breakdowns) }),
+};
+
+// What each type needs: any one of its lists, every need in it holding.
+const NEEDS: Record<ChartType, Need[][]> = {
+  lines: [[OVER_TIME, breakdownsBetween(0, 2)]],
+  area: [[OVER_TIME, breakdownsBetween(1, 2)]],
+  bars: [
+    [NOW, breakdownsBetween(1, 2)],
+    [OVER_TIME, EVENTS, breakdownsBetween(0, 2)],
+  ],
+  stacked: [
+    [NOW, breakdownsBetween(2, 2)],
+    [NOW, breakdownsBetween(1, 1), TWO_MEASURES],
+    [OVER_TIME, EVENTS, breakdownsBetween(0, 2), SPLIT],
+  ],
+  ring: [[NOW, breakdownsBetween(1, 1)]],
+  heatmap: [[NOW, breakdownsBetween(2, 2)]],
+  number: [[NOW, breakdownsBetween(0, 0)]],
+  table: [[]],
+};
+
+// What a shape lacks to be drawn as a type: the needs of the nearest way to
+// it that do not hold, none where the shape takes the type.
+export function lacking(type: ChartType, shape: Shape): Need[] {
+  const ways = NEEDS[type].map((way) => way.filter((need) => !need.holds(shape)));
+  return ways.reduce<Need[]>((best, way) => (way.length < best.length ? way : best), ways[0] ?? []);
+}
+
+// What to change to draw a shape as a type, in words, or null where it draws
+// as one already: "Heatmap: add a second breakdown and set Over to Now".
+export function typeNote(type: ChartType, shape: Shape): string | null {
+  const lack = lacking(type, shape);
+  if (lack.length === 0) return null;
+  return `${TYPE_WORDS[type]}: ${lack.map((need) => need.change(shape)).join(" and ")}`;
+}
+
+// The change to Over that alone draws a shape as a type, where Over is all
+// it lacks.
+export function overFor(type: ChartType, shape: Shape): "now" | "every" | null {
+  const lack = lacking(type, shape);
+  const [only] = lack;
+  return lack.length === 1 && only?.over ? only.over : null;
+}
+
 // The types a shape may be drawn as, in the order offered.
 export function typesFor(shape: Shape): ChartType[] {
-  const { overTime, event, breakdowns, measures } = shape;
-  if (breakdowns > 2) return ["table"];
-  const out: ChartType[] = [];
-  if (overTime) {
-    out.push("lines");
-    if (breakdowns > 0) out.push("area");
-    if (event) out.push("bars");
-    if (event && (breakdowns > 0 || measures > 1)) out.push("stacked");
-  } else {
-    if (breakdowns > 0) out.push("bars");
-    if (breakdowns === 2 || (breakdowns === 1 && measures > 1)) out.push("stacked");
-    if (breakdowns === 1) out.push("ring");
-    if (breakdowns === 2) out.push("heatmap");
-    if (breakdowns === 0) out.push("number");
-  }
-  out.push("table");
-  return out;
+  return TYPES.filter((type) => lacking(type, shape).length === 0);
 }
 
 // The type a shape is drawn as unless another is picked: lines over time,

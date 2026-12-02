@@ -15,7 +15,9 @@ import { charts } from "../../test/charts";
 import { change, press } from "../../test/controls";
 import { CATALOG } from "../../test/queryCatalog";
 import { accept, location, mounted, screen, serve, settle } from "../../test/mount";
-import { ChartBuilder } from "./ChartBuilder";
+import { EXAMPLES } from "../../ui/builderExamples";
+import { ROW_HELP } from "./BuilderLayer";
+import { ChartBuilder, QUERIES_GUIDE } from "./ChartBuilder";
 
 const mount = mounted();
 
@@ -114,16 +116,18 @@ function textarea(at: number = 0): HTMLTextAreaElement {
 }
 
 function chipsSaid(): string[] {
-  return [...mount.host().querySelectorAll(".chip")].map((chip) =>
-    (chip.textContent ?? "").replace("×", "").trim(),
-  );
+  return [...mount.host().querySelectorAll<HTMLElement>(".chip")]
+    .filter((chip) => chip.title.startsWith("Remove"))
+    .map((chip) => (chip.textContent ?? "").replace("×", "").trim());
 }
 
 describe("the chart builder", () => {
-  it("opens with no link on what is open now in the scope, each level a chip", async () => {
+  it("opens with no link on open findings every week in the scope, each level a chip", async () => {
     remember({ product: "sonic", branch_or_tag: "master" });
     const scoped: ChartQuery = {
+      from: "backlog",
       ...BY_SEVERITY,
+      every: { column: "as_of", unit: "week", last: 12 },
       where: [
         { field: "product", values: ["sonic"] },
         { field: "branch_or_tag", values: ["master"] },
@@ -262,7 +266,7 @@ describe("the chart builder", () => {
     expect(mount.host().querySelector('option[value="open_findings"]')?.textContent).toBe(
       "Open now",
     );
-    expect(said("Period")).toEqual(["Each day", "Each week"]);
+    expect(said("Over")).toEqual(["Now", "Each day", "Each week"]);
     const count = mount.host().querySelector<HTMLInputElement>('input[aria-label="Day count"]');
     expect(count?.max).toBe("9");
     // A filter the form would drop on adding it is never offered.
@@ -282,5 +286,113 @@ describe("the chart builder", () => {
     expect(mount.host().textContent).toContain("Write a query and run it.");
     expect(mount.host().textContent).not.toContain("Fix the text");
     expect(mount.host().querySelector(".loading")).toBeNull();
+  });
+
+  it("moves open findings now to their trend when Over turns to a period, and back on Now", async () => {
+    const scoped: ChartQuery = {
+      ...BY_SEVERITY,
+      where: [{ field: "product", values: ["sonic"] }],
+    };
+    const weekly: ChartQuery = {
+      from: "backlog",
+      ...scoped,
+      every: { column: "as_of", unit: "week", last: 12 },
+    };
+    const sent = server(scoped, weekly);
+    mount.render(screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(scoped), show: "" }])));
+    await settle();
+    const over = () => mount.host().querySelector<HTMLSelectElement>('select[aria-label="Over"]');
+    change(over(), "week");
+    await settle();
+    expect(textarea().value).toBe(queryText(weekly));
+    expect(sentTexts(sent)).toContain(queryText(weekly));
+    expect(over()?.value).toBe("week");
+    // From still says open findings, and the line under it says what is counted.
+    expect(mount.host().querySelector<HTMLSelectElement>("select")?.value).toBe("open_findings");
+    expect(mount.host().querySelector(".builder-summary")?.textContent).toBe(
+      `${CATALOG.tables?.[0]?.summary}.`,
+    );
+    change(over(), "now");
+    await settle();
+    expect(textarea().value).toBe(queryText(scoped));
+  });
+
+  it("says what each row does on hover, and links the guide", async () => {
+    server(BY_SEVERITY);
+    mount.render(
+      screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(BY_SEVERITY), show: "" }])),
+    );
+    await settle();
+    const names = [...mount.host().querySelectorAll<HTMLElement>(".builder-name")];
+    for (const [row, help] of Object.entries(ROW_HELP)) {
+      expect(names.find((each) => each.textContent === row)?.title, row).toBe(help);
+    }
+    expect(mount.host().querySelector(`a[href="${QUERIES_GUIDE}"]`)?.textContent).toBe(
+      "How queries work",
+    );
+    expect(textarea().placeholder).toContain("EVERY");
+  });
+
+  it("starts from an example in place of every query, in the scope picked", async () => {
+    remember({ product: "sonic" });
+    const example = EXAMPLES.find((each) => each.layers.length === 1 && each.layers[0]?.tree.every);
+    const tree = example?.layers[0]?.tree;
+    if (!example || !tree) throw new Error("no example over time");
+    const narrowed = { ...tree, where: [{ field: "product", values: ["sonic"] }] };
+    server(BACKLOG, MOVES_WEEKLY, narrowed);
+    mount.render(
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt([
+          { text: queryText(BACKLOG), show: "lines" },
+          { text: queryText(MOVES_WEEKLY), show: "bars" },
+        ]),
+      ),
+    );
+    await settle();
+    await press(mount.host(), example.name);
+    await settle();
+    expect(location()).toBe(
+      chartBuilderAt([{ text: queryText(narrowed), show: example.layers[0]?.show ?? "" }]),
+    );
+    expect(mount.host().querySelectorAll("textarea")).toHaveLength(1);
+  });
+
+  it("lists every type, dims those the query cannot draw with what to change, and makes an Over change", async () => {
+    const now: ChartQuery = { ...BY_SEVERITY };
+    const weekly: ChartQuery = {
+      from: "backlog",
+      ...BY_SEVERITY,
+      every: { column: "as_of", unit: "week", last: 12 },
+    };
+    server(now, weekly);
+    mount.render(screen(<ChartBuilder />, chartBuilderAt([{ text: queryText(weekly), show: "" }])));
+    await settle();
+    const types = () => [
+      ...mount.host().querySelectorAll<HTMLButtonElement>('[aria-label="Show"] .chip'),
+    ];
+    expect(types().map((each) => each.textContent)).toEqual([
+      "Lines",
+      "Stacked area",
+      "Bars",
+      "Stacked bars",
+      "Ring",
+      "Heatmap",
+      "Number",
+      "Table only",
+    ]);
+    const heatmap = types().find((each) => each.textContent === "Heatmap");
+    expect(heatmap?.getAttribute("aria-disabled")).toBe("true");
+    expect(heatmap?.title).toBe("Heatmap: set Over to Now and add a second breakdown");
+    // Heatmap needs more than Over: pressing it says what, and changes nothing.
+    await act(async () => heatmap?.click());
+    expect(mount.host().textContent).toContain(
+      "Heatmap: set Over to Now and add a second breakdown.",
+    );
+    expect(textarea().value).toBe(queryText(weekly));
+    // Ring needs Over alone, so pressing it makes the change and draws a ring.
+    await press(mount.host(), "Ring");
+    await settle();
+    expect(location()).toBe(chartBuilderAt([{ text: queryText(now), show: "ring" }]));
   });
 });

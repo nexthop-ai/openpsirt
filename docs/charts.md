@@ -8,6 +8,136 @@ The server checks it, adds your visibility and answers a table. No SQL reaches
 the database from a caller: the text is read into the JSON object, and checked
 as that object is.
 
+## A first trend
+
+The chart builder, under Analytics as "Build a chart", writes a query from a
+form and draws its answer. It opens on a trend: open findings by severity,
+every week of the last 12, in the scope picked.
+
+1. From picks what is counted: Open findings, New and fixed findings, Code findings, or New and fixed code findings. The line under it says what that is.
+2. Over picks when: Now, Every day or Every week. A period draws a line over time; on Open findings it counts what was open as each day or week ended. Beside a period, by picks the date counted by, such as Calendar date or Build date, and Last how many periods.
+3. By splits the count: a series, bar or slice per value, such as one per severity.
+4. Where keeps only what matches, such as one product, or critical and high.
+5. Show draws the answer. A dimmed type says what to change to get it; one that needs only Over changed is changed by pressing it.
+
+The row of examples above the form starts from a common chart in one press:
+open findings by severity every week, new against fixed, what is open now by
+ecosystem, the burndown, open findings by build date, and code findings. Each
+replaces the chart on the screen. Copy link keeps a chart; there is no saving.
+
+Every change in the form rewrites the query's text, and text written by hand
+runs on Run or Ctrl+Enter and fills the form. The opening chart, as text:
+
+```sql
+SELECT as_of, severity, COUNT(*) FROM backlog
+EVERY as_of WEEK LAST 12 WEEKS GROUP BY severity
+```
+
+| Part | Says |
+|---|---|
+| `SELECT as_of, severity, COUNT(*)` | The answer's columns: the period, the breakdown, then the count |
+| `FROM backlog` | The table: open findings over time |
+| `EVERY as_of WEEK` | One row per week, by calendar date, a week dated by its last day |
+| `LAST 12 WEEKS` | The last 12 of them, the last ending today |
+| `GROUP BY severity` | One series per band; the same columns as `SELECT` before `COUNT` |
+
+Narrowed to one product, critical and high only, by day:
+
+```sql
+SELECT as_of, severity, COUNT(*) FROM backlog
+WHERE product = 'mine' AND severity IN ('critical', 'high')
+EVERY as_of DAY LAST 30 DAYS GROUP BY severity
+```
+
+What is open now, with no `EVERY`, the ten largest ecosystems:
+
+```sql
+SELECT ecosystem, COUNT(*) FROM open_findings
+GROUP BY ecosystem ORDER BY COUNT(*) DESC LIMIT 10
+```
+
+## The tables
+
+A query reads one table. `open_findings` answers what is open now; the others
+answer over time and need `EVERY`.
+
+### Open findings
+
+| | |
+|---|---|
+| Name | `open_findings` |
+| One row | An open finding you may read: one component at one occurrence in one build |
+| Time column | `opened_at`, the day the finding opened |
+| Answers | What is open now, by any breakdown; what is open now by the week it opened; release over release |
+| Breaks down by | `severity`, `product`, `ecosystem`, `fix_state`, `exploited`, `held`, and `branch_or_tag`, `variant` and `release` beside one product |
+
+```sql
+SELECT fix_state, COUNT(DISTINCT issue) FROM open_findings
+WHERE severity = 'critical' GROUP BY fix_state
+```
+
+### Open findings over time
+
+| | |
+|---|---|
+| Name | `backlog` |
+| One row | An issue at a component open at a snapshot, once however many builds hold it |
+| Time columns | `as_of`, each day's end; `built_at`, each build as its newest upload by build date left it |
+| Answers | How many are open, and how that moves; the burndown with `dismissed = FALSE` |
+| Breaks down by | `severity`, `fix_released`, `dismissed`; by `built_at`, `severity` alone |
+
+```sql
+SELECT as_of, fix_released, COUNT(*) FROM backlog
+WHERE dismissed = FALSE EVERY as_of WEEK LAST 26 WEEKS GROUP BY fix_released
+```
+
+### New and fixed findings
+
+| | |
+|---|---|
+| Name | `moves` |
+| One row | A move of an issue at a component into or out of the backlog no dismissal answers |
+| Time columns | `moved_at`, the day it moved; `built_at`, the build date it came with |
+| Answers | What arrives and what leaves each period: `new`, `returned`, `fixed`, `dismissed`, `baseline`, `returned_after_gap` |
+| Breaks down by | `move`, `severity`; by `built_at`, `move` alone |
+
+```sql
+SELECT moved_at, move, COUNT(*) FROM moves
+WHERE move IN ('new', 'fixed') EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
+```
+
+### Code findings
+
+| | |
+|---|---|
+| Name | `code_findings` |
+| One row | A code finding not fixed at a snapshot, once however many builds hold it |
+| Time column | `as_of`, each day's end |
+| Answers | How much security testing found and nobody fixed, by tier, series or method |
+| Breaks down by | One of `tier`, `series`, `method` |
+| Needs | `SINCE` or `LAST`, and reading security testing material |
+
+```sql
+SELECT as_of, tier, COUNT(*) FROM code_findings
+EVERY as_of WEEK LAST 12 WEEKS GROUP BY tier
+```
+
+### New and fixed code findings
+
+| | |
+|---|---|
+| Name | `code_moves` |
+| One row | A code finding opened or fixed, on the day it moved |
+| Time column | `moved_at` |
+| Answers | Whether code findings are fixed as fast as they open |
+| Breaks down by | `move`: `opened`, `fixed` |
+| Needs | `SINCE` or `LAST`, and reading security testing material |
+
+```sql
+SELECT moved_at, move, COUNT(*) FROM code_moves
+EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
+```
+
 ## Credentials
 
 A query is a person's read. Send it from a signed-in session, or with a
@@ -168,7 +298,8 @@ no-fix floor, what has no fixed version today, then zero, each with
 |---|---|
 | Breakdowns | `severity`, `fix_released` and `dismissed` on `backlog`; `move` and `severity` on `moves`; one of `tier`, `series` and `method` on `code_findings`; `move` on `code_moves` |
 | By `built_at` | `fix_released` and `dismissed` are refused, and `severity` on `moves` |
-| The catalog's `label` | The name a screen shows `open_findings` by, as each table states its own |
+| The catalog's `label` and `summary` | The name a screen shows `open_findings` by and one line saying what it answers, as each table states its own |
+| The catalog's `over_time` | The table counting what `open_findings` counts now, over time: `backlog` |
 | The catalog's time columns | Each states `lacks`, the fields of its table a query over it may neither break down by nor filter on |
 | The catalog's units | Each unit `every` divides by, with `label` for a series by it, `periods` for a count of it, and `most`, the largest `last` it takes |
 | The catalog's tables | Each states `one_breakdown`, whether a query of it breaks down one way at most, and `windowed`, whether `every` names `since` or `last` |

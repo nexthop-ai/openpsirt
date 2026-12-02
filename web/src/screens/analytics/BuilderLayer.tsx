@@ -3,39 +3,78 @@
 
 import { useState } from "react";
 import type { ChartQuery, QueryCatalog } from "../../api/chartQuery";
-import { TYPE_WORDS, type ChartType } from "../../ui/builder";
+import {
+  LAYER_TYPES,
+  TYPES,
+  TYPE_WORDS,
+  type ChartType,
+  type Shape,
+  overFor,
+  typeNote,
+} from "../../ui/builder";
 import {
   type Every,
+  NOW,
   chips,
+  columnsOf,
+  fromOf,
+  leftOut,
   moreFilters,
   moreBreakdowns,
   offered,
+  periodOf,
+  summaryOf,
   tables,
   withBy,
+  withColumn,
   withEvery,
+  withFrom,
   withMeasure,
-  withTable,
+  withNow,
+  withPeriod,
   withValue,
   withoutValue,
 } from "../../ui/builderForm";
 
+// What each row of the form does, said on hover over its name.
+export const ROW_HELP = {
+  From: "What to count: open findings, the findings that came and went, or code findings",
+  Count:
+    "How to count them: each finding, each issue at a component, or distinct issues or components",
+  Over: "Now counts what's open today. Every day or Every week draws it over time",
+  By: "Splits the count into a series, bar or slice per value, such as one per severity",
+  Where: "Keeps only what matches, such as one product, or critical and high",
+  Show: "How the answer is drawn. A dimmed type says what to change to get it",
+} as const;
+
+// A row's name, with what the row does on hover.
+function RowName({ row }: { row: keyof typeof ROW_HELP }) {
+  return (
+    <span className="builder-name" title={ROW_HELP[row]}>
+      {row}
+    </span>
+  );
+}
+
 // One query's form: what it reads and counts, over which periods, broken
 // down and narrowed by what, and how it is drawn. Every control offers only
 // what the catalog allows for the table chosen, and each change hands back a
-// new tree.
+// new tree, with the type to draw it as where the change was made for one.
 export function LayerForm({
   catalog,
   tree,
   show,
-  types,
+  shape,
+  layer,
   onTree,
   onShow,
 }: {
   catalog: QueryCatalog;
   tree: ChartQuery;
   show: ChartType;
-  types: readonly ChartType[];
-  onTree: (tree: ChartQuery) => void;
+  shape: Shape | undefined;
+  layer: boolean;
+  onTree: (tree: ChartQuery, show?: ChartType) => void;
   onShow: (show: ChartType) => void;
 }) {
   const table = offered(catalog, tree.from);
@@ -43,27 +82,39 @@ export function LayerForm({
   const more = moreBreakdowns(catalog, tree);
   const labelOf = (name: string) =>
     table.fields.find((field) => field.name === name)?.label ?? name;
+  // What the last change of table or periods left out, and the tree before
+  // it, so it can be taken back.
+  const [lost, setLost] = useState<{ names: string[]; before: ChartQuery } | null>(null);
+  const change = (next: ChartQuery, drawn?: ChartType) => {
+    const names = leftOut(catalog, tree, next);
+    setLost(names.length > 0 ? { names, before: tree } : null);
+    onTree(next, drawn);
+  };
+  const plain = (next: ChartQuery) => {
+    setLost(null);
+    onTree(next);
+  };
   return (
     <>
       <div className="controls builder-row">
         <label>
-          <span>From</span>
+          <RowName row="From" />
           <select
-            value={tree.from || "open_findings"}
-            onChange={(event) => onTree(withTable(catalog, tree, event.target.value))}
+            value={fromOf(catalog, tree)}
+            onChange={(event) => change(withFrom(catalog, tree, event.target.value))}
           >
             {tables(catalog).map((each) => (
-              <option key={each.name} value={each.name}>
+              <option key={each.name} value={each.name} title={each.summary}>
                 {each.label}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span>Count</span>
+          <RowName row="Count" />
           <select
             value={tree.measures?.[0] ?? ""}
-            onChange={(event) => onTree(withMeasure(catalog, tree, event.target.value))}
+            onChange={(event) => change(withMeasure(catalog, tree, event.target.value))}
           >
             {table.measures.map((measure) => (
               <option key={measure.name} value={measure.name} title={measure.description}>
@@ -72,20 +123,11 @@ export function LayerForm({
             ))}
           </select>
         </label>
-        <Over catalog={catalog} tree={tree} onTree={onTree} />
-        <label>
-          <span>Show</span>
-          <select value={show} onChange={(event) => onShow(event.target.value as ChartType)}>
-            {types.map((type) => (
-              <option key={type} value={type}>
-                {TYPE_WORDS[type]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Over catalog={catalog} tree={tree} onTree={change} />
       </div>
+      <p className="hint builder-summary">{summaryOf(catalog, tree)}.</p>
       <div className="controls builder-row">
-        <span>By</span>
+        <RowName row="By" />
         {by.map((name) => (
           <button
             key={name}
@@ -94,7 +136,7 @@ export function LayerForm({
             aria-pressed
             title="Remove this breakdown"
             onClick={() =>
-              onTree(
+              plain(
                 withBy(
                   catalog,
                   tree,
@@ -111,7 +153,7 @@ export function LayerForm({
           <select
             aria-label="Add a breakdown"
             value=""
-            onChange={(event) => onTree(withBy(catalog, tree, [...by, event.target.value]))}
+            onChange={(event) => plain(withBy(catalog, tree, [...by, event.target.value]))}
           >
             <option value="">+ Breakdown</option>
             {more.map((field) => (
@@ -123,13 +165,111 @@ export function LayerForm({
         )}
         {by.length === 0 && more.length === 0 && <span className="hint">None offered</span>}
       </div>
-      <Where catalog={catalog} tree={tree} onTree={onTree} />
+      <Where catalog={catalog} tree={tree} onTree={plain} />
+      {layer ? (
+        <div className="controls builder-row">
+          <label>
+            <RowName row="Show" />
+            <select value={show} onChange={(event) => onShow(event.target.value as ChartType)}>
+              {LAYER_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {TYPE_WORDS[type]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : (
+        <Show
+          shape={shape}
+          show={show}
+          onShow={onShow}
+          onOver={(over, type) =>
+            change(
+              over === "now" ? withNow(catalog, tree) : withPeriod(catalog, tree, "week"),
+              type,
+            )
+          }
+        />
+      )}
+      {lost && (
+        <p className="hint" role="status">
+          Left out {lost.names.join(" and ")}: this choice doesn&rsquo;t offer{" "}
+          {lost.names.length === 1 ? "it" : "them"}.{" "}
+          <button
+            type="button"
+            className="linkish"
+            onClick={() => {
+              const { before } = lost;
+              setLost(null);
+              onTree(before);
+            }}
+          >
+            Undo
+          </button>
+        </p>
+      )}
     </>
   );
 }
 
-// The periods a query is divided into: a time column, its unit and its
-// window; on open findings, none at all, which counts what is open now.
+// Every chart type, the ones the query's shape cannot draw dimmed with what to
+// change to get them. Where Over alone is that change, picking the type makes
+// it.
+function Show({
+  shape,
+  show,
+  onShow,
+  onOver,
+}: {
+  shape: Shape | undefined;
+  show: ChartType;
+  onShow: (show: ChartType) => void;
+  onOver: (over: "now" | "every", type: ChartType) => void;
+}) {
+  const [said, setSaid] = useState<string | null>(null);
+  return (
+    <>
+      <div className="controls builder-row" role="group" aria-label="Show">
+        <RowName row="Show" />
+        {TYPES.map((type) => {
+          const note = shape ? typeNote(type, shape) : null;
+          const over = shape && note ? overFor(type, shape) : null;
+          return (
+            <button
+              key={type}
+              type="button"
+              className="chip"
+              aria-pressed={type === show}
+              aria-disabled={!!note}
+              title={note ? (over ? `${note}. Click to change it` : note) : undefined}
+              onClick={() => {
+                if (!note) {
+                  setSaid(null);
+                  onShow(type);
+                } else if (over) {
+                  setSaid(null);
+                  onOver(over, type);
+                } else setSaid(note);
+              }}
+            >
+              {TYPE_WORDS[type]}
+            </button>
+          );
+        })}
+      </div>
+      {said && (
+        <p className="hint" role="status">
+          {said}.
+        </p>
+      )}
+    </>
+  );
+}
+
+// The periods a query is divided into: now, or every day or week, by the
+// time column chosen where more than one counts them, over a window. A
+// period on open findings reads the table counting them over time.
 function Over({
   catalog,
   tree,
@@ -141,57 +281,77 @@ function Over({
 }) {
   const table = offered(catalog, tree.from);
   const every = tree.every;
-  const column = table.time.find((time) => time.name === every?.column);
+  const period = periodOf(tree);
   const set = (next: Every | undefined) => onTree(withEvery(catalog, tree, next));
   const unitOf = (name: string) => (catalog.units ?? []).find((unit) => unit.name === name);
+  const offeredUnits = new Set(
+    columnsOf(catalog, { ...tree, every: undefined }).flatMap((time) => time.units ?? []),
+  );
+  const columns = columnsOf(catalog, tree);
   const window = every?.since ? "since" : every?.last ? "last" : "start";
+  // A count of periods being typed that is not yet a query of its own.
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <>
       <label>
-        <span>Over</span>
+        <RowName row="Over" />
         <select
-          value={every?.column ?? ""}
-          onChange={(event) => {
-            const time = table.time.find((each) => each.name === event.target.value);
-            set(
-              time
-                ? {
-                    column: time.name,
-                    unit: every?.unit ?? time.units?.[0] ?? "day",
-                    ...(every ? windowOf(every) : { last: 30 }),
-                  }
-                : undefined,
-            );
-          }}
+          aria-label="Over"
+          value={period}
+          onChange={(event) =>
+            onTree(
+              event.target.value === NOW
+                ? withNow(catalog, tree)
+                : withPeriod(catalog, tree, event.target.value),
+            )
+          }
         >
-          {!table.overTime && <option value="">Now</option>}
-          {table.time.map((time) => (
-            <option key={time.name} value={time.name} title={time.description}>
-              {time.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {every && (
-        <>
-          <select
-            aria-label="Period"
-            value={every.unit}
-            onChange={(event) => set({ ...every, unit: event.target.value })}
-          >
-            {(column?.units ?? []).map((unit) => (
-              <option key={unit} value={unit}>
-                {unitOf(unit)?.label ?? unit}
+          <option value={NOW} title="What holds today">
+            Now
+          </option>
+          {(catalog.units ?? [])
+            .filter((unit) => offeredUnits.has(unit.name))
+            .map((unit) => (
+              <option key={unit.name} value={unit.name}>
+                {unit.label}
               </option>
             ))}
-          </select>
+        </select>
+      </label>
+      {every && period !== NOW && (
+        <>
+          {columns.length > 1 && (
+            <label>
+              <span className="builder-name">by</span>
+              <select
+                aria-label="Counted by"
+                title={columns.find((time) => time.name === every.column)?.description}
+                value={`${tree.from || "open_findings"} ${every.column}`}
+                onChange={(event) => {
+                  const [to = "", column = ""] = event.target.value.split(" ");
+                  onTree(withColumn(catalog, tree, to, column));
+                }}
+              >
+                {columns.map((time) => (
+                  <option
+                    key={`${time.table} ${time.name}`}
+                    value={`${time.table} ${time.name}`}
+                    title={time.description}
+                  >
+                    {time.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <select
             aria-label="Window"
             value={window}
             onChange={(event) => {
               const { column: name, unit } = every;
-              if (event.target.value === "last") set({ column: name, unit, last: 30 });
-              else if (event.target.value === "since") {
+              if (event.target.value === "last") {
+                set({ column: name, unit, last: unit === "week" ? 12 : 30 });
+              } else if (event.target.value === "since") {
                 set({ column: name, unit, since: daysAgo(30) });
               } else set({ column: name, unit });
             }}
@@ -207,10 +367,20 @@ function Over({
               className="builder-count"
               min={1}
               max={unitOf(every.unit)?.most}
-              value={every.last ?? ""}
+              value={typed ?? every.last ?? ""}
               onChange={(event) => {
                 const last = Number(event.target.value);
-                if (Number.isInteger(last) && last > 0) set({ ...every, last });
+                // The last day alone is Now, which hides this field, so a
+                // count starting with 1 waits until it is left.
+                if (Number.isInteger(last) && last > 0 && !(last === 1 && every.unit === "day")) {
+                  setTyped(null);
+                  set({ ...every, last });
+                } else setTyped(event.target.value);
+              }}
+              onBlur={() => {
+                const last = Number(typed);
+                setTyped(null);
+                if (typed !== null && Number.isInteger(last) && last > 0) set({ ...every, last });
               }}
             />
           )}
@@ -228,13 +398,6 @@ function Over({
       )}
     </>
   );
-}
-
-// The since or last of a window, whichever it holds.
-function windowOf(every: Every): { since?: string; last?: number } {
-  if (every.since) return { since: every.since };
-  if (every.last) return { last: every.last };
-  return {};
 }
 
 // A window's column and unit alone.
@@ -269,7 +432,7 @@ function Where({
   };
   return (
     <div className="controls builder-row">
-      <span>Where</span>
+      <RowName row="Where" />
       {chips(catalog, tree).map((chip) => (
         <button
           key={`${chip.field} ${String(chip.value)}`}
