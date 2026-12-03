@@ -753,10 +753,28 @@ holds one connection, so a screen's requests run one after another.
 
 ### Results
 
-Each figure is a median in milliseconds, v0.15.0 then this release.
+Each figure is a median in milliseconds. Before is this release without the
+change the row justifies.
 
 | Read | Engine | v0.15.0 | Before | After |
 |---|---|--:|--:|--:|
 | Open now | MariaDB 11.4 | 349 | 447 | 358 |
 | Code findings by release, each of two requests | SQLite | 95 | 524 | 26 |
 | The product's backlog, last 90 days | PostgreSQL 16 | 1,494 | 1,271 | 706 |
+
+Each cell is v0.15.0, then this release with every change in.
+
+| Read | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
+|---|--:|--:|--:|--:|
+| The product's backlog, 30 days | 1,024 / 893 | 643 / 459 | 977 / 862 | 1,598 / 945 |
+| The product's burndown | 2,746 / 2,357 | 926 / 781 | 2,108 / 1,681 | 1,423 / 1,467 |
+| Open now, one product | 427 / 437 | 238 / 236 | 396 / 403 | 322 / 365 |
+| Last 90 days, weekly by severity | 1,823 / 1,437 | 1,205 / 717 | 1,778 / 1,409 | 3,207 / 1,538 |
+| Code findings by release | 96 / 25 | 36 / 55 | 145 / 47 | 126 / 64 |
+| Component history | 185 / 167 | 185 / 208 | 90 / 92 | 146 / 147 |
+
+| Reading | Detail |
+|---|---|
+| A screen drawing two charts over one table | Each chart is its own request, and each request works out the same moments: the product's burndown screen on SQLite, whose one connection serializes them, 4.0 s against 2.7 s |
+| Open now on MariaDB | The group index carries the fix columns the burndown reads, and an open count scans the wider index |
+| Code findings by release on PostgreSQL | The decision occurrences are a derived table there, as in the decision filters |
