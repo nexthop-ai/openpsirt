@@ -1,7 +1,7 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { unwrap } from "../api/queries";
 import { counted, holding, type Holding } from "./families";
@@ -39,6 +39,10 @@ export function useOwnWork(
           },
         }),
       ),
+    // The page on screen stays while the next is read. A family drawn only
+    // where it holds something otherwise leaves the screen between pages,
+    // taking the heading paging brings into view.
+    placeholderData: keepPreviousData,
   });
   return { family, at, query, drawn: ownWorkDrawn(at, query.data?.total) };
 }

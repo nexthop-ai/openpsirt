@@ -1,6 +1,7 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { useCallback, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import type { Body } from "../api/client";
@@ -649,16 +650,47 @@ export function fromAt(from: string, absolute: number, limit: number): string {
 // that keeps a first page's address clean — deleting rather than setting zero
 // — is a chance at every copy to write `?offset=0` into a link. A screen
 // paging two lists apart names the second one's parameter.
-export function usePaging(key = "offset"): { offset: number; go: (to: number) => void } {
+//
+// Paging brings the list that paged to its top. The pager sits under the rows,
+// so the next page drawn there opens at its foot, on rows the reader has to
+// scroll up to reach. The list's top is the element given `top`, its heading
+// where a screen holds it below other things or beside another list; with
+// none given the list is the page, and its top is the window's.
+//
+// Scrolled once the new offset is committed, never as the button is pressed:
+// the position is recorded per address as somebody scrolls, and a scroll made
+// under the old address would record the top as where the old page was read.
+// A filter, a sort or Back moves the offset without paging, and leaves the
+// page where it is.
+export function usePaging(key = "offset"): {
+  offset: number;
+  go: (to: number) => void;
+  top: (element: HTMLElement | null) => void;
+} {
   const [params, setParams] = useSearchParams();
   const offset = num(params.get(key), 0, Number.MAX_SAFE_INTEGER) ?? 0;
+  const head = useRef<HTMLElement | null>(null);
+  const paged = useRef(false);
+  useEffect(() => {
+    if (!paged.current) return;
+    paged.current = false;
+    if (head.current) head.current.scrollIntoView({ block: "start" });
+    else window.scrollTo({ top: 0 });
+  }, [offset]);
+  const top = useCallback((element: HTMLElement | null) => {
+    head.current = element;
+  }, []);
   return {
     offset,
     go(to: number) {
       const next = new URLSearchParams(params);
       if (to <= 0) next.delete(key);
       else next.set(key, String(to));
+      // An offset the address already holds commits nothing, and a flag left
+      // standing would scroll on the next filter change.
+      paged.current = Math.max(0, to) !== offset;
       setParams(next);
     },
+    top,
   };
 }

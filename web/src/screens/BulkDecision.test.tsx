@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { act } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BulkDecision } from "./BulkDecision";
 import { ROUTES, bulkDecisionAt } from "../app/routes";
 import { mounted, screen, serve, settle } from "../test/mount";
@@ -95,6 +95,8 @@ describe("what a bulk decision would write", () => {
 
   it("keeps counting what was picked on an earlier page", async () => {
     await bulkDecision();
+    // Paging brings the list to its top, which jsdom does not draw.
+    vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     await tick("CVE-3");
     await act(async () =>
       Array.from(mount.host().querySelectorAll("button"))

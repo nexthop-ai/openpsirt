@@ -132,14 +132,7 @@ export function AuditLog() {
     setParams(next);
   }
 
-  // The shared handler, with the audit log's own addition: this list is long
-  // and paging it from the foot leaves the reader at the foot of the next
-  // page, looking at rows they have to scroll up to reach.
-  const { offset, go: paged } = usePaging();
-  function go(to: number) {
-    paged(to);
-    window.scrollTo({ top: 0 });
-  }
+  const { offset, go } = usePaging();
 
   const declared = useProducts();
   // A reader holding no finding in any product, an auditor most often, has no

@@ -87,6 +87,7 @@ that is not a key leaves the list in its own order.
 | The tie-break is always one pair of identifiers | Equal rows do not swap between pages |
 | A page holds fifty, a hundred or two hundred, kept in the address | Fifty is 153 pages of one product |
 | A switched or narrowed list starts at its own beginning; an address past the end draws the pager, never "empty" | |
+| Previous and Next bring the list that paged to its top: the window's top where the list is the page, its own heading where it sits under other things or beside another list. Every list paged in the address does this, in one place | The pager sits under the rows, so the next page opens at its foot |
 | The columns deciding the next action come first: severity, deadline and decision state; the component, path, estimate, fix and reach may run off the edge | The table is 1,583 px in 1,088 at a 1,366 laptop |
 | An empty list names how many filters are in force and offers removing them all, or says nothing is open here where none was | |
 | A filter change keeps and dims the rows while the next answer is read, with `aria-busy` | Unmounting blanks the search box and takes the cursor |
@@ -170,6 +171,7 @@ makes.
 | Written as somebody scrolls | An unmount is too late |
 | A handful of pages, oldest by mark dropped; anything that is not a position is the top | The store is editable and grows; a browser's storage order is not write order |
 | Back and Forward do not scroll the frame to the top | The list owns where it opens |
+| A filter, a sort or a page size leaves the page where it is | The control used is in view |
 | Cleared with everything the session holds | |
 
 ## Limits
