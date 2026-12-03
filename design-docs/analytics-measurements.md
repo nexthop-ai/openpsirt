@@ -761,29 +761,31 @@ holds one connection, so a screen's requests run one after another.
 
 ### Results
 
-Each figure is a median in milliseconds. Before is this release without the
-change the row justifies.
+v0.15.0 and this release are run interleaved on one engine, A then B, two or
+three rounds, the four engines at once, so load on the host falls on both
+alike. Each figure is a median in milliseconds of a whole screen: its slowest
+request on a server engine, the sum of its requests on SQLite. Statistics are
+taken after seeding, as a running server takes them.
+
+| Screen | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
+|---|--:|--:|--:|--:|
+| Backlog over time, product | 1,004 / 826 | 745 / 539 | 1,111 / 974 | 1,842 / 1,064 |
+| Backlog over time, build | 202 / 166 | 142 / 146 | 191 / 146 | 343 / 167 |
+| Burndown, product | 2,424 / 2,232 | 1,016 / 918 | 2,192 / 2,161 | 1,600 / 1,535 |
+| Burndown, build | 437 / 393 | 269 / 259 | 450 / 441 | 296 / 266 |
+| Burndown, estate | 2,310 / 2,187 | 952 / 898 | 2,031 / 2,088 | 1,551 / 1,499 |
+| Home, one product | 1,299 / 1,325 | 285 / 313 | 532 / 476 | 391 / 440 |
+| Component history | 173 / 166 | 202 / 237 | 94 / 98 | 157 / 161 |
+| Open now, the estate | 401 / 380 | 231 / 266 | 395 / 402 | 357 / 385 |
+
+Each cell is v0.15.0, then this release.
 
 | Read | Engine | v0.15.0 | Before | After |
 |---|---|--:|--:|--:|
-| Open now | MariaDB 11.4 | 349 | 447 | 358 |
-| Code findings by release, each of two requests, without planner statistics | SQLite | 95 | 524 | 26 |
-| The product's backlog, last 90 days | PostgreSQL 16 | 1,494 | 1,271 | 706 |
-
-Each cell is v0.15.0, then this release with every change in.
-
-| Read | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
-|---|--:|--:|--:|--:|
-| The product's backlog, 30 days | 1,024 / 893 | 643 / 459 | 977 / 862 | 1,598 / 945 |
-| The product's burndown | 2,746 / 2,357 | 926 / 781 | 2,108 / 1,681 | 1,423 / 1,467 |
-| Open now, one product | 427 / 437 | 238 / 236 | 396 / 403 | 322 / 365 |
-| Last 90 days, weekly by severity | 1,823 / 1,437 | 1,205 / 717 | 1,778 / 1,409 | 3,207 / 1,538 |
-| Code findings by release | 17 / 16 | 36 / 55 | | |
-| Component history | 185 / 167 | 185 / 208 | 90 / 92 | 146 / 147 |
+| Code findings by release, each request | PostgreSQL 16 | 36 | 62 | 41 |
 
 | Reading | Detail |
 |---|---|
-| A screen drawing two charts over one table | Each chart is its own request, and each request works out the same moments: the product's burndown screen on SQLite, whose one connection serializes them, 4.0 s against 2.7 s |
-| Open now on MariaDB | The group index carries the fix columns the burndown reads, and an open count scans the wider index |
+| A screen drawing several charts | The screen asks its chart queries in one request, and a burndown, a trend by build date or a release line they share is read once |
 | Code findings by release on PostgreSQL | Joined as a table, a rule's code findings were reached by the rule alone, once per decision: 16 ms of the statement's 46 ms. As a distinct set the two sets are hashed, 4 ms |
-| Code findings by release on MySQL and MariaDB | Measured only without planner statistics: 145 / 47 and 126 / 64 |
+| Open now and component history | Each is a burndown where v0.15.0 drew a trend. The statements they share take the same time; the burndown sends more small statements, for first scans, earlier presence and dismissals, and works out each issue's state. Alone on a quiet host, component history on PostgreSQL is 208 / 223 and open now across the estate on MariaDB 360 / 383 |
