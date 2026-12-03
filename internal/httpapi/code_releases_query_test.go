@@ -4,12 +4,16 @@
 package httpapi_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
 )
@@ -190,6 +194,52 @@ func TestCodeReleasesAreRefusedWhatTheyCannotAnswer(t *testing.T) {
 			if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), c.says) {
 				t.Errorf("%s answered %d %s; want a refusal saying %q", c.text, w.Code, w.Body.String(), c.says)
 			}
+		}
+	})
+}
+
+// findingReads counts the statements reading findings that a handler sends
+// while counting is on.
+type findingReads struct {
+	on    atomic.Bool
+	count atomic.Int64
+}
+
+func (*findingReads) BeforeQuery(ctx context.Context, _ *bun.QueryEvent) context.Context { return ctx }
+
+func (s *findingReads) AfterQuery(_ context.Context, e *bun.QueryEvent) {
+	if s.on.Load() && strings.Contains(e.Query, `"finding"`) {
+		s.count.Add(1)
+	}
+}
+
+// Two queries over the releases of one product, asked together, read each
+// release's code findings once.
+func TestQueriesOverOneReleaseLineReadItOnce(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		tagged(t, r, "v1.0", time.Now().UTC().AddDate(0, -1, 0),
+			httpapitest.OtherToolRun("codeql", "overflow", "787", "src/x.c", 5, 9))
+		counted := &findingReads{}
+		hooked := *r.DB
+		hooked.DB = r.DB.WithQueryHook(counted)
+		over := r.Over(&hooked)
+		reading := func(path, body string) int64 {
+			counted.count.Store(0)
+			counted.on.Store(true)
+			got := httpapitest.AsPerson(t, over, "security-testing-reader", http.MethodPost, path, body)
+			counted.on.Store(false)
+			if got.Code != http.StatusOK || strings.Contains(got.Body.String(), `"status":4`) {
+				t.Fatalf("%s answered %d: %s", body, got.Code, got.Body.String())
+			}
+			return counted.count.Load()
+		}
+		counts := `{"text":"SELECT release, COUNT(*) FROM code_releases WHERE product = 'mine' GROUP BY release"}`
+		tiers := `{"text":"SELECT release, tier, COUNT(*) FROM code_releases WHERE product = 'mine' GROUP BY release, tier"}`
+		alone := reading("/v1/query", counts)
+		both := reading("/v1/queries", `{"queries":[`+counts+`,`+tiers+`]}`)
+		if alone == 0 || both != alone {
+			t.Errorf("the release line was read in %d statements alone and %d asked with its tiers, want the same",
+				alone, both)
 		}
 	})
 }

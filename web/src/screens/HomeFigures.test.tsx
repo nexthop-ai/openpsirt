@@ -303,8 +303,12 @@ describe("the Security testing figures", () => {
     );
     await act(async () => monthly?.click());
     await settle();
-    for (const [path, init] of vi.mocked(api.POST).mock.calls as unknown as [string, unknown][])
+    for (const [path, init] of vi.mocked(api.POST).mock.calls as unknown as [string, unknown][]) {
       if (path === "/v1/query") asked.push(sentText(init));
+      if (path === "/v1/queries")
+        for (const query of (init as { body: { queries: unknown[] } }).body.queries)
+          asked.push(sentText({ body: query }));
+    }
     expect(asked.filter((each) => each.includes("FROM code_moves")).at(-1)).toContain(
       "EVERY moved_at MONTH LAST 9 MONTHS",
     );

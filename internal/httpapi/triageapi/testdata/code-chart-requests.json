@@ -97,5 +97,75 @@
   "body": {
    "text": "SELECT release, released_on, COUNT(*) AS not_fixed, COUNT(*) FILTER (WHERE tier = 'memory-safety') AS memory_safety, COUNT(*) FILTER (WHERE tier = 'input') AS input, COUNT(*) FILTER (WHERE tier = 'resource') AS resource, COUNT(*) FILTER (WHERE tier = 'other') AS other, COUNT(*) FILTER (WHERE state = 'open') AS open, COUNT(*) FILTER (WHERE state = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE state = 'not-security') AS not_security, COUNT(*) FILTER (WHERE state = 'no-longer-detected') AS no_longer_detected FROM code_releases WHERE product = 'mine' GROUP BY release, released_on ORDER BY release"
   }
+ },
+ {
+  "screen": "code-product",
+  "name": "together",
+  "method": "POST",
+  "path": "/v1/queries",
+  "body": {
+   "queries": [
+    {
+     "text": "SELECT as_of, COUNT(*) AS not_fixed FROM code_findings WHERE product = 'mine' EVERY as_of DAY LAST 30 DAYS"
+    },
+    {
+     "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'opened') AS new_code_findings, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed FROM code_moves WHERE product = 'mine' EVERY moved_at DAY LAST 30 DAYS"
+    },
+    {
+     "text": "SELECT as_of, tier, COUNT(*) FROM code_findings WHERE product = 'mine' EVERY as_of DAY LAST 30 DAYS GROUP BY tier"
+    }
+   ]
+  }
+ },
+ {
+  "screen": "code-estate",
+  "name": "together",
+  "method": "POST",
+  "path": "/v1/queries",
+  "body": {
+   "queries": [
+    {
+     "text": "SELECT as_of, COUNT(*) AS not_fixed FROM code_findings EVERY as_of DAY LAST 30 DAYS"
+    },
+    {
+     "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'opened') AS new_code_findings, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed FROM code_moves EVERY moved_at DAY LAST 30 DAYS"
+    },
+    {
+     "text": "SELECT as_of, tier, COUNT(*) FROM code_findings EVERY as_of DAY LAST 30 DAYS GROUP BY tier"
+    }
+   ]
+  }
+ },
+ {
+  "screen": "code-product",
+  "name": "together weeks",
+  "method": "POST",
+  "path": "/v1/queries",
+  "body": {
+   "queries": [
+    {
+     "text": "SELECT as_of, COUNT(*) AS not_fixed FROM code_findings WHERE product = 'mine' EVERY as_of WEEK LAST 13 WEEKS"
+    },
+    {
+     "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'opened') AS new_code_findings, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed FROM code_moves WHERE product = 'mine' EVERY moved_at WEEK LAST 13 WEEKS"
+    }
+   ]
+  }
+ },
+ {
+  "screen": "release-code",
+  "name": "together",
+  "method": "POST",
+  "path": "/v1/queries",
+  "body": {
+   "queries": [
+    {
+     "text": "SELECT release, COUNT(*) AS code_findings_not_fixed FROM code_releases WHERE product = 'mine' GROUP BY release ORDER BY release"
+    },
+    {
+     "text": "SELECT release, released_on, COUNT(*) AS not_fixed, COUNT(*) FILTER (WHERE tier = 'memory-safety') AS memory_safety, COUNT(*) FILTER (WHERE tier = 'input') AS input, COUNT(*) FILTER (WHERE tier = 'resource') AS resource, COUNT(*) FILTER (WHERE tier = 'other') AS other, COUNT(*) FILTER (WHERE state = 'open') AS open, COUNT(*) FILTER (WHERE state = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE state = 'not-security') AS not_security, COUNT(*) FILTER (WHERE state = 'no-longer-detected') AS no_longer_detected FROM code_releases WHERE product = 'mine' GROUP BY release, released_on ORDER BY release"
+    }
+   ]
+  }
  }
 ]

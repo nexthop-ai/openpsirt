@@ -58,7 +58,7 @@ func (a *queryAsked) codeFindings(ctx context.Context, in core.Deps, n query.Nar
 	if err != nil || !found {
 		return query.Nothing(a.checked), err
 	}
-	table, err := query.NewStore(in.DB.DB).RunCodeFindings(ctx, a.subject, a.checked, scope)
+	table, err := a.store(in).RunCodeFindings(ctx, a.subject, a.checked, scope)
 	if err != nil {
 		return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
 	}
@@ -73,7 +73,7 @@ func (a *queryAsked) codeReleases(ctx context.Context, in core.Deps, n query.Nar
 	if err != nil || !found {
 		return query.Nothing(a.checked), err
 	}
-	table, err := query.NewStore(in.DB.DB).RunCodeReleases(ctx, a.subject, a.checked, scope)
+	table, err := a.store(in).RunCodeReleases(ctx, a.subject, a.checked, scope)
 	if err != nil {
 		return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
 	}

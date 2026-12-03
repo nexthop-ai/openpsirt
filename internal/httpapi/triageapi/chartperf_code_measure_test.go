@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nexthop-ai/openpsirt/internal/database"
+	"github.com/nexthop-ai/openpsirt/internal/dbtest"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
 )
 
@@ -57,9 +57,7 @@ func TestMeasureTheCodeFindingCharts(t *testing.T) {
 		// in: a fresh hub planned as if each table held one row, and the
 		// same request took 46 ms or 1 s on PostgreSQL by whether autovacuum
 		// had run.
-		if _, err := database.AnalyzeEveryTable(t.Context(), r.DB); err != nil {
-			t.Fatal(err)
-		}
+		dbtest.Analyze(t, r.DB)
 		run := func(release bool) {
 			for _, q := range reqs {
 				if strings.HasPrefix(q.Screen, "release-") != release {

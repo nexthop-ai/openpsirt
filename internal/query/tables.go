@@ -12,7 +12,6 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/analysis"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
-	"github.com/nexthop-ai/openpsirt/internal/ingest"
 )
 
 // The tables a query reads FROM. Only open_findings is read by a
@@ -388,7 +387,7 @@ func (s *Store) RunEvery(ctx context.Context, subject access.Subject, q Checked,
 	if e.column.Name == fieldBuiltAt {
 		return s.runBuilt(ctx, subject, q, scope, within)
 	}
-	b, err := finding.NewStore(s.db).Burndown(ctx, subject, scope, e.since, e.least, within, e.splitsFix(q.measures))
+	b, err := s.burndown(ctx, subject, scope, e.since, e.least, within, e.splitsFix(q.measures))
 	if err != nil {
 		return Table{}, err
 	}
@@ -421,7 +420,7 @@ func (s *Store) runBuilt(ctx context.Context, subject access.Subject, q Checked,
 	within finding.Within) (Table, error) {
 	out := Table{Columns: columnsEvery(q)}
 	e := q.every
-	trended, err := ingest.NewStore(s.db).BuiltTrend(ctx, subject, scope, within, unitSteps[e.unit], e.since)
+	trended, err := s.builtTrend(ctx, subject, scope, within, unitSteps[e.unit], e.since)
 	if err != nil {
 		return Table{}, err
 	}

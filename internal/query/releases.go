@@ -229,7 +229,7 @@ func (s *Store) RunCodeReleases(ctx context.Context, subject access.Subject, q C
 	if r.limit > 0 {
 		read = database.APlot.Most
 	}
-	released, cut, err := analysis.ByRelease(ctx, s.db, subject, scope, read)
+	released, cut, err := s.byRelease(ctx, subject, scope, read)
 	if err != nil {
 		return Table{}, err
 	}

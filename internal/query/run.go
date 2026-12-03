@@ -54,7 +54,12 @@ var (
 )
 
 // Store answers checked queries.
-type Store struct{ db bun.IDB }
+type Store struct {
+	db bun.IDB
+	// shared is the work the queries of one request have in common, nil
+	// where each query works out its own.
+	shared *Shared
+}
 
 // NewStore answers queries through db.
 func NewStore(db bun.IDB) *Store { return &Store{db: db} }
