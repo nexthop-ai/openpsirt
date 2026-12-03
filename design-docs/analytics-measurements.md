@@ -731,7 +731,8 @@ servers of § A twenty-two build estate.
 ## Charts against v0.15.0
 
 Justifies the fix columns read only where a query tells fixed from unfixed
-(`design-docs/analytics.md` § Computed on demand) and the decisions outermost
+and the closures before a window reduced before naming
+(`design-docs/analytics.md` § Computed on demand), and the decisions outermost
 in the code finding queue's decided set (`design-docs/analysis-queue.md`).
 
 ### Shape
@@ -757,4 +758,4 @@ Each figure is a median in milliseconds, v0.15.0 then this release.
 |---|---|--:|--:|--:|
 | Open now | MariaDB 11.4 | 349 | 447 | 358 |
 | Code findings by release, each of two requests | SQLite | 95 | 524 | 26 |
-
+| The product's backlog, last 90 days | PostgreSQL 16 | 1,494 | 1,271 | 706 |

@@ -79,6 +79,7 @@ then the grain is one row per product per day, the grain access is granted at.
 | The decided occurrences of the overview (`design-docs/findings-queries.md` § Product totals), the answered occurrences of the aging buckets (`design-docs/analytics-program.md` § Remediation metrics) and the deferred occurrences of deadline compliance (`design-docs/analytics-program.md` § Deadline compliance) are counted apart and added to each group after | A decision reaches few occurrences; joined to every open one, each was read from the table |
 | A dependency finding in the lists of held and unheld work is never asked whether it is a flaw | A flaw records a code finding's occurrence; asked of every finding, the occurrence was read from the table for each |
 | The trend and the burndown name each component once, after reducing | 198,198 moments over 7,137 components; named per moment, the names were 1.2 s of a 1.9 s trend |
+| Whether an issue was present before the window reads the latest closure of each build, component and closing reason, and names the components after | Grouped on the names, PostgreSQL sorted every closed finding of the issues on disk: the product's 90-day backlog took 1.27 s against 706 ms (`design-docs/analytics-measurements.md` § Charts against v0.15.0) |
 
 ## The period a report covers
 
