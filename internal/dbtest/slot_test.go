@@ -6,6 +6,7 @@ package dbtest
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -46,7 +47,7 @@ func leaseFor(t *testing.T, engine database.Engine, base, namespace, fingerprint
 // test ends unless the test gave it back first.
 func databaseFor(t *testing.T, engine database.Engine, base, namespace, fingerprint string) (*lease, string) {
 	t.Helper()
-	held, own, err := leaseDatabase(t.Context(), engine, base, namespace, fingerprint)
+	held, own, err := leaseDatabase(t.Context(), engine, base, namespace, fingerprint, os.Stderr)
 	if err != nil {
 		t.Fatalf("lease a database: %v", err)
 	}
@@ -387,7 +388,8 @@ func TestAStaleDatabaseThatWillNotDropLeavesTheLeaseStanding(t *testing.T) {
 			}
 		}
 
-		held, own, err := leaseDatabase(ctx, engine, base, namespace, schemaOne)
+		var warned strings.Builder
+		held, own, err := leaseDatabase(ctx, engine, base, namespace, schemaOne, &warned)
 		if err != nil {
 			t.Fatalf("a stale database's refused drop failed the lease of one built whole: %v", err)
 		}
@@ -402,6 +404,9 @@ func TestAStaleDatabaseThatWillNotDropLeavesTheLeaseStanding(t *testing.T) {
 			}
 			if !slices.Contains(left, stale.key) {
 				t.Errorf("the stale database was dropped, so no drop was refused: %v", left)
+			}
+			if !strings.Contains(warned.String(), stale.key) {
+				t.Errorf("the refused drop of %s was not reported: %q", stale.key, warned.String())
 			}
 			// A binary killed before its cleanup leaves the mark, and the
 			// clean drops the database regardless.

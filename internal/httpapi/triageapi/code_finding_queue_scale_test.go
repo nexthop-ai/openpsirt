@@ -27,7 +27,6 @@ import (
 
 	"github.com/uptrace/bun"
 
-	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/dbtest"
 	"github.com/nexthop-ai/openpsirt/internal/finding/kind"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi"
@@ -142,7 +141,6 @@ func TestMeasureTheCodeFindingQueueOverRescanHistory(t *testing.T) {
 // load leaves and once after every table is analyzed.
 func queueTimed(t *testing.T, r *httpapitest.Reach, paths []string) {
 	t.Helper()
-	ctx := t.Context()
 	// The handler again, over a handle timing each statement it makes.
 	slowest := &slowestStatement{}
 	deps := r.Deps
@@ -151,9 +149,7 @@ func queueTimed(t *testing.T, r *httpapitest.Reach, paths []string) {
 	measured.Handler, _ = httpapi.New(slog.New(slog.NewTextHandler(io.Discard, nil)), nil, deps)
 	for _, stats := range []string{"as loaded", "analyzed"} {
 		if stats == "analyzed" {
-			if _, err := database.AnalyzeEveryTable(ctx, r.DB); err != nil {
-				t.Fatal(err)
-			}
+			dbtest.Analyze(t, r.DB)
 		}
 		for _, path := range paths {
 			var took []time.Duration

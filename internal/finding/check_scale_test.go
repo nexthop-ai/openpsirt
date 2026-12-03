@@ -109,9 +109,7 @@ func checkedImage(t *testing.T, doc *sbom.Document, db *database.DB) *world.Worl
 	}
 	// Analyzed without the layout SettleStatistics prints, which a server
 	// cannot report while the finding table is still empty.
-	if _, err := database.AnalyzeEveryTable(ctx, db); err != nil {
-		t.Fatal(err)
-	}
+	dbtest.Analyze(t, db)
 
 	read := time.Now()
 	before, err := graph.NewStore(db.DB).ComponentsAt(ctx, w.Build.ID, graph.AtScan(scans[0]))
@@ -264,9 +262,7 @@ func TestMeasureTwoChecksAtOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := database.AnalyzeEveryTable(ctx, db); err != nil {
-			t.Fatal(err)
-		}
+		dbtest.Analyze(t, db)
 
 		// The replaced inventory's last scan used data dated the day after
 		// it arrived.

@@ -154,9 +154,7 @@ func measureTheVEXDocument(t *testing.T, n int, shape vexShape) {
 		slices.Sort(names)
 		for _, stats := range []string{"as loaded", "analyzed"} {
 			if stats == "analyzed" {
-				if _, err := database.AnalyzeEveryTable(ctx, r.DB); err != nil {
-					t.Fatal(err)
-				}
+				dbtest.Analyze(t, r.DB)
 			}
 			for _, name := range names {
 				var took []time.Duration

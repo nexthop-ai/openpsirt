@@ -41,9 +41,13 @@ func loadLeases(ctx context.Context, t *testing.T, db *database.DB, prefix strin
 func settled(ctx context.Context, t *testing.T, db *database.DB, prefix string) layout {
 	t.Helper()
 	loadLeases(ctx, t, db, prefix)
-	if _, err := database.AnalyzeEveryTable(ctx, db); err != nil {
-		t.Fatal(err)
-	}
+	return analyzedLayout(ctx, t, db)
+}
+
+// analyzedLayout analyzes every table and reads the lease table's layout.
+func analyzedLayout(ctx context.Context, t *testing.T, db *database.DB) layout {
+	t.Helper()
+	Analyze(t, db)
 	l, err := readLayout(ctx, db, "lease")
 	if err != nil {
 		t.Fatal(err)
@@ -54,6 +58,40 @@ func settled(ctx context.Context, t *testing.T, db *database.DB, prefix string) 
 func TestALoadedAnalyzedTableIsReportedWithItsPages(t *testing.T) {
 	Servers(t, func(t *testing.T, db *database.DB) {
 		l := settled(t.Context(), t, db, "a")
+		if l.pages == 0 {
+			t.Fatalf("%d leases were loaded and the layout reports no pages: %s", leases, l)
+		}
+	})
+}
+
+// PostgreSQL alone: a bulk load draws autovacuum's analysis of the table,
+// which holds the lock this test holds, and the other engines' background
+// statistics hold none.
+func TestALayoutIsReadOnceATableHeldWhileAnalyzingIsLetGo(t *testing.T) {
+	Only(t, database.Postgres, func(t *testing.T, db *database.DB) {
+		ctx := t.Context()
+		loadLeases(ctx, t, db, "a")
+		holder, err := db.Conn(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = holder.Close() }()
+		if _, err := holder.ExecContext(ctx, `BEGIN`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := holder.ExecContext(ctx, `LOCK TABLE "lease" IN SHARE UPDATE EXCLUSIVE MODE`); err != nil {
+			t.Fatal(err)
+		}
+		released := make(chan error, 1)
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			_, err := holder.ExecContext(context.WithoutCancel(ctx), `ROLLBACK`)
+			released <- err
+		}()
+		l := analyzedLayout(ctx, t, db)
+		if err := <-released; err != nil {
+			t.Fatal(err)
+		}
 		if l.pages == 0 {
 			t.Fatalf("%d leases were loaded and the layout reports no pages: %s", leases, l)
 		}

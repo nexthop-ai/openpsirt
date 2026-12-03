@@ -55,13 +55,15 @@ type lease struct {
 // leaseDatabase leases a slot of the schema fingerprint identifies, on the
 // server base names, and leaves the slot's database migrated to that schema.
 // It returns the lease, which the caller keeps for as long as it uses the
-// database, and the database's URL.
+// database, and the database's URL. A stale database left standing is
+// reported to warn.
 //
 // The slot's database is used as it stands where it already holds the schema
 // whole, so a binary following another into a slot migrates nothing. A
 // database this lease had to create is the first of its schema in the slot,
 // and the databases of other schemas nobody holds are dropped then.
-func leaseDatabase(ctx context.Context, engine database.Engine, base, namespace, fingerprint string) (*lease, string, error) {
+func leaseDatabase(ctx context.Context, engine database.Engine, base, namespace, fingerprint string,
+	warn io.Writer) (*lease, string, error) {
 	held, err := takeSlot(ctx, engine, base, namespace, fingerprint)
 	if err != nil {
 		return nil, "", err
@@ -76,7 +78,7 @@ func leaseDatabase(ctx context.Context, engine database.Engine, base, namespace,
 	// leaves the database just built usable, and the clean reports it.
 	if created {
 		if err := dropStale(ctx, engine, base, namespace, held.key); err != nil {
-			fmt.Fprintf(os.Stderr, "dbtest: stale databases left on %s: %v\n", engine, err)
+			_, _ = fmt.Fprintf(warn, "dbtest: stale databases left on %s: %v\n", engine, err)
 		}
 	}
 	return held, own, nil
