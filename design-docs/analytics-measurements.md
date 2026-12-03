@@ -18,6 +18,7 @@ Benchmark runs behind the analytics rules.
 - [Deadline compliance](#deadline-compliance)
 - [A twenty-two build estate](#a-twenty-two-build-estate)
 - [Many products](#many-products)
+- [Charts against v0.15.0](#charts-against-v0150)
 
 ## Early grouping
 
@@ -726,3 +727,34 @@ servers of § A twenty-two build estate.
 | The scope's builds listed on the occurrences alone | MySQL 38 ms, MariaDB 112 ms against 41 ms, SQLite 208 ms against 195 ms |
 | Every product | Nothing is listed; the figures are the expression join and the open issues left out: 1.53 s against 1.27 s on SQLite and 480 ms against 445 ms on PostgreSQL. Joined by index, MySQL read a 22-build product's findings build by build, 147 s against 5.0 s (§ A twenty-two build estate) |
 | The estate's product | Its 11,144 issues closing in the month at divisor one pass the bound on a listed set, so they are asked as a subquery |
+
+## Charts against v0.15.0
+
+Justifies the fix columns read only where a query tells fixed from unfixed
+(`design-docs/analytics.md` § Computed on demand) and the decisions outermost
+in the code finding queue's decided set (`design-docs/analysis-queue.md`).
+
+### Shape
+
+The estate of § A twenty-two build estate at divisor ten, with three tags of
+the branch, each a small build of one variant released a month apart: 25
+builds, 860,856 findings, 193,309 open. `TestChartPerf` seeds it with the
+tree's own code and sends each request a screen sends through the handler,
+once unmeasured and five times measured, as a reader of the product. The code
+finding charts are measured over the hub of
+`TestMeasureTheSecurityTestingFigures` by `TestChartPerfCode`. The same two
+files, copied into v0.15.0, seed and measure that release with its own code.
+
+PostgreSQL 16 with 1 GB of shared buffers; MySQL 8.4 and MariaDB 11.4 with a
+1 GB buffer pool; each on a disk-backed volume, alone on a shared host. SQLite
+holds one connection, so a screen's requests run one after another.
+
+### Results
+
+Each figure is a median in milliseconds, v0.15.0 then this release.
+
+| Read | Engine | v0.15.0 | Before | After |
+|---|---|--:|--:|--:|
+| Open now | MariaDB 11.4 | 349 | 447 | 358 |
+| Code findings by release, each of two requests | SQLite | 95 | 524 | 26 |
+

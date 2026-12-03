@@ -388,7 +388,7 @@ func (s *Store) RunEvery(ctx context.Context, subject access.Subject, q Checked,
 	if e.column.Name == fieldBuiltAt {
 		return s.runBuilt(ctx, subject, q, scope, within)
 	}
-	b, err := finding.NewStore(s.db).Burndown(ctx, subject, scope, e.since, e.least, within)
+	b, err := finding.NewStore(s.db).Burndown(ctx, subject, scope, e.since, e.least, within, e.splitsFix(q.measures))
 	if err != nil {
 		return Table{}, err
 	}
@@ -506,6 +506,27 @@ func snapshotOf(p finding.BurnPoint) snapshot {
 	add(p.BySeverity, p.NoFixBySeverity, false)
 	add(p.AnsweredBySeverity, p.AnsweredNoFixBySeverity, true)
 	return held
+}
+
+// splitsFix is whether a query over the backlog tells an issue with a fixed
+// version from one without: a filter, a breakdown or a count's own condition
+// on fix_released. Only then is the floor worked out, since it is read from
+// the fix columns of every finding.
+func (e *everyChecked) splitsFix(measures []checkedMeasure) bool {
+	if e.table.Name != Backlog {
+		return false
+	}
+	if e.fixReleased != nil || slices.Contains(e.by, fieldFixReleased) {
+		return true
+	}
+	for _, m := range measures {
+		for _, c := range m.where {
+			if c.field.Name == fieldFixReleased {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // backlogKept is the values of each backlog field a query keeps: the bands
