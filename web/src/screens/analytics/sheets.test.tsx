@@ -1,6 +1,7 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { answerTo, sentText } from "../../test/textAnswers";
 import { act } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Backlog } from "./Backlog";
@@ -246,57 +247,33 @@ describe("deadline compliance", () => {
 });
 
 describe("the backlog over time", () => {
-  // The backlog a period by band, and the moves a period by move and band.
-  const backlogAt = (at: string, open: number) => [[at, "critical", open]];
-  const movesAt = (at: string, flowing: boolean) =>
-    flowing
-      ? [
-          [at, "new", "critical", 2],
-          [at, "fixed", "low", 1],
-        ]
-      : [];
-  type Query = {
-    from?: string;
-    by?: string[];
-    where?: { field: string; values: unknown[] }[];
-    every?: object;
-  };
+  // Each period's backlog and moves, answered for whichever query asks: what
+  // is open, by band where split, and what moved, by name.
   const answered =
     (days: { at: string; open: number; flowing: boolean }[]) => (path: string, init: unknown) => {
       if (path !== "/v1/query") return undefined;
-      const query = (init as { body: Query }).body;
-      if (query.from === "moves") {
-        return {
-          data: {
-            columns: [
-              { name: "moved_at", kind: "date" },
-              { name: "move", kind: "text" },
-              { name: "severity", kind: "text" },
-              { name: "moves", kind: "count" },
-            ],
-            rows: days.flatMap((day) => movesAt(day.at, day.flowing)),
-            truncated: false,
-            notes: {},
+      const asked = sentText(init);
+      const rows = days.flatMap((day) => {
+        const moved = day.flowing
+          ? { new: 2, new_critical: 2, corrected: 1, corrected_low: 1 }
+          : {};
+        return [
+          {
+            as_of: day.at,
+            moved_at: day.at,
+            severity: "critical",
+            open_issues: day.open,
+            count: day.open,
+            ...moved,
           },
-        };
-      }
-      return {
-        data: {
-          columns: [
-            { name: "as_of", kind: "date" },
-            { name: "severity", kind: "text" },
-            { name: "issues_at_components", kind: "count" },
-          ],
-          rows: days.flatMap((day) => backlogAt(day.at, day.open)),
-          truncated: false,
-          notes: {},
-        },
-      };
+        ];
+      });
+      return { data: answerTo(asked, rows) };
     };
   const queriesAsked = (sent: () => [string, unknown][], from: string) =>
     sent()
-      .map(([, init]) => (init as { body: Query }).body)
-      .filter((query) => query.from === from);
+      .map(([, init]) => sentText(init))
+      .filter((asked) => asked.includes(`FROM ${from} `));
 
   it("asks for days by default, weeks once picked, and lists the steps from the first scan", async () => {
     scoped({ product: "sonic" });
@@ -310,32 +287,30 @@ describe("the backlog over time", () => {
     );
     mount.render(screen(<Backlog />, "/analytics/backlog"));
     await settle();
-    // Dismissed issues are open, so the backlog drawn keeps them.
-    expect(queriesAsked(sent, "backlog")[0]).toEqual({
-      from: "backlog",
-      measures: ["issues_at_components"],
-      by: ["severity"],
-      where: [{ field: "product", values: ["sonic"] }],
-      every: { column: "as_of", unit: "day", last: 30 },
-    });
-    expect(queriesAsked(sent, "moves")[0]?.by).toEqual(["move", "severity"]);
-    expect(mount.host().querySelectorAll("tbody tr")).toHaveLength(2);
-    expect(text()).not.toContain("2026-01-03");
+    // Dismissed issues are open, so the backlog drawn keeps them. The trend,
+    // the bands and the arrivals are drawn from one backlog text and one
+    // moves text, each the same text wherever it is drawn.
+    expect([...new Set(queriesAsked(sent, "backlog"))]).toEqual([
+      "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, " +
+        "COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, " +
+        "COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 30 DAYS",
+    ]);
+    expect(new Set(queriesAsked(sent, "moves")).size).toBe(1);
+    expect(queriesAsked(sent, "moves").some((asked) => asked.includes("AS new_critical"))).toBe(
+      true,
+    );
+    const arrivals = mount.host().querySelector('table[aria-label="Arrivals and departures"]');
+    expect(arrivals?.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(arrivals?.textContent).not.toContain("2026-01-03");
     await press("Weekly");
     await settle();
-    expect(queriesAsked(sent, "backlog").at(-1)?.every).toEqual({
-      column: "as_of",
-      unit: "week",
-      last: 13,
-    });
+    expect(queriesAsked(sent, "backlog").at(-1)).toContain("EVERY as_of WEEK LAST 13 WEEKS");
     await press("a year");
     await settle();
-    expect(queriesAsked(sent, "moves").at(-1)?.every).toEqual({
-      column: "moved_at",
-      unit: "week",
-      last: 52,
-    });
-    expect(decodeURIComponent(links("CSV")[0] ?? "")).toContain('"last":52');
+    expect(queriesAsked(sent, "moves").at(-1)).toContain("EVERY moved_at WEEK LAST 52 WEEKS");
+    expect(decodeURIComponent(links("CSV")[0] ?? "").replace(/\+/g, " ")).toContain(
+      "LAST 52 WEEKS",
+    );
   });
 
   it("asks for months on the catalog's window once monthly is picked, and opens the builder on them", async () => {
@@ -352,12 +327,7 @@ describe("the backlog over time", () => {
     await settle();
     await press("Monthly");
     await settle();
-    expect(queriesAsked(sent, "backlog").at(-1)?.every).toEqual({
-      column: "as_of",
-      unit: "month",
-      last: 9,
-    });
-    expect(text()).toContain("Month ending");
+    expect(queriesAsked(sent, "backlog").at(-1)).toContain("EVERY as_of MONTH LAST 9 MONTHS");
     // The month to date is drawn at its month's end, and hover names its day.
     const end = Date.UTC(2026, 1, 28);
     const said = charts(mount.host()).map((chart) =>
@@ -371,11 +341,7 @@ describe("the backlog over time", () => {
     for (const query of opened) expect(query).toContain("MONTH LAST 9 MONTHS");
     await press("a year");
     await settle();
-    expect(queriesAsked(sent, "moves").at(-1)?.every).toEqual({
-      column: "moved_at",
-      unit: "month",
-      last: 12,
-    });
+    expect(queriesAsked(sent, "moves").at(-1)).toContain("EVERY moved_at MONTH LAST 12 MONTHS");
     expect(mount.host().querySelector(".printhead p")?.textContent).toContain("a year");
   });
 
@@ -398,16 +364,9 @@ describe("the backlog over time", () => {
 });
 
 describe("the findings burndown", () => {
-  // The backlog a day by band and fix, and the moves a day.
-  const backlogDay = (at: string, left: number) => [
-    [at, "high", true, left - 3],
-    [at, "low", false, 3],
-  ];
-  const movesDay = (at: string) => [
-    [at, "new", 1],
-    [at, "fixed", 2],
-    [at, "dismissed", 1],
-  ];
+  // The backlog a day, whole, with no fix and by band, and the moves a day.
+  const backlogDay = (at: string, left: number) => [at, left, 3, 0, left - 3, 0, 3];
+  const movesDay = (at: string) => [at, 1, 0, 2, 1, 0, 0, 1, 3];
   type Pace = {
     per_day?: number;
     converging?: boolean;
@@ -415,76 +374,83 @@ describe("the findings burndown", () => {
     floorOn?: string;
     zeroOn?: string;
   };
-  const backlog = (pace: Pace, chosen: object[], more: boolean) => ({
-    columns: [
-      { name: "as_of", kind: "date" },
-      { name: "severity", kind: "text" },
-      { name: "fix_released", kind: "boolean" },
-      { name: "issues_at_components", kind: "count" },
-    ],
-    rows: [...backlogDay("2026-10-01", 10), ...backlogDay("2026-10-02", 8)],
-    truncated: false,
-    notes: {
-      day_0: "2026-10-01",
-      start: 12,
-      start_no_fix: 3,
-      rate: {
-        days: 2,
-        done: 6,
-        added: 2,
-        per_day: pace.per_day ?? 2,
-        converging: pace.converging ?? true,
-      },
-      toward: [
-        {
-          target: "no_fix_floor",
-          count: pace.floor ?? 3,
-          ...(pace.floorOn ? { reached_on: pace.floorOn } : {}),
-        },
-        { target: "zero", count: 0, ...(pace.zeroOn ? { reached_on: pace.zeroOn } : {}) },
+  const count = (name: string) => ({ name, kind: "count", label: name });
+  // The targets as the text names them, in its order; the line reaches the
+  // first alone.
+  const backlog = (pace: Pace, chosen: object[], more: boolean, toward: string[]) => {
+    const toFloor = toward[0] === "no_fix_yet";
+    const floor = {
+      measure: "no_fix_yet",
+      start: 3,
+      count: pace.floor ?? 3,
+      ...(toFloor && pace.floorOn ? { reached_on: pace.floorOn } : {}),
+    };
+    const zero = { count: 0, ...(pace.zeroOn ? { reached_on: pace.zeroOn } : {}) };
+    return {
+      columns: [
+        { name: "as_of", kind: "date", label: "Scan date" },
+        ...["open", "no_fix_yet", ...BANDS].map(count),
       ],
-      chosen,
-      more_chosen: more,
-    },
-  });
+      rows: [backlogDay("2026-10-01", 10), backlogDay("2026-10-02", 8)],
+      truncated: false,
+      query: { from: "backlog", every: { column: "as_of", unit: "day" } },
+      notes: { day_0: "2026-10-01", chosen, more_chosen: more },
+      projection: {
+        measure: "open",
+        name: "at_this_pace",
+        label: "At this pace",
+        start: 12,
+        pace: {
+          days: 2,
+          done: 6,
+          added: 2,
+          per_day: pace.per_day ?? 2,
+          converging: pace.converging ?? true,
+        },
+        targets: toward.map((each) => (each === "no_fix_yet" ? floor : zero)),
+        points: [],
+      },
+    };
+  };
   const moves = {
     columns: [
-      { name: "moved_at", kind: "date" },
-      { name: "move", kind: "text" },
-      { name: "moves", kind: "count" },
+      { name: "moved_at", kind: "date", label: "Date moved" },
+      ...[
+        "new",
+        "returned",
+        "fixed",
+        "dismissed",
+        "first_scan",
+        "returned_after_a_gap",
+        "added",
+        "done",
+      ].map(count),
     ],
-    rows: [...movesDay("2026-10-01"), ...movesDay("2026-10-02")],
+    rows: [movesDay("2026-10-01"), movesDay("2026-10-02")],
     truncated: false,
+    query: { from: "moves", every: { column: "moved_at", unit: "day" } },
     notes: {},
   };
-  type Query = {
-    from?: string;
-    where?: { field: string; values: (string | boolean)[] }[];
-    every?: object;
-  };
+  const textOf = (init: unknown) => (init as { body: { text?: string } }).body.text ?? "";
   const answered =
     (pace: Pace, chosen: object[] = [], more = false) =>
     (path: string, init: unknown) => {
       if (path !== "/v1/query") return undefined;
-      const query = (init as { body: Query }).body;
-      return { data: query.from === "moves" ? moves : backlog(pace, chosen, more) };
+      const text = textOf(init);
+      const toward = (/TOWARD (.*?) PACE/.exec(text)?.[1] ?? "").split(", ");
+      return { data: text.includes("FROM moves") ? moves : backlog(pace, chosen, more, toward) };
     };
-  // The backlog queries the screen asked for, in order: its selection and
-  // period, beside the dismissed issues every one leaves out.
+  // The backlog queries the screen asked for, in order: each one's conditions
+  // and period, beside the dismissed issues every one leaves out.
   const burnsAsked = (sent: () => [string, unknown][]) =>
     sent()
-      .map(([, init]) => (init as { body: Query }).body)
-      .filter((query) => query.from === "backlog")
-      .map((query) => {
-        const where = query.where ?? [];
-        expect(where).toContainEqual({ field: "dismissed", values: [false] });
+      .map(([, init]) => textOf(init))
+      .filter((text) => text.includes("FROM backlog"))
+      .map((text) => {
+        expect(text).toContain("dismissed = FALSE");
         return {
-          where: Object.fromEntries(
-            where
-              .filter((each) => each.field !== "dismissed")
-              .map((each) => [each.field, each.values]),
-          ),
-          every: query.every,
+          where: /FROM backlog WHERE (.*?) AND dismissed = FALSE/.exec(text)?.[1] ?? "",
+          every: / (EVERY as_of DAY.*?) PROJECT/.exec(text)?.[1] ?? "",
         };
       });
 
@@ -496,18 +462,20 @@ describe("the findings burndown", () => {
     );
     await settle();
     expect(burnsAsked(sent)[0]).toEqual({
-      where: { product: ["sonic"], severity: BANDS.slice(0, 2) },
-      every: { column: "as_of", unit: "day", since: "2026-10-01" },
+      where: `product = 'sonic' AND severity IN (${BANDS.slice(0, 2)
+        .map((band) => `'${band}'`)
+        .join(", ")})`,
+      every: "EVERY as_of DAY SINCE DATE '2026-10-01'",
     });
     expect(sent().map(([path]) => path)).toEqual(["/v1/query", "/v1/query"]);
     expect(text()).toContain("Only the 3 with no fix left by 2026-11-10 at this pace.");
     expect(text()).toContain("Added and done since day 0");
     const file = decodeURIComponent(links("CSV")[0] ?? "");
-    expect(file).toContain("/v1/query.csv?query=");
-    expect(file.replace(/\+/g, " ")).toContain(`"values":${JSON.stringify(BANDS.slice(0, 2))}`);
+    expect(file).toContain("/v1/query.csv?text=");
+    expect(file.replace(/\+/g, " ")).toContain("severity IN ('critical', 'high')");
   });
 
-  it("opens in the builder with the moves it draws as bars, dismissed among them", async () => {
+  it("opens in the builder with the queries it draws, written out whole", async () => {
     scoped({ product: "sonic" });
     posts("POST", answered({ floorOn: "2026-11-10" }));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
@@ -515,8 +483,12 @@ describe("the findings burndown", () => {
     const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
       .filter((link) => link.textContent === "Open in builder")
       .flatMap((link) => new URL(link.href, "http://here").searchParams.getAll("q"));
+    const backlog = opened.find((text) => text.includes("FROM backlog")) ?? "";
+    expect(backlog).toContain(
+      "PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace",
+    );
     const moves = opened.find((text) => text.includes("FROM moves")) ?? "";
-    expect(moves).toContain("move IN ('new', 'returned', 'fixed', 'dismissed')");
+    expect(moves).toContain("COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed");
   });
 
   it("prints its chart with no controls", async () => {
@@ -539,18 +511,19 @@ describe("the findings burndown", () => {
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
     await settle();
     expect(burnsAsked(sent)[0]).toEqual({
-      where: { product: ["sonic"] },
-      every: { column: "as_of", unit: "day" },
+      where: "product = 'sonic'",
+      every: "EVERY as_of DAY",
     });
     expect(text()).toContain("Only the 3 with no fix left by 2026-10-05 at this pace.");
     const box = mount.host().querySelector<HTMLInputElement>('input[type="checkbox"]');
     expect(box?.checked).toBe(true);
     await act(async () => box?.click());
     await settle();
-    // The answer holds both targets, so turning the floor off asks nothing
-    // again.
-    expect(sent()).toHaveLength(2);
+    // Off, the backlog is projected toward zero first, so it is asked again,
+    // and what had no fix at day 0 is still said.
+    expect(burnsAsked(sent)).toHaveLength(2);
     expect(text()).toContain("Zero by 2026-10-09 at this pace.");
+    expect(text()).toContain("12 at the start of day 0, 3 with no fix.");
     expect(location()).toContain("no_fix_floor=false");
     expect(text()).toContain("to zero");
     await act(async () => box?.click());
@@ -581,9 +554,9 @@ describe("the findings burndown", () => {
     mount.render(screen(<Burndown />, "/analytics/findings-burndown"));
     await settle();
     await typed("pkg:github/sonic-net/");
-    expect(burnsAsked(sent).at(-1)?.where).toEqual({ purl: ["pkg:github/sonic-net/"] });
+    expect(burnsAsked(sent).at(-1)?.where).toEqual("purl = 'pkg:github/sonic-net/'");
     await typed("swss");
-    expect(burnsAsked(sent).at(-1)?.where).toEqual({ component: ["swss"] });
+    expect(burnsAsked(sent).at(-1)?.where).toEqual("component = 'swss'");
   });
 
   it("empties the box when Everything clears the choice", async () => {
@@ -601,7 +574,7 @@ describe("the findings burndown", () => {
     const sent = posts("POST", answered({}));
     mount.render(screen(<Burndown />, "/analytics/findings-burndown?purl=&component=libnl"));
     await settle();
-    expect(burnsAsked(sent)[0]?.where).toEqual({ component: ["libnl"] });
+    expect(burnsAsked(sent)[0]?.where).toEqual("component = 'libnl'");
     expect(chooser()?.value).toBe("libnl");
   });
 

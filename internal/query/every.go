@@ -102,16 +102,11 @@ func checkEvery(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
 	if len(t.Measures) == 0 {
 		return out, refusal.Errorf("the query names no measure: send %s", tableMeasures(table))
 	}
-	for _, name := range t.Measures {
-		m := table.measure(name)
-		if m == nil {
-			return out, refusal.Errorf("%s has no measure called %q: send %s", table.Name, name, tableMeasures(table))
-		}
-		if slices.Contains(out.measures, m) {
-			return out, refusal.Errorf("the measure %s is named twice: name each measure once", name)
-		}
-		out.measures = append(out.measures, m)
+	measures, err := checkMeasures(overTimeTable(table), t.Measures, lim)
+	if err != nil {
+		return out, err
 	}
+	out.measures = measures
 
 	if len(t.By) > lim.Breakdowns {
 		return out, refusal.Errorf("the query asks for %d breakdowns, and a query takes at most %d: drop %d",
@@ -134,6 +129,13 @@ func checkEvery(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
 	for _, c := range t.Where {
 		if err := lacked(c.Field); err != nil {
 			return out, err
+		}
+	}
+	for _, m := range t.Measures {
+		for _, c := range m.Where {
+			if err := lacked(c.Field); err != nil {
+				return out, err
+			}
 		}
 	}
 	for _, name := range t.By {
@@ -163,6 +165,11 @@ func checkEvery(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
 	if t.Limit != nil {
 		return out, refusal.Errorf("an answer over time holds every period EVERY names: bound them with SINCE or LAST, " +
 			"and leave the limit out")
+	}
+	if t.Project != nil {
+		if err := checkProject(&out, t, lim); err != nil {
+			return out, err
+		}
 	}
 	return out, nil
 }

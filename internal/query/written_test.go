@@ -25,8 +25,8 @@ type writtenTree struct {
 		Since  string `json:"since"`
 		Last   *int   `json:"last"`
 	} `json:"every"`
-	Measures []string `json:"measures"`
-	By       []string `json:"by"`
+	Measures []writtenMeasure `json:"measures"`
+	By       []string         `json:"by"`
 	Where    []struct {
 		Field  string `json:"field"`
 		Values []any  `json:"values"`
@@ -35,11 +35,61 @@ type writtenTree struct {
 		By         string `json:"by"`
 		Descending bool   `json:"descending"`
 	} `json:"sort"`
-	Limit *int `json:"limit"`
+	Limit   *int `json:"limit"`
+	Project *struct {
+		Measure string `json:"measure"`
+		Toward  []struct {
+			Measure string `json:"measure"`
+			Count   *int   `json:"count"`
+		} `json:"toward"`
+		Pace *struct {
+			Last int    `json:"last"`
+			Unit string `json:"unit"`
+		} `json:"pace"`
+		As string `json:"as"`
+	} `json:"project"`
+}
+
+// writtenMeasure is a count as the interface sends it: a measure's name, or
+// the measure with its own conditions and name.
+type writtenMeasure struct{ MeasureAsked }
+
+func (m *writtenMeasure) UnmarshalJSON(raw []byte) error {
+	if err := json.Unmarshal(raw, &m.Name); err == nil {
+		return nil
+	}
+	var asked struct {
+		Measure string `json:"measure"`
+		Where   []struct {
+			Field  string `json:"field"`
+			Values []any  `json:"values"`
+		} `json:"where"`
+		As string `json:"as"`
+	}
+	if err := json.Unmarshal(raw, &asked); err != nil {
+		return err
+	}
+	m.Name, m.As = asked.Measure, asked.As
+	for _, c := range asked.Where {
+		m.Where = append(m.Where, Condition{Field: c.Field, Values: c.Values})
+	}
+	return nil
 }
 
 func (w writtenTree) tree() Tree {
-	out := Tree{From: w.From, Measures: w.Measures, By: w.By, Limit: w.Limit}
+	out := Tree{From: w.From, By: w.By, Limit: w.Limit}
+	for _, m := range w.Measures {
+		out.Measures = append(out.Measures, m.MeasureAsked)
+	}
+	if p := w.Project; p != nil {
+		out.Project = &Project{Measure: p.Measure, As: p.As}
+		for _, target := range p.Toward {
+			out.Project.Toward = append(out.Project.Toward, Target{Measure: target.Measure, Count: target.Count})
+		}
+		if p.Pace != nil {
+			out.Project.Pace = &Pace{Last: p.Pace.Last, Unit: p.Pace.Unit}
+		}
+	}
 	if e := w.Every; e != nil {
 		out.Every = &Every{Column: e.Column, Unit: e.Unit, Since: e.Since, Last: e.Last}
 	}
@@ -77,7 +127,7 @@ func TestTheTextTheChartBuilderWritesReadsBackAsItsTree(t *testing.T) {
 			from = OpenFindings
 		}
 		for _, m := range pair.Tree.Measures {
-			written[from+"."+m] = true
+			written[from+"."+m.Name] = true
 		}
 	}
 	cat := Shipped()

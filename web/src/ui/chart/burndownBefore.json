@@ -1,0 +1,2931 @@
+{
+  "reached": {
+    "animation": false,
+    "useUTC": true,
+    "textStyle": {
+      "color": "var(--muted)",
+      "fontFamily": "var(--font)",
+      "fontSize": 11
+    },
+    "tooltip": {
+      "trigger": "axis",
+      "axisPointer": {
+        "type": "cross",
+        "label": {
+          "backgroundColor": "var(--muted)",
+          "fontFamily": "var(--mono)",
+          "formatter": "[function]"
+        }
+      },
+      "confine": true,
+      "backgroundColor": "var(--surface)",
+      "borderColor": "var(--line-strong)",
+      "textStyle": {
+        "color": "var(--ink)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      },
+      "formatter": "[function]"
+    },
+    "legend": {
+      "type": "scroll",
+      "top": 0,
+      "left": 0,
+      "itemWidth": 14,
+      "itemHeight": 8,
+      "textStyle": {
+        "color": "var(--muted)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      },
+      "inactiveColor": "var(--line-strong)",
+      "pageTextStyle": {
+        "color": "var(--muted)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      }
+    },
+    "toolbox": {
+      "show": true,
+      "orient": "vertical",
+      "top": 36,
+      "right": 0,
+      "itemSize": 14,
+      "iconStyle": {
+        "borderColor": "var(--muted)"
+      },
+      "emphasis": {
+        "iconStyle": {
+          "borderColor": "var(--accent)"
+        }
+      },
+      "feature": {
+        "restore": {
+          "title": "Reset zoom"
+        },
+        "saveAsImage": {
+          "title": "Save image",
+          "backgroundColor": "var(--surface)"
+        }
+      }
+    },
+    "title": {
+      "text": "Added and done since day 0",
+      "top": 326,
+      "left": 0,
+      "textStyle": {
+        "fontSize": 12,
+        "fontWeight": 600,
+        "color": "var(--ink)"
+      }
+    },
+    "grid": [
+      {
+        "top": 36,
+        "height": 180,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      },
+      {
+        "top": 232,
+        "height": 70,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      },
+      {
+        "top": 352,
+        "height": 130,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      }
+    ],
+    "xAxis": [
+      {
+        "type": "time",
+        "gridIndex": 0,
+        "min": 1767182400000,
+        "max": 1768953600000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": false,
+          "customValues": [],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": false,
+          "customValues": [],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      },
+      {
+        "type": "time",
+        "gridIndex": 1,
+        "min": 1767182400000,
+        "max": 1768953600000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000,
+            1768176000000, 1768953600000
+          ],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000,
+            1768176000000, 1768953600000
+          ],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      },
+      {
+        "type": "time",
+        "gridIndex": 2,
+        "min": 1767182400000,
+        "max": 1768953600000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000,
+            1768176000000, 1768953600000
+          ],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000,
+            1768176000000, 1768953600000
+          ],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      }
+    ],
+    "yAxis": [
+      {
+        "type": "value",
+        "gridIndex": 0,
+        "min": 0,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "var(--line)"
+          }
+        }
+      },
+      {
+        "type": "value",
+        "gridIndex": 1,
+        "min": -6,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "formatter": "[function]"
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": ["var(--line)", "var(--line-strong)", "var(--line)"]
+          }
+        },
+        "max": 6,
+        "interval": 6
+      },
+      {
+        "type": "value",
+        "gridIndex": 2,
+        "min": 0,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "var(--line)"
+          }
+        }
+      }
+    ],
+    "axisPointer": {
+      "link": [
+        {
+          "xAxisIndex": "all"
+        }
+      ]
+    },
+    "dataZoom": [
+      {
+        "type": "inside",
+        "xAxisIndex": [0, 1, 2],
+        "filterMode": "none",
+        "zoomOnMouseWheel": "ctrl",
+        "moveOnMouseWheel": false,
+        "moveOnMouseMove": true,
+        "preventDefaultMouseMove": false
+      },
+      {
+        "type": "slider",
+        "show": true,
+        "xAxisIndex": [0, 1, 2],
+        "filterMode": "none",
+        "top": 506,
+        "height": 20,
+        "left": 48,
+        "right": 72,
+        "borderColor": "var(--line)",
+        "fillerColor": "var(--accent)",
+        "handleStyle": {
+          "borderColor": "var(--faint)"
+        },
+        "moveHandleStyle": {
+          "color": "var(--line-strong)"
+        },
+        "dataBackground": {
+          "lineStyle": {
+            "color": "var(--faint)"
+          },
+          "areaStyle": {
+            "color": "var(--line)"
+          }
+        },
+        "textStyle": {
+          "color": "var(--muted)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 10
+        },
+        "labelFormatter": "[function]"
+      }
+    ],
+    "series": [
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--accent)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--accent)"
+        },
+        "name": "Left",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "z": 3,
+        "data": [
+          [1767225600000, 100],
+          [1767312000000, 97],
+          [1767398400000, 94],
+          [1767484800000, 91],
+          [1767571200000, 87],
+          [1767657600000, 84],
+          [1767744000000, 81],
+          [1767830400000, 78],
+          [1767916800000, 74],
+          [1768003200000, 71],
+          [1768089600000, 68],
+          [1768176000000, 65]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--accent)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]",
+          "align": "right",
+          "offset": [-6, -14]
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-critical)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-critical)"
+        },
+        "name": "Critical",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 6],
+          [1767312000000, 6],
+          [1767398400000, 6],
+          [1767484800000, 6],
+          [1767571200000, 5],
+          [1767657600000, 5],
+          [1767744000000, 5],
+          [1767830400000, 5],
+          [1767916800000, 4],
+          [1768003200000, 4],
+          [1768089600000, 4],
+          [1768176000000, 4]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-high)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-high)"
+        },
+        "name": "High",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 30],
+          [1767312000000, 28],
+          [1767398400000, 26],
+          [1767484800000, 24],
+          [1767571200000, 22],
+          [1767657600000, 20],
+          [1767744000000, 18],
+          [1767830400000, 16],
+          [1767916800000, 14],
+          [1768003200000, 12],
+          [1768089600000, 10],
+          [1768176000000, 8]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-medium)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-medium)"
+        },
+        "name": "Medium",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 50],
+          [1767312000000, 49],
+          [1767398400000, 48],
+          [1767484800000, 47],
+          [1767571200000, 46],
+          [1767657600000, 45],
+          [1767744000000, 44],
+          [1767830400000, 43],
+          [1767916800000, 42],
+          [1768003200000, 41],
+          [1768089600000, 40],
+          [1768176000000, 39]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-low)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-low)"
+        },
+        "name": "Low",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 14],
+          [1767312000000, 14],
+          [1767398400000, 14],
+          [1767484800000, 14],
+          [1767571200000, 14],
+          [1767657600000, 14],
+          [1767744000000, 14],
+          [1767830400000, 14],
+          [1767916800000, 14],
+          [1768003200000, 14],
+          [1768089600000, 14],
+          [1768176000000, 14]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--muted)",
+        "lineStyle": {
+          "width": 1.5,
+          "type": "dashed",
+          "color": "var(--muted)"
+        },
+        "name": "No fix",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 20],
+          [1767312000000, 21],
+          [1767398400000, 22],
+          [1767484800000, 20],
+          [1767571200000, 21],
+          [1767657600000, 22],
+          [1767744000000, 20],
+          [1767830400000, 21],
+          [1767916800000, 22],
+          [1768003200000, 20],
+          [1768089600000, 21],
+          [1768176000000, 22]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--muted)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]",
+          "align": "right",
+          "offset": [-6, 12]
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--accent)",
+        "lineStyle": {
+          "width": 1.5,
+          "type": "dotted",
+          "color": "var(--accent)"
+        },
+        "name": "At this pace",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1768176000000, 65],
+          [1768262400000, 60.22222222222222],
+          [1768348800000, 55.44444444444444],
+          [1768435200000, 50.66666666666667],
+          [1768521600000, 45.888888888888886],
+          [1768608000000, 41.111111111111114],
+          [1768694400000, 36.333333333333336],
+          [1768780800000, 31.555555555555557],
+          [1768867200000, 26.77777777777778],
+          [1768953600000, 22]
+        ]
+      },
+      {
+        "type": "line",
+        "name": "First scan or gap",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "color": "var(--faint)",
+        "lineStyle": {
+          "width": 1,
+          "type": "dashed",
+          "color": "var(--faint)"
+        },
+        "data": [],
+        "markLine": {
+          "silent": true,
+          "symbol": "none",
+          "label": {
+            "show": false
+          },
+          "lineStyle": {
+            "type": "dashed",
+            "width": 1,
+            "color": "var(--faint)"
+          },
+          "data": [
+            {
+              "xAxis": 1767225600000
+            },
+            {
+              "xAxis": 1767744000000
+            }
+          ]
+        }
+      },
+      {
+        "type": "bar",
+        "name": "New",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "in",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--sev-high)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, 2],
+          [1767398400000, 3],
+          [1767484800000, 4],
+          [1767571200000, 1],
+          [1767657600000, 2],
+          [1767744000000, 3],
+          [1767830400000, 4],
+          [1767916800000, 1],
+          [1768003200000, 2],
+          [1768089600000, 3],
+          [1768176000000, 4]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Returned",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "in",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--sev-critical)",
+        "data": [
+          [1767225600000, 2],
+          [1767312000000, 0],
+          [1767398400000, 0],
+          [1767484800000, 0],
+          [1767571200000, 0],
+          [1767657600000, 2],
+          [1767744000000, 0],
+          [1767830400000, 0],
+          [1767916800000, 0],
+          [1768003200000, 0],
+          [1768089600000, 2],
+          [1768176000000, 0]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Fixed",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "out",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--ok)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, -4],
+          [1767398400000, -5],
+          [1767484800000, -3],
+          [1767571200000, -4],
+          [1767657600000, -5],
+          [1767744000000, -3],
+          [1767830400000, -4],
+          [1767916800000, -5],
+          [1768003200000, -3],
+          [1768089600000, -4],
+          [1768176000000, -5]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Dismissed",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "out",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--wait)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, -1],
+          [1767398400000, 0],
+          [1767484800000, 0],
+          [1767571200000, 0],
+          [1767657600000, -1],
+          [1767744000000, 0],
+          [1767830400000, 0],
+          [1767916800000, 0],
+          [1768003200000, -1],
+          [1768089600000, 0],
+          [1768176000000, 0]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-high)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--sev-high)"
+        },
+        "name": "Added",
+        "xAxisIndex": 2,
+        "yAxisIndex": 2,
+        "data": [
+          [1767225600000, 2],
+          [1767312000000, 4],
+          [1767398400000, 7],
+          [1767484800000, 11],
+          [1767571200000, 12],
+          [1767657600000, 16],
+          [1767744000000, 19],
+          [1767830400000, 23],
+          [1767916800000, 24],
+          [1768003200000, 26],
+          [1768089600000, 31],
+          [1768176000000, 35]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--sev-high)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]"
+        },
+        "labelLayout": {
+          "moveOverlap": "shiftY"
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--ok)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--ok)"
+        },
+        "name": "Done",
+        "xAxisIndex": 2,
+        "yAxisIndex": 2,
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, 5],
+          [1767398400000, 10],
+          [1767484800000, 13],
+          [1767571200000, 17],
+          [1767657600000, 23],
+          [1767744000000, 26],
+          [1767830400000, 30],
+          [1767916800000, 35],
+          [1768003200000, 39],
+          [1768089600000, 43],
+          [1768176000000, 48]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--ok)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]"
+        },
+        "labelLayout": {
+          "moveOverlap": "shiftY"
+        }
+      }
+    ],
+    "ends": {
+      "Left": "123 left",
+      "No fix": "123 no fix",
+      "Added": "123 added",
+      "Done": "123 done"
+    },
+    "readouts": [
+      "2026-01-01<br>Open <b>5</b><br>First scan: 100",
+      "2026-01-07<br>Open <b>5</b><br>Returned after a gap: 7"
+    ]
+  },
+  "past": {
+    "animation": false,
+    "useUTC": true,
+    "textStyle": {
+      "color": "var(--muted)",
+      "fontFamily": "var(--font)",
+      "fontSize": 11
+    },
+    "tooltip": {
+      "trigger": "axis",
+      "axisPointer": {
+        "type": "cross",
+        "label": {
+          "backgroundColor": "var(--muted)",
+          "fontFamily": "var(--mono)",
+          "formatter": "[function]"
+        }
+      },
+      "confine": true,
+      "backgroundColor": "var(--surface)",
+      "borderColor": "var(--line-strong)",
+      "textStyle": {
+        "color": "var(--ink)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      },
+      "formatter": "[function]"
+    },
+    "legend": {
+      "type": "scroll",
+      "top": 0,
+      "left": 0,
+      "itemWidth": 14,
+      "itemHeight": 8,
+      "textStyle": {
+        "color": "var(--muted)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      },
+      "inactiveColor": "var(--line-strong)",
+      "pageTextStyle": {
+        "color": "var(--muted)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      }
+    },
+    "toolbox": {
+      "show": true,
+      "orient": "vertical",
+      "top": 36,
+      "right": 0,
+      "itemSize": 14,
+      "iconStyle": {
+        "borderColor": "var(--muted)"
+      },
+      "emphasis": {
+        "iconStyle": {
+          "borderColor": "var(--accent)"
+        }
+      },
+      "feature": {
+        "restore": {
+          "title": "Reset zoom"
+        },
+        "saveAsImage": {
+          "title": "Save image",
+          "backgroundColor": "var(--surface)"
+        }
+      }
+    },
+    "title": {
+      "text": "Added and done since day 0",
+      "top": 326,
+      "left": 0,
+      "textStyle": {
+        "fontSize": 12,
+        "fontWeight": 600,
+        "color": "var(--ink)"
+      }
+    },
+    "grid": [
+      {
+        "top": 36,
+        "height": 180,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      },
+      {
+        "top": 232,
+        "height": 70,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      },
+      {
+        "top": 352,
+        "height": 130,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      }
+    ],
+    "xAxis": [
+      {
+        "type": "time",
+        "gridIndex": 0,
+        "min": 1767182400000,
+        "max": 1769126400000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": false,
+          "customValues": [],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": false,
+          "customValues": [],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      },
+      {
+        "type": "time",
+        "gridIndex": 1,
+        "min": 1767182400000,
+        "max": 1769126400000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      },
+      {
+        "type": "time",
+        "gridIndex": 2,
+        "min": 1767182400000,
+        "max": 1769126400000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      }
+    ],
+    "yAxis": [
+      {
+        "type": "value",
+        "gridIndex": 0,
+        "min": 0,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "var(--line)"
+          }
+        }
+      },
+      {
+        "type": "value",
+        "gridIndex": 1,
+        "min": -6,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "formatter": "[function]"
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": ["var(--line)", "var(--line-strong)", "var(--line)"]
+          }
+        },
+        "max": 6,
+        "interval": 6
+      },
+      {
+        "type": "value",
+        "gridIndex": 2,
+        "min": 0,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "var(--line)"
+          }
+        }
+      }
+    ],
+    "axisPointer": {
+      "link": [
+        {
+          "xAxisIndex": "all"
+        }
+      ]
+    },
+    "dataZoom": [
+      {
+        "type": "inside",
+        "xAxisIndex": [0, 1, 2],
+        "filterMode": "none",
+        "zoomOnMouseWheel": "ctrl",
+        "moveOnMouseWheel": false,
+        "moveOnMouseMove": true,
+        "preventDefaultMouseMove": false
+      },
+      {
+        "type": "slider",
+        "show": true,
+        "xAxisIndex": [0, 1, 2],
+        "filterMode": "none",
+        "top": 506,
+        "height": 20,
+        "left": 48,
+        "right": 72,
+        "borderColor": "var(--line)",
+        "fillerColor": "var(--accent)",
+        "handleStyle": {
+          "borderColor": "var(--faint)"
+        },
+        "moveHandleStyle": {
+          "color": "var(--line-strong)"
+        },
+        "dataBackground": {
+          "lineStyle": {
+            "color": "var(--faint)"
+          },
+          "areaStyle": {
+            "color": "var(--line)"
+          }
+        },
+        "textStyle": {
+          "color": "var(--muted)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 10
+        },
+        "labelFormatter": "[function]"
+      }
+    ],
+    "series": [
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--accent)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--accent)"
+        },
+        "name": "Left",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "z": 3,
+        "data": [
+          [1767225600000, 100],
+          [1767312000000, 97],
+          [1767398400000, 94],
+          [1767484800000, 91],
+          [1767571200000, 87],
+          [1767657600000, 84],
+          [1767744000000, 81],
+          [1767830400000, 78],
+          [1767916800000, 74],
+          [1768003200000, 71],
+          [1768089600000, 68],
+          [1768176000000, 65]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--accent)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]",
+          "align": "right",
+          "offset": [-6, -14]
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-critical)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-critical)"
+        },
+        "name": "Critical",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 6],
+          [1767312000000, 6],
+          [1767398400000, 6],
+          [1767484800000, 6],
+          [1767571200000, 5],
+          [1767657600000, 5],
+          [1767744000000, 5],
+          [1767830400000, 5],
+          [1767916800000, 4],
+          [1768003200000, 4],
+          [1768089600000, 4],
+          [1768176000000, 4]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-high)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-high)"
+        },
+        "name": "High",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 30],
+          [1767312000000, 28],
+          [1767398400000, 26],
+          [1767484800000, 24],
+          [1767571200000, 22],
+          [1767657600000, 20],
+          [1767744000000, 18],
+          [1767830400000, 16],
+          [1767916800000, 14],
+          [1768003200000, 12],
+          [1768089600000, 10],
+          [1768176000000, 8]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-medium)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-medium)"
+        },
+        "name": "Medium",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 50],
+          [1767312000000, 49],
+          [1767398400000, 48],
+          [1767484800000, 47],
+          [1767571200000, 46],
+          [1767657600000, 45],
+          [1767744000000, 44],
+          [1767830400000, 43],
+          [1767916800000, 42],
+          [1768003200000, 41],
+          [1768089600000, 40],
+          [1768176000000, 39]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-low)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-low)"
+        },
+        "name": "Low",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 14],
+          [1767312000000, 14],
+          [1767398400000, 14],
+          [1767484800000, 14],
+          [1767571200000, 14],
+          [1767657600000, 14],
+          [1767744000000, 14],
+          [1767830400000, 14],
+          [1767916800000, 14],
+          [1768003200000, 14],
+          [1768089600000, 14],
+          [1768176000000, 14]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--muted)",
+        "lineStyle": {
+          "width": 1.5,
+          "type": "dashed",
+          "color": "var(--muted)"
+        },
+        "name": "No fix",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 20],
+          [1767312000000, 21],
+          [1767398400000, 22],
+          [1767484800000, 20],
+          [1767571200000, 21],
+          [1767657600000, 22],
+          [1767744000000, 20],
+          [1767830400000, 21],
+          [1767916800000, 22],
+          [1768003200000, 20],
+          [1768089600000, 21],
+          [1768176000000, 22]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--muted)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]",
+          "align": "right",
+          "offset": [-6, 12]
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--accent)",
+        "lineStyle": {
+          "width": 1.5,
+          "type": "dotted",
+          "color": "var(--accent)"
+        },
+        "name": "At this pace",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1768176000000, 65],
+          [1768262400000, 63.5],
+          [1768348800000, 62],
+          [1768435200000, 60.5],
+          [1768521600000, 59],
+          [1768608000000, 57.5],
+          [1768694400000, 56],
+          [1768780800000, 54.5],
+          [1768867200000, 53],
+          [1768953600000, 51.5],
+          [1769040000000, 50],
+          [1769126400000, 48.5]
+        ]
+      },
+      {
+        "type": "line",
+        "name": "First scan or gap",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "color": "var(--faint)",
+        "lineStyle": {
+          "width": 1,
+          "type": "dashed",
+          "color": "var(--faint)"
+        },
+        "data": [],
+        "markLine": {
+          "silent": true,
+          "symbol": "none",
+          "label": {
+            "show": false
+          },
+          "lineStyle": {
+            "type": "dashed",
+            "width": 1,
+            "color": "var(--faint)"
+          },
+          "data": [
+            {
+              "xAxis": 1767225600000
+            },
+            {
+              "xAxis": 1767744000000
+            }
+          ]
+        }
+      },
+      {
+        "type": "bar",
+        "name": "New",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "in",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--sev-high)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, 2],
+          [1767398400000, 3],
+          [1767484800000, 4],
+          [1767571200000, 1],
+          [1767657600000, 2],
+          [1767744000000, 3],
+          [1767830400000, 4],
+          [1767916800000, 1],
+          [1768003200000, 2],
+          [1768089600000, 3],
+          [1768176000000, 4]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Returned",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "in",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--sev-critical)",
+        "data": [
+          [1767225600000, 2],
+          [1767312000000, 0],
+          [1767398400000, 0],
+          [1767484800000, 0],
+          [1767571200000, 0],
+          [1767657600000, 2],
+          [1767744000000, 0],
+          [1767830400000, 0],
+          [1767916800000, 0],
+          [1768003200000, 0],
+          [1768089600000, 2],
+          [1768176000000, 0]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Fixed",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "out",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--ok)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, -4],
+          [1767398400000, -5],
+          [1767484800000, -3],
+          [1767571200000, -4],
+          [1767657600000, -5],
+          [1767744000000, -3],
+          [1767830400000, -4],
+          [1767916800000, -5],
+          [1768003200000, -3],
+          [1768089600000, -4],
+          [1768176000000, -5]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Dismissed",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "out",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--wait)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, -1],
+          [1767398400000, 0],
+          [1767484800000, 0],
+          [1767571200000, 0],
+          [1767657600000, -1],
+          [1767744000000, 0],
+          [1767830400000, 0],
+          [1767916800000, 0],
+          [1768003200000, -1],
+          [1768089600000, 0],
+          [1768176000000, 0]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-high)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--sev-high)"
+        },
+        "name": "Added",
+        "xAxisIndex": 2,
+        "yAxisIndex": 2,
+        "data": [
+          [1767225600000, 2],
+          [1767312000000, 4],
+          [1767398400000, 7],
+          [1767484800000, 11],
+          [1767571200000, 12],
+          [1767657600000, 16],
+          [1767744000000, 19],
+          [1767830400000, 23],
+          [1767916800000, 24],
+          [1768003200000, 26],
+          [1768089600000, 31],
+          [1768176000000, 35]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--sev-high)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]"
+        },
+        "labelLayout": {
+          "moveOverlap": "shiftY"
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--ok)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--ok)"
+        },
+        "name": "Done",
+        "xAxisIndex": 2,
+        "yAxisIndex": 2,
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, 5],
+          [1767398400000, 10],
+          [1767484800000, 13],
+          [1767571200000, 17],
+          [1767657600000, 23],
+          [1767744000000, 26],
+          [1767830400000, 30],
+          [1767916800000, 35],
+          [1768003200000, 39],
+          [1768089600000, 43],
+          [1768176000000, 48]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--ok)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]"
+        },
+        "labelLayout": {
+          "moveOverlap": "shiftY"
+        }
+      }
+    ],
+    "ends": {
+      "Left": "123 left",
+      "No fix": "123 no fix",
+      "Added": "123 added",
+      "Done": "123 done"
+    },
+    "readouts": [
+      "2026-01-01<br>Open <b>5</b><br>First scan: 100",
+      "2026-01-07<br>Open <b>5</b><br>Returned after a gap: 7"
+    ]
+  },
+  "growing": {
+    "animation": false,
+    "useUTC": true,
+    "textStyle": {
+      "color": "var(--muted)",
+      "fontFamily": "var(--font)",
+      "fontSize": 11
+    },
+    "tooltip": {
+      "trigger": "axis",
+      "axisPointer": {
+        "type": "cross",
+        "label": {
+          "backgroundColor": "var(--muted)",
+          "fontFamily": "var(--mono)",
+          "formatter": "[function]"
+        }
+      },
+      "confine": true,
+      "backgroundColor": "var(--surface)",
+      "borderColor": "var(--line-strong)",
+      "textStyle": {
+        "color": "var(--ink)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      },
+      "formatter": "[function]"
+    },
+    "legend": {
+      "type": "scroll",
+      "top": 0,
+      "left": 0,
+      "itemWidth": 14,
+      "itemHeight": 8,
+      "textStyle": {
+        "color": "var(--muted)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      },
+      "inactiveColor": "var(--line-strong)",
+      "pageTextStyle": {
+        "color": "var(--muted)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      }
+    },
+    "toolbox": {
+      "show": true,
+      "orient": "vertical",
+      "top": 36,
+      "right": 0,
+      "itemSize": 14,
+      "iconStyle": {
+        "borderColor": "var(--muted)"
+      },
+      "emphasis": {
+        "iconStyle": {
+          "borderColor": "var(--accent)"
+        }
+      },
+      "feature": {
+        "restore": {
+          "title": "Reset zoom"
+        },
+        "saveAsImage": {
+          "title": "Save image",
+          "backgroundColor": "var(--surface)"
+        }
+      }
+    },
+    "title": {
+      "text": "Added and done since day 0",
+      "top": 326,
+      "left": 0,
+      "textStyle": {
+        "fontSize": 12,
+        "fontWeight": 600,
+        "color": "var(--ink)"
+      }
+    },
+    "grid": [
+      {
+        "top": 36,
+        "height": 180,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      },
+      {
+        "top": 232,
+        "height": 70,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      },
+      {
+        "top": 352,
+        "height": 130,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      }
+    ],
+    "xAxis": [
+      {
+        "type": "time",
+        "gridIndex": 0,
+        "min": 1767182400000,
+        "max": 1768219200000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": false,
+          "customValues": [],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": false,
+          "customValues": [],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      },
+      {
+        "type": "time",
+        "gridIndex": 1,
+        "min": 1767182400000,
+        "max": 1768219200000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      },
+      {
+        "type": "time",
+        "gridIndex": 2,
+        "min": 1767182400000,
+        "max": 1768219200000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      }
+    ],
+    "yAxis": [
+      {
+        "type": "value",
+        "gridIndex": 0,
+        "min": 0,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "var(--line)"
+          }
+        }
+      },
+      {
+        "type": "value",
+        "gridIndex": 1,
+        "min": -6,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "formatter": "[function]"
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": ["var(--line)", "var(--line-strong)", "var(--line)"]
+          }
+        },
+        "max": 6,
+        "interval": 6
+      },
+      {
+        "type": "value",
+        "gridIndex": 2,
+        "min": 0,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "var(--line)"
+          }
+        }
+      }
+    ],
+    "axisPointer": {
+      "link": [
+        {
+          "xAxisIndex": "all"
+        }
+      ]
+    },
+    "dataZoom": [
+      {
+        "type": "inside",
+        "xAxisIndex": [0, 1, 2],
+        "filterMode": "none",
+        "zoomOnMouseWheel": "ctrl",
+        "moveOnMouseWheel": false,
+        "moveOnMouseMove": true,
+        "preventDefaultMouseMove": false
+      },
+      {
+        "type": "slider",
+        "show": true,
+        "xAxisIndex": [0, 1, 2],
+        "filterMode": "none",
+        "top": 506,
+        "height": 20,
+        "left": 48,
+        "right": 72,
+        "borderColor": "var(--line)",
+        "fillerColor": "var(--accent)",
+        "handleStyle": {
+          "borderColor": "var(--faint)"
+        },
+        "moveHandleStyle": {
+          "color": "var(--line-strong)"
+        },
+        "dataBackground": {
+          "lineStyle": {
+            "color": "var(--faint)"
+          },
+          "areaStyle": {
+            "color": "var(--line)"
+          }
+        },
+        "textStyle": {
+          "color": "var(--muted)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 10
+        },
+        "labelFormatter": "[function]"
+      }
+    ],
+    "series": [
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--accent)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--accent)"
+        },
+        "name": "Left",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "z": 3,
+        "data": [
+          [1767225600000, 100],
+          [1767312000000, 97],
+          [1767398400000, 94],
+          [1767484800000, 91],
+          [1767571200000, 87],
+          [1767657600000, 84],
+          [1767744000000, 81],
+          [1767830400000, 78],
+          [1767916800000, 74],
+          [1768003200000, 71],
+          [1768089600000, 68],
+          [1768176000000, 65]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--accent)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]",
+          "align": "right",
+          "offset": [-6, -14]
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-critical)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-critical)"
+        },
+        "name": "Critical",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 6],
+          [1767312000000, 6],
+          [1767398400000, 6],
+          [1767484800000, 6],
+          [1767571200000, 5],
+          [1767657600000, 5],
+          [1767744000000, 5],
+          [1767830400000, 5],
+          [1767916800000, 4],
+          [1768003200000, 4],
+          [1768089600000, 4],
+          [1768176000000, 4]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-high)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-high)"
+        },
+        "name": "High",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 30],
+          [1767312000000, 28],
+          [1767398400000, 26],
+          [1767484800000, 24],
+          [1767571200000, 22],
+          [1767657600000, 20],
+          [1767744000000, 18],
+          [1767830400000, 16],
+          [1767916800000, 14],
+          [1768003200000, 12],
+          [1768089600000, 10],
+          [1768176000000, 8]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-medium)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-medium)"
+        },
+        "name": "Medium",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 50],
+          [1767312000000, 49],
+          [1767398400000, 48],
+          [1767484800000, 47],
+          [1767571200000, 46],
+          [1767657600000, 45],
+          [1767744000000, 44],
+          [1767830400000, 43],
+          [1767916800000, 42],
+          [1768003200000, 41],
+          [1768089600000, 40],
+          [1768176000000, 39]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-low)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-low)"
+        },
+        "name": "Low",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 14],
+          [1767312000000, 14],
+          [1767398400000, 14],
+          [1767484800000, 14],
+          [1767571200000, 14],
+          [1767657600000, 14],
+          [1767744000000, 14],
+          [1767830400000, 14],
+          [1767916800000, 14],
+          [1768003200000, 14],
+          [1768089600000, 14],
+          [1768176000000, 14]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--muted)",
+        "lineStyle": {
+          "width": 1.5,
+          "type": "dashed",
+          "color": "var(--muted)"
+        },
+        "name": "No fix",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 20],
+          [1767312000000, 21],
+          [1767398400000, 22],
+          [1767484800000, 20],
+          [1767571200000, 21],
+          [1767657600000, 22],
+          [1767744000000, 20],
+          [1767830400000, 21],
+          [1767916800000, 22],
+          [1768003200000, 20],
+          [1768089600000, 21],
+          [1768176000000, 22]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--muted)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]",
+          "align": "right",
+          "offset": [-6, 12]
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--accent)",
+        "lineStyle": {
+          "width": 1.5,
+          "type": "dotted",
+          "color": "var(--accent)"
+        },
+        "name": "At this pace",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": []
+      },
+      {
+        "type": "line",
+        "name": "First scan or gap",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "color": "var(--faint)",
+        "lineStyle": {
+          "width": 1,
+          "type": "dashed",
+          "color": "var(--faint)"
+        },
+        "data": [],
+        "markLine": {
+          "silent": true,
+          "symbol": "none",
+          "label": {
+            "show": false
+          },
+          "lineStyle": {
+            "type": "dashed",
+            "width": 1,
+            "color": "var(--faint)"
+          },
+          "data": [
+            {
+              "xAxis": 1767225600000
+            },
+            {
+              "xAxis": 1767744000000
+            }
+          ]
+        }
+      },
+      {
+        "type": "bar",
+        "name": "New",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "in",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--sev-high)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, 2],
+          [1767398400000, 3],
+          [1767484800000, 4],
+          [1767571200000, 1],
+          [1767657600000, 2],
+          [1767744000000, 3],
+          [1767830400000, 4],
+          [1767916800000, 1],
+          [1768003200000, 2],
+          [1768089600000, 3],
+          [1768176000000, 4]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Returned",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "in",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--sev-critical)",
+        "data": [
+          [1767225600000, 2],
+          [1767312000000, 0],
+          [1767398400000, 0],
+          [1767484800000, 0],
+          [1767571200000, 0],
+          [1767657600000, 2],
+          [1767744000000, 0],
+          [1767830400000, 0],
+          [1767916800000, 0],
+          [1768003200000, 0],
+          [1768089600000, 2],
+          [1768176000000, 0]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Fixed",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "out",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--ok)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, -4],
+          [1767398400000, -5],
+          [1767484800000, -3],
+          [1767571200000, -4],
+          [1767657600000, -5],
+          [1767744000000, -3],
+          [1767830400000, -4],
+          [1767916800000, -5],
+          [1768003200000, -3],
+          [1768089600000, -4],
+          [1768176000000, -5]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Dismissed",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "out",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--wait)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, -1],
+          [1767398400000, 0],
+          [1767484800000, 0],
+          [1767571200000, 0],
+          [1767657600000, -1],
+          [1767744000000, 0],
+          [1767830400000, 0],
+          [1767916800000, 0],
+          [1768003200000, -1],
+          [1768089600000, 0],
+          [1768176000000, 0]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-high)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--sev-high)"
+        },
+        "name": "Added",
+        "xAxisIndex": 2,
+        "yAxisIndex": 2,
+        "data": [
+          [1767225600000, 2],
+          [1767312000000, 4],
+          [1767398400000, 7],
+          [1767484800000, 11],
+          [1767571200000, 12],
+          [1767657600000, 16],
+          [1767744000000, 19],
+          [1767830400000, 23],
+          [1767916800000, 24],
+          [1768003200000, 26],
+          [1768089600000, 31],
+          [1768176000000, 35]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--sev-high)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]"
+        },
+        "labelLayout": {
+          "moveOverlap": "shiftY"
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--ok)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--ok)"
+        },
+        "name": "Done",
+        "xAxisIndex": 2,
+        "yAxisIndex": 2,
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, 5],
+          [1767398400000, 10],
+          [1767484800000, 13],
+          [1767571200000, 17],
+          [1767657600000, 23],
+          [1767744000000, 26],
+          [1767830400000, 30],
+          [1767916800000, 35],
+          [1768003200000, 39],
+          [1768089600000, 43],
+          [1768176000000, 48]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--ok)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]"
+        },
+        "labelLayout": {
+          "moveOverlap": "shiftY"
+        }
+      }
+    ],
+    "ends": {
+      "Left": "123 left",
+      "No fix": "123 no fix",
+      "Added": "123 added",
+      "Done": "123 done"
+    },
+    "readouts": [
+      "2026-01-01<br>Open <b>5</b><br>First scan: 100",
+      "2026-01-07<br>Open <b>5</b><br>Returned after a gap: 7"
+    ]
+  },
+  "zero": {
+    "animation": false,
+    "useUTC": true,
+    "textStyle": {
+      "color": "var(--muted)",
+      "fontFamily": "var(--font)",
+      "fontSize": 11
+    },
+    "tooltip": {
+      "trigger": "axis",
+      "axisPointer": {
+        "type": "cross",
+        "label": {
+          "backgroundColor": "var(--muted)",
+          "fontFamily": "var(--mono)",
+          "formatter": "[function]"
+        }
+      },
+      "confine": true,
+      "backgroundColor": "var(--surface)",
+      "borderColor": "var(--line-strong)",
+      "textStyle": {
+        "color": "var(--ink)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      },
+      "formatter": "[function]"
+    },
+    "legend": {
+      "type": "scroll",
+      "top": 0,
+      "left": 0,
+      "itemWidth": 14,
+      "itemHeight": 8,
+      "textStyle": {
+        "color": "var(--muted)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      },
+      "inactiveColor": "var(--line-strong)",
+      "pageTextStyle": {
+        "color": "var(--muted)",
+        "fontFamily": "var(--font)",
+        "fontSize": 11
+      }
+    },
+    "toolbox": {
+      "show": true,
+      "orient": "vertical",
+      "top": 36,
+      "right": 0,
+      "itemSize": 14,
+      "iconStyle": {
+        "borderColor": "var(--muted)"
+      },
+      "emphasis": {
+        "iconStyle": {
+          "borderColor": "var(--accent)"
+        }
+      },
+      "feature": {
+        "restore": {
+          "title": "Reset zoom"
+        },
+        "saveAsImage": {
+          "title": "Save image",
+          "backgroundColor": "var(--surface)"
+        }
+      }
+    },
+    "title": {
+      "text": "Added and done since day 0",
+      "top": 326,
+      "left": 0,
+      "textStyle": {
+        "fontSize": 12,
+        "fontWeight": 600,
+        "color": "var(--ink)"
+      }
+    },
+    "grid": [
+      {
+        "top": 36,
+        "height": 180,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      },
+      {
+        "top": 232,
+        "height": 70,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      },
+      {
+        "top": 352,
+        "height": 130,
+        "left": 48,
+        "right": 72,
+        "outerBoundsMode": "none"
+      }
+    ],
+    "xAxis": [
+      {
+        "type": "time",
+        "gridIndex": 0,
+        "min": 1767182400000,
+        "max": 1769126400000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": false,
+          "customValues": [],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": false,
+          "customValues": [],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      },
+      {
+        "type": "time",
+        "gridIndex": 1,
+        "min": 1767182400000,
+        "max": 1769126400000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      },
+      {
+        "type": "time",
+        "gridIndex": 2,
+        "min": 1767182400000,
+        "max": 1769126400000,
+        "minInterval": 86400000,
+        "containShape": false,
+        "axisLine": {
+          "show": false
+        },
+        "axisTick": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "lineStyle": {
+            "color": "var(--line-strong)"
+          }
+        },
+        "axisLabel": {
+          "show": true,
+          "customValues": [
+            1767225600000, 1767398400000, 1767571200000, 1767744000000, 1767916800000, 1768176000000
+          ],
+          "formatter": "[function]",
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "hideOverlap": true
+        },
+        "splitLine": {
+          "show": false
+        }
+      }
+    ],
+    "yAxis": [
+      {
+        "type": "value",
+        "gridIndex": 0,
+        "min": 0,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "var(--line)"
+          }
+        }
+      },
+      {
+        "type": "value",
+        "gridIndex": 1,
+        "min": -6,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5,
+          "formatter": "[function]"
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": ["var(--line)", "var(--line-strong)", "var(--line)"]
+          }
+        },
+        "max": 6,
+        "interval": 6
+      },
+      {
+        "type": "value",
+        "gridIndex": 2,
+        "min": 0,
+        "minInterval": 1,
+        "splitNumber": 3,
+        "axisLabel": {
+          "color": "var(--faint)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 9.5
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "var(--line)"
+          }
+        }
+      }
+    ],
+    "axisPointer": {
+      "link": [
+        {
+          "xAxisIndex": "all"
+        }
+      ]
+    },
+    "dataZoom": [
+      {
+        "type": "inside",
+        "xAxisIndex": [0, 1, 2],
+        "filterMode": "none",
+        "zoomOnMouseWheel": "ctrl",
+        "moveOnMouseWheel": false,
+        "moveOnMouseMove": true,
+        "preventDefaultMouseMove": false
+      },
+      {
+        "type": "slider",
+        "show": true,
+        "xAxisIndex": [0, 1, 2],
+        "filterMode": "none",
+        "top": 506,
+        "height": 20,
+        "left": 48,
+        "right": 72,
+        "borderColor": "var(--line)",
+        "fillerColor": "var(--accent)",
+        "handleStyle": {
+          "borderColor": "var(--faint)"
+        },
+        "moveHandleStyle": {
+          "color": "var(--line-strong)"
+        },
+        "dataBackground": {
+          "lineStyle": {
+            "color": "var(--faint)"
+          },
+          "areaStyle": {
+            "color": "var(--line)"
+          }
+        },
+        "textStyle": {
+          "color": "var(--muted)",
+          "fontFamily": "var(--mono)",
+          "fontSize": 10
+        },
+        "labelFormatter": "[function]"
+      }
+    ],
+    "series": [
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--accent)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--accent)"
+        },
+        "name": "Left",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "z": 3,
+        "data": [
+          [1767225600000, 100],
+          [1767312000000, 97],
+          [1767398400000, 94],
+          [1767484800000, 91],
+          [1767571200000, 87],
+          [1767657600000, 84],
+          [1767744000000, 81],
+          [1767830400000, 78],
+          [1767916800000, 74],
+          [1768003200000, 71],
+          [1768089600000, 68],
+          [1768176000000, 65]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--accent)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]",
+          "align": "right",
+          "offset": [-6, -14]
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-critical)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-critical)"
+        },
+        "name": "Critical",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 6],
+          [1767312000000, 6],
+          [1767398400000, 6],
+          [1767484800000, 6],
+          [1767571200000, 5],
+          [1767657600000, 5],
+          [1767744000000, 5],
+          [1767830400000, 5],
+          [1767916800000, 4],
+          [1768003200000, 4],
+          [1768089600000, 4],
+          [1768176000000, 4]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-high)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-high)"
+        },
+        "name": "High",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 30],
+          [1767312000000, 28],
+          [1767398400000, 26],
+          [1767484800000, 24],
+          [1767571200000, 22],
+          [1767657600000, 20],
+          [1767744000000, 18],
+          [1767830400000, 16],
+          [1767916800000, 14],
+          [1768003200000, 12],
+          [1768089600000, 10],
+          [1768176000000, 8]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-medium)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-medium)"
+        },
+        "name": "Medium",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 50],
+          [1767312000000, 49],
+          [1767398400000, 48],
+          [1767484800000, 47],
+          [1767571200000, 46],
+          [1767657600000, 45],
+          [1767744000000, 44],
+          [1767830400000, 43],
+          [1767916800000, 42],
+          [1768003200000, 41],
+          [1768089600000, 40],
+          [1768176000000, 39]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-low)",
+        "lineStyle": {
+          "width": 1.25,
+          "color": "var(--sev-low)"
+        },
+        "name": "Low",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 14],
+          [1767312000000, 14],
+          [1767398400000, 14],
+          [1767484800000, 14],
+          [1767571200000, 14],
+          [1767657600000, 14],
+          [1767744000000, 14],
+          [1767830400000, 14],
+          [1767916800000, 14],
+          [1768003200000, 14],
+          [1768089600000, 14],
+          [1768176000000, 14]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--muted)",
+        "lineStyle": {
+          "width": 1.5,
+          "type": "dashed",
+          "color": "var(--muted)"
+        },
+        "name": "No fix",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1767225600000, 20],
+          [1767312000000, 21],
+          [1767398400000, 22],
+          [1767484800000, 20],
+          [1767571200000, 21],
+          [1767657600000, 22],
+          [1767744000000, 20],
+          [1767830400000, 21],
+          [1767916800000, 22],
+          [1768003200000, 20],
+          [1768089600000, 21],
+          [1768176000000, 22]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--muted)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]",
+          "align": "right",
+          "offset": [-6, 12]
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--accent)",
+        "lineStyle": {
+          "width": 1.5,
+          "type": "dotted",
+          "color": "var(--accent)"
+        },
+        "name": "At this pace",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "data": [
+          [1768176000000, 65],
+          [1768262400000, 59.09090909090909],
+          [1768348800000, 53.18181818181818],
+          [1768435200000, 47.27272727272727],
+          [1768521600000, 41.36363636363636],
+          [1768608000000, 35.45454545454545],
+          [1768694400000, 29.545454545454547],
+          [1768780800000, 23.636363636363633],
+          [1768867200000, 17.727272727272727],
+          [1768953600000, 11.81818181818182],
+          [1769040000000, 5.9090909090909065],
+          [1769126400000, 0]
+        ]
+      },
+      {
+        "type": "line",
+        "name": "First scan or gap",
+        "xAxisIndex": 0,
+        "yAxisIndex": 0,
+        "color": "var(--faint)",
+        "lineStyle": {
+          "width": 1,
+          "type": "dashed",
+          "color": "var(--faint)"
+        },
+        "data": [],
+        "markLine": {
+          "silent": true,
+          "symbol": "none",
+          "label": {
+            "show": false
+          },
+          "lineStyle": {
+            "type": "dashed",
+            "width": 1,
+            "color": "var(--faint)"
+          },
+          "data": [
+            {
+              "xAxis": 1767225600000
+            },
+            {
+              "xAxis": 1767744000000
+            }
+          ]
+        }
+      },
+      {
+        "type": "bar",
+        "name": "New",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "in",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--sev-high)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, 2],
+          [1767398400000, 3],
+          [1767484800000, 4],
+          [1767571200000, 1],
+          [1767657600000, 2],
+          [1767744000000, 3],
+          [1767830400000, 4],
+          [1767916800000, 1],
+          [1768003200000, 2],
+          [1768089600000, 3],
+          [1768176000000, 4]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Returned",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "in",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--sev-critical)",
+        "data": [
+          [1767225600000, 2],
+          [1767312000000, 0],
+          [1767398400000, 0],
+          [1767484800000, 0],
+          [1767571200000, 0],
+          [1767657600000, 2],
+          [1767744000000, 0],
+          [1767830400000, 0],
+          [1767916800000, 0],
+          [1768003200000, 0],
+          [1768089600000, 2],
+          [1768176000000, 0]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Fixed",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "out",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--ok)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, -4],
+          [1767398400000, -5],
+          [1767484800000, -3],
+          [1767571200000, -4],
+          [1767657600000, -5],
+          [1767744000000, -3],
+          [1767830400000, -4],
+          [1767916800000, -5],
+          [1768003200000, -3],
+          [1768089600000, -4],
+          [1768176000000, -5]
+        ]
+      },
+      {
+        "type": "bar",
+        "name": "Dismissed",
+        "xAxisIndex": 1,
+        "yAxisIndex": 1,
+        "stack": "out",
+        "barGap": "-100%",
+        "barMaxWidth": 10,
+        "color": "var(--wait)",
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, -1],
+          [1767398400000, 0],
+          [1767484800000, 0],
+          [1767571200000, 0],
+          [1767657600000, -1],
+          [1767744000000, 0],
+          [1767830400000, 0],
+          [1767916800000, 0],
+          [1768003200000, -1],
+          [1768089600000, 0],
+          [1768176000000, 0]
+        ]
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--sev-high)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--sev-high)"
+        },
+        "name": "Added",
+        "xAxisIndex": 2,
+        "yAxisIndex": 2,
+        "data": [
+          [1767225600000, 2],
+          [1767312000000, 4],
+          [1767398400000, 7],
+          [1767484800000, 11],
+          [1767571200000, 12],
+          [1767657600000, 16],
+          [1767744000000, 19],
+          [1767830400000, 23],
+          [1767916800000, 24],
+          [1768003200000, 26],
+          [1768089600000, 31],
+          [1768176000000, 35]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--sev-high)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]"
+        },
+        "labelLayout": {
+          "moveOverlap": "shiftY"
+        }
+      },
+      {
+        "type": "line",
+        "showSymbol": false,
+        "symbolSize": 5,
+        "color": "var(--ok)",
+        "lineStyle": {
+          "width": 2,
+          "color": "var(--ok)"
+        },
+        "name": "Done",
+        "xAxisIndex": 2,
+        "yAxisIndex": 2,
+        "data": [
+          [1767225600000, 0],
+          [1767312000000, 5],
+          [1767398400000, 10],
+          [1767484800000, 13],
+          [1767571200000, 17],
+          [1767657600000, 23],
+          [1767744000000, 26],
+          [1767830400000, 30],
+          [1767916800000, 35],
+          [1768003200000, 39],
+          [1768089600000, 43],
+          [1768176000000, 48]
+        ],
+        "endLabel": {
+          "show": true,
+          "color": "var(--ok)",
+          "fontWeight": 600,
+          "fontSize": 11,
+          "formatter": "[function]"
+        },
+        "labelLayout": {
+          "moveOverlap": "shiftY"
+        }
+      }
+    ],
+    "ends": {
+      "Left": "123 left",
+      "No fix": "123 no fix",
+      "Added": "123 added",
+      "Done": "123 done"
+    },
+    "readouts": [
+      "2026-01-01<br>Open <b>5</b><br>First scan: 100",
+      "2026-01-07<br>Open <b>5</b><br>Returned after a gap: 7"
+    ]
+  }
+}

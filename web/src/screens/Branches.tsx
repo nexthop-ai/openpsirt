@@ -135,8 +135,9 @@ export function Branches() {
       ),
     onSuccess: () => {
       void queries.invalidateQueries({ queryKey: ["branches_and_tags", product] });
-      // The release-over-release charts on the front page read the dates.
-      void queries.invalidateQueries({ queryKey: ["home", "trend"] });
+      // Every chart ordered by release reads the dates, and so does the front
+      // page's lookup of which releases to draw.
+      void queries.invalidateQueries({ queryKey: ["query"] });
       void queries.invalidateQueries({ queryKey: ["home", "release-trend"] });
     },
   });

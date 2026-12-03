@@ -41,7 +41,8 @@ type Release struct {
 }
 
 // ByRelease is the code findings each tagged release of the product holds
-// now, oldest release first, the newest limit of them (REQ-54).
+// now, oldest release first, the newest limit of them (REQ-54), and whether
+// older releases were left out.
 //
 // A tag is one frozen point, so its code findings are answered today, as the
 // queue answers them on its builds, and never drawn as a line between
@@ -53,13 +54,13 @@ type Release struct {
 // Refused to anybody who does not read security testing material in the
 // product, before any name in the scope is resolved.
 func ByRelease(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
-	limit int) ([]Release, error) {
+	limit int) ([]Release, bool, error) {
 
 	// A release line is the tags; a branch named would narrow it to nothing.
 	scope.BranchOrTagID = nil
 	scope, visible, err := scope.oneProduct(ctx, db, subject, "count the code findings of each release")
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	named, namedArgs := kind.SecurityTestingStatistics.Where(`"se"."kind"`)
@@ -87,12 +88,13 @@ func ByRelease(ctx context.Context, db bun.IDB, subject access.Subject, scope Sc
 		Where(`EXISTS (?)`, analyzed).
 		OrderExpr(`"cut", "bt"."name"`).
 		Scan(ctx, &tags); err != nil {
-		return nil, fmt.Errorf("read the analyzed releases of product %d: %w", scope.ProductID, err)
+		return nil, false, fmt.Errorf("read the analyzed releases of product %d: %w", scope.ProductID, err)
 	}
 	// The most recent, where there are more than a chart carries: the
 	// releases somebody compares are the recent ones.
+	cut := false
 	if limit = database.APlot.Of(limit); len(tags) > limit {
-		tags = tags[len(tags)-limit:]
+		tags, cut = tags[len(tags)-limit:], true
 	}
 	out := make([]Release, len(tags))
 	index := map[int64]int{}
@@ -106,7 +108,7 @@ func ByRelease(ctx context.Context, db bun.IDB, subject access.Subject, scope Sc
 		ids[i] = tag.ID
 	}
 	if len(tags) == 0 {
-		return out, nil
+		return out, cut, nil
 	}
 
 	// The queue's own rows, in each state, so a release's counts are the
@@ -122,7 +124,7 @@ func ByRelease(ctx context.Context, db bun.IDB, subject access.Subject, scope Sc
 		Where(`"l"."branch_or_tag_id" IN (?)`, bun.List(ids)).
 		GroupExpr(`"l"."branch_or_tag_id", "l"."occurrence_identity", "l"."stands"`).
 		Scan(ctx, &rows); err != nil {
-		return nil, fmt.Errorf("count the code findings of each release of product %d: %w", scope.ProductID, err)
+		return nil, false, fmt.Errorf("count the code findings of each release of product %d: %w", scope.ProductID, err)
 	}
 	type held struct {
 		tier   int
@@ -160,5 +162,5 @@ func ByRelease(ctx context.Context, db bun.IDB, subject access.Subject, scope Sc
 			}
 		}
 	}
-	return out, nil
+	return out, cut, nil
 }

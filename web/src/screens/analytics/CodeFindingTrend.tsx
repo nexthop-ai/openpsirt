@@ -2,29 +2,20 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Link, useSearchParams } from "react-router-dom";
-import type { CodeFindingMethod } from "../../api/codeFindings";
-import { queryFile } from "../../api/chartQuery";
+import { textFile } from "../../api/chartQuery";
 import { OpenInBuilder } from "../../ui/OpenInBuilder";
 import { codeFindingsAt } from "../../app/routes";
 import { Downloads } from "../../ui/Downloads";
-import { Pace, Stack, type TrendStep, stepColumn, stepTable, stepUnit } from "../../ui/Charts";
-import type { StackPart } from "../../ui/stack";
 import { Empty } from "../../ui/Empty";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
-import { Wide } from "../../ui/Wide";
-import { CODE_FINDING_METHODS } from "../codeFindings";
-import {
-  CODE_WORDS,
-  TIERS,
-  marksOf,
-  markerSaid,
-  markersIn,
-  partsOf,
-  useCodeTrend,
-  type CodeTrend as Trend,
-  type TrendSplit,
-} from "../codeTrend";
+import { codeWindow, type TrendSplit } from "../codeTrend";
+import { codeDaysChart, codeSplitChart, codeTrendChart } from "../../ui/chart/builtins";
+import { Charted, DefinedChart, useAnswers } from "../../ui/chart/Chart";
+import { countsAnything } from "../../ui/chart/draw";
+import type { Answer } from "../../api/chartQuery";
+import type { Definition } from "../../ui/chart/definition";
+import { whereOf } from "../../ui/trendSteps";
 import { Sheet } from "./Sheet";
 import { TrendWindow, useTrendWindow } from "./Window";
 import { Gate, useFigureAsked } from "./securityTesting";
@@ -45,37 +36,6 @@ const SPLITS: { by: TrendSplit; words: string }[] = [
   { by: "method", words: "Method" },
 ];
 
-// The tokens a split's parts are drawn in. Tiers are a ranking, so they take
-// the severity ladder's; series and methods take the rest in turn.
-const TIER_COLORS = [
-  "var(--sev-critical)",
-  "var(--sev-high)",
-  "var(--sev-medium)",
-  "var(--sev-low)",
-];
-const TURN = [
-  "var(--accent)",
-  "var(--sev-high)",
-  "var(--ok)",
-  "var(--sev-medium)",
-  "var(--wait)",
-  "var(--sev-low)",
-  "var(--muted)",
-];
-
-function partsDrawn(trend: Trend, by: TrendSplit): StackPart[] {
-  return partsOf(trend.points, by).map((key, i) => ({
-    key,
-    label:
-      by === "tier"
-        ? (TIERS[key] ?? key)
-        : by === "method"
-          ? (CODE_FINDING_METHODS[key as CodeFindingMethod]?.label ?? key)
-          : key,
-    color: by === "tier" ? (TIER_COLORS[i] ?? "var(--muted)") : (TURN[i % TURN.length] ?? ""),
-  }));
-}
-
 export function CodeFindingTrend() {
   const { product, asked: narrowed, code, reads, needsBuild, of, params } = useFigureAsked();
   const [, setParams] = useSearchParams();
@@ -83,13 +43,17 @@ export function CodeFindingTrend() {
   const { step, days, weeks, months, last, said, ready } = useTrendWindow(params);
   const by: TrendSplit =
     SPLITS.find((each) => each.by === params.get("by"))?.by ?? ("tier" as TrendSplit);
-  const trend = useCodeTrend(
-    { ...narrowed, product },
-    step,
-    last,
-    by,
-    !!product && reads && !needsBuild && ready,
+  // The narrowing's fields that name something, as conditions.
+  const where = whereOf(
+    Object.fromEntries(
+      Object.entries({ ...narrowed, product }).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    ),
   );
+  const periods = codeWindow(step, last);
+  const chart = codeTrendChart(where, periods);
+  const trend = useAnswers(chart, !!product && reads && !needsBuild && ready);
 
   const choose = (next: TrendSplit) => {
     const out = new URLSearchParams(params);
@@ -100,7 +64,7 @@ export function CodeFindingTrend() {
 
   return (
     <Sheet
-      settled={!product || !reads || needsBuild || trend.isSuccess}
+      settled={!product || !reads || needsBuild || !!trend.answers}
       name="Code findings over time"
       answers="whether the code findings backlog is shrinking, and where an analyzer change moved it."
       of={of}
@@ -120,17 +84,19 @@ export function CodeFindingTrend() {
             </button>
           ))}
         </div>
-        {product && reads && !needsBuild && trend.data && (
+        {product && reads && !needsBuild && trend.answers && (
           <>
             <span style={{ marginLeft: "auto" }} className="noprint">
               <Downloads
-                href={(format: "csv" | "json") => queryFile(trend.data.queries.findings, format)}
+                href={(format: "csv" | "json") =>
+                  textFile(codeSplitChart(where, periods, by).layers[0]?.q ?? "", format)
+                }
               />
             </span>
             <span className="hint noprint">
               Moves:{" "}
               <Downloads
-                href={(format: "csv" | "json") => queryFile(trend.data.queries.moves, format)}
+                href={(format: "csv" | "json") => textFile(chart.layers[1]?.q ?? "", format)}
                 inline
               />
             </span>
@@ -139,12 +105,20 @@ export function CodeFindingTrend() {
       </div>
 
       <Gate product={product} code={code} needsBuild={needsBuild}>
-        {trend.isPending ? (
-          <Loading />
-        ) : trend.isError ? (
+        {trend.error ? (
           <Failed error={trend.error} what="The code findings over time could not be read." />
+        ) : !trend.answers ? (
+          <Loading />
         ) : (
-          <Drawn trend={trend.data} by={by} product={product} narrowed={narrowed} step={step} />
+          <Drawn
+            chart={chart}
+            answers={trend.answers}
+            split={codeSplitChart(where, periods, by)}
+            days={codeDaysChart(where, periods, by)}
+            by={by}
+            product={product}
+            narrowed={narrowed}
+          />
         )}
       </Gate>
     </Sheet>
@@ -152,35 +126,24 @@ export function CodeFindingTrend() {
 }
 
 function Drawn({
-  trend,
+  chart,
+  answers,
+  split,
+  days,
   by,
   product,
   narrowed,
-  step,
 }: {
-  trend: Trend;
+  chart: Definition;
+  answers: Answer[];
+  split: Definition;
+  days: Definition;
   by: TrendSplit;
   product: string;
   narrowed: NonNullable<Parameters<typeof codeFindingsAt>[1]>;
-  step: TrendStep;
 }) {
-  const unit = stepUnit(step);
-  const points = trend.points;
-  const paced = points.map((each) => ({
-    at: each.at,
-    open: each.not_fixed,
-    new: each.opened,
-    corrected: each.fixed,
-  }));
-  const parts = partsDrawn(trend, by);
-  const split = points.map((point) => ({
-    at: point.at,
-    ...Object.fromEntries(parts.map((part) => [part.key, point.split[part.key] ?? 0])),
-  }));
-  const absent = trend.no_longer_detected;
-  const first = (i: number) => i === 0 && step === "day";
-
-  if (!points.some((p) => p.not_fixed > 0 || p.opened > 0 || p.fixed > 0)) {
+  const absent = answers[0]?.notes.no_longer_detected ?? 0;
+  if (!countsAnything(answers)) {
     return (
       <section className="panel">
         <Empty
@@ -197,15 +160,10 @@ function Drawn({
         <header>
           <h3>Not fixed, new and fixed</h3>
           <span style={{ marginLeft: "auto" }}>
-            <OpenInBuilder
-              layers={[
-                { tree: trend.queries.findings, show: "area" },
-                { tree: trend.queries.moves, show: "bars" },
-              ]}
-            />
+            <OpenInBuilder definition={chart} />
           </span>
         </header>
-        <Pace points={paced} words={CODE_WORDS} marks={marksOf(trend)} unit={unit} />
+        <DefinedChart definition={chart} answers={answers} />
         <p className="hint">
           Counted once per code finding, by when its run was applied. Only fixing takes one off the
           line.
@@ -229,62 +187,27 @@ function Drawn({
         <header>
           <h3>Not fixed by {by}</h3>
           <span style={{ marginLeft: "auto" }}>
-            <OpenInBuilder layers={[{ tree: trend.queries.findings, show: "area" }]} />
+            <OpenInBuilder definition={split} />
           </span>
         </header>
-        {parts.length === 0 ? (
-          <Empty title="No code finding in these steps." />
-        ) : (
-          <>
-            <Stack rows={split} parts={parts} />
-          </>
-        )}
+        <Charted definition={split} what="The code findings over time could not be read." />
         {by === "tier" && (
           <p className="hint">The tier is the rule&rsquo;s weaknesses as rated now.</p>
         )}
       </section>
 
       <section className="panel">
-        <h3>{stepTable(step)}</h3>
-        <Wide>
-          <table>
-            <thead>
-              <tr>
-                <th>{stepColumn(step)}</th>
-                <th className="num">Not fixed</th>
-                <th className="num">New</th>
-                <th className="num">Fixed</th>
-                {parts.map((part) => (
-                  <th key={part.key} className="num">
-                    {part.label}
-                  </th>
-                ))}
-                <th>Analyzer changes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {points.map((point, i) => (
-                <tr key={point.at}>
-                  <td className="id">{point.at}</td>
-                  <td className="num">{point.not_fixed.toLocaleString()}</td>
-                  {/* The first day has nothing to differ from. */}
-                  <td className="num">{first(i) ? "—" : point.opened.toLocaleString()}</td>
-                  <td className="num">{first(i) ? "—" : point.fixed.toLocaleString()}</td>
-                  {parts.map((part) => (
-                    <td key={part.key} className="num hint">
-                      {(point.split[part.key] ?? 0).toLocaleString()}
-                    </td>
-                  ))}
-                  <td className="hint">
-                    {markersIn(trend, i)
-                      .map((m) => markerSaid(m))
-                      .join("; ")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Wide>
+        <header>
+          <h3>Period by period</h3>
+          <span style={{ marginLeft: "auto" }}>
+            <OpenInBuilder definition={days} />
+          </span>
+        </header>
+        <Charted
+          definition={days}
+          what="The code findings over time could not be read."
+          table="Period by period"
+        />
       </section>
     </>
   );

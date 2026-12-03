@@ -20,34 +20,24 @@ import { analyticsReportAt, codeFindingsAcrossAt, codeFindingsAt } from "../app/
 import { useScope, type Scoped } from "../app/scope";
 import type { Who } from "../app/session";
 import {
-  Pace,
-  Stack,
   StepSwitch,
   stepReady,
   useStepUnits,
   type TrendStep,
   stepLast,
   stepSaid,
-  stepUnit,
 } from "../ui/Charts";
 import { Count, type Readable } from "../ui/Count";
 import { Empty } from "../ui/Empty";
-import { Failed } from "../ui/Failed";
 import { HeldLine } from "../ui/HeldLine";
-import { Loading } from "../ui/Loading";
 import { OpenInBuilder } from "../ui/OpenInBuilder";
-import type { StackPart } from "../ui/stack";
 import { daysSince } from "../ui/when";
 import { CODE_FINDING_METHODS } from "./codeFindings";
-import {
-  CODE_WORDS,
-  TIERS,
-  codeTrendAt,
-  marksOf,
-  tiersIn,
-  useCodeTrend,
-  type CodeTrend,
-} from "./codeTrend";
+import { codeTrendAt, codeWindow } from "./codeTrend";
+import { codeSplitChart, codeTrendChart } from "../ui/chart/builtins";
+import { Charted, useAnswers } from "../ui/chart/Chart";
+import { lastCount } from "../ui/chart/draw";
+import { whereOf } from "../ui/trendSteps";
 
 // Home's Security testing figures: the code findings to judge and waiting for
 // a judgment, the last step's new and fixed, what is no longer detected, the
@@ -63,13 +53,6 @@ import {
 // The weeks the analyzer run counts cover. Home reads only whether a series
 // is quiet and when it last ran, which no window changes.
 const COVERAGE_WEEKS = 1;
-
-const TIER_COLORS = [
-  "var(--sev-critical)",
-  "var(--sev-high)",
-  "var(--sev-medium)",
-  "var(--sev-low)",
-];
 
 // The products whose code findings the figures count: the one picked, where
 // the reader reads them there, or every product they read them in.
@@ -140,13 +123,12 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
   const units = useStepUnits();
   // With no product picked, every product the reader reads security testing
   // material in, which the server adds together.
-  const trends = useCodeTrend(
-    one ? { product: one, ...asked } : {},
-    step,
-    stepLast(step, units),
-    "tier",
-    reads && stepReady(units),
-  );
+  const where = whereOf(one ? { product: one, ...asked } : {});
+  const periods = codeWindow(step, stepLast(step, units));
+  const chart = codeTrendChart(where, periods);
+  const tierChart = codeSplitChart(where, periods, "tier");
+  const drawing = reads && stepReady(units);
+  const trends = useAnswers(chart, drawing);
   // The queue's oldest code finding, which the time to judge answers beside
   // its ages. Its window is the shortest, since only the queue is read here.
   const judging = useQuery({
@@ -163,12 +145,11 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
   const counting = one
     ? [one, at.branch_or_tag, at.variant].filter(Boolean).join(" · ")
     : `${products.length.toLocaleString()} ${products.length === 1 ? "product" : "products"}`;
-  const trend = trends.data;
-  const tiers = tierParts((trend?.points ?? []).map((point) => point.split));
   const series = coverages.flatMap((each) => each.data?.items ?? []);
   const quiet = series.filter((item) => item.quiet);
   const oldest = judging.data?.oldest;
-  const last = trend?.points[trend.points.length - 1];
+  const opened = lastCount(trends.answers?.[1], "new_code_findings");
+  const fixed = lastCount(trends.answers?.[1], "fixed");
   const open = queue.data?.states?.open ?? 0;
   const absent = queue.data?.states?.["no-longer-detected"] ?? 0;
   const waiting = queue.data?.total ?? 0;
@@ -245,7 +226,9 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
           <span className="n">
             <Count of={trends}>
               {() =>
-                last ? `+${last.opened.toLocaleString()} −${last.fixed.toLocaleString()}` : "—"
+                opened !== null && fixed !== null
+                  ? `+${opened.toLocaleString()} −${fixed.toLocaleString()}`
+                  : "—"
               }
             </Count>
           </span>
@@ -294,35 +277,15 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
               not fixed, new and fixed · {counting}
             </span>
             <StepSwitch step={step} onStep={setStep} />
-            {trend && (
-              <OpenInBuilder
-                layers={[
-                  { tree: trend.queries.findings, show: "area" },
-                  { tree: trend.queries.moves, show: "bars" },
-                ]}
-              />
-            )}
+            <OpenInBuilder definition={chart} />
           </header>
-          <Drawn trends={trends}>
-            {() =>
-              trend && (
-                <>
-                  <Pace
-                    points={trend.points.map((point) => ({
-                      at: point.at,
-                      open: point.not_fixed,
-                      new: point.opened,
-                      corrected: point.fixed,
-                    }))}
-                    words={CODE_WORDS}
-                    marks={marksOf(trend, !one)}
-                    unit={stepUnit(step)}
-                  />
-                  <p className="hint">Only fixing takes a code finding off the line.</p>
-                </>
-              )
-            }
-          </Drawn>
+          <Charted
+            definition={chart}
+            enabled={drawing}
+            what="The code findings over time could not be read."
+          >
+            {() => <p className="hint">Only fixing takes a code finding off the line.</p>}
+          </Charted>
         </div>
         <div className="panel wide">
           <header>
@@ -330,47 +293,17 @@ export function SecurityTestingFigures({ who, code }: { who: Who; code: Holding 
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
               rated now · {counting}
             </span>
-            {trend && <OpenInBuilder layers={[{ tree: trend.queries.findings, show: "area" }]} />}
+            <OpenInBuilder definition={tierChart} />
           </header>
-          <Drawn trends={trends}>
-            {() =>
-              trend && (
-                <>
-                  <Stack
-                    rows={trend.points.map((point) => ({ at: point.at, ...point.split }))}
-                    parts={tiers}
-                  />
-                </>
-              )
-            }
-          </Drawn>
+          <Charted
+            definition={tierChart}
+            enabled={drawing}
+            what="The code findings over time could not be read."
+          />
         </div>
       </div>
     </>
   );
-}
-
-// The tiers a chart stacks, each in its color, from the counts it draws.
-function tierParts(counts: Record<string, number>[]): StackPart[] {
-  return tiersIn(counts).map((key, i) => ({
-    key,
-    label: TIERS[key] ?? key,
-    color: TIER_COLORS[i] ?? "var(--muted)",
-  }));
-}
-
-// A chart's body once the trend is read.
-function Drawn({
-  trends,
-  children,
-}: {
-  trends: UseQueryResult<CodeTrend>;
-  children: () => React.ReactNode;
-}) {
-  if (trends.isError)
-    return <Failed error={trends.error} what="The code findings over time could not be read." />;
-  if (trends.isPending) return <Loading />;
-  return <>{children()}</>;
 }
 
 // How long ago a day was, in days.

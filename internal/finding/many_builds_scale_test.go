@@ -188,7 +188,7 @@ func TestMeasureReadsAcrossManyBuilds(t *testing.T) {
 				return err
 			})
 			median("burndown, "+s.name, func() error {
-				_, err := store.Burndown(ctx, who, s.scope, time.Time{}, "", finding.Within{}, true)
+				_, err := store.Burndown(ctx, who, s.scope, time.Time{}, "", finding.Within{})
 				return err
 			})
 			median("unassigned, "+s.name, func() error {

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Answer } from "../api/chartQuery";
-import { releasesOf, stepsOf } from "./trendSteps";
+import { releasesOf, stepsRead } from "./trendSteps";
 
 const answer = (columns: string[], rows: unknown[][]): Answer =>
   ({
@@ -14,37 +14,31 @@ const answer = (columns: string[], rows: unknown[][]): Answer =>
     notes: {},
   }) as unknown as Answer;
 
-describe("a trend's steps from two chart queries", () => {
-  it("sums the backlog by band, splits new and fixed by band, and draws no dismissal", () => {
-    const steps = stepsOf(
+describe("a trend's steps from its chart's answers", () => {
+  it("sums an answer by band, and reads each named count into its step", () => {
+    const steps = stepsRead([
       answer(
-        ["as_of", "severity", "issues_at_components"],
+        ["as_of", "severity", "open_issues"],
         [
+          ["2026-10-01", "high", 2],
           ["2026-10-02", "high", 3],
           ["2026-10-02", "low", 1],
-          ["2026-10-01", "high", 2],
         ],
       ),
       answer(
-        ["moved_at", "move", "severity", "moves"],
-        [
-          ["2026-10-02", "new", "high", 1],
-          ["2026-10-02", "fixed", "low", 2],
-          ["2026-10-02", "dismissed", "high", 4],
-          ["2026-10-02", "returned_after_gap", "high", 1],
-        ],
+        ["moved_at", "new", "corrected", "dismissed", "returned_after_a_gap"],
+        [["2026-10-02", 1, 2, 4, 1]],
       ),
-    );
+    ]);
     expect(steps).toEqual([
-      { at: "2026-10-01", open: 2, by_severity: { high: 2 } },
+      { at: "2026-10-01", label: "2026-10-01", open: 2, by_severity: { high: 2 } },
       {
         at: "2026-10-02",
+        label: "2026-10-02",
         open: 4,
         by_severity: { high: 3, low: 1 },
         new: 1,
-        new_by_severity: { high: 1 },
         corrected: 2,
-        corrected_by_severity: { low: 2 },
         restored: 1,
       },
     ]);

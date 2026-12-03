@@ -101,7 +101,7 @@ alike; § Burndown adds what a dismissal answers.
 | Answered against today's vulnerability data | Re-scanning a release is for the advisory published after it shipped |
 | Rates stay on calendar | Between releases they measure how far apart they were cut |
 | Release over release names a product and needs two releases | Tags across products interleave; one bar reads as broken |
-| Release over release reads the twelve latest tags with something open, in the order they went out | A tag holding nothing open is no group of a count |
+| Release over release reads the twelve latest tags with something open, in the order they went out, or as many as one filter may name where that is fewer | A tag holding nothing open is no group of a count; the chart names each tag in one filter |
 | The query asks every tag by severity, newest first, and the chart keeps the twelve latest | A limit counts groups of every breakdown, so a limit would cut a release's bands apart; the newest come first, so the groups bound cuts the oldest |
 | Release over release counts each issue at a component open against the release, a component by its identifying name at any version | One identity per issue at a component, as every trend counts (REQ-54 and REQ-89) |
 | A fixed issue counts at the severity it held while open, at the end of the day before | |
@@ -151,7 +151,10 @@ inside one step. The query language reads it as `backlog` and `moves` every
 |---|---|
 | Home's trend and severity panels plot by build date unless scan date is picked, in weekly periods on an axis to scale in time | A deployment sending each build more than once reads as exposure build by build; scan date answers workload, one click away |
 | The open figure and open by severity are the backlog's last day by `as_of`, at either axis | The figure beside it is today's |
-| A product with two releases plots release over release, whichever axis is picked, in both the trend and severity over time | Tags are frozen points (REQ-54) |
+| The trend and severity over time stay on their axis at every scope | The panel in a place answers one question |
+| A product with two releases has a panel of its own after them: open issues in each release, by band, stacked | Tags are frozen points (REQ-54) |
+| Release over release names each release as its tag is shown, from the answer's labels | The chart reads only its answer |
+| The trend's counts are named in its queries: `open_issues`, `new`, `returned`, `corrected`, `first_scan` and `returned_after_a_gap` | Each legend entry and heading is the query's |
 
 ## Subtree trends
 
@@ -242,13 +245,16 @@ finding's row.
 
 ### The projection
 
-The pace of the latest 14 days, a fixed span, and the day the line reaches its
-target at it (REQ-54). The target is today's no-fix floor, or zero where the
-reader turns the floor off.
+The pace of the latest 14 days, and the day the line reaches its target at it
+(REQ-54). The burndown's query states both in its `PROJECT` clause
+(`design-docs/analytics-queries.md` § Projection): `PROJECT open TOWARD
+no_fix_yet, 0 PACE LAST 14 DAYS`. The target is today's no-fix floor, or zero
+where the reader turns the floor off.
 
 | Rule | Reason |
 |---|---|
 | The rate is done less added over the latest 14 days, or every day where fewer are drawn, a day | Two weeks: a quiet weekend does not swing it, and a change of pace shows within a sprint |
+| The sheet's query writes the 14 days as `PACE LAST 14 DAYS`, the clause's default | The window is read in the query a reader opens |
 | The target is the no-fix floor at the end of today, with the floor on; on is the default | An issue nobody has fixed is not work this team can finish |
 | With the floor off, the target is zero | A reader who wants everything gone asks for it |
 | Where the rate is above zero, the date is today plus what is left above the target over the rate; past ten years no date is given | A date nobody plans by is noise |
@@ -306,12 +312,13 @@ The catalog's findings burndown page draws its three panels for the scope picked
 | The packages a choice matched are listed beneath the controls, each with its ecosystem where two share a name, and "and more" where the answer says it chose more | |
 | A choice matching nothing open since day 0 says so in those words | "Matches nothing" reads as a typo |
 | At or under a component arrives in a link from the dependency tree, a repository row or the component screen, and needs one build; without one the sheet asks for a build and reads nothing | The walk is one build's |
-| The sheet asks two queries through the reader's own visibility: the daily `backlog` by severity and by whether a fix was released, and the daily `moves` by move (`design-docs/analytics-queries.md` § Tables over time) | The backlog's split sums to what is left and to the no-fix floor, so no second backlog query asks for the total |
-| The sheet adds the running totals of added and done from the moves | They are running sums, which no table holds |
-| Turning the floor off asks nothing again | The backlog's notes carry the pace toward the floor and toward zero |
+| The sheet asks two queries through the reader's own visibility: the daily `backlog` counted whole as `open`, with no fix released as `no_fix_yet` and by band, projected toward `no_fix_yet` then zero as `at_this_pace`; and the daily `moves`, a filtered count a move, `first_scan` and `returned_after_a_gap` among them, `added` counting new and returned and `done` fixed and dismissed (`design-docs/analytics-queries.md` § Counts) | Each line drawn is a column of the answer, named in the query, so "Open", "No fix yet" and "At this pace" are the query's words |
+| The display draws `added` and `done` as running totals in the third panel | A running sum is presentation, which the display holds (`design-docs/interface-chart-builder.md` § Display) |
+| The sheet draws its definition through the builder's renderer, and Open in builder carries the definition whole | The builder draws the identical chart (`design-docs/interface-chart-builder.md` § Built-in charts) |
+| Turning the floor off asks the backlog again, projected toward zero alone | The line runs to the query's first target, so a target chosen is a query written |
 | A first scan is marked on a day its baseline brought something | A count of builds first scanned is no row of `moves` |
 | The toolbar's file is the backlog query's file, and a link beside the pace line is the moves query's file | Each file is one query's answer (`design-docs/analytics-queries.md` § Files) |
-| The backlog file holds the backlog a day by band and fix, and names day 0, what was in it then and where the pace takes it toward each target; the moves file holds each move a day | A file read later says what its line aimed at |
+| The backlog file holds the backlog's counts a day, and names day 0, what the counts held then and where the pace takes it toward each target; the moves file holds each move a day | A file read later says what its line aimed at |
 
 ## Deadlines
 

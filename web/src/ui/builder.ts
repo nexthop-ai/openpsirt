@@ -63,12 +63,6 @@ export function shapeOf(tree: ChartQuery, event: boolean, now: NowAt): Shape {
 // The most panels small multiples draw; more is a table.
 export const MOST_PANELS = 12;
 
-// Whether a shape is drawn as small multiples: two breakdowns over time, a
-// panel per value of the second.
-export function multiples(shape: Shape): boolean {
-  return shape.overTime && shape.breakdowns === 2;
-}
-
 // Every type, in the order the form lists them.
 export const TYPES: readonly ChartType[] = [
   "lines",
@@ -234,28 +228,7 @@ export function layerRefusal(first: ChartQuery, layer: ChartQuery): string | nul
   return null;
 }
 
-// One query of a chart as its link carries it: the text and the type.
-export type Linked = { text: string; show: string };
-
 // Whether a text is past what the server reads.
 export function tooLong(text: string): boolean {
   return [...text].length > TEXT_LIMIT;
-}
-
-// The query parameters a chart travels in: each query's text, then its type,
-// in drawing order.
-export function chartParams(layers: Linked[]): URLSearchParams {
-  const out = new URLSearchParams();
-  for (const layer of layers) {
-    out.append("q", layer.text);
-    out.append("show", layer.show);
-  }
-  return out;
-}
-
-// The queries a link carries, in drawing order; a type missing at the end is
-// left to the shape.
-export function linkedLayers(params: URLSearchParams): Linked[] {
-  const shows = params.getAll("show");
-  return params.getAll("q").map((text, i) => ({ text, show: shows[i] ?? "" }));
 }

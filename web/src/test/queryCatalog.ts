@@ -40,7 +40,7 @@ export const CATALOG: QueryCatalog = {
     },
   ],
   fields: [
-    field("severity", { values: BANDS }),
+    field("severity", { values: BANDS, counted: true }),
     field("product"),
     field("branch_or_tag", { needs_product: true }),
     field("variant", { needs_product: true }),
@@ -73,9 +73,9 @@ export const CATALOG: QueryCatalog = {
         },
       ],
       fields: [
-        field("severity", { values: BANDS, and_worse: true }),
-        field("fix_released", { kind: "boolean", one: true }),
-        field("dismissed", { kind: "boolean", one: true }),
+        field("severity", { values: BANDS, and_worse: true, counted: true }),
+        field("fix_released", { kind: "boolean", one: true, counted: true }),
+        field("dismissed", { kind: "boolean", one: true, counted: true }),
         field("product", { breakdown: false, one: true }),
         field("branch_or_tag", { breakdown: false, one: true, needs_product: true }),
         field("beneath", { breakdown: false, one: true }),
@@ -83,6 +83,7 @@ export const CATALOG: QueryCatalog = {
       ],
       one_breakdown: false,
       windowed: false,
+      now: false,
       time: [
         {
           name: "as_of",
@@ -111,12 +112,13 @@ export const CATALOG: QueryCatalog = {
         { name: "moves", label: "Moves", description: "", breakdowns: ["move", "severity"] },
       ],
       fields: [
-        field("move", { values: ["new", "returned", "fixed", "dismissed"] }),
-        field("severity", { values: BANDS, and_worse: true }),
+        field("move", { values: ["new", "returned", "fixed", "dismissed"], counted: true }),
+        field("severity", { values: BANDS, and_worse: true, counted: true }),
         field("product", { breakdown: false, one: true }),
       ],
       one_breakdown: false,
       windowed: false,
+      now: false,
       time: [
         {
           name: "moved_at",
@@ -144,6 +146,7 @@ export const CATALOG: QueryCatalog = {
       fields: [field("tier"), field("series"), field("product", { breakdown: false, one: true })],
       one_breakdown: true,
       windowed: true,
+      now: false,
       time: [
         {
           name: "as_of",
@@ -154,6 +157,30 @@ export const CATALOG: QueryCatalog = {
           lacks: [],
         },
       ],
+    },
+    {
+      name: "code_releases",
+      label: "Code findings by release",
+      summary: "Code findings not fixed in each tagged release of one product, counted now",
+      description: "",
+      measures: [
+        {
+          name: "code_findings",
+          label: "Code findings",
+          description: "",
+          breakdowns: ["release", "released_on", "tier"],
+        },
+      ],
+      fields: [
+        field("release", { leads: true }),
+        field("released_on", { kind: "date" }),
+        field("tier", { counted: true }),
+        field("product", { breakdown: false, one: true }),
+      ],
+      one_breakdown: false,
+      windowed: false,
+      now: true,
+      time: [],
     },
   ],
   limits: { groups: 500, filter_values: 50, breakdowns: 3 },

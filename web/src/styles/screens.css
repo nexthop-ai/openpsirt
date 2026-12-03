@@ -391,9 +391,6 @@
 .builder-actions {
   margin: 0 0 14px;
 }
-.builder-answer {
-  margin-top: 14px;
-}
 .builder-numbers {
   margin-bottom: 14px;
 }
@@ -417,4 +414,32 @@
 }
 .builder-grammar code {
   font-size: var(--step--1);
+}
+/* The chart builder's Display section: its controls wrap in rows, and the
+   series table sets each series' look on one line. */
+.builder-display .controls {
+  flex-wrap: wrap;
+}
+.builder-panel {
+  display: inline-flex;
+  gap: 8px;
+}
+.builder-series td.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.builder-series td.controls select {
+  width: auto;
+}
+/* One count of a query: its measure, its own condition and its name on one
+   line, each count beside the last. */
+.builder-measure {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.builder-measure input {
+  width: 8rem;
 }

@@ -15,18 +15,20 @@ import { Failed } from "../ui/Failed";
 import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
 import {
-  Pace,
   StepSwitch,
   stepReady,
   useStepUnits,
   type TrendStep,
   stepLast,
   stepSaid,
-  stepUnit,
 } from "../ui/Charts";
 import { Wide } from "../ui/Wide";
 import { CODE_FINDING_STATES } from "./codeFindings";
-import { CODE_WORDS, codeTrendAt, marksOf, useCodeTrend } from "./codeTrend";
+import { codeTrendAt, codeWindow } from "./codeTrend";
+import { codeTrendChart } from "../ui/chart/builtins";
+import { DefinedChart, useAnswers } from "../ui/chart/Chart";
+import { countsAnything } from "../ui/chart/draw";
+import { whereOf } from "../ui/trendSteps";
 import { OpenInBuilder } from "../ui/OpenInBuilder";
 
 // The security testing half of the component screen: what the analyzers hold
@@ -241,21 +243,13 @@ export function CodeHistory({
   const beneath = beneathOf(component, which);
   const [step, setStep] = useState<TrendStep>("day");
   const units = useStepUnits();
-  const trend = useCodeTrend(
-    { product, ...at, ...beneath },
-    step,
-    stepLast(step, units),
-    "tier",
-    !!at.branch_or_tag && !!at.variant && stepReady(units),
+  const chart = codeTrendChart(
+    whereOf({ product, ...at, ...beneath }),
+    codeWindow(step, stepLast(step, units)),
   );
+  const trend = useAnswers(chart, !!at.branch_or_tag && !!at.variant && stepReady(units));
   const held = refusedAt(code, trend.error, product);
-  const points = (trend.data?.points ?? []).map((each) => ({
-    at: each.at,
-    open: each.not_fixed,
-    new: each.opened,
-    corrected: each.fixed,
-  }));
-  const moved = points.some((each) => each.open > 0 || each.new > 0 || each.corrected > 0);
+  const moved = countsAnything(trend.answers ?? []);
   return (
     <div className="card" style={{ marginTop: 12 }}>
       <div className="screen-head" style={{ marginBottom: 8 }}>
@@ -267,28 +261,18 @@ export function CodeHistory({
       </div>
       {held !== code ? (
         <HeldLine at={held} />
-      ) : trend.isError ? (
+      ) : trend.error ? (
         <p className="hint">Could not be read.</p>
-      ) : trend.isPending ? (
+      ) : !trend.answers ? (
         <Loading />
       ) : !moved ? (
         <p className="hint">No code finding here in {stepSaid(step, units)}.</p>
       ) : (
         <>
-          <Pace
-            points={points}
-            words={CODE_WORDS}
-            marks={marksOf(trend.data)}
-            unit={stepUnit(step)}
-          />
+          <DefinedChart definition={chart} answers={trend.answers} />
           <p className="hint">
             <Link to={codeTrendAt({ ...at, ...beneath })}>Code findings over time →</Link>{" "}
-            <OpenInBuilder
-              layers={[
-                { tree: trend.data.queries.findings, show: "area" },
-                { tree: trend.data.queries.moves, show: "bars" },
-              ]}
-            />
+            <OpenInBuilder definition={chart} />
           </p>
         </>
       )}

@@ -4,33 +4,33 @@
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import {
-  type Answer,
-  type ChartQuery,
-  queryCatalog,
-  runText,
-  textFile,
-} from "../../api/chartQuery";
+import { type ChartQuery, queryCatalog, runText, textFile } from "../../api/chartQuery";
 import { scopeQuery, useScope } from "../../app/scope";
 import {
   type ChartType,
-  type Linked,
   LAYER_TYPES,
-  chartParams,
   layerRefusal,
-  linkedLayers,
   shapeOf,
   tooLong,
   typeDrawn,
 } from "../../ui/builder";
+import { DefinedChart, DefinedTable } from "../../ui/chart/Chart";
+import {
+  type Definition,
+  type Display,
+  type Layer,
+  definitionParams,
+  linkedDefinition,
+  fitsInLink,
+} from "../../ui/chart/definition";
 import { eventColumn, firstTree, nextLayer, nowAt } from "../../ui/builderForm";
-import { EXAMPLES, exampleLayers } from "../../ui/builderExamples";
+import { EXAMPLES, exampleChart } from "../../ui/builderExamples";
 import { Downloads } from "../../ui/Downloads";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
 import { TEXT_LIMIT, queryText } from "../../ui/queryText";
 import { LayerForm } from "./BuilderLayer";
-import { AnswerTable, Drawn } from "./BuilderDrawn";
+import { DisplayForm } from "./BuilderDisplay";
 
 // The published guide to chart queries: the tables, the grammar, and worked
 // examples from nothing to a trend.
@@ -52,7 +52,9 @@ function blank(text: string): boolean {
 export function ChartBuilder() {
   const at = useScope();
   const [params, setParams] = useSearchParams();
-  const linked = useMemo(() => linkedLayers(params), [params]);
+  const chart = useMemo(() => linkedDefinition(params), [params]);
+  const linked = chart.layers;
+  const display = chart.display;
   const catalog = useQuery({
     queryKey: ["query", "catalog"],
     queryFn: queryCatalog,
@@ -67,14 +69,16 @@ export function ChartBuilder() {
   useEffect(() => {
     if (!opened) return;
     const first = firstTree(JSON.parse(scope) as Record<string, string>);
-    setParams(chartParams([{ text: queryText(first), show: "" }]), { replace: true });
+    setParams(definitionParams({ layers: [{ q: queryText(first), show: "" }], display: {} }), {
+      replace: true,
+    });
   }, [opened, scope, setParams]);
 
   const answers = useQueries({
     queries: linked.map((layer) => ({
-      queryKey: ["query", "text", layer.text],
-      queryFn: () => runText(layer.text),
-      enabled: !blank(layer.text) && !tooLong(layer.text),
+      queryKey: ["query", "text", layer.q],
+      queryFn: () => runText(layer.q),
+      enabled: !blank(layer.q) && !tooLong(layer.q),
       retry: false,
       placeholderData: keepPreviousData,
     })),
@@ -100,33 +104,36 @@ export function ChartBuilder() {
   // Text being written, by query, until it is run.
   const [drafts, setDrafts] = useState<(string | undefined)[]>([]);
   const [copied, setCopied] = useState(false);
+  // An edit the link cannot carry is refused, since a display past the bound
+  // is dropped whole when read back.
+  const [full, setFull] = useState(false);
 
-  const write = (next: Linked[]) => {
+  const write = (next: Layer[], shown: Display = display) => {
     setCopied(false);
-    setParams(chartParams(next), { replace: true });
+    setParams(definitionParams({ layers: next, display: shown }), { replace: true });
   };
   const setTree = (i: number, tree: ChartQuery, show?: ChartType) => {
     setTrees((held) => held.map((each, at) => (at === i ? tree : each)));
     setDrafts((held) => held.map((each, at) => (at === i ? undefined : each)));
     write(
       linked.map((layer, at) =>
-        at === i ? { text: queryText(tree), show: show ?? layer.show } : layer,
+        at === i ? { ...layer, q: queryText(tree), show: show ?? layer.show } : layer,
       ),
     );
   };
   // An example in place of every query on the screen.
   // The held key is emptied too: an example already on screen answers from
   // the cache under the same key, and only a moved key refills the form.
-  const start = (layers: Linked[]) => {
+  const start = (definition: Definition) => {
     setHeld({ key: "", trees: [] });
     setDrafts([]);
-    write(layers);
+    write(definition.layers, definition.display);
   };
   const run = (i: number) => {
     const text = drafts[i];
     setDrafts((held) => held.map((each, at) => (at === i ? undefined : each)));
     if (text !== undefined)
-      write(linked.map((layer, at) => (at === i ? { ...layer, text } : layer)));
+      write(linked.map((layer, at) => (at === i ? { ...layer, q: text } : layer)));
     else void answers[i]?.refetch();
   };
   const setShow = (i: number, show: ChartType) =>
@@ -141,12 +148,6 @@ export function ChartBuilder() {
     return <Failed error={catalog.error} what="Couldn't load the chart options." />;
   if (catalog.isPending || opened) return <Loading />;
   const cat = catalog.data;
-  const labels = Object.fromEntries(
-    [...(cat.measures ?? []), ...(cat.tables ?? []).flatMap((table) => table.measures ?? [])].map(
-      (measure) => [measure.name, measure.label],
-    ),
-  );
-
   const first = trees[0];
   const shapes = linked.map((_, i) => {
     const tree = trees[i];
@@ -162,23 +163,26 @@ export function ChartBuilder() {
     const tree = trees[i];
     return i === 0 || !first || !tree ? null : layerRefusal(first, tree);
   });
-  const layersDrawn = linked.flatMap(
-    (_, i): { answer: Answer; show: ChartType; labels: Record<string, string> }[] => {
-      const answer = answers[i]?.data;
-      return i > 0 && answer && !refusals[i] && !answers[i]?.isError
-        ? [{ answer, show: shows[i] ?? "lines", labels }]
-        : [];
-    },
+  // The layers drawn: each as the type its shape takes, those refused or
+  // failed left out, with the answers they draw.
+  const drawnAt = linked.flatMap((_, i) =>
+    i === 0 || (answers[i]?.data && !refusals[i] && !answers[i]?.isError) ? [i] : [],
   );
-  // The first chart is drawn in the shape of the query its answer states, so
-  // an answer kept while the next one is read is never drawn in the next
-  // one's shape: a count by band on a time axis.
+  const drawnChart: Definition = {
+    layers: drawnAt.map((i) => ({
+      ...linked[i],
+      q: linked[i]?.q ?? "",
+      show: shows[i] ?? "lines",
+    })),
+    display,
+  };
+  const drawnAnswers = drawnAt.flatMap((i) => (answers[i]?.data ? [answers[i].data] : []));
   const headQuery = answers[0]?.data?.query;
   const headShape = headQuery
     ? shapeOf(headQuery, eventColumn(cat, headQuery), nowAt(cat, headQuery))
     : undefined;
   const canLayer = !!first && !!shapes[0]?.overTime && (first.by?.length ?? 0) < 2;
-  const longest = linked.some((layer) => tooLong(layer.text));
+  const longest = linked.some((layer) => tooLong(layer.q));
   const head = answers[0];
 
   return (
@@ -201,7 +205,7 @@ export function ChartBuilder() {
             className="chip"
             title={example.says}
             onClick={() =>
-              start(exampleLayers(example, JSON.parse(scope) as Record<string, string>))
+              start(exampleChart(example, JSON.parse(scope) as Record<string, string>))
             }
           >
             {example.name}
@@ -212,7 +216,7 @@ export function ChartBuilder() {
       {linked.map((layer, i) => {
         const tree = trees[i];
         const answer = answers[i];
-        const draft = drafts[i] ?? layer.text;
+        const draft = drafts[i] ?? layer.q;
         return (
           <section key={i} className="panel builder-layer">
             <header>
@@ -223,9 +227,7 @@ export function ChartBuilder() {
                 </button>
               )}
               <span className="noprint" style={{ marginLeft: "auto" }}>
-                {!tooLong(layer.text) && (
-                  <Downloads href={(format) => textFile(layer.text, format)} />
-                )}
+                {!tooLong(layer.q) && <Downloads href={(format) => textFile(layer.q, format)} />}
               </span>
             </header>
             {tree ? (
@@ -240,7 +242,7 @@ export function ChartBuilder() {
               />
             ) : (
               !answer?.isPending &&
-              !blank(layer.text) && <p className="hint">Fix the text and run it to use the form.</p>
+              !blank(layer.q) && <p className="hint">Fix the text and run it to use the form.</p>
             )}
             <form
               className="builder-text"
@@ -303,7 +305,7 @@ export function ChartBuilder() {
               : "Only on a chart over time, with one breakdown at most"
           }
           onClick={() =>
-            first && write([...linked, { text: queryText(nextLayer(cat, first)), show: "bars" }])
+            first && write([...linked, { q: queryText(nextLayer(cat, first)), show: "bars" }])
           }
         >
           + Add a layer
@@ -328,32 +330,39 @@ export function ChartBuilder() {
         )}
       </div>
 
+      {headShape && (
+        <DisplayForm
+          definition={chart}
+          answers={drawnAnswers}
+          overTime={headShape.overTime}
+          onDisplay={(next) => {
+            const fits = fitsInLink(next);
+            setFull(!fits);
+            if (fits) write(linked, next);
+          }}
+          onPanel={(i, panel) =>
+            write(linked.map((layer, at) => (at === i ? { ...layer, panel } : layer)))
+          }
+        />
+      )}
+      {full && (
+        <p className="hint" role="status">
+          The display is as long as a link holds. Clear a series&apos; settings to change another.
+        </p>
+      )}
+
       <section className="panel">
-        {blank(linked[0]?.text ?? "") ? (
+        {blank(linked[0]?.q ?? "") ? (
           <p className="hint">Write a query and run it.</p>
         ) : !head || head.isPending ? (
-          tooLong(linked[0]?.text ?? "") ? null : (
+          tooLong(linked[0]?.q ?? "") ? null : (
             <Loading />
           )
         ) : head.isError || !head.data || !headShape ? null : (
           <>
-            <Drawn
-              first={head.data}
-              show={typeDrawn(linked[0]?.show, headShape)}
-              shape={headShape}
-              layers={layersDrawn}
-              labels={labels}
-            />
-            <AnswerTable answer={head.data} name="Answer" />
+            <DefinedChart definition={drawnChart} answers={drawnAnswers} />
+            <DefinedTable definition={drawnChart} answers={drawnAnswers} name="Answer" />
           </>
-        )}
-        {answers.slice(1).map((each, i) =>
-          each.data && !each.isError ? (
-            <div key={i + 1} className="builder-answer">
-              <h4>Layer {i + 2}</h4>
-              <AnswerTable answer={each.data} name={`Layer ${i + 2}`} />
-            </div>
-          ) : null,
         )}
       </section>
     </>

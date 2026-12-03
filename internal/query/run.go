@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/uptrace/bun"
@@ -17,11 +18,16 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
 
-// Column is one column of an answer: a breakdown or a measure, by its
-// catalog name.
+// Column is one column of an answer: the time column, a breakdown or a
+// count, by its name, with the words a screen heads it with and, for a
+// breakdown, shows each of its values by.
 type Column struct {
-	Name string
-	Kind Kind
+	Name  string
+	Kind  Kind
+	Label string
+	// Labels is the words for each value a breakdown takes that has words
+	// of its own, keyed by the value as a row writes it.
+	Labels map[string]string
 }
 
 // Table is a query's answer: the breakdown columns, then the measure
@@ -35,6 +41,9 @@ type Table struct {
 	Truncated bool
 	// Notes is what an answer over time says beside its rows.
 	Notes Notes
+	// Projection is where the pace takes the count PROJECT names, nil
+	// where the query names none.
+	Projection *Projected
 }
 
 // errNotEvery and errEvery are a checked query handed to the runner of the
@@ -112,7 +121,58 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 	if len(out.Rows) > q.limit {
 		out.Rows, out.Truncated = out.Rows[:q.limit], true
 	}
+	if err := s.labelReleases(ctx, q, &out); err != nil {
+		return Table{}, err
+	}
 	return out, nil
+}
+
+// labelReleases gives a release breakdown the name each tag is shown by,
+// where it has one other than its own. A breakdown by release names one
+// product, and its rows already passed visibility, so only tags the answer
+// holds of that product are read.
+func (s *Store) labelReleases(ctx context.Context, q Checked, out *Table) error {
+	at := slices.IndexFunc(out.Columns, func(c Column) bool { return c.Name == fieldRelease && c.Kind != Count })
+	var product string
+	for _, c := range q.where {
+		if c.field.Name == fieldProduct && len(c.values) == 1 {
+			product, _ = c.values[0].(string)
+		}
+	}
+	if at < 0 || product == "" || len(out.Rows) == 0 {
+		return nil
+	}
+	tags := make([]string, 0, len(out.Rows))
+	for _, row := range out.Rows {
+		if tag, ok := row[at].(string); ok {
+			tags = append(tags, tag)
+		}
+	}
+	var named []struct {
+		Name  string `bun:"name"`
+		Shown string `bun:"shown"`
+	}
+	if err := s.db.NewSelect().
+		TableExpr(`"branch_or_tag" AS "st"`).
+		Join(`JOIN "product" AS "p" ON "p"."id" = "st"."product_id"`).
+		ColumnExpr(`"st"."name" AS "name"`).
+		ColumnExpr(`"st"."display_name" AS "shown"`).
+		Where(`"p"."name" = ?`, product).
+		Where(`"st"."kind" = ?`, catalog.Tag).
+		Where(`"st"."name" IN (?)`, bun.List(tags)).
+		Scan(ctx, &named); err != nil {
+		return fmt.Errorf("read the names releases are shown by: %w", err)
+	}
+	shown := map[string]string{}
+	for _, each := range named {
+		if each.Shown != "" && each.Shown != each.Name {
+			shown[each.Name] = each.Shown
+		}
+	}
+	if len(shown) > 0 {
+		out.Columns[at].Labels = shown
+	}
+	return nil
 }
 
 // levels is the first two levels of a query's statement over the open
@@ -225,11 +285,20 @@ func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *
 		}
 	}
 	for _, m := range q.measures {
-		counted := m.counted
-		if identity && m.identified != "" {
-			counted = m.identified
+		if len(m.where) == 0 {
+			second = second.ColumnExpr(m.count(identity, "") + ` AS "` + measureColumn(m) + `"`)
+			continue
 		}
-		second = second.ColumnExpr(counted + ` AS "` + measureColumn(m) + `"`)
+		// A count's own conditions keep rows inside its aggregate; each
+		// field it names is read after the first level.
+		var when []string
+		var args []any
+		for _, c := range m.where {
+			joinFor(c.field)
+			when = append(when, c.field.value(s.db)+` IN (?)`)
+			args = append(args, bun.List(c.values))
+		}
+		second = second.ColumnExpr(m.count(identity, strings.Join(when, " AND "))+` AS "`+measureColumn(m)+`"`, args...)
 	}
 
 	return second
@@ -240,10 +309,10 @@ func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *
 func columnsOf(q Checked) []Column {
 	columns := make([]Column, 0, len(q.by)+len(q.measures))
 	for _, f := range q.by {
-		columns = append(columns, Column{Name: f.Name, Kind: f.Kind})
+		columns = append(columns, Column{Name: f.Name, Kind: f.Kind, Label: f.Label, Labels: f.Labels})
 	}
 	for _, m := range q.measures {
-		columns = append(columns, Column{Name: m.Name, Kind: Count})
+		columns = append(columns, Column{Name: m.column, Kind: Count, Label: m.label()})
 	}
 	return columns
 }
@@ -260,8 +329,17 @@ func zeros(q Checked) []any {
 // breakdownColumn and measureColumn are the names a statement gives a
 // breakdown's and a measure's column. Apart, so a field and a measure sharing
 // a name cannot meet.
-func breakdownColumn(f *Field) string { return "by_" + f.Name }
-func measureColumn(m *Measure) string { return "m_" + m.Name }
+func breakdownColumn(f *Field) string       { return "by_" + f.Name }
+func measureColumn(m checkedMeasure) string { return "m_" + m.column }
+
+// label is the words a screen heads a count's column with: its own name
+// made readable where it was given one, the measure's label otherwise.
+func (m checkedMeasure) label() string {
+	if m.column != m.Name {
+		return Readable(m.column)
+	}
+	return m.Label
+}
 
 // orderColumn is the name a statement gives the column a breakdown is
 // ordered by, where the field names one.

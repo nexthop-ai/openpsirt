@@ -8,7 +8,8 @@ import { AnalyzerPrecision } from "./AnalyzerPrecision";
 import { CodeFindingsByRelease } from "./CodeFindingsByRelease";
 import { TimeToFix, TimeToJudge } from "./CodeFindingTiming";
 import { charts } from "../../test/charts";
-import { mounted, screen, serve, settle } from "../../test/mount";
+import { answer, mounted, screen, serve, settle } from "../../test/mount";
+import { answerTo, sentText } from "../../test/textAnswers";
 import { codeReader } from "../../test/reach";
 
 const mount = mounted();
@@ -26,7 +27,8 @@ const JUDGE = "/v1/products/{product}/code-finding-time-to-judge";
 const FIX = "/v1/products/{product}/code-finding-time-to-fix";
 const PRECISION = "/v1/products/{product}/code-finding-precision";
 const COVERAGE = "/v1/products/{product}/analysis-coverage";
-const RELEASES = "/v1/products/{product}/code-findings-by-release";
+// Code findings by release reads chart queries, so its file is the query's.
+const RELEASES = "/v1/query";
 
 const ANSWERS: Record<string, object> = {
   [JUDGE]: {
@@ -126,33 +128,39 @@ const ANSWERS: Record<string, object> = {
       },
     ],
   },
-  [RELEASES]: {
-    releases: [
-      {
-        branch_or_tag: "v1.1",
-        branch_or_tag_name: "v1.1",
-        cut: "2026-06-01",
-        not_fixed: 9,
-        by_tier: { "memory-safety": 4 },
-        open: 6,
-        dismissed: 2,
-        not_security: 7,
-        no_longer_detected: 1,
-      },
-      {
-        branch_or_tag: "v1.2",
-        branch_or_tag_name: "v1.2",
-        cut: "2026-09-01",
-        not_fixed: 3,
-        by_tier: {},
-        open: 3,
-        dismissed: 0,
-        not_security: 0,
-        no_longer_detected: 0,
-      },
-    ],
-  },
 };
+
+// The releases code_releases answers, each count by the name its query gives it.
+const RELEASE_ROWS = [
+  {
+    release: "v1.1",
+    released_on: "2026-06-01",
+    code_findings_not_fixed: 9,
+    not_fixed: 9,
+    memory_safety: 4,
+    input: 0,
+    resource: 0,
+    other: 5,
+    open: 6,
+    dismissed: 2,
+    not_security: 7,
+    no_longer_detected: 1,
+  },
+  {
+    release: "v1.2",
+    released_on: "2026-09-01",
+    code_findings_not_fixed: 3,
+    not_fixed: 3,
+    memory_safety: 0,
+    input: 0,
+    resource: 0,
+    other: 3,
+    open: 3,
+    dismissed: 0,
+    not_security: 0,
+    no_longer_detected: 0,
+  },
+];
 
 const PAGES: [string, string, () => ReactElement][] = [
   ["time-to-judge", JUDGE, () => <TimeToJudge />],
@@ -173,6 +181,13 @@ async function drawn(
     if (path === "/v1/session/me") return { data: session };
     const answer = ANSWERS[path];
     return answer ? { data: answer } : undefined;
+  });
+  // Code findings by release asks its two queries as text, answered from
+  // the same releases.
+  answer("POST", (path, init) => {
+    if (path !== "/v1/query") return undefined;
+    const text = sentText(init);
+    return { data: answerTo(text, RELEASE_ROWS, {}, { release: { "v1.1": "Release 1.1" } }) };
   });
   mount.render(screen(page(), at, "*", queries));
   await settle();
@@ -200,7 +215,11 @@ describe.each(PAGES)("the %s page", (slug, path, page) => {
     await drawn(page, `/analytics/${slug}?series=cppcheck/default`, true);
     const csv = link("CSV");
     expect(csv.pathname).toBe(`${path.replace("{product}", "sonic")}.csv`);
-    expect(csv.searchParams.get("series")).toBe("cppcheck/default");
+    // An endpoint's file narrows by parameter; a query's file by its text.
+    const series =
+      csv.searchParams.get("series") ??
+      /series = '([^']*)'/.exec(csv.searchParams.get("text") ?? "")?.[1];
+    expect(series).toBe("cppcheck/default");
   });
 
   it("names every branch and variant where the address names them empty", async () => {
@@ -288,8 +307,10 @@ describe("code findings by release", () => {
   it("draws a bar per release in the order they went out, and opens each count on the queue", async () => {
     await drawn(() => <CodeFindingsByRelease />, "/analytics/code-findings-by-release", true);
     expect(charts(mount.host()).map((each) => each.label)).toEqual([
-      "Code findings not fixed in each release: v1.1 9, v1.2 3",
+      "Not fixed in each release: Release 1.1 9, v1.2 3",
     ]);
+    expect(text()).toContain("Release 1.1");
+
     const dismissed = link("2");
     expect(dismissed.pathname).toBe("/products/sonic/code-findings");
     expect(dismissed.searchParams.get("branch_or_tag")).toBe("v1.1");

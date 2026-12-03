@@ -3,7 +3,7 @@
 
 import type { ChartQuery, QueryCatalog } from "../api/chartQuery";
 import type { NowAt } from "./builder";
-import { OPEN_FINDINGS } from "./queryText";
+import { OPEN_FINDINGS, columnOf, measureOf } from "./queryText";
 
 // The chart builder's form over a query tree: what the catalog offers for the
 // table chosen, and each edit as a new tree that offers nothing the table or
@@ -45,7 +45,7 @@ export function offered(catalog: QueryCatalog, from: string | undefined): Offere
     measures: table?.measures ?? [],
     fields: table?.fields ?? [],
     time: table?.time ?? [],
-    overTime: true,
+    overTime: !(table?.now ?? false),
     oneBreakdown: table?.one_breakdown ?? false,
     windowed: table?.windowed ?? false,
   };
@@ -81,7 +81,8 @@ export function summaryOf(catalog: QueryCatalog, tree: ChartQuery): string {
 // measure asked supports.
 export function breakdowns(catalog: QueryCatalog, tree: ChartQuery): Field[] {
   const table = offered(catalog, tree.from);
-  const asked = table.measures.filter((measure) => (tree.measures ?? []).includes(measure.name));
+  const names = (tree.measures ?? []).map((measure) => measureOf(measure).measure);
+  const asked = table.measures.filter((measure) => names.includes(measure.name));
   const lacks = lacked(catalog, tree);
   return table.fields.filter(
     (field) =>
@@ -168,9 +169,10 @@ function kept(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
   else delete out.by;
   if (keptWhere.length > 0) out.where = keptWhere;
   else delete out.where;
-  const sortable = [...keptBy, ...(tree.measures ?? [])];
+  const sortable = [...keptBy, ...(tree.measures ?? []).map(columnOf)];
   if (out.every || (out.sort && !sortable.includes(out.sort.by))) delete out.sort;
   if (out.every) delete out.limit;
+  if (out.project && !projectable(out)) delete out.project;
   return out;
 }
 
@@ -186,8 +188,8 @@ export function firstLast(catalog: QueryCatalog, unit: string): number {
 // table is read over time, keeping the window asked where there was one.
 export function withTable(catalog: QueryCatalog, tree: ChartQuery, from: string): ChartQuery {
   const table = offered(catalog, from);
-  const measures = (tree.measures ?? []).filter((name) =>
-    table.measures.some((measure) => measure.name === name),
+  const measures = (tree.measures ?? []).filter((asked) =>
+    table.measures.some((measure) => measure.name === measureOf(asked).measure),
   );
   const next: ChartQuery = {
     ...tree,
@@ -195,6 +197,12 @@ export function withTable(catalog: QueryCatalog, tree: ChartQuery, from: string)
   };
   if (from === OPEN_FINDINGS) delete next.from;
   else next.from = from;
+  // A table read now whose rows are its first breakdown's values, as
+  // code_releases is a row a release, starts broken down by it.
+  const lead = table.overTime ? undefined : table.fields.find((field) => field.leads);
+  if (lead && next.by?.[0] !== lead.name) {
+    next.by = [lead.name, ...(next.by ?? []).filter((name) => name !== lead.name)];
+  }
   const column = table.time.find((time) => time.name === tree.every?.column) ?? table.time[0];
   if (table.overTime && column) {
     const window = tree.every ?? FIRST_WINDOW;
@@ -239,7 +247,7 @@ export function periodOf(tree: ChartQuery): string {
 // a period that Now there would mislead.
 export function nowOffered(catalog: QueryCatalog, tree: ChartQuery): boolean {
   const from = tree.from || OPEN_FINDINGS;
-  return from === OPEN_FINDINGS || from === catalog.over_time;
+  return from === OPEN_FINDINGS || from === catalog.over_time || !offered(catalog, from).overTime;
 }
 
 // The table of open findings' moves, whose Now is open findings.
@@ -319,6 +327,7 @@ export function leftOut(catalog: QueryCatalog, before: ChartQuery, after: ChartQ
   const table = offered(catalog, before.from);
   const takes = offered(catalog, after.from).measures;
   const counted = (before.measures ?? [])
+    .map((asked) => measureOf(asked).measure)
     .filter((name) => !takes.some((measure) => measure.name === name))
     .map((name) => table.measures.find((measure) => measure.name === name)?.label ?? name);
   const fields = table.fields;
@@ -329,11 +338,6 @@ export function leftOut(catalog: QueryCatalog, before: ChartQuery, after: ChartQ
     .map((condition) => condition.field)
     .filter((name) => !kept.has(name));
   return [...counted, ...[...new Set([...by, ...where])].map(labelOf)];
-}
-
-// A tree counting another measure.
-export function withMeasure(catalog: QueryCatalog, tree: ChartQuery, measure: string): ChartQuery {
-  return kept(catalog, { ...tree, measures: [measure] });
 }
 
 // A tree divided into other periods, or into none where the table allows it.
@@ -477,4 +481,99 @@ export function nextLayer(catalog: QueryCatalog, first: ChartQuery): ChartQuery 
   };
   const byMove = table.fields.some((field) => field.name === "move" && field.breakdown);
   return kept(catalog, byMove ? { ...tree, by: ["move"] } : tree);
+}
+
+// One count as the form edits it: its measure, the one condition of its own
+// the form offers, and its name.
+// A count's condition holds every value it names, as words: a boolean's are
+// "true" and "false".
+// The form edits a count's first condition; rest is any further one the text
+// gave, carried through every edit untouched.
+export type CountForm = {
+  measure: string;
+  field: string;
+  values: string[];
+  as: string;
+  rest?: NonNullable<ChartQuery["where"]>;
+};
+
+// A tree's counts as the form edits them.
+export function countsOf(tree: ChartQuery): CountForm[] {
+  return (tree.measures ?? []).map((measure) => {
+    const { measure: name, where, as } = measureOf(measure);
+    const condition = where[0];
+    return {
+      measure: name,
+      field: condition?.field ?? "",
+      values: (condition?.values ?? []).map(String),
+      as,
+      ...(where.length > 1 ? { rest: where.slice(1) } : {}),
+    };
+  });
+}
+
+// The fields a count may hold a condition of its own on: those the table's
+// catalog marks counted.
+export function countedFields(catalog: QueryCatalog, tree: ChartQuery): Field[] {
+  return offered(catalog, tree.from).fields.filter((field) => field.counted);
+}
+
+// A tree with its counts replaced, each held as a bare measure where it has
+// no condition and no name. A projection naming a count no longer asked is
+// dropped with it.
+export function withCounts(
+  catalog: QueryCatalog,
+  tree: ChartQuery,
+  counts: CountForm[],
+): ChartQuery {
+  const fields = countedFields(catalog, tree);
+  // A boolean field's value is a boolean, which the form holds as its words.
+  const valuesOf = (count: CountForm): unknown[] =>
+    fields.find((field) => field.name === count.field)?.kind === "boolean"
+      ? count.values.map((value) => value === "true")
+      : count.values;
+  const measures = counts.map((count) => {
+    const where = [
+      ...(count.field && count.values.length > 0
+        ? [{ field: count.field, values: valuesOf(count) }]
+        : []),
+      ...(count.rest ?? []).filter((condition) => condition.field !== count.field),
+    ];
+    return where.length === 0 && !count.as
+      ? count.measure
+      : {
+          measure: count.measure,
+          ...(where.length > 0 ? { where } : {}),
+          ...(count.as ? { as: count.as } : {}),
+        };
+  });
+  const next = kept(catalog, { ...tree, measures });
+  const names = measures.map(columnOf);
+  const project = next.project;
+  if (
+    project &&
+    (!names.includes(project.measure) ||
+      (project.toward ?? []).some((target) => target.measure && !names.includes(target.measure)))
+  ) {
+    delete next.project;
+  }
+  return next;
+}
+
+// Whether a tree may project a count: a table the server projects on, by
+// scan date, with no breakdown.
+export function projectable(tree: ChartQuery): boolean {
+  return (
+    (tree.from === "backlog" || tree.from === "code_findings") &&
+    tree.every?.column === "as_of" &&
+    (tree.by ?? []).length === 0
+  );
+}
+
+// A tree projecting one of its counts, or none.
+export function withProject(tree: ChartQuery, project: ChartQuery["project"]): ChartQuery {
+  const next: ChartQuery = { ...tree };
+  if (project) next.project = project;
+  else delete next.project;
+  return next;
 }

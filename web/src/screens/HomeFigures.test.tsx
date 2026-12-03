@@ -8,8 +8,12 @@ import type { Who } from "../app/session";
 import { charts, marksSaid } from "../test/charts";
 import { answer, location, mounted, screen, serve, settle } from "../test/mount";
 import { on } from "../ui/when";
+import { BAND_WORDS, BANDS } from "../ui/severities";
 import { reaching, readingDependencies } from "../test/reach";
 import { CATALOG, monthWindow } from "../test/queryCatalog";
+import { answerTo, filledAnswer, sentText, tableOf } from "../test/textAnswers";
+import { linkedDefinition } from "../ui/chart/definition";
+import { optionOf } from "../ui/chart/draw";
 import { api } from "../api/client";
 
 const mount = mounted();
@@ -43,18 +47,11 @@ const both = (product: string) =>
 const codeOnly = (product: string) =>
   reaching(product, { may_see: true, reads_security_testing: true });
 
-// A code finding chart query as the screen sends it.
-type CodeAsked = {
-  from?: string;
-  where?: { field: string; values: unknown[] }[];
-  every?: { column: string; unit: string; last?: number };
-};
-
 // A twelve-week trend's answer to a code finding chart query, its last week
 // opening and fixing the counts given, with a marker on a product's series
 // where one is named.
 function codeAnswered(
-  query: CodeAsked,
+  asked: string,
   notFixed: number,
   marker?: { product: string; series: string },
   opened = 3,
@@ -67,41 +64,27 @@ function codeAnswered(
       : [],
     no_longer_detected: 0,
   };
-  if (query.from === "code_moves") {
-    return {
-      columns: [
-        { name: "moved_at", kind: "date" },
-        { name: "move", kind: "text" },
-        { name: "code_moves", kind: "count" },
-      ],
-      rows: weeks.flatMap((at, i) => [
-        [at, "opened", i === 11 ? opened : 0],
-        [at, "fixed", i === 11 ? fixed : 0],
-      ]),
-      truncated: false,
-      notes,
-    };
-  }
-  return {
-    columns: [
-      { name: "as_of", kind: "date" },
-      { name: "tier", kind: "text" },
-      { name: "code_findings", kind: "count" },
-    ],
-    rows: weeks.flatMap((at) => [
-      [at, "memory-safety", notFixed],
-      [at, "input", 0],
-      [at, "resource", 0],
-      [at, "other", 0],
+  return answerTo(
+    asked,
+    weeks.flatMap((at, i) => [
+      {
+        as_of: at,
+        moved_at: at,
+        built_at: at,
+        tier: "memory-safety",
+        count: notFixed,
+        not_fixed: notFixed,
+        new_code_findings: i === 11 ? opened : 0,
+        fixed: i === 11 ? fixed : 0,
+      },
     ]),
-    truncated: false,
-    notes,
-  };
+    asked.includes("FROM code_moves") ? {} : notes,
+  );
 }
 
 // The product a code finding chart query names, or none across products.
-const productOf = (query: CodeAsked) =>
-  query.where?.find((each) => each.field === "product")?.values[0] as string | undefined;
+const productOf = (asked: string) =>
+  / WHERE .*?product = '([^']*)'/.exec(asked.slice(asked.indexOf(" FROM ")))?.[1];
 
 // The home page drawn for a reader at an address, the server answering the
 // security testing reads with figures and everything else with nothing. A
@@ -157,9 +140,9 @@ async function home(
   });
   answer("POST", (path, init) => {
     if (path !== "/v1/query") return undefined;
-    const query = (init as { body: CodeAsked }).body;
+    const query = sentText(init);
     const product = productOf(query);
-    asked.push(`${query.from} ${product ?? "across"}`);
+    asked.push(`${tableOf(query)} ${product ?? "across"}`);
     const said = aside?.(path, product ?? "");
     if (said) return said;
     return {
@@ -296,9 +279,10 @@ describe("the Security testing figures", () => {
     expect(shown("Today")).toBe("+6 −2");
     expect(shown("No longer detected")).toBe("4");
     expect(tile("Analyzers gone quiet")?.textContent).toContain("sonic clang-tidy on main · arm");
+    // The trend and its split by tier are a query each.
+    expect(asked.filter((path) => path === "code_findings across")).toHaveLength(2);
     for (const across of [
       "/v1/code-finding-counts",
-      "code_findings across",
       "code_moves across",
       "/v1/code-finding-time-to-judge",
       "/v1/analysis-coverage",
@@ -310,7 +294,7 @@ describe("the Security testing figures", () => {
   });
 
   it("ask months on the catalog's window once monthly is picked, naming this month", async () => {
-    const asked: CodeAsked[] = [];
+    const asked: string[] = [];
     await home(person([codeOnly("sonic"), codeOnly("edge")]), "/", true, (path) =>
       path === "/v1/query/catalog" ? { data: monthWindow(9) } : undefined,
     );
@@ -319,12 +303,11 @@ describe("the Security testing figures", () => {
     );
     await act(async () => monthly?.click());
     await settle();
-    for (const [path, init] of vi.mocked(api.POST).mock.calls as unknown as [
-      string,
-      { body: CodeAsked },
-    ][])
-      if (path === "/v1/query") asked.push(init.body);
-    expect(asked.at(-1)?.every).toEqual({ column: "moved_at", unit: "month", last: 9 });
+    for (const [path, init] of vi.mocked(api.POST).mock.calls as unknown as [string, unknown][])
+      if (path === "/v1/query") asked.push(sentText(init));
+    expect(asked.filter((each) => each.includes("FROM code_moves")).at(-1)).toContain(
+      "EVERY moved_at MONTH LAST 9 MONTHS",
+    );
     expect(shown("This month")).toBe("+6 −2");
     const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
       .filter((link) => link.textContent === "Open in builder")
@@ -387,7 +370,7 @@ describe("the Security testing figures", () => {
 
   it("say no analyzer has run where no series has and nothing is queued, rather than drawing zeros", async () => {
     answer("POST", (_path, init) => ({
-      data: codeAnswered((init as { body: CodeAsked }).body, 0),
+      data: codeAnswered(sentText(init), 0),
     }));
     serve((path) =>
       path === "/v1/analysis-coverage"
@@ -428,59 +411,115 @@ describe("the Security testing figures", () => {
 });
 
 describe("the Dependencies trend", () => {
-  type Asked = {
-    from?: string;
-    by?: string[];
-    every?: { column: string; unit: string; last?: number };
+  // The name each move's count is given in the trend's moves query.
+  const MOVE_NAMES: Record<string, string> = {
+    new: "new",
+    returned: "returned",
+    fixed: "corrected",
+    baseline: "first_scan",
+    returned_after_gap: "returned_after_a_gap",
   };
   // The chart queries the screen sent, each answered from rows by what it
   // reads: the backlog by period and band, the moves by period and move, open
-  // findings by release and band.
-  const queried = (rows: { backlog?: unknown[][]; moves?: unknown[][]; releases?: unknown[][] }) =>
+  // findings by release and band, the most recent release first. The lookup
+  // of which releases to draw is a query tree; every chart's query is text.
+  const queried = (
+    rows: { backlog?: unknown[][]; moves?: unknown[][]; releases?: unknown[][] },
+    labels: Record<string, string> = {},
+  ) =>
     answer("POST", (path, init) => {
       if (path !== "/v1/query") return undefined;
-      const query = (init as { body: Asked }).body;
-      const held =
-        query.from === "moves"
-          ? rows.moves
-          : query.from === "backlog"
-            ? query.every?.last === 1
-              ? []
-              : rows.backlog
-            : rows.releases;
-      const names =
-        query.from === "moves"
-          ? ["at", "move", "moves"]
-          : query.from === "backlog"
-            ? ["at", "severity", "issues_at_components"]
-            : ["release", "severity", "issues_at_components"];
-      const columns = names.map((name) => ({ name, kind: "count" }));
-      return { data: { columns, rows: held ?? [], truncated: false, notes: {} } };
+      const text = sentText(init);
+      if (!text) {
+        const columns = ["release", "severity", "issues_at_components"].map((name) => ({
+          name,
+          kind: "count",
+        }));
+        return { data: { columns, rows: rows.releases ?? [], truncated: false, notes: {} } };
+      }
+      const from = tableOf(text);
+      const grouped = (held: unknown[][], key: (row: unknown[]) => string) => {
+        const out = new Map<string, Record<string, unknown>>();
+        for (const row of held) {
+          const at = key(row);
+          out.set(at, { ...(out.get(at) ?? {}) });
+        }
+        return out;
+      };
+      if (from === "moves") {
+        const out = grouped(rows.moves ?? [], (row) => String(row[0]));
+        for (const [at, move, n] of rows.moves ?? []) {
+          const day = out.get(String(at)) ?? {};
+          const name = MOVE_NAMES[String(move)] ?? String(move);
+          Object.assign(day, { moved_at: at, built_at: at, [name]: n });
+        }
+        return { data: answerTo(text, [...out.values()]) };
+      }
+      if (from === "backlog") {
+        if (text.includes("LAST 1 DAY")) return { data: answerTo(text, []) };
+        if (text.includes("GROUP BY severity")) {
+          return {
+            data: answerTo(
+              text,
+              (rows.backlog ?? []).map(([at, severity, n]) => ({
+                as_of: at,
+                built_at: at,
+                severity,
+                count: n,
+              })),
+            ),
+          };
+        }
+        const out = grouped(rows.backlog ?? [], (row) => String(row[0]));
+        for (const [at, severity, n] of rows.backlog ?? []) {
+          const day = out.get(String(at)) ?? {};
+          Object.assign(day, {
+            as_of: at,
+            built_at: at,
+            open_issues: Number(day.open_issues ?? 0) + Number(n),
+            [String(severity)]: Number(day[String(severity)] ?? 0) + Number(n),
+          });
+        }
+        return { data: answerTo(text, [...out.values()]) };
+      }
+      const releases = [...(rows.releases ?? [])].reverse();
+      // The chart's text counts each release whole and by band.
+      const answered = [...grouped(releases, (row) => String(row[0])).keys()].map((release) => {
+        const held = releases.filter((row) => row[0] === release);
+        return {
+          release,
+          open_issues: held.reduce((sum, row) => sum + Number(row[2]), 0),
+          ...Object.fromEntries(held.map(([, band, n]) => [String(band), Number(n)])),
+        };
+      });
+      return { data: answerTo(text, answered, {}, { release: labels }) };
     });
+  // The trends asked: each backlog query's period, the ring's day left out.
   const trendsAsked = (sent: () => [string, unknown][]) =>
     sent()
-      .map(([, init]) => (init as { body: Asked }).body)
-      .filter((query) => query.from === "backlog" && query.every?.last !== 1)
-      .map((query) => query.every);
+      .map(([, init]) => sentText(init))
+      .filter((text) => text.includes("FROM backlog") && !text.includes("LAST 1 DAY"))
+      .filter((text) => !text.includes("GROUP BY"))
+      .map((text) => / EVERY (.*)$/.exec(text)?.[1]);
 
   it("asks twelve weeks by build date, thirty days by scan date and twelve weeks once switched", async () => {
     serveEmpty();
     const sent = queried({});
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/"));
     await settle();
-    expect(trendsAsked(sent)[0]).toEqual({ column: "built_at", unit: "week", last: 12 });
+    expect(trendsAsked(sent)[0]).toBe("built_at WEEK LAST 12 WEEKS");
     const scanned = [...mount.host().querySelectorAll("button")].find(
       (each) => each.textContent === "Scan date",
     );
     await act(async () => scanned?.click());
     await settle();
-    expect(trendsAsked(sent).at(-1)).toEqual({ column: "as_of", unit: "day", last: 30 });
+    expect(trendsAsked(sent).at(-1)).toBe("as_of DAY LAST 30 DAYS");
     const weekly = [...mount.host().querySelectorAll("button")].find(
       (each) => each.textContent === "Weekly",
     );
     await act(async () => weekly?.click());
     await settle();
-    expect(trendsAsked(sent).at(-1)).toEqual({ column: "as_of", unit: "week", last: 12 });
+    expect(trendsAsked(sent).at(-1)).toBe("as_of WEEK LAST 12 WEEKS");
   });
 
   it("asks months on the catalog's window by scan date once monthly is picked, and opens the builder on them", async () => {
@@ -497,7 +536,7 @@ describe("the Dependencies trend", () => {
       await act(async () => button?.click());
       await settle();
     }
-    expect(trendsAsked(sent).at(-1)).toEqual({ column: "as_of", unit: "month", last: 9 });
+    expect(trendsAsked(sent).at(-1)).toBe("as_of MONTH LAST 9 MONTHS");
     expect(mount.host().textContent).toContain("9 months");
     const opened = [...mount.host().querySelectorAll<HTMLAnchorElement>("a")]
       .filter((link) => link.textContent === "Open in builder")
@@ -507,7 +546,7 @@ describe("the Dependencies trend", () => {
     for (const text of opened ?? []) expect(text).toContain("MONTH LAST 9 MONTHS");
   });
 
-  it("plots severity release over release at a product with releases, whatever the axis", async () => {
+  it("plots each release's bands in a panel of its own at a product with releases", async () => {
     serveEmpty();
     // The most recent release first, as the query sorts it.
     const sent = queried({
@@ -521,12 +560,12 @@ describe("the Dependencies trend", () => {
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
     await settle();
     const text = mount.host().textContent ?? "";
-    expect(text).toContain("Open, by severity · release over release");
+    expect(text).toContain("release over release");
     expect(text).toContain("v1v2");
     expect(text).toContain("Critical 4 → 2");
     expect(text).not.toContain("The trend could not be read.");
     const releases = sent()
-      .map(([, init]) => (init as { body: Asked & { sort?: object } }).body)
+      .map(([, init]) => (init as { body: { by?: string[]; sort?: object } }).body)
       .find((query) => query.by?.includes("release"));
     expect(releases?.sort).toEqual({ by: "release", descending: true });
     // The builder opens on the releases the chart draws, by name, so a
@@ -538,22 +577,22 @@ describe("the Dependencies trend", () => {
     expect(byRelease.length).toBeGreaterThan(0);
     for (const text of byRelease) {
       expect(text).toContain("release IN ('v1', 'v2')");
+      expect(text).toContain("ORDER BY release");
       expect(text).not.toContain("LIMIT");
     }
   });
 
   it("labels each release by the name its tag is shown as", async () => {
-    serve((path) =>
-      path === "/v1/products/{product}/branches-and-tags"
-        ? { data: { items: [{ name: "202411", display_name: "November", kind: "tag" }] } }
-        : { data: { items: [], total: 0 } },
+    serveEmpty();
+    queried(
+      {
+        releases: [
+          ["202411", "low", 3],
+          ["202405", "low", 5],
+        ],
+      },
+      { "202411": "November" },
     );
-    queried({
-      releases: [
-        ["202411", "low", 3],
-        ["202405", "low", 5],
-      ],
-    });
     mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
     await settle();
     expect(mount.host().textContent ?? "").toContain("202405November");
@@ -570,7 +609,7 @@ describe("the Dependencies trend", () => {
     );
     await settle();
     const releases = sent()
-      .map(([, init]) => (init as { body: Asked & { where?: { field: string }[] } }).body)
+      .map(([, init]) => (init as { body: { by?: string[]; where?: { field: string }[] } }).body)
       .find((query) => query.by?.includes("release"));
     expect(releases?.where?.map((each) => each.field)).toEqual([
       "product",
@@ -591,7 +630,7 @@ describe("the Dependencies trend", () => {
     await settle();
     const text = mount.host().textContent ?? "";
     expect(text).toContain("Nothing open or moving in 30 days.");
-    expect(text).not.toContain("First scan or gap");
+    expect(text).not.toContain("First scan or returned after a gap");
   });
 
   it("plots by build date by default, offering Daily and Weekly only by scan date", async () => {
@@ -609,6 +648,102 @@ describe("the Dependencies trend", () => {
     await act(async () => scanned?.click());
     await settle();
     expect(buttons()).toContain("Weekly");
+  });
+
+  // What each panel reads and draws, by its heading: the table, the time
+  // column and window or the breakdown, and each series drawn with its kind.
+  // Read from the definition its Open in builder link carries, drawn over an
+  // answer with every column filled.
+  const panelsRead = () =>
+    [...mount.host().querySelectorAll(".panel")].flatMap((panel) => {
+      const heading = panel.querySelector("h3")?.textContent?.trim();
+      const link = [...panel.querySelectorAll<HTMLAnchorElement>("a")].find(
+        (each) => each.textContent === "Open in builder",
+      );
+      if (!heading || !link) return [];
+      const definition = linkedDefinition(new URL(link.href, "http://here").searchParams);
+      const option = optionOf(
+        definition,
+        definition.layers.map((layer) => filledAnswer(layer.q)),
+        (token) => token,
+      );
+      const series = (option?.series ?? []) as {
+        type?: string;
+        name?: string;
+        stack?: string;
+        markLine?: unknown;
+        data?: { name?: string }[];
+      }[];
+      const drawn = series
+        .filter((each) => !each.markLine)
+        .flatMap((each) =>
+          each.type === "pie"
+            ? (each.data ?? []).map((part) => `ring ${part.name}`)
+            : [`${each.stack ? "stacked " : ""}${each.type} ${each.name}`],
+        );
+      const read = definition.layers.map((layer) =>
+        [
+          / FROM (\w+)/.exec(layer.q)?.[1] ?? "open_findings",
+          / EVERY (.*?)(?: GROUP BY|$)/.exec(layer.q)?.[1],
+          / GROUP BY (.*?)(?: ORDER BY|$)/.exec(layer.q)?.[1],
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+      return [{ heading, read, drawn }];
+    });
+
+  // Each panel by its place: what is open over the weeks by build date,
+  // with what moved it, then by severity over the same weeks, then the ring
+  // of what is open now. The trend keeps its place at a product with
+  // releases, and the releases have a panel of their own after the ring.
+  const BAND_AREAS = BANDS.map((band) => `stacked line ${BAND_WORDS[band]}`);
+  const BAND_BARS = BANDS.map((band) => `stacked bar ${BAND_WORDS[band]}`);
+  const CALENDAR = [
+    {
+      heading: "Trend: open, new and corrected issues",
+      read: ["backlog built_at WEEK LAST 12 WEEKS", "moves built_at WEEK LAST 12 WEEKS"],
+      drawn: [
+        "stacked line Open issues",
+        "stacked bar New",
+        "stacked bar Returned",
+        "stacked bar Corrected",
+      ],
+    },
+    {
+      heading: "Severity over time",
+      read: ["backlog built_at WEEK LAST 12 WEEKS"],
+      drawn: BAND_AREAS,
+    },
+    {
+      heading: "Open issues by severity",
+      read: ["backlog as_of DAY LAST 1 DAY severity"],
+      drawn: ["ring critical", "ring low"],
+    },
+  ];
+
+  it("draws the trend, severity over time and the ring in their places", async () => {
+    serveEmpty();
+    queried({});
+    mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
+    await settle();
+    expect(panelsRead()).toEqual(CALENDAR);
+  });
+
+  it("keeps the trend in its place at a product with releases, and adds a panel of the releases", async () => {
+    serveEmpty();
+    queried({
+      releases: [
+        ["v2", "critical", 2],
+        ["v1", "low", 5],
+      ],
+    });
+    mount.render(screen(<Home who={person([readingDependencies("sonic")])} />, "/products/sonic"));
+    await settle();
+    expect(panelsRead()).toEqual([
+      ...CALENDAR,
+      { heading: "Open issues in each release", read: ["open_findings release"], drawn: BAND_BARS },
+    ]);
   });
 
   it("reads two weeks by build date as a direction", async () => {

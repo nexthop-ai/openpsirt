@@ -300,7 +300,7 @@ func registerSecurityTestingFigures(api huma.API, in core.Deps) {
 		if err != nil {
 			return nil, err
 		}
-		out, err := analysis.ByRelease(ctx, in.DB.DB, subject, scope, input.Releases)
+		out, _, err := analysis.ByRelease(ctx, in.DB.DB, subject, scope, input.Releases)
 		if err != nil {
 			return nil, core.Refused(in.Logger, err, "the code findings by release could not be counted")
 		}

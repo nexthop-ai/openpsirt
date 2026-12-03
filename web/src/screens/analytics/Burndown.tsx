@@ -1,11 +1,10 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Body } from "../../api/client";
-import { queryFile, runQuery } from "../../api/chartQuery";
+import { textFile } from "../../api/chartQuery";
 import { OpenInBuilder } from "../../ui/OpenInBuilder";
 import { useScope } from "../../app/scope";
 import { useWho } from "../../app/session";
@@ -16,18 +15,9 @@ import { Empty } from "../../ui/Empty";
 import { HeldLine } from "../../ui/HeldLine";
 import { notACredential } from "../../ui/noautofill";
 import { BANDS, FLOORS } from "../../ui/severities";
-import {
-  burnLabel,
-  burndownOf,
-  burndownQueries,
-  burndownOption,
-  FLOWS,
-  LAYOUT,
-  leftNow,
-  paceWords,
-} from "../../ui/burndown";
-import type { Paint } from "../../ui/chartbase";
-import { EChart } from "../../ui/EChart";
+import { paceWords, projectionOf } from "../../ui/burndown";
+import { burndownChart } from "../../ui/chart/builtins";
+import { DefinedChart, useAnswers } from "../../ui/chart/Chart";
 import { Sheet } from "./Sheet";
 import { scopeWords } from "./catalog";
 import { Downloads } from "../../ui/Downloads";
@@ -101,21 +91,16 @@ export function Burndown() {
       ? [{ field: "severity", values: BANDS.slice(0, BANDS.indexOf(floor) + 1) as string[] }]
       : []),
   ];
-  const { backlog, moves } = burndownQueries(where, sinceAsked);
+  const chart = burndownChart(where, sinceAsked, toNoFix);
   const needsBuild =
     !!(narrowed.beneath || narrowed.beneath_purl) && !(at.product && branchOrTag && variant);
 
   const dependencies = holding(useWho().data, "dependency", at.product);
   const figures = counted(dependencies);
-  const burndown = useQuery({
-    queryKey: ["query", backlog, moves],
-    enabled: figures && !needsBuild,
-    retry: false,
-    queryFn: () => Promise.all([runQuery(backlog), runQuery(moves)]),
-  });
+  const burndown = useAnswers(chart, figures && !needsBuild);
 
-  const file = (format: "csv" | "json") => queryFile(backlog, format);
-  const movesFile = (format: "csv" | "json") => queryFile(moves, format);
+  const file = (format: "csv" | "json") => textFile(chart.layers[0]?.q ?? "", format);
+  const movesFile = (format: "csv" | "json") => textFile(chart.layers[1]?.q ?? "", format);
   const change = (set: Record<string, string>, drop: readonly string[] = []) => {
     const next = new URLSearchParams(params);
     for (const name of drop) next.delete(name);
@@ -139,29 +124,23 @@ export function Burndown() {
   ]
     .filter(Boolean)
     .join(" · ");
-  // Both targets come in the notes, so switching the floor asks nothing again.
-  const answered = useMemo(
-    () => (burndown.data ? burndownOf(burndown.data[0], burndown.data[1], toNoFix) : undefined),
-    [burndown.data, toNoFix],
-  );
-  const rows = answered?.rows ?? [];
-  const build = useCallback(
-    (paint: Paint, paper: boolean) => (answered ? burndownOption(answered, paint, paper) : {}),
-    [answered],
-  );
+  // The projection answers both targets whichever comes first, so the
+  // no-fix count at day 0 is read from it with the floor on or off.
+  const backlog = burndown.answers?.[0];
+  const since = backlog?.notes.day_0 ?? "";
+  const projected = backlog?.projection;
+  const projection = backlog ? projectionOf(backlog) : undefined;
+  const open = backlog?.rows?.at(-1)?.[1];
+  const rows = backlog?.rows ?? [];
 
   return (
     <Sheet
-      settled={!figures || needsBuild || burndown.isSuccess}
+      settled={!figures || needsBuild || !!burndown.answers}
       name="Findings burndown"
       answers="how much is left from a day 0, and when only what has no fix is left at this pace."
       of={of}
       asked={[
-        answered
-          ? `from ${answered.notes.since}`
-          : sinceAsked
-            ? `from ${sinceAsked}`
-            : "from the first scan",
+        since ? `from ${since}` : sinceAsked ? `from ${sinceAsked}` : "from the first scan",
         floor && FLOOR_WORDS[floor],
         !toNoFix && "to zero",
       ]
@@ -173,7 +152,7 @@ export function Burndown() {
           <span>Day 0</span>
           <input
             type="date"
-            value={sinceAsked || answered?.notes.since || ""}
+            value={sinceAsked || since}
             onChange={(event) => change({ since: event.target.value })}
           />
         </label>
@@ -233,51 +212,36 @@ export function Burndown() {
         <section className="panel">
           <NeedsOneBuild />
         </section>
-      ) : burndown.isPending ? (
-        <Loading />
-      ) : burndown.isError ? (
+      ) : burndown.error ? (
         <Failed error={burndown.error} what="The burndown could not be read." />
+      ) : !burndown.answers ? (
+        <Loading />
       ) : (
         <>
           <ChosenLine
-            chosen={answered?.notes.chosen ?? []}
-            more={answered?.notes.more_chosen ?? false}
+            chosen={backlog?.notes.chosen ?? []}
+            more={backlog?.notes.more_chosen ?? false}
             asked={!!(narrowed.purl || narrowed.component)}
           />
           {rows.length === 0 ? (
             <Empty title="Nothing to count." detail="Nothing was open here from day 0." />
           ) : (
-            answered && (
+            projection && (
               <section className="panel">
                 <header>
-                  <h3>Left</h3>
+                  <h3>{chart.display.title}</h3>
                   <span style={{ marginLeft: "auto" }}>
-                    {/* By band alone: the no-fix floor is drawn from the
-                        answer's notes, and a second breakdown would split
-                        the backlog into panels that take no layer. */}
-                    <OpenInBuilder
-                      layers={[
-                        { tree: { ...backlog, by: ["severity"] }, show: "lines" },
-                        {
-                          tree: {
-                            ...moves,
-                            where: [...(moves.where ?? []), { field: "move", values: [...FLOWS] }],
-                          },
-                          show: "bars",
-                        },
-                      ]}
-                    />
+                    <OpenInBuilder definition={chart} />
                   </span>
                 </header>
                 <p className="reading">
-                  {sentence(paceWords(answered.notes.projection, leftNow(answered)))}
+                  {sentence(paceWords(projection, typeof open === "number" ? open : 0))}
                 </p>
-                <EChart build={build} label={burnLabel(answered)} height={LAYOUT.height} />
+                <DefinedChart definition={chart} answers={burndown.answers} />
                 <p className="hint">
-                  {answered.notes.start > 0 &&
-                    `${answered.notes.start.toLocaleString()} at the start of day 0, ${answered.notes.start_no_fix.toLocaleString()} with no fix. `}
-                  Pace: the last {answered.notes.projection.days} days. Once per issue in each
-                  package.{" "}
+                  {(projected?.start ?? 0) > 0 &&
+                    `${(projected?.start ?? 0).toLocaleString()} at the start of day 0, ${(projected?.targets?.find((target) => target.measure)?.start ?? 0).toLocaleString()} with no fix. `}
+                  Pace: the last {projection.days} days. Once per issue in each package.{" "}
                   <span className="noprint">
                     Moves: <Downloads href={movesFile} inline />
                   </span>

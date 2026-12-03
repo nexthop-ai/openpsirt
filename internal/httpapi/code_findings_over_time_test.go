@@ -210,25 +210,35 @@ func TestACodeFindingTrendInMonthsIsItsDaysByCalendarMonth(t *testing.T) {
 		}
 		for _, table := range []string{"code_findings", "code_moves"} {
 			days, months := ask(table, "day"), ask(table, "month")
-			want := map[string]float64{}
+			// The first day has no day before it, so what moved in it, and in
+			// the month holding it, is unknown.
+			if table == "code_moves" && (days[0][1] != nil || months[0][1] != nil) {
+				t.Errorf("code_moves answered %v on its first day and %v in its first month, want null in both",
+					days[0][1], months[0][1])
+			}
+			want := map[string]any{}
 			var order []string
 			for _, row := range days {
 				day := row[0].(string)
 				month := day[:7]
 				if _, held := want[month]; !held {
 					order = append(order, month)
+					want[month] = float64(0)
 				}
-				if table == "code_moves" {
-					want[month] += row[1].(float64)
-				} else {
-					want[month] = row[1].(float64)
+				switch {
+				case table != "code_moves":
+					want[month] = row[1]
+				case row[1] == nil || want[month] == nil:
+					want[month] = nil
+				default:
+					want[month] = want[month].(float64) + row[1].(float64)
 				}
 			}
 			if len(months) != 2 || len(order) != 2 {
 				t.Fatalf("%s since %s is %d months over %d calendar months: %v", table, since, len(months), len(order), months)
 			}
 			for i, row := range months {
-				if month := row[0].(string)[:7]; month != order[i] || row[1].(float64) != want[month] {
+				if month := row[0].(string)[:7]; month != order[i] || row[1] != want[month] {
 					t.Errorf("%s answered %v for a month, want %s holding %v", table, row, order[i], want[order[i]])
 				}
 			}
@@ -428,8 +438,10 @@ func TestWhoMayReadCodeFindingsOverTime(t *testing.T) {
 			{"outsider", "code_findings", "mine", "", http.StatusOK, `"rows":[]`},
 			{"security-testing-reader", "code_findings", "theirs", "", http.StatusOK, `"rows":[]`},
 
+			// The first week holds the first day, which has no day before it
+			// to compare, so its moves are unknown.
 			{"security-testing-reader", "code_moves", "mine", "", http.StatusOK,
-				`"rows":[["` + week + `",3],["` + today + `",2]]`},
+				`"rows":[["` + week + `",null],["` + today + `",2]]`},
 			{"reader", "code_moves", "mine", "", http.StatusForbidden, "security testing material"},
 			{"approver", "code_moves", "mine", "", http.StatusOK, `"rows":[]`},
 
@@ -497,6 +509,35 @@ func TestWhoMayReadCodeFindingsOverTime(t *testing.T) {
 			!strings.Contains(w.Body.String(), "cppcheck/default,1") ||
 			!strings.Contains(w.Body.String(), "clang-tidy/default tool-version from not stated to 19.1") {
 			t.Errorf("the file reads %q; want semgrep's disclosed code finding left out and the version change said", w.Body.String())
+		}
+	})
+}
+
+// A projection of code findings reads its pace from the days the trend can
+// compare: day 0 has no day before it, so its moves are out of the pace.
+func TestAProjectionOfCodeFindingsReadsDaysItCanCompare(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		trendSeeded(t, r)
+		w := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodPost, "/v1/query",
+			`{"text":"SELECT as_of, COUNT(*) AS not_fixed FROM code_findings WHERE product = 'mine' `+
+				`EVERY as_of DAY LAST 7 DAYS PROJECT not_fixed TOWARD 0 PACE LAST 7 DAYS"}`)
+		var got struct {
+			Rows       [][]any `json:"rows"`
+			Projection struct {
+				Pace struct {
+					Days int `json:"days"`
+				} `json:"pace"`
+			} `json:"projection"`
+		}
+		if w.Code != http.StatusOK {
+			t.Fatalf("answered %d: %s", w.Code, w.Body.String())
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Rows) != 7 || got.Projection.Pace.Days != 6 {
+			t.Errorf("%d days answered and the pace read over %d; want 7 days and a pace over the 6 after day 0",
+				len(got.Rows), got.Projection.Pace.Days)
 		}
 	})
 }

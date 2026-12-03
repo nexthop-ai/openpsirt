@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import type { ChartQuery } from "../api/chartQuery";
 import { chartBuilderAt } from "../app/routes";
 import type { ChartType } from "./builder";
+import type { Definition } from "./chart/definition";
 import { queryText } from "./queryText";
 
 // The moves a trend draws as bars. A baseline is the whole inventory arriving,
@@ -21,15 +22,26 @@ function opened(tree: ChartQuery): ChartQuery {
   return { ...tree, where: [...(tree.where ?? []), { field: "move", values: DRAWN_MOVES }] };
 }
 
-// The way from a chart to the chart builder holding its own queries, each
-// drawn as the chart draws it, the first one first.
-export function OpenInBuilder({ layers }: { layers: { tree: ChartQuery; show: ChartType }[] }) {
+// The way from a chart to the chart builder holding it whole: its queries,
+// each drawn as the chart draws it, and its display. A chart given as trees
+// alone opens with no display of its own.
+export function OpenInBuilder(
+  props: { definition: Definition } | { layers: { tree: ChartQuery; show: ChartType }[] },
+) {
+  const definition =
+    "definition" in props
+      ? props.definition
+      : {
+          layers: props.layers.map((layer) => ({
+            q: queryText(opened(layer.tree)),
+            show: layer.show,
+          })),
+          display: {},
+        };
   return (
     <Link
       className="linkish noprint"
-      to={chartBuilderAt(
-        layers.map((layer) => ({ text: queryText(opened(layer.tree)), show: layer.show })),
-      )}
+      to={chartBuilderAt(definition)}
       title="The queries this chart draws, in the chart builder"
     >
       Open in builder

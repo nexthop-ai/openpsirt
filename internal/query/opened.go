@@ -49,7 +49,7 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 	if from.IsZero() || from.Before(earliest) {
 		from = earliest
 	}
-	out := Table{Columns: append([]Column{{Name: p.column.Name, Kind: Date}}, columnsOf(q)...)}
+	out := Table{Columns: append([]Column{{Name: p.column.Name, Kind: Date, Label: p.column.Label}}, columnsOf(q)...)}
 
 	type cell struct{ measures []any }
 	var combos [][]any
@@ -145,6 +145,9 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 			}
 			out.Rows = append(out.Rows, row)
 		}
+	}
+	if err := s.labelReleases(ctx, q, &out); err != nil {
+		return Table{}, err
 	}
 	return out, nil
 }

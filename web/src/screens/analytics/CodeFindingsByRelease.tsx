@@ -1,17 +1,17 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { Link } from "react-router-dom";
-import { useCodeFindingsByRelease } from "../../api/codeFindings";
-import { codeFindingsAt } from "../../app/routes";
-import { Releases } from "../../ui/Charts";
+import { codeReleasesChart } from "../../ui/chart/builtins";
+import { Charted, DefinedChart, useAnswers } from "../../ui/chart/Chart";
+import { OpenInBuilder } from "../../ui/OpenInBuilder";
+import { whereOf } from "../../ui/trendSteps";
 import { Empty } from "../../ui/Empty";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
-import { Wide } from "../../ui/Wide";
-import { TIERS, tiersIn } from "../codeTrend";
 import { Sheet } from "./Sheet";
-import { Files, Gate, queryOf, useFigureAsked } from "./securityTesting";
+import { Gate, useFigureAsked } from "./securityTesting";
+import { Downloads } from "../../ui/Downloads";
+import { textFile } from "../../api/chartQuery";
 
 // Whether a release shipped fewer code findings than the one before: what is
 // not fixed on each tagged release now, release over release. A release is a
@@ -26,12 +26,14 @@ export function CodeFindingsByRelease() {
     component: asked.component,
     component_version: asked.component_version,
   };
-  const released = useCodeFindingsByRelease(product, narrowed, !!product && reads);
-  const releases = released.data?.releases ?? [];
-  const tiers = tiersIn(releases.map((each) => each.by_tier));
+  const where = whereOf({ product, ...narrowed });
+  const bars = codeReleasesChart(where, false);
+  const table = codeReleasesChart(where, true);
+  const released = useAnswers(bars, !!product && reads);
+  const releases = released.answers?.[0]?.rows ?? [];
   return (
     <Sheet
-      settled={!product || !reads || released.isSuccess}
+      settled={!product || !reads || !!released.answers}
       name="Code findings by release"
       answers="whether a release shipped fewer code findings than the one before."
       of={of}
@@ -39,17 +41,17 @@ export function CodeFindingsByRelease() {
     >
       <div className="controls">
         {product && reads && (
-          <Files
-            path="/v1/products/{product}/code-findings-by-release.{format}"
-            product={product}
-            query={queryOf(narrowed)}
-          />
+          <span style={{ marginLeft: "auto" }} className="noprint">
+            <Downloads
+              href={(format: "csv" | "json") => textFile(table.layers[0]?.q ?? "", format)}
+            />
+          </span>
         )}
       </div>
       <Gate product={product} code={code}>
         {released.isPending ? (
           <Loading />
-        ) : released.isError ? (
+        ) : released.error ? (
           <Failed error={released.error} what="The code findings by release could not be read." />
         ) : releases.length === 0 ? (
           <section className="panel">
@@ -61,87 +63,27 @@ export function CodeFindingsByRelease() {
         ) : (
           <>
             <section className="panel">
-              <h3>Not fixed in each release</h3>
-              <Releases
-                counts="code findings not fixed"
-                points={releases.map((each) => ({
-                  branch_or_tag: each.branch_or_tag,
-                  branch_or_tag_name: each.branch_or_tag_name,
-                  open: each.not_fixed,
-                  cut: each.cut,
-                }))}
-              />
+              <header>
+                <h3>Not fixed in each release</h3>
+                <span style={{ marginLeft: "auto" }}>
+                  <OpenInBuilder definition={bars} />
+                </span>
+              </header>
+              <DefinedChart definition={bars} answers={released.answers ?? []} />
               <p className="hint">Counted now, once per code finding. Only a fix takes one off.</p>
             </section>
             <section className="panel">
-              <h3>Release by release</h3>
-              <Wide>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Release</th>
-                      <th>Went out</th>
-                      <th className="num">Not fixed</th>
-                      {tiers.map((key) => (
-                        <th key={key} className="num">
-                          {TIERS[key] ?? key}
-                        </th>
-                      ))}
-                      <th className="num" title="Nothing answers them">
-                        Open
-                      </th>
-                      <th className="num" title="Dismissed by a decision or a suppression rule">
-                        Dismissed
-                      </th>
-                      <th className="num" title="Decided not a security issue">
-                        Not security
-                      </th>
-                      <th className="num" title="A comparable run didn't see them">
-                        No longer detected
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {releases.map((each) => {
-                      const on = { branch_or_tag: each.branch_or_tag, ...narrowed };
-                      return (
-                        <tr key={each.branch_or_tag}>
-                          <td>{each.branch_or_tag_name}</td>
-                          <td className="hint">{each.cut}</td>
-                          <td className="num">{each.not_fixed.toLocaleString()}</td>
-                          {tiers.map((key) => (
-                            <td key={key} className="num hint">
-                              {(each.by_tier?.[key] ?? 0).toLocaleString()}
-                            </td>
-                          ))}
-                          <td className="num">
-                            <Link to={codeFindingsAt(product, { ...on, state: "open" })}>
-                              {each.open.toLocaleString()}
-                            </Link>
-                          </td>
-                          <td className="num">
-                            <Link to={codeFindingsAt(product, { ...on, state: "dismissed" })}>
-                              {each.dismissed.toLocaleString()}
-                            </Link>
-                          </td>
-                          <td className="num">
-                            <Link to={codeFindingsAt(product, { ...on, state: "not-security" })}>
-                              {each.not_security.toLocaleString()}
-                            </Link>
-                          </td>
-                          <td className="num">
-                            <Link
-                              to={codeFindingsAt(product, { ...on, state: "no-longer-detected" })}
-                            >
-                              {each.no_longer_detected.toLocaleString()}
-                            </Link>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </Wide>
+              <header>
+                <h3>Release by release</h3>
+                <span style={{ marginLeft: "auto" }}>
+                  <OpenInBuilder definition={table} />
+                </span>
+              </header>
+              <Charted
+                definition={table}
+                what="The code findings by release could not be read."
+                table="Release by release"
+              />
             </section>
           </>
         )}

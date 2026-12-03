@@ -103,10 +103,13 @@ const SAMPLES: Record<string, () => string[]> = {
   advisoryAt: () => [routes.advisoryAt(odd)],
   chartBuilderAt: () => [
     routes.chartBuilderAt(),
-    routes.chartBuilderAt([
-      { text: odd, show: "lines" },
-      { text: odd, show: odd },
-    ]),
+    routes.chartBuilderAt({
+      layers: [
+        { q: odd, show: "lines" },
+        { q: odd, show: "bars", panel: 1 },
+      ],
+      display: { title: odd, series: { open: { color: "accent" } } },
+    }),
   ],
   analyticsReportAt: () => [
     routes.analyticsReportAt(odd),

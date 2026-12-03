@@ -5,17 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
-import { runQuery, type Answer } from "../api/chartQuery";
 import { OpenInBuilder } from "../ui/OpenInBuilder";
-import { useBranchesAndTagsResolving } from "../api/catalog";
 import { unwrap } from "../api/queries";
 import { counted, type Holding } from "../app/families";
 import { findingsPath, scopeQuery, useScope } from "../app/scope";
 import {
-  Mix,
-  Pace,
-  Releases,
-  Ring,
   AxisSwitch,
   StepSwitch,
   type StepUnits,
@@ -31,16 +25,10 @@ import { Count, known } from "../ui/Count";
 import { Failed } from "../ui/Failed";
 import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
-import { Reading } from "../ui/Reading";
 import { mixReading, paceReading, settled } from "../ui/trend";
-import {
-  openNowQuery,
-  releasesOf,
-  releasesQuery,
-  stepsOf,
-  trendQueries,
-  whereOf,
-} from "../ui/trendSteps";
+import { releasesRead, stepsRead, whereOf } from "../ui/trendSteps";
+import { openNowChart, releasesChart, severityChart, trendChart } from "../ui/chart/builtins";
+import { Charted, DefinedChart, useAnswers } from "../ui/chart/Chart";
 import { SOON_DAYS } from "./FindingsFilters";
 
 // Home's Dependencies figures: the estate's open, known exploited, overdue and
@@ -53,15 +41,9 @@ import { SOON_DAYS } from "./FindingsFilters";
 // rather than leaving a page to pass for the answer.
 const OVERDUE_LIMIT = 200;
 
-// The most releases release over release draws.
-const RELEASES_DRAWN = 12;
-
 // The weeks the trend by build date reads: a period each week reads every
 // build, so the cost of a longer window grows with the history.
 const BUILT_WEEKS = 12;
-
-// An answer holding no moves, for a read of what is open alone.
-const noMoves: Answer = { columns: [], rows: [], notes: {} } as unknown as Answer;
 
 // The findings list, narrowed to what a deadline tile counts: undecided, and
 // running out inside the window. Built here so the figure and the screen it
@@ -94,63 +76,40 @@ export function DependencyFigures({
   const where = whereOf(scope);
   // What is open now, split by severity, for the open figure and the ring:
   // the backlog's last day.
-  const trend = useQuery({
-    queryKey: ["home", "open-now", scope],
-    enabled: figures,
-    queryFn: async () => stepsOf(await runQuery(openNowQuery(where)), noMoves),
-  });
-  const points = trend.data ?? [];
+  const ring = openNowChart(where);
+  const trend = useAnswers(ring, figures);
+  const points = stepsRead(trend.answers ?? []);
   // The backlog and its moves at the axis picked: by build date in weeks, each
   // period the newest build's exposure in it, or by scan date in the step
   // picked.
-  const asked =
+  const column = axis === "built" ? "built_at" : "as_of";
+  const periods =
     axis === "built"
-      ? trendQueries(where, "built_at", "week", BUILT_WEEKS)
-      : trendQueries(where, "as_of", step, stepLast(step, units));
-  const plotted = useQuery({
-    queryKey: ["home", "trend", scope, axis, step, asked],
-    enabled: figures && (axis === "built" || stepReady(units)),
-    queryFn: async () => {
-      const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
-      return stepsOf(backlog, moves);
-    },
-  });
-  const shown = plotted.data ?? [];
-  // The other axis. Asked for whenever a product is picked, and drawn instead
-  // of the calendar where the product has releases to plot: a tag never moves
-  // again, and releases months apart read on a calendar as slow drift rather
-  // than the step change they were.
+      ? { unit: "week", last: BUILT_WEEKS }
+      : { unit: step, last: stepLast(step, units) };
+  const paced = trendChart(where, column, periods);
+  const severity = severityChart(where, column, periods);
+  const drawing = figures && (axis === "built" || stepReady(units));
+  const plotted = useAnswers(paced, drawing);
+  const shown = stepsRead(plotted.answers ?? []);
+  // The releases, asked for whenever a product is picked and drawn in a panel
+  // of their own beside the calendar's: a tag never moves again, and releases
+  // months apart read on a calendar as slow drift rather than the step change
+  // they were.
   const releases = useQuery({
     queryKey: ["home", "release-trend", scope],
     enabled: figures && !!at.product,
-    queryFn: async () => releasesOf(await runQuery(releasesQuery(where)), RELEASES_DRAWN),
+    queryFn: () => releasesRead(where),
   });
-  // The releases the chart draws, as the builder opens them: those tags by
-  // name, so the builder draws each whole and the text stays under the groups
-  // bound however many tags a product has. A limit would count rows, and a
-  // release missing a band would let an older one in, cut partway.
-  const releasesOpened = releasesQuery([
-    ...(where ?? []),
-    { field: "release", values: (releases.data ?? []).map((release) => release.branch_or_tag) },
-  ]);
+  // The releases the charts draw: those tags by name, so each is drawn whole
+  // and the text stays under the groups bound however many tags a product
+  // has. A limit would count rows, and a release missing a band would let an
+  // older one in, cut partway.
+  const tagsDrawn = (releases.data ?? []).map((release) => release.branch_or_tag);
+  const released = releasesChart(where, tagsDrawn);
   // Two releases is the fewest that is a shape. One bar reads as broken
-  // rather than as sparse, so the calendar stays until there are two.
+  // rather than as sparse, so the panel waits until there are two.
   const byRelease = (releases.data ?? []).length >= 2;
-  // The query answers each tag by name; a tag is labeled as shown, retired
-  // ones included, because an old release stays on the axis.
-  const tags = useBranchesAndTagsResolving(byRelease ? (at.product ?? "") : "");
-  const shownAs = new Map(
-    // silent-read: an unread list labels each tag by its name, which is a true label.
-    (tags.data?.items ?? []).map((each) => [each.name, each.display_name || each.name]),
-  );
-  // The releases as points of the severity split, each named by its tag and
-  // evenly spaced, because the axis is the sequence.
-  const releaseMix = (releases.data ?? []).map((r) => ({
-    label: shownAs.get(r.branch_or_tag) ?? r.branch_or_tag,
-    open: r.open,
-    by_severity: r.by_severity,
-  }));
-
   // One definition at every scope: the trend's latest point, which counts an
   // issue at each component, at any version, once however many builds hold
   // it. A tile that switched unit as the picker moved would quote two figures
@@ -183,11 +142,7 @@ export function DependencyFigures({
   // twice.
   const widely = !!at.product;
   // One day is the least window whose last step is open now.
-  const allOpen = useQuery({
-    queryKey: ["home", "open-now", "all"],
-    enabled: figures && widely,
-    queryFn: async () => stepsOf(await runQuery(openNowQuery([])), noMoves),
-  });
+  const allOpen = useAnswers(openNowChart([]), figures && widely);
   const allLate = useQuery({
     queryKey: ["home", "running-out", "all"],
     enabled: figures && widely,
@@ -224,7 +179,7 @@ export function DependencyFigures({
   const allRunning = allLate.data?.items ?? [];
   const allOverdue = allRunning.filter((row) => (row.days_left ?? 0) < 0).length;
   const allSoon = allRunning.length - allOverdue;
-  const allPoints = allOpen.data ?? [];
+  const allPoints = stepsRead(allOpen.answers ?? []);
   // Whether the page in hand is the whole list. The two tiles below split one
   // read into overdue and due-soon, so neither half can be compared against
   // the cap on its own. The server says how many rows the question has; that
@@ -336,37 +291,17 @@ export function DependencyFigures({
       <div className="panels trends">
         <div className="panel wide">
           <header>
-            <h3>
-              {byRelease ? "Open issues in each release" : "Trend: open, new and corrected issues"}
-            </h3>
+            <h3>Trend: open, new and corrected issues</h3>
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
-              {byRelease ? "release over release" : axisSaid(axis, step, units)} · {counting}
+              {axisSaid(axis, step, units)} · {counting}
             </span>
-            {!byRelease && <AxisSwitch axis={axis} onAxis={setAxis} />}
-            {!byRelease && axis === "scanned" && <StepSwitch step={step} onStep={setStep} />}
-            <OpenInBuilder
-              layers={
-                byRelease
-                  ? [{ tree: releasesOpened, show: "stacked" }]
-                  : [
-                      { tree: asked.backlog, show: "lines" },
-                      { tree: asked.moves, show: "bars" },
-                    ]
-              }
-            />
+            <AxisSwitch axis={axis} onAxis={setAxis} />
+            {axis === "scanned" && <StepSwitch step={step} onStep={setStep} />}
+            <OpenInBuilder definition={paced} />
           </header>
-          {releases.isError ? (
-            <Failed error={releases.error} what="The release trend could not be read." />
-          ) : !!at.product && releases.isPending ? (
-            <Loading />
-          ) : byRelease ? (
-            <>
-              <Releases points={releases.data ?? []} />
-              <p className="hint">Each release against today&rsquo;s vulnerability data.</p>
-            </>
-          ) : plotted.isError ? (
+          {plotted.error ? (
             <Failed error={plotted.error} what="The trend could not be read." />
-          ) : plotted.isPending ? (
+          ) : !plotted.answers ? (
             <Loading />
           ) : settled(shown).length === 0 ? (
             <p className="hint">
@@ -376,7 +311,7 @@ export function DependencyFigures({
             </p>
           ) : (
             <>
-              <Pace points={shown} unit={axisUnit(axis, step)} timed={axis === "built"} />
+              <DefinedChart definition={paced} answers={plotted.answers} />
               <p className="reading">{paceReading(shown, axisUnit(axis, step), axisLeast(axis))}</p>
               {axis === "built" && (
                 <p
@@ -394,35 +329,15 @@ export function DependencyFigures({
           <header>
             <h3>Severity over time</h3>
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
-              Open, by severity{byRelease ? " · release over release" : ""}
+              Open, by severity
             </span>
-            <OpenInBuilder
-              layers={[
-                byRelease
-                  ? { tree: releasesOpened, show: "stacked" }
-                  : { tree: asked.backlog, show: "area" },
-              ]}
-            />
+            <OpenInBuilder definition={severity} />
           </header>
-          {byRelease ? (
-            <Reading query={releases} what="The release trend could not be read.">
-              {() => (
-                <>
-                  <Mix points={releaseMix} />
-                  <p className="reading">{mixReading(releaseMix, 2)}</p>
-                </>
-              )}
-            </Reading>
-          ) : (
-            <Reading query={plotted} what="The trend could not be read.">
-              {() => (
-                <>
-                  <Mix points={shown} timed={axis === "built"} />
-                  <p className="reading">{mixReading(shown, axisLeast(axis))}</p>
-                </>
-              )}
-            </Reading>
-          )}
+          <Charted definition={severity} enabled={drawing} what="The trend could not be read.">
+            {(answers) => (
+              <p className="reading">{mixReading(stepsRead(answers), axisLeast(axis))}</p>
+            )}
+          </Charted>
         </div>
 
         <div className="panel">
@@ -431,17 +346,40 @@ export function DependencyFigures({
             <span className="eyebrow" style={{ marginLeft: "auto" }}>
               Open now
             </span>
-            <OpenInBuilder layers={[{ tree: openNowQuery(where), show: "ring" }]} />
+            <OpenInBuilder definition={ring} />
           </header>
-          <Reading query={trend} what="The trend could not be read.">
-            {() => (
-              <>
-                <Ring point={points[points.length - 1]} />
-                <p className="reading">Known exploited is counted with what it is rated.</p>
-              </>
-            )}
-          </Reading>
+          <Charted definition={ring} enabled={figures} what="The trend could not be read.">
+            {() => <p className="reading">Known exploited is counted with what it is rated.</p>}
+          </Charted>
         </div>
+
+        {/* Release over release, at a product with two releases: each
+          release's open issues by band, the bar's height its total. */}
+        {releases.isError ? (
+          <div className="panel wide">
+            <Failed error={releases.error} what="The releases could not be read." />
+          </div>
+        ) : (
+          byRelease && (
+            <div className="panel wide">
+              <header>
+                <h3>Open issues in each release</h3>
+                <span className="eyebrow" style={{ marginLeft: "auto" }}>
+                  release over release · {counting}
+                </span>
+                <OpenInBuilder definition={released} />
+              </header>
+              <Charted definition={released} what="The releases could not be read.">
+                {(answers) => (
+                  <>
+                    <p className="reading">{mixReading(stepsRead(answers), 2)}</p>
+                    <p className="hint">Each release against today&rsquo;s vulnerability data.</p>
+                  </>
+                )}
+              </Charted>
+            </div>
+          )
+        )}
       </div>
     </>
   );

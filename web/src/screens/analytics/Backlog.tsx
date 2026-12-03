@@ -1,28 +1,23 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { queryFile, runQuery } from "../../api/chartQuery";
+import { textFile } from "../../api/chartQuery";
 import { scopeQuery, useScope } from "../../app/scope";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
-import { Mix, Pace, stepColumn, stepUnit } from "../../ui/Charts";
 import { settled } from "../../ui/trend";
-import { stepsOf, trendQueries, whereOf } from "../../ui/trendSteps";
+import { stepsRead, whereOf } from "../../ui/trendSteps";
 import { Empty } from "../../ui/Empty";
 import { Sheet } from "./Sheet";
 import { TrendWindow, useTrendWindow } from "./Window";
-import { Wide } from "../../ui/Wide";
 import { useWho } from "../../app/session";
 import { counted, heldLine, holding } from "../../app/families";
 import { HeldLine } from "../../ui/HeldLine";
-// The ladder, written down once. The columns are fixed rather than read off
-// the data: ones that appear and vanish with the rows are columns nobody can
-// build a spreadsheet against.
-import { BANDS, folded } from "../../ui/severities";
 import { Downloads } from "../../ui/Downloads";
 import { OpenInBuilder } from "../../ui/OpenInBuilder";
+import { arrivalsChart, severityChart, trendChart } from "../../ui/chart/builtins";
+import { Charted, DefinedChart, useAnswers } from "../../ui/chart/Chart";
 
 // The direction of the backlog, and the kind of thing making it move.
 //
@@ -47,27 +42,23 @@ export function Backlog() {
   // reads them at the scope.
   const dependencies = holding(useWho().data, "dependency", at.product);
   const figures = counted(dependencies);
-  // The backlog by severity, dismissed issues included, and its moves by
-  // severity, over one selection.
-  const asked = trendQueries(whereOf(scope), "as_of", step, last, true);
-  const trend = useQuery({
-    queryKey: ["backlog", asked],
-    enabled: figures && ready,
-    queryFn: async () => {
-      const [backlog, moves] = await Promise.all([runQuery(asked.backlog), runQuery(asked.moves)]);
-      return stepsOf(backlog, moves);
-    },
-  });
+  // The backlog, dismissed issues included, its moves, by severity, and
+  // what arrived and departed, over one selection.
+  const where = whereOf(scope);
+  const periods = { unit: step, ...(last ? { last } : {}) };
+  const trend = trendChart(where, "as_of", periods);
+  const severity = severityChart(where, "as_of", periods);
+  const arrivals = arrivalsChart(where, periods);
+  const drawn = useAnswers(trend, figures && ready);
 
-  const points = trend.data ?? [];
   // From where scanning began: a leading empty step is the absence of us.
-  const flows = settled(points);
-  const file = (format: "csv" | "json") => queryFile(asked.backlog, format);
-  const movesFile = (format: "csv" | "json") => queryFile(asked.moves, format);
+  const flows = settled(stepsRead(drawn.answers ?? []));
+  const file = (format: "csv" | "json") => textFile(trend.layers[0]?.q ?? "", format);
+  const movesFile = (format: "csv" | "json") => textFile(trend.layers[1]?.q ?? "", format);
 
   return (
     <Sheet
-      settled={!figures || trend.isSuccess}
+      settled={!figures || !!drawn.answers}
       name="Backlog over time"
       answers="whether the backlog is growing, and what kind of thing is making it grow."
       asked={said}
@@ -89,10 +80,10 @@ export function Backlog() {
       {figures && <HeldLine at={dependencies} />}
       {!figures ? (
         <Empty title="Nothing to list." detail={heldLine(dependencies)} />
-      ) : trend.isPending ? (
+      ) : drawn.error ? (
+        <Failed error={drawn.error} what="The backlog could not be read." />
+      ) : !drawn.answers ? (
         <Loading />
-      ) : trend.isError ? (
-        <Failed error={trend.error} what="The backlog could not be read." />
       ) : flows.length === 0 ? (
         <Empty title="Nothing open or moving." detail="No issue was open or moved in the window." />
       ) : (
@@ -101,15 +92,10 @@ export function Backlog() {
             <header>
               <h3>Open, new, returned and corrected</h3>
               <span style={{ marginLeft: "auto" }}>
-                <OpenInBuilder
-                  layers={[
-                    { tree: asked.backlog, show: "lines" },
-                    { tree: { ...asked.moves, by: ["move"] }, show: "bars" },
-                  ]}
-                />
+                <OpenInBuilder definition={trend} />
               </span>
             </header>
-            <Pace points={points} unit={stepUnit(step)} />
+            <DefinedChart definition={trend} answers={drawn.answers} />
             <p className="hint">
               Once per issue in each package. Back after a big inventory change: a mark, not a bar.
             </p>
@@ -119,62 +105,28 @@ export function Backlog() {
             <header>
               <h3>Open by severity</h3>
               <span style={{ marginLeft: "auto" }}>
-                <OpenInBuilder layers={[{ tree: asked.backlog, show: "area" }]} />
+                <OpenInBuilder definition={severity} />
               </span>
             </header>
-            <Mix points={points} />
+            <Charted definition={severity} what="The backlog by severity could not be read." />
             <p className="hint">The share matters as much as the total.</p>
           </section>
 
           <section className="panel">
-            <h3>Arrivals and departures</h3>
+            <header>
+              <h3>{arrivals.display.title}</h3>
+              <span style={{ marginLeft: "auto" }}>
+                <OpenInBuilder definition={arrivals} />
+              </span>
+            </header>
             <p className="hint" style={{ marginTop: 0 }}>
               Both flows, split the same way.
             </p>
-            <Wide>
-              <table>
-                <thead>
-                  <tr>
-                    <th>{stepColumn(step)}</th>
-                    <th>New</th>
-                    {BANDS.map((band) => (
-                      <th key={`in ${band}`}>{band}</th>
-                    ))}
-                    <th>Returned</th>
-                    <th title="Back after an upload that moved much of the build">After a gap</th>
-                    <th>Corrected</th>
-                    {BANDS.map((band) => (
-                      <th key={`out ${band}`}>{band}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {flows.map((point) => {
-                    const arrived = folded(point.new_by_severity ?? {});
-                    const answered = folded(point.corrected_by_severity ?? {});
-                    return (
-                      <tr key={point.at}>
-                        <td className="id">{point.at}</td>
-                        <td>{(point.new ?? 0).toLocaleString()}</td>
-                        {BANDS.map((band) => (
-                          <td key={`in ${band}`} className="hint">
-                            {(arrived[band] ?? 0).toLocaleString()}
-                          </td>
-                        ))}
-                        <td>{(point.returned ?? 0).toLocaleString()}</td>
-                        <td>{(point.restored ?? 0).toLocaleString()}</td>
-                        <td>{(point.corrected ?? 0).toLocaleString()}</td>
-                        {BANDS.map((band) => (
-                          <td key={`out ${band}`} className="hint">
-                            {(answered[band] ?? 0).toLocaleString()}
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </Wide>
+            <Charted
+              definition={arrivals}
+              what="The arrivals and departures could not be read."
+              table="Arrivals and departures"
+            />
           </section>
         </>
       )}

@@ -145,6 +145,28 @@ SELECT moved_at, move, COUNT(*) FROM code_moves
 EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
 ```
 
+### Code findings by release
+
+| | |
+|---|---|
+| Name | `code_releases` |
+| One row | A code finding not fixed on a build of a tagged release, once however many of its builds hold it, counted now |
+| Time column | None: read now, never with `EVERY` |
+| Answers | What each release still holds from security testing, by tier or by state |
+| Breaks down by | `release` first, then `released_on` or `tier` |
+| Needs | A condition on `product` naming one, and reading security testing material |
+
+A count's own `FILTER` names one `state` (`open`, `dismissed`, `not-security`,
+`no-longer-detected`) or `tier` values, never both. Without `LIMIT` the answer
+is the newest 12 releases. `LIMIT n` counts releases, each a row or a row for
+each tier: it keeps the first n in the order asked, out of the newest 50.
+`truncated` says releases were left out.
+
+```sql
+SELECT release, COUNT(*) AS not_fixed, COUNT(*) FILTER (WHERE state = 'open') AS open
+FROM code_releases WHERE product = 'mine' GROUP BY release ORDER BY release
+```
+
 ## Credentials
 
 A query is a person's read. Send it from a signed-in session, or with a
@@ -282,24 +304,14 @@ What is left in one product, critical and high, by band and fix, from 1 March:
     ["2026-03-01", "medium", true, 0]
   ],
   "truncated": false,
-  "notes": {
-    "day_0": "2026-03-01",
-    "start": 2,
-    "start_no_fix": 1,
-    "rate": {"days": 14, "done": 3, "added": 1, "per_day": 0.14, "converging": true},
-    "toward": [
-      {"target": "no_fix_floor", "count": 1, "reached_on": "2026-03-23"},
-      {"target": "zero", "count": 0, "reached_on": "2026-04-06"}
-    ]
-  }
+  "notes": {"day_0": "2026-03-01"}
 }
 ```
 
-The rows are cut here. On a daily backlog by `as_of` with `dismissed = false`, and never by week or month, `notes` carries what was in it at
-day 0's start, the latest 14 days' pace, and where that pace takes it: the
-no-fix floor, what has no fixed version today, then zero, each with
-`reached_on` where it is reached. `chosen` names the packages a `component` or
-`purl` filter matched.
+The rows are cut here. `notes` carries the day 0 the periods start from, and
+`chosen` names the packages a `component` or `purl` filter matched. The pace
+and where it takes the backlog come from `PROJECT`, in `projection` (§ The
+answer).
 
 | Rule | Detail |
 |---|---|
@@ -374,6 +386,9 @@ naming the character it starts at.
 | `COUNT(DISTINCT issue)` | Counts distinct issues | `issues` |
 | `COUNT(DISTINCT component)` | Counts distinct components | `components` |
 | `COUNT(DISTINCT product, issue, component)` | Counts issues at components, once in each product | `issues_at_components` |
+| `COUNT(*) FILTER (WHERE severity = 'high') AS high` | A filtered count: only what its own conditions keep, on top of the query's `WHERE`, in a column of its own name | A count's `where` and `as` |
+| `AS name` after a count | The count's column name: a lower-case letter, then lower-case letters, digits and underscores, 60 at most | A count's `as` |
+| `PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace` | Where the latest pace takes one count, and the day it reaches each target; after `EVERY` | `project` |
 | `FROM open_findings`, `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves` | The one table | `from` |
 | `EVERY as_of DAY`, `EVERY moved_at WEEK`, `EVERY opened_at MONTH` | Divides the time column into periods; this product's own, not SQL | `every` |
 | `SINCE DATE '2026-03-01'` | The first period starts that day | `every.since` |
@@ -396,10 +411,14 @@ naming the character it starts at.
 | One statement | One closing `;` at most |
 | Length | 4,096 characters at most |
 | `EVERY` | After `WHERE`, before `GROUP BY`; its column needs no `GROUP BY`; no `ORDER BY` or `LIMIT` beside it |
+| A count's own `FILTER` | Names only the fields the catalog marks `counted`; a severity there keeps the bands named, never a band and every worse one |
+| A measure counted twice | Each count but one needs its own `AS` |
+| `PROJECT` | On `backlog` by `as_of` with `dismissed = FALSE` and no `fix_released` filter, or on `code_findings` by `as_of`, with no `GROUP BY`; the projected count holds no `FILTER` of its own; each target is another count or a whole number; the pace is 1 to 91 days or 1 to 13 weeks, 14 days where `PACE` is left out |
 
 Not offered, each refused by name: `OR`, `NOT`, comparisons other than `=` and
 `IN` (`<>`, `<`, `LIKE`, `BETWEEN`, `IS NULL`), `JOIN` and other tables,
-subqueries, `WITH`, `UNION`, `HAVING`, `OFFSET`, `SELECT *`, `AS`, functions
+subqueries, `WITH`, `UNION`, `HAVING`, `OFFSET`, `SELECT *`, `AS` anywhere
+but after a count or a projection, functions
 other than `COUNT`, a second `ORDER BY` key, double-quoted identifiers,
 comments, and a second statement.
 
@@ -417,8 +436,9 @@ comments, and a second statement.
 
 | Part | Holds |
 |---|---|
-| `columns` | Over time, the step first; the breakdowns, then the measures, each with its name and kind: `text`, `boolean`, `count` or `date` |
-| `rows` | One row per group, each value in its column's kind |
+| `columns` | Over time, the step first; the breakdowns, then the measures, each with its name, kind (`text`, `boolean`, `count` or `date`) and `label`; a breakdown with words of its own carries `labels`, one per value, such as a tag's shown name for a release |
+| `rows` | One row per group, each value in its column's kind; a count of moves is `null` where the period holds nothing to compare against |
+| `projection` | Where the query projects: the count projected, the line's name, the pace read, each target with its value today and the day it is reached, and the line's points from today |
 | `truncated` | Whether more groups matched than the limit let through |
 | `notes.limit` | The limit in force: the one asked for, or the deployment's bound. Not over time |
 | `query` | The query answered, as JSON members: the one its text wrote where it was sent as text |
@@ -571,6 +591,52 @@ SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = T
 }
 ```
 
+### The burndown
+
+The Findings burndown sheet is two queries and a display, and opens whole in
+the chart builder. The first is what is open each day since day 0, by band and
+with no fix yet, projected at the last fortnight's pace:
+
+```sql
+SELECT as_of, COUNT(*) AS open,
+       COUNT(*) FILTER (WHERE severity = 'critical') AS critical,
+       COUNT(*) FILTER (WHERE severity = 'high') AS high,
+       COUNT(*) FILTER (WHERE severity = 'medium') AS medium,
+       COUNT(*) FILTER (WHERE severity = 'low') AS low,
+       COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet
+FROM backlog WHERE product = 'mine' AND dismissed = FALSE
+EVERY as_of DAY SINCE DATE '2026-11-01'
+PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
+```
+
+The second is each day's moves, one filtered count a move, with what was added
+and what was done:
+
+```sql
+SELECT moved_at,
+       COUNT(*) FILTER (WHERE move = 'new') AS new,
+       COUNT(*) FILTER (WHERE move = 'returned') AS returned,
+       COUNT(*) FILTER (WHERE move = 'fixed') AS fixed,
+       COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed,
+       COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan,
+       COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap,
+       COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added,
+       COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done
+FROM moves WHERE product = 'mine'
+EVERY moved_at DAY SINCE DATE '2026-11-01'
+```
+
+| Drawn | From |
+|---|---|
+| Open, each band, No fix yet | The first query's columns, each named by its `AS` made readable |
+| At this pace, dotted | The first answer's `projection.points`; the line runs to `no_fix_yet` and stops there |
+| The day the floor is reached | `projection.targets[0].reached_on` |
+| New and returned above a zero line, fixed and dismissed below it | The second query's columns, the display setting fixed and dismissed below zero |
+| First scan and Returned after a gap as dashed rules | The display marking `first_scan` and `returned_after_a_gap` |
+| Added and done since day 0 | The display drawing `added` and `done` as running totals in a third panel |
+
+Turning "Stop at no fix" off sends the first query with `TOWARD 0` alone.
+
 ## Refusals
 
 A query the server cannot answer is refused with 422, naming the first thing
@@ -611,6 +677,18 @@ syntax.
 | A severity filter over time that skips a band | Every band from `critical` down to the least kept |
 | A breakdown over time the table does not offer, `sort` or `limit` over time, `opened_at` included | The table's breakdowns; rows come in period order |
 | `COUNT(DISTINCT …)` on `backlog`, `moves`, `code_findings` or `code_moves` | `COUNT(*)` |
+| A count's own `FILTER` on a field the catalog does not mark `counted`, or on a field its time column does not offer | A field the catalog marks `counted`, or the condition moved to the query's `WHERE` |
+| An `AS` that is not a lower-case name, repeats a column of the table or another count's name, or a measure counted twice without names | A name of lower-case letters, digits and underscores, once in the answer |
+| `PROJECT` on `moves` or `code_moves` | `backlog` or `code_findings`, which hold a level |
+| `PROJECT` by `built_at`, or on `open_findings` | `FROM backlog EVERY as_of DAY` |
+| `PROJECT` beside `GROUP BY` | One line: each part counted with a `FILTER (WHERE …)` of its own |
+| `PROJECT` of a count with its own `FILTER` | Its conditions moved to the query's `WHERE` |
+| `PROJECT` on `backlog` without `dismissed = FALSE`, or with a `fix_released` filter | `dismissed = FALSE`, and the `fix_released` side named as a target |
+| No target, a target named twice, a negative number, the projected count as its own target, or a name that is no count | A count of the query or a whole number |
+| A pace past 91 days or 13 weeks, below one, or in months | A pace in that range |
+| `code_releases` without a `product` condition naming one, without `GROUP BY release` first, or with `EVERY` or `PROJECT` | One product, `release` as the first breakdown, and neither |
+| A `code_releases` count naming several states, or a state beside a tier breakdown | One state a count, or the tiers without states |
+| `LIMIT` on `code_releases` below 1 or above 50 | A limit in that range, or none for the newest 12 |
 
 A product you cannot read holds nothing for you: naming it answers exactly as
 naming one never declared: zero, or no groups. A pipeline's key is refused with 403.

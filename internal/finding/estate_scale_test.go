@@ -443,6 +443,25 @@ func chart(t *testing.T, e *estate, db *database.DB, tree query.Tree) func(conte
 	}
 }
 
+// counts is each measure named, counted under no conditions of its own.
+func counts(names ...string) []query.MeasureAsked {
+	out := make([]query.MeasureAsked, 0, len(names))
+	for _, name := range names {
+		out = append(out, query.MeasureAsked{Name: name})
+	}
+	return out
+}
+
+// parsed is a query's text as its tree.
+func parsed(t *testing.T, text string) query.Tree {
+	t.Helper()
+	tree, err := query.Parse(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tree
+}
+
 // The reads a product's screens send over the estate.
 func TestMeasureTheEstate(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, db *database.DB) {
@@ -475,24 +494,40 @@ func TestMeasureTheEstate(t *testing.T) {
 				return got.Fixed, err
 			}},
 			{"home, open now", chart(t, e, db, query.Tree{From: query.Backlog,
-				Measures: []string{"issues_at_components"}, By: []string{"severity"}, Where: where,
+				Measures: counts("issues_at_components"), By: []string{"severity"}, Where: where,
 				Every: every("as_of", "day", 1)})},
 			{"home, backlog by build date", chart(t, e, db, query.Tree{From: query.Backlog,
-				Measures: []string{"issues_at_components"}, By: []string{"severity"}, Where: where,
+				Measures: counts("issues_at_components"), By: []string{"severity"}, Where: where,
 				Every: every("built_at", "week", 12)})},
 			{"home, moves by build date", chart(t, e, db, query.Tree{From: query.Moves,
-				Measures: []string{"moves"}, By: []string{"move"}, Where: where,
+				Measures: counts("moves"), By: []string{"move"}, Where: where,
 				Every: every("built_at", "week", 12)})},
-			{"home, releases", chart(t, e, db, query.Tree{Measures: []string{"issues_at_components"},
+			{"home, releases", chart(t, e, db, query.Tree{Measures: counts("issues_at_components"),
 				By: []string{"release", "severity"}, Where: where,
 				Sort: &query.Sort{By: "release", Descending: true}})},
 			{"burndown, backlog", chart(t, e, db, query.Tree{From: query.Backlog,
-				Measures: []string{"issues_at_components"}, By: []string{"severity", "fix_released"},
+				Measures: counts("issues_at_components"), By: []string{"severity", "fix_released"},
 				Where: append(slices.Clone(where), query.Condition{Field: "dismissed", Values: []any{false}}),
 				Every: &query.Every{Column: "as_of", Unit: "day"}})},
 			{"burndown, moves", chart(t, e, db, query.Tree{From: query.Moves,
-				Measures: []string{"moves"}, By: []string{"move"}, Where: where,
+				Measures: counts("moves"), By: []string{"move"}, Where: where,
 				Every: &query.Every{Column: "moved_at", Unit: "day"}})},
+			// The two texts the burndown sheet sends: filtered counts in
+			// place of breakdowns, and the projection.
+			{"burndown text, backlog", chart(t, e, db, parsed(t, "SELECT as_of, COUNT(*) AS open, "+
+				"COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, "+
+				"COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, "+
+				"COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = '"+
+				e.w.Product.Name+"' AND dismissed = FALSE EVERY as_of DAY "+
+				"PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"))},
+			{"burndown text, moves", chart(t, e, db, parsed(t, "SELECT moved_at, "+
+				"COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, "+
+				"COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, "+
+				"COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, "+
+				"COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, "+
+				"COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, "+
+				"COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves WHERE product = '"+
+				e.w.Product.Name+"' EVERY moved_at DAY"))},
 		} {
 			took, n := median(t, asked.read)
 			t.Logf("%s: %-28s %9s (%d)", db.Server.Engine, asked.name, took.Round(time.Millisecond), n)

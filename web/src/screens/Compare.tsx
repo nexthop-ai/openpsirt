@@ -15,7 +15,10 @@ import { Unread } from "../ui/Reading";
 import { Outcome } from "../ui/Outcome";
 import { drawn, said } from "../ui/states";
 import { Severity } from "../ui/Severity";
-import { Across } from "../ui/Charts";
+import { acrossChart } from "../ui/chart/builtins";
+import { releasesRead } from "../ui/trendSteps";
+import { Charted } from "../ui/chart/Chart";
+import { OpenInBuilder } from "../ui/OpenInBuilder";
 import { PickPair, useBuildPair } from "../ui/PickBuild";
 import { inventoryComparisonAt, runAt, type Build } from "../app/routes";
 import { fileAt } from "../api/links";
@@ -96,15 +99,16 @@ export function Compare() {
     enabled: figures && ready,
   });
 
-  // Every build, not the two being compared. The comparison answers "what
-  // changed between these two"; this answers "is it getting better or worse",
-  // which is the question a release note cannot.
+  // The latest releases with something open, by tag, as Home reads them: the
+  // chart names them, so it answers whole however many tags the product has.
+  const where = [{ field: "product", values: [product] }];
   const releases = useQuery({
-    queryKey: ["releases", product],
+    queryKey: ["query", "compare-releases", product],
     enabled: figures,
-    queryFn: async () =>
-      unwrap(await api.GET("/v1/products/{product}/releases", { params: { path: { product } } })),
+    queryFn: () => releasesRead(where),
   });
+  const tags = (releases.data ?? []).map((release) => release.branch_or_tag);
+  const across = acrossChart(where, tags);
 
   return (
     <>
@@ -118,13 +122,19 @@ export function Compare() {
 
       {figures && <HeldLine at={dependencies} />}
       <Unread of={releases} what="The releases could not be read." />
-      {figures && (releases.data?.items ?? []).length > 1 && (
-        <div className="card">
+      {figures && tags.length > 0 && (
+        <div className="panel">
           <header>
             <h3>Open findings by release</h3>
+            <span style={{ marginLeft: "auto" }}>
+              <OpenInBuilder definition={across} />
+            </span>
           </header>
-          <Across releases={releases.data?.items ?? []} />
-          <p className="hint">Every open finding at each build, before any minimum severity.</p>
+          <Charted definition={across} what="The releases could not be read." />
+          <p className="hint">
+            Every open finding on the {tags.length} latest releases with something open, before any
+            minimum severity.
+          </p>
         </div>
       )}
 

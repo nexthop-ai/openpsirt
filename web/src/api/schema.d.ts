@@ -6487,7 +6487,13 @@ export interface paths {
          *
          *     `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot, a dismissed one included and marked `dismissed`; `moves`, each move into or out of the backlog; `code_findings`, each code finding not fixed at a snapshot; or `code_moves`, each code finding opened or fixed. These four are read only with `every`, which divides a time column into days, weeks or calendar months and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A period of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by `built_at`, the backlog of the newest build by build date in it. A period of `moves` is every move in it. On `open_findings`, `every` divides `opened_at`: an issue at a component, by its identifying name, is in the period its earliest open finding opened in, with every later finding of it, and in none where that is before the first period.
          *
-         *     `code_findings` and `code_moves` are read by a reader of security testing material, with `since` or `last`: in the product named, where anybody else reading that product is refused with 403, or with no product named, in every product whose security testing material you read. Their `notes` carry the analyzer changes in the periods and how many code findings are no longer detected now. A breakdown by `release` counts each tag of one product, in the order the tags went out. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and on a daily count of the backlog kept to `dismissed` false, what was in it then, the latest pace and the day it reaches the no-fix floor and zero.
+         *     `code_findings` and `code_moves` are read by a reader of security testing material, with `since` or `last`: in the product named, where anybody else reading that product is refused with 403, or with no product named, in every product whose security testing material you read. Their `notes` carry the analyzer changes in the periods and how many code findings are no longer detected now. A breakdown by `release` counts each tag of one product, in the order the tags went out. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and the packages a component name chose.
+         *
+         *     `code_releases` is the code findings each tagged release of one product holds now, read by a reader of security testing material. It names one product, breaks down by `release` first, and takes neither `every` nor `project`. A count's own `where` names one `state` (`open`, `dismissed`, `not-security` or `no-longer-detected`) or `tier` values, never both. Without `limit` the answer is the newest releases a chart plots; with it, the first that many releases in the order asked, out of the most a chart plots. `limit` counts releases, and `truncated` says releases were left out.
+         *
+         *     A count may hold conditions of its own and a name: `{"measure":"issues_at_components","where":[{"field":"fix_released","values":[false]}],"as":"no_fix_yet"}`, in text `COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet`. A screen heads each column with its name.
+         *
+         *     `project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward one or more targets, each another count or a number, and answers `projection`: the pace, the day each target is reached, and the projected line's points. On `backlog` the query keeps `dismissed` false and holds no `fix_released` filter, since the pace is read from every move of the selection.
          *
          *     Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown or filter on branch or tag, or on variant, needs a filter on product naming exactly one.
          *
@@ -6495,7 +6501,7 @@ export interface paths {
          *
          *     An answer holds at most the limit's groups; `truncated` says more matched. Findings you may not read are in no count, so two people asking may get different answers.
          *
-         *     A query may be sent as text instead, alone in `text`: `SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset of SQL over one table, and every SQL keyword in it does what it does in SQL. `EVERY` is this product's own: `SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 30 DAYS`. Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character it starts at and what to write there instead. Text past 4096 characters is refused: send fewer filter values. Text without `LIMIT` asks for every group, and is refused where more groups match than the deployment's cap: add a `LIMIT`, or narrow it with `WHERE`.
+         *     A query may be sent as text instead, alone in `text`: `SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset of SQL over one table, and every SQL keyword in it does what it does in SQL. `EVERY` is this product's own: `SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 30 DAYS`, and so is `PROJECT`: `SELECT as_of, COUNT(*) AS open FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD 0`. Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character it starts at and what to write there instead. Text past 4096 characters is refused: send fewer filter values. Text without `LIMIT` asks for every group, and is refused where more groups match than the deployment's cap: add a `LIMIT`, or narrow it with `WHERE`.
          *
          *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
          */
@@ -13902,9 +13908,11 @@ export interface components {
             columns: components["schemas"]["QueryColumnBody"][] | null;
             /** @description What the answer says about itself */
             notes: components["schemas"]["QueryNotesBody"];
+            /** @description Where the latest pace takes the count the query projects. Absent where it projects none */
+            projection?: components["schemas"]["QueryProjectionBody"];
             /** @description The query answered, as members: what its text wrote where it was sent as text */
             query: components["schemas"]["QueryBody"];
-            /** @description One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind */
+            /** @description One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind. A count of moves is null in a period with nothing before it to compare against: the first period of code_moves, and every move but a first scan in the first period of moves by built_at */
             rows: (unknown[] | null)[] | null;
             /** @description Whether more groups matched than the limit let through */
             truncated: boolean;
@@ -13920,18 +13928,20 @@ export interface components {
             by?: string[] | null;
             /** @description The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves, code_findings and code_moves; on open_findings, it divides opened_at alone */
             every?: components["schemas"]["QueryEvery"];
-            /** @description The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; or code_moves, each code finding opened or fixed. Absent, open_findings */
+            /** @description The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; code_moves, each code finding opened or fixed; or code_releases, the code findings each tagged release of one product holds now. Absent, open_findings */
             from?: string;
             /**
              * Format: int64
              * @description The most groups answered, from 1 to the deployment's cap. Absent, the cap
              */
             limit?: number;
-            /** @description The measures asked for, by catalog name, at least one. Each becomes a column after the breakdowns */
-            measures?: string[] | null;
+            /** @description The counts asked for, at least one, each a measure by its catalog name or a count with conditions and a name of its own. Each becomes a column after the breakdowns. A measure is named once unless each count of it has its own name */
+            measures?: (string | components["schemas"]["QueryCount"])[] | null;
+            /** @description Where the latest pace takes one count of a query over time. On backlog by as_of kept to dismissed false with no fix_released filter, or on code_findings by as_of, with no breakdown */
+            project?: components["schemas"]["QueryProject"];
             /** @description The order of the groups. Absent, the order of a breakdown that has one, such as release, and otherwise the first measure, most first */
             sort?: components["schemas"]["QuerySort"];
-            /** @description The query written as text, a subset of SQL over one table with an EVERY clause of its own, up to 4096 characters. Sent alone, in place of from, every, measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE */
+            /** @description The query written as text, a subset of SQL over one table with EVERY and PROJECT clauses of its own, up to 4096 characters. Sent alone, in place of from, every, measures, by, where, sort, limit and project. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE */
             text?: string;
             /** @description The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared */
             where?: components["schemas"]["QueryCondition"][] | null;
@@ -13976,7 +13986,13 @@ export interface components {
              * @enum {string}
              */
             kind: "text" | "boolean" | "count" | "date";
-            /** @description The time column, breakdown or measure, by its catalog name */
+            /** @description The words a screen heads the column with: a count's as with its underscores as spaces and its first letter in capitals, or the catalog's label */
+            label: string;
+            /** @description The words a screen shows each value of a breakdown by, keyed by the value as a row writes it, true and false as text. Absent where the values are shown as written */
+            labels?: {
+                [key: string]: string;
+            };
+            /** @description The time column or breakdown by its catalog name, or the count by its as or its measure's name */
             name: string;
         };
         QueryCondition: {
@@ -13984,6 +14000,14 @@ export interface components {
             field: string;
             /** @description The values kept: text for a text field, true or false for a boolean one. A finding holding any of them is kept */
             values: unknown[] | null;
+        };
+        QueryCount: {
+            /** @description The name of the count's column: a lower-case letter, then lower-case letters, digits and underscores, 60 at most. A screen heads the column with it, its underscores as spaces and its first letter in capitals. Absent, the measure's name */
+            as?: string;
+            /** @description The measure counted, by its catalog name */
+            measure: string;
+            /** @description The conditions this count alone holds to, on top of the query's where, each on a different field the table's catalog marks counted. A severity condition here keeps the bands named, never a band and every worse one */
+            where?: components["schemas"]["QueryCondition"][] | null;
         };
         QueryEvery: {
             /** @description The time column divided, one of the table's: as_of or built_at on backlog, moved_at or built_at on moves, as_of on code_findings, moved_at on code_moves, opened_at on open_findings */
@@ -14003,6 +14027,8 @@ export interface components {
             and_worse?: boolean;
             /** @description Whether a query may break down by it */
             breakdown: boolean;
+            /** @description Whether a count's own where may name it */
+            counted?: boolean;
             /** @description What it holds */
             description: string;
             /** @description Whether a query may filter on it */
@@ -14014,6 +14040,12 @@ export interface components {
             kind: "text" | "boolean" | "count" | "date";
             /** @description The name a screen shows */
             label: string;
+            /** @description The words a screen shows each value by, keyed by the value as a row writes it, true and false as text. Absent where values are shown as written */
+            labels?: {
+                [key: string]: string;
+            };
+            /** @description Whether every query of the table breaks down by it first */
+            leads?: boolean;
             /** @description The name a query uses */
             name: string;
             /** @description The field a filter on it refines, which the query also filters on */
@@ -14074,44 +14106,99 @@ export interface components {
              * @description On code_findings and code_moves, how many code findings in the selection a comparable run did not see, now. Absence closes nothing, so these are counted as not fixed; a return clears an absence, so the count has no history
              */
             no_longer_detected?: number;
-            /** @description On the same count, the latest pace of moves out against moves in */
-            rate?: components["schemas"]["QueryRateBody"];
-            /**
-             * Format: int64
-             * @description On a daily count of the backlog kept to dismissed false, the issues at components in the backlog at the start of day 0
-             */
-            start?: number;
-            /**
-             * Format: int64
-             * @description On the same count, how many of those had no fix released
-             */
-            start_no_fix?: number;
-            /** @description On the same count, where that pace takes the backlog: the no-fix floor, then zero */
-            toward?: components["schemas"]["QueryTowardBody"][] | null;
         };
-        QueryRateBody: {
+        QueryPace: {
             /**
              * Format: int64
-             * @description New and returned moves over those days
+             * @description How many days or weeks back: up to 91 days or 13 weeks
+             */
+            last: number;
+            /** @description Whether last counts days or weeks: day or week */
+            unit: string;
+        };
+        QueryPaceBody: {
+            /**
+             * Format: int64
+             * @description What joined the level over those days: new and returned moves on backlog, code findings opened on code_findings
              */
             added: number;
             /** @description Whether done outran added over those days */
             converging: boolean;
             /**
              * Format: int64
-             * @description The latest days the pace is read over: 14, or every day where fewer are answered
+             * @description The latest days the pace is read over: those asked, or every day where fewer are answered
              */
             days: number;
             /**
              * Format: int64
-             * @description Fixed and dismissed moves over those days
+             * @description What left the level over those days: fixed and dismissed moves on backlog, fixes on code_findings
              */
             done: number;
             /**
              * Format: double
-             * @description Done less added, a day. Zero or below is a backlog not converging
+             * @description Done less added, a day. Zero or below is a level not converging
              */
             per_day: number;
+        };
+        QueryProject: {
+            /** @description The name of the projected line, as a count's as is written. Absent, projected */
+            as?: string;
+            /** @description The count projected, by its column's name. It holds no where of its own */
+            measure: string;
+            /** @description The latest days the pace is read over. Absent, 14 days */
+            pace?: components["schemas"]["QueryPace"];
+            /** @description The targets, in order. The projected line runs to the first; each is answered with the day the pace reaches it */
+            toward: components["schemas"]["QueryTarget"][] | null;
+        };
+        QueryProjectedPointBody: {
+            /**
+             * Format: date
+             * @description The day: today, each period's last day after it, and the line's end
+             */
+            at: string;
+            /**
+             * Format: double
+             * @description Where the pace takes the projected count by that day, never below the first target
+             */
+            count: number;
+        };
+        QueryProjectionBody: {
+            /** @description The words a screen names the line by: its name with underscores as spaces and its first letter in capitals */
+            label: string;
+            /** @description The count projected, by its column's name */
+            measure: string;
+            /** @description The projected line's name, as the query gives it */
+            name: string;
+            /** @description The latest pace, read over the whole selection toward the first target */
+            pace: components["schemas"]["QueryPaceBody"];
+            /** @description The projected line, from today to the day it reaches the first target or, where that is later, as far past today as the first period starts before it. Empty where the level does not converge or is at the first target */
+            points: components["schemas"]["QueryProjectedPointBody"][] | null;
+            /**
+             * Format: int64
+             * @description On backlog, what the count held at the start of the first period
+             */
+            start?: number;
+            /** @description Every target, in the order the query names them */
+            targets: components["schemas"]["QueryReachedBody"][] | null;
+        };
+        QueryReachedBody: {
+            /**
+             * Format: int64
+             * @description What the target stands for today: the count's value on the last day, or the number
+             */
+            count: number;
+            /** @description The count aimed at, by its column's name. Absent for a number */
+            measure?: string;
+            /**
+             * Format: date
+             * @description The day the pace takes the projected count to the target. Absent where it does not converge, where it is at the target already, or where it would take more than ten years
+             */
+            reached_on?: string;
+            /**
+             * Format: int64
+             * @description On backlog, what the count held at the start of the first period. Absent for a number and on code_findings
+             */
+            start?: number;
         };
         QuerySort: {
             /** @description A breakdown or a measure of this query, by its catalog name. A breakdown with a fixed set of values sorts in the catalog's order of them */
@@ -14130,6 +14217,8 @@ export interface components {
             measures: components["schemas"]["QueryMeasureBody"][] | null;
             /** @description The name a query reads FROM */
             name: string;
+            /** @description Whether it is read now, never over time, so a query of it names no EVERY */
+            now: boolean;
             /** @description Whether a query of it breaks down one way at most */
             one_breakdown: boolean;
             /** @description One line saying what the table answers, as a screen shows it beside the label */
@@ -14138,6 +14227,15 @@ export interface components {
             time: components["schemas"]["QueryTimeBody"][] | null;
             /** @description Whether EVERY over it names SINCE or LAST */
             windowed: boolean;
+        };
+        QueryTarget: {
+            /**
+             * Format: int64
+             * @description A number, 0 or more. Send this or measure
+             */
+            count?: number;
+            /** @description Another count of the query, by its column's name: its as, or its measure's name. Send this or count */
+            measure?: string;
         };
         QueryTimeBody: {
             /** @description What moment it holds */
@@ -14155,20 +14253,6 @@ export interface components {
             name: string;
             /** @description The units it is divided by */
             units: string[] | null;
-        };
-        QueryTowardBody: {
-            /**
-             * Format: int64
-             * @description The count the target stands for today
-             */
-            count: number;
-            /**
-             * Format: date
-             * @description The day the backlog reaches the target at that pace. Absent where it does not converge, where it is at the target already, or where it would take more than ten years
-             */
-            reached_on?: string;
-            /** @description What the projection aims at: no_fix_floor, today's issues at components with no fix released, or zero */
-            target: string;
         };
         QueryUnitBody: {
             /** @description The name a screen shows a series by the unit by */

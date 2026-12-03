@@ -9,7 +9,7 @@ import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
 import { Wide } from "../../ui/Wide";
 import { at as minute } from "../../ui/when";
-import { REASONS } from "../codeTrend";
+import { REASONS } from "../../ui/chart/changes";
 import { Sheet } from "./Sheet";
 import { FIRST_WEEKS, MOST_WEEKS, Segments, TREND_WEEKS, boundedAsked, weeksWords } from "./Window";
 import { Files, Gate, inDays, queryOf, useFigureAsked } from "./securityTesting";

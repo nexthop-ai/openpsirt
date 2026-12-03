@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -44,16 +45,87 @@ type QueryEvery struct {
 	Last   *int   `json:"last,omitempty" doc:"How many periods, the last ending today: up to 730 days, 104 weeks or 24 months. Months start on the first of the earliest, except where 24 months reach 731 days, when the first starts a day late. Sent instead of since"`
 }
 
+// QueryMeasure is one count a query asks for: a measure by its catalog name,
+// sent as that name alone, or with conditions of its own and a name for its
+// column, sent as an object.
+type QueryMeasure struct {
+	Measure string
+	Where   []QueryCondition
+	As      string
+}
+
+// queryCount is a count sent as an object.
+type queryCount struct {
+	Measure string           `json:"measure" doc:"The measure counted, by its catalog name"`
+	Where   []QueryCondition `json:"where,omitempty" doc:"The conditions this count alone holds to, on top of the query's where, each on a different field the table's catalog marks counted. A severity condition here keeps the bands named, never a band and every worse one"`
+	As      string           `json:"as,omitempty" doc:"The name of the count's column: a lower-case letter, then lower-case letters, digits and underscores, 60 at most. A screen heads the column with it, its underscores as spaces and its first letter in capitals. Absent, the measure's name"`
+}
+
+// MarshalJSON writes a count under no conditions of its own and with no
+// name of its own as the measure's name alone.
+func (m QueryMeasure) MarshalJSON() ([]byte, error) {
+	if len(m.Where) == 0 && m.As == "" {
+		return json.Marshal(m.Measure)
+	}
+	return json.Marshal(queryCount(m))
+}
+
+// UnmarshalJSON reads a measure's name, or a count as an object, refusing a
+// member the object does not take.
+func (m *QueryMeasure) UnmarshalJSON(raw []byte) error {
+	if err := json.Unmarshal(raw, &m.Measure); err == nil {
+		return nil
+	}
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.DisallowUnknownFields()
+	var count queryCount
+	if err := dec.Decode(&count); err != nil {
+		return err
+	}
+	*m = QueryMeasure(count)
+	return nil
+}
+
+// Schema is a measure's name, or a count as an object.
+func (QueryMeasure) Schema(r huma.Registry) *huma.Schema {
+	return &huma.Schema{OneOf: []*huma.Schema{
+		{Type: huma.TypeString, Description: "A measure by its catalog name, counted under the query's where alone"},
+		r.Schema(reflect.TypeOf(queryCount{}), true, "QueryCount"),
+	}}
+}
+
+// QueryTarget is one count a projection aims at.
+type QueryTarget struct {
+	Measure string `json:"measure,omitempty" doc:"Another count of the query, by its column's name: its as, or its measure's name. Send this or count"`
+	Count   *int   `json:"count,omitempty" minimum:"0" doc:"A number, 0 or more. Send this or measure"`
+}
+
+// QueryPace is the latest days a projection's pace is read over.
+type QueryPace struct {
+	Last int    `json:"last" minimum:"1" doc:"How many days or weeks back: up to 91 days or 13 weeks"`
+	Unit string `json:"unit" doc:"Whether last counts days or weeks: day or week"`
+}
+
+// QueryProject projects one count of a query over time at its latest pace,
+// as PROJECT does in text.
+type QueryProject struct {
+	Measure string        `json:"measure" doc:"The count projected, by its column's name. It holds no where of its own"`
+	Toward  []QueryTarget `json:"toward" minItems:"1" doc:"The targets, in order. The projected line runs to the first; each is answered with the day the pace reaches it"`
+	Pace    *QueryPace    `json:"pace,omitempty" doc:"The latest days the pace is read over. Absent, 14 days"`
+	As      string        `json:"as,omitempty" doc:"The name of the projected line, as a count's as is written. Absent, projected"`
+}
+
 // QueryBody is a query a chart is drawn from.
 type QueryBody struct {
-	From     string           `json:"from,omitempty" doc:"The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; or code_moves, each code finding opened or fixed. Absent, open_findings"`
+	From     string           `json:"from,omitempty" doc:"The table read: open_findings, what is open now; backlog, what was open at each snapshot; moves, each move into or out of the backlog; code_findings, the code findings not fixed at each snapshot; code_moves, each code finding opened or fixed; or code_releases, the code findings each tagged release of one product holds now. Absent, open_findings"`
 	Every    *QueryEvery      `json:"every,omitempty" doc:"The periods a time column of the table is divided into, each answered as a value of that column. Required on backlog, moves, code_findings and code_moves; on open_findings, it divides opened_at alone"`
-	Measures []string         `json:"measures,omitempty" doc:"The measures asked for, by catalog name, at least one. Each becomes a column after the breakdowns"`
+	Measures []QueryMeasure   `json:"measures,omitempty" doc:"The counts asked for, at least one, each a measure by its catalog name or a count with conditions and a name of its own. Each becomes a column after the breakdowns. A measure is named once unless each count of it has its own name"`
 	By       []string         `json:"by,omitempty" doc:"The breakdowns, by catalog name, in the order the columns take. None answers one row of totals"`
 	Where    []QueryCondition `json:"where,omitempty" doc:"The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared"`
 	Sort     *QuerySort       `json:"sort,omitempty" doc:"The order of the groups. Absent, the order of a breakdown that has one, such as release, and otherwise the first measure, most first"`
 	Limit    *int             `json:"limit,omitempty" doc:"The most groups answered, from 1 to the deployment's cap. Absent, the cap"`
-	Text     *string          `json:"text,omitempty" doc:"The query written as text, a subset of SQL over one table with an EVERY clause of its own, up to 4096 characters. Sent alone, in place of from, every, measures, by, where, sort and limit. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE"`
+	Project  *QueryProject    `json:"project,omitempty" doc:"Where the latest pace takes one count of a query over time. On backlog by as_of kept to dismissed false with no fix_released filter, or on code_findings by as_of, with no breakdown"`
+	Text     *string          `json:"text,omitempty" doc:"The query written as text, a subset of SQL over one table with EVERY and PROJECT clauses of its own, up to 4096 characters. Sent alone, in place of from, every, measures, by, where, sort, limit and project. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE"`
 
 	// Product, BranchOrTag and Variant are keys a query no longer takes,
 	// read only to refuse them by name with the condition to send instead.
@@ -78,18 +150,16 @@ func (b QueryBody) filterKeys() error {
 
 // QueryColumnBody is one column of a query's answer.
 type QueryColumnBody struct {
-	Name string          `json:"name" doc:"The time column, breakdown or measure, by its catalog name"`
-	Kind core.QueryValue `json:"kind" doc:"What the column's values are: text, true or false, a count, or a date"`
+	Name   string            `json:"name" doc:"The time column or breakdown by its catalog name, or the count by its as or its measure's name"`
+	Kind   core.QueryValue   `json:"kind" doc:"What the column's values are: text, true or false, a count, or a date"`
+	Label  string            `json:"label" doc:"The words a screen heads the column with: a count's as with its underscores as spaces and its first letter in capitals, or the catalog's label"`
+	Labels map[string]string `json:"labels,omitempty" doc:"The words a screen shows each value of a breakdown by, keyed by the value as a row writes it, true and false as text. Absent where the values are shown as written"`
 }
 
 // QueryNotesBody is what an answer says about itself beside its rows.
 type QueryNotesBody struct {
 	Limit      *int              `json:"limit,omitempty" doc:"The most groups this answer could hold: the limit asked for, or the deployment's cap. Absent on an answer over time, which holds every period"`
 	DayZero    string            `json:"day_0,omitempty" format:"date" doc:"Over time, the day the first period starts, as used"`
-	Start      *int              `json:"start,omitempty" doc:"On a daily count of the backlog kept to dismissed false, the issues at components in the backlog at the start of day 0"`
-	StartNoFix *int              `json:"start_no_fix,omitempty" doc:"On the same count, how many of those had no fix released"`
-	Rate       *QueryRateBody    `json:"rate,omitempty" doc:"On the same count, the latest pace of moves out against moves in"`
-	Toward     []QueryTowardBody `json:"toward,omitempty" doc:"On the same count, where that pace takes the backlog: the no-fix floor, then zero"`
 	Chosen     []QueryChosenBody `json:"chosen,omitempty" doc:"The packages a component name or a purl prefix chose, with the ecosystem each is in, at most 20"`
 	MoreChosen bool              `json:"more_chosen,omitempty" doc:"Whether the name or prefix chose more packages than chosen lists"`
 	// AnalyzerChanges and NoLongerDetected are a code finding table's alone.
@@ -97,20 +167,38 @@ type QueryNotesBody struct {
 	NoLongerDetected *int                      `json:"no_longer_detected,omitempty" doc:"On code_findings and code_moves, how many code findings in the selection a comparable run did not see, now. Absence closes nothing, so these are counted as not fixed; a return clears an absence, so the count has no history"`
 }
 
-// QueryRateBody is the latest pace of a daily backlog.
-type QueryRateBody struct {
-	Days       int     `json:"days" doc:"The latest days the pace is read over: 14, or every day where fewer are answered"`
-	Done       int     `json:"done" doc:"Fixed and dismissed moves over those days"`
-	Added      int     `json:"added" doc:"New and returned moves over those days"`
-	PerDay     float64 `json:"per_day" doc:"Done less added, a day. Zero or below is a backlog not converging"`
+// QueryPaceBody is the latest pace a projection reads.
+type QueryPaceBody struct {
+	Days       int     `json:"days" doc:"The latest days the pace is read over: those asked, or every day where fewer are answered"`
+	Done       int     `json:"done" doc:"What left the level over those days: fixed and dismissed moves on backlog, fixes on code_findings"`
+	Added      int     `json:"added" doc:"What joined the level over those days: new and returned moves on backlog, code findings opened on code_findings"`
+	PerDay     float64 `json:"per_day" doc:"Done less added, a day. Zero or below is a level not converging"`
 	Converging bool    `json:"converging" doc:"Whether done outran added over those days"`
 }
 
-// QueryTowardBody is one target a backlog's pace is projected to.
-type QueryTowardBody struct {
-	Target    string `json:"target" doc:"What the projection aims at: no_fix_floor, today's issues at components with no fix released, or zero"`
-	Count     int    `json:"count" doc:"The count the target stands for today"`
-	ReachedOn string `json:"reached_on,omitempty" format:"date" doc:"The day the backlog reaches the target at that pace. Absent where it does not converge, where it is at the target already, or where it would take more than ten years"`
+// QueryReachedBody is one target of a projection.
+type QueryReachedBody struct {
+	Measure   string `json:"measure,omitempty" doc:"The count aimed at, by its column's name. Absent for a number"`
+	Count     int    `json:"count" doc:"What the target stands for today: the count's value on the last day, or the number"`
+	Start     *int   `json:"start,omitempty" doc:"On backlog, what the count held at the start of the first period. Absent for a number and on code_findings"`
+	ReachedOn string `json:"reached_on,omitempty" format:"date" doc:"The day the pace takes the projected count to the target. Absent where it does not converge, where it is at the target already, or where it would take more than ten years"`
+}
+
+// QueryProjectedPointBody is one point of a projected line.
+type QueryProjectedPointBody struct {
+	At    string  `json:"at" format:"date" doc:"The day: today, each period's last day after it, and the line's end"`
+	Count float64 `json:"count" doc:"Where the pace takes the projected count by that day, never below the first target"`
+}
+
+// QueryProjectionBody is where the pace takes the count a query projects.
+type QueryProjectionBody struct {
+	Measure string                    `json:"measure" doc:"The count projected, by its column's name"`
+	Name    string                    `json:"name" doc:"The projected line's name, as the query gives it"`
+	Label   string                    `json:"label" doc:"The words a screen names the line by: its name with underscores as spaces and its first letter in capitals"`
+	Start   *int                      `json:"start,omitempty" doc:"On backlog, what the count held at the start of the first period"`
+	Pace    QueryPaceBody             `json:"pace" doc:"The latest pace, read over the whole selection toward the first target"`
+	Targets []QueryReachedBody        `json:"targets" doc:"Every target, in the order the query names them"`
+	Points  []QueryProjectedPointBody `json:"points" doc:"The projected line, from today to the day it reaches the first target or, where that is later, as far past today as the first period starts before it. Empty where the level does not converge or is at the first target"`
 }
 
 // QueryChosenBody is one package a name or a prefix chose.
@@ -124,9 +212,11 @@ type QueryChosenBody struct {
 type QueryAnswerBody struct {
 	Query     QueryBody         `json:"query" doc:"The query answered, as members: what its text wrote where it was sent as text"`
 	Columns   []QueryColumnBody `json:"columns" doc:"Over time, the time column first; then the breakdowns, then the measures, in the order each row holds them"`
-	Rows      [][]any           `json:"rows" doc:"One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind"`
+	Rows      [][]any           `json:"rows" doc:"One row per group, or over time one per period and value of each breakdown, zeros included, each value in its column's kind. A count of moves is null in a period with nothing before it to compare against: the first period of code_moves, and every move but a first scan in the first period of moves by built_at"`
 	Truncated bool              `json:"truncated" doc:"Whether more groups matched than the limit let through"`
 	Notes     QueryNotesBody    `json:"notes" doc:"What the answer says about itself"`
+	// Projection is set where the query projects.
+	Projection *QueryProjectionBody `json:"projection,omitempty" doc:"Where the latest pace takes the count the query projects. Absent where it projects none"`
 }
 
 // QueryMeasureBody is one measure of the catalog.
@@ -139,17 +229,20 @@ type QueryMeasureBody struct {
 
 // QueryFieldBody is one field of the catalog.
 type QueryFieldBody struct {
-	Name         string          `json:"name" doc:"The name a query uses"`
-	Label        string          `json:"label" doc:"The name a screen shows"`
-	Description  string          `json:"description" doc:"What it holds"`
-	Kind         core.QueryValue `json:"kind" doc:"What its values are"`
-	Values       []string        `json:"values,omitempty" doc:"Every value it takes, in the order a chart draws them. Absent where the values are open, such as names"`
-	Breakdown    bool            `json:"breakdown" doc:"Whether a query may break down by it"`
-	Filter       bool            `json:"filter" doc:"Whether a query may filter on it"`
-	NeedsProduct bool            `json:"needs_product,omitempty" doc:"Whether breaking down by it or filtering on it needs a filter on product naming exactly one, since two products may use one name"`
-	One          bool            `json:"one,omitempty" doc:"Whether a filter on it names exactly one value"`
-	Needs        string          `json:"needs,omitempty" doc:"The field a filter on it refines, which the query also filters on"`
-	AndWorse     bool            `json:"and_worse,omitempty" doc:"Whether a filter on it keeps a band and every worse one, its values the bands from critical down to the least kept"`
+	Name         string            `json:"name" doc:"The name a query uses"`
+	Label        string            `json:"label" doc:"The name a screen shows"`
+	Description  string            `json:"description" doc:"What it holds"`
+	Kind         core.QueryValue   `json:"kind" doc:"What its values are"`
+	Values       []string          `json:"values,omitempty" doc:"Every value it takes, in the order a chart draws them. Absent where the values are open, such as names"`
+	Breakdown    bool              `json:"breakdown" doc:"Whether a query may break down by it"`
+	Filter       bool              `json:"filter" doc:"Whether a query may filter on it"`
+	NeedsProduct bool              `json:"needs_product,omitempty" doc:"Whether breaking down by it or filtering on it needs a filter on product naming exactly one, since two products may use one name"`
+	One          bool              `json:"one,omitempty" doc:"Whether a filter on it names exactly one value"`
+	Needs        string            `json:"needs,omitempty" doc:"The field a filter on it refines, which the query also filters on"`
+	AndWorse     bool              `json:"and_worse,omitempty" doc:"Whether a filter on it keeps a band and every worse one, its values the bands from critical down to the least kept"`
+	Counted      bool              `json:"counted,omitempty" doc:"Whether a count's own where may name it"`
+	Leads        bool              `json:"leads,omitempty" doc:"Whether every query of the table breaks down by it first"`
+	Labels       map[string]string `json:"labels,omitempty" doc:"The words a screen shows each value by, keyed by the value as a row writes it, true and false as text. Absent where values are shown as written"`
 }
 
 // QueryTimeBody is one time column of a table.
@@ -173,6 +266,7 @@ type QueryTableBody struct {
 	Fields       []QueryFieldBody   `json:"fields" doc:"Every column it breaks down by or filters on"`
 	OneBreakdown bool               `json:"one_breakdown" doc:"Whether a query of it breaks down one way at most"`
 	Windowed     bool               `json:"windowed" doc:"Whether EVERY over it names SINCE or LAST"`
+	Now          bool               `json:"now" doc:"Whether it is read now, never over time, so a query of it names no EVERY"`
 }
 
 // QueryLimitsBody is how large a query may be.
@@ -285,7 +379,7 @@ type queryAsked struct {
 func (b QueryBody) tree() (query.Tree, error) {
 	if b.Text != nil {
 		if b.From != "" || b.Every != nil || b.Measures != nil || b.By != nil || b.Where != nil || b.Sort != nil ||
-			b.Limit != nil {
+			b.Limit != nil || b.Project != nil {
 			return query.Tree{}, huma.Error422UnprocessableEntity(
 				"the query is sent both as text and as members: send text alone, or measures and the rest without it")
 		}
@@ -302,7 +396,23 @@ func (b QueryBody) tree() (query.Tree, error) {
 		}
 		return tree, nil
 	}
-	tree := query.Tree{From: b.From, Measures: b.Measures, By: b.By, Limit: b.Limit}
+	tree := query.Tree{From: b.From, By: b.By, Limit: b.Limit}
+	for _, m := range b.Measures {
+		asked := query.MeasureAsked{Name: m.Measure, As: m.As}
+		for _, c := range m.Where {
+			asked.Where = append(asked.Where, query.Condition{Field: c.Field, Values: c.Values})
+		}
+		tree.Measures = append(tree.Measures, asked)
+	}
+	if p := b.Project; p != nil {
+		tree.Project = &query.Project{Measure: p.Measure, As: p.As}
+		for _, t := range p.Toward {
+			tree.Project.Toward = append(tree.Project.Toward, query.Target{Measure: t.Measure, Count: t.Count})
+		}
+		if p.Pace != nil {
+			tree.Project.Pace = &query.Pace{Last: p.Pace.Last, Unit: p.Pace.Unit}
+		}
+	}
 	if b.Every != nil {
 		tree.Every = &query.Every{Column: b.Every.Column, Unit: b.Every.Unit, Since: b.Every.Since, Last: b.Every.Last}
 	}
@@ -317,7 +427,23 @@ func (b QueryBody) tree() (query.Tree, error) {
 
 // membersOf is a tree as the members of a body send it.
 func membersOf(tree query.Tree) QueryBody {
-	out := QueryBody{From: tree.From, Measures: tree.Measures, By: tree.By, Limit: tree.Limit}
+	out := QueryBody{From: tree.From, By: tree.By, Limit: tree.Limit}
+	for _, m := range tree.Measures {
+		each := QueryMeasure{Measure: m.Name, As: m.As}
+		for _, c := range m.Where {
+			each.Where = append(each.Where, QueryCondition{Field: c.Field, Values: c.Values})
+		}
+		out.Measures = append(out.Measures, each)
+	}
+	if p := tree.Project; p != nil {
+		out.Project = &QueryProject{Measure: p.Measure, As: p.As}
+		for _, t := range p.Toward {
+			out.Project.Toward = append(out.Project.Toward, QueryTarget{Measure: t.Measure, Count: t.Count})
+		}
+		if p.Pace != nil {
+			out.Project.Pace = &QueryPace{Last: p.Pace.Last, Unit: p.Pace.Unit}
+		}
+	}
 	if e := tree.Every; e != nil {
 		out.Every = &QueryEvery{Column: e.Column, Unit: e.Unit, Since: e.Since, Last: e.Last}
 	}
@@ -368,6 +494,9 @@ func (b QueryBody) read(ctx context.Context, in core.Deps) (*queryAsked, error) 
 // alike, so a query is no directory.
 func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, error) {
 	store := query.NewStore(in.DB.DB)
+	if narrowing, series, method, ok := a.checked.Releases(); ok {
+		return a.codeReleases(ctx, in, narrowing, series, method)
+	}
 	narrowing, every := a.checked.Every()
 	if !every {
 		table, err := store.Run(ctx, a.subject, a.checked)
@@ -420,17 +549,6 @@ func notesBody(q query.Checked, notes query.Notes) QueryNotesBody {
 	if notes.DayZero != nil {
 		out.DayZero = notes.DayZero.UTC().Format(time.DateOnly)
 	}
-	out.Start, out.StartNoFix = notes.Start, notes.StartNoFix
-	if r := notes.Rate; r != nil {
-		out.Rate = &QueryRateBody{Days: r.Days, Done: r.Done, Added: r.Added, PerDay: r.PerDay, Converging: r.Converging}
-	}
-	for _, t := range notes.Toward {
-		each := QueryTowardBody{Target: t.Target, Count: t.Count}
-		if t.ReachedOn != nil {
-			each.ReachedOn = t.ReachedOn.UTC().Format(time.DateOnly)
-		}
-		out.Toward = append(out.Toward, each)
-	}
 	for _, c := range notes.Chosen {
 		out.Chosen = append(out.Chosen, QueryChosenBody{Package: c.Package, Ecosystem: c.Ecosystem, Name: c.Name})
 	}
@@ -442,10 +560,36 @@ func notesBody(q query.Checked, notes query.Notes) QueryNotesBody {
 	return out
 }
 
+// projectionBody is a projection as the API sends it.
+func projectionBody(p *query.Projected) *QueryProjectionBody {
+	if p == nil {
+		return nil
+	}
+	pace := p.Pace
+	out := &QueryProjectionBody{
+		Measure: p.Measure, Name: p.Name, Label: query.Readable(p.Name), Start: p.Start,
+		Pace: QueryPaceBody{Days: pace.Days, Done: pace.Done, Added: pace.Added, PerDay: pace.PerDay,
+			Converging: pace.Converging},
+		Targets: make([]QueryReachedBody, 0, len(p.Targets)),
+		Points:  make([]QueryProjectedPointBody, 0, len(p.Points)),
+	}
+	for _, t := range p.Targets {
+		each := QueryReachedBody{Measure: t.Measure, Count: t.Count, Start: t.Start}
+		if t.ReachedOn != nil {
+			each.ReachedOn = t.ReachedOn.UTC().Format(time.DateOnly)
+		}
+		out.Targets = append(out.Targets, each)
+	}
+	for _, point := range p.Points {
+		out.Points = append(out.Points, QueryProjectedPointBody{At: point.At, Count: point.Count})
+	}
+	return out
+}
+
 // notesStated is what a file of an answer over time states beside its
-// query: the day 0 used and how it was chosen, what was in the backlog then,
-// and where the pace takes it.
-func notesStated(body QueryBody, notes query.Notes) []core.Stated {
+// query: the day 0 used and how it was chosen, and where a projection's pace
+// takes its count.
+func notesStated(body QueryBody, notes query.Notes, projection *query.Projected) []core.Stated {
 	var out []core.Stated
 	if notes.DayZero != nil {
 		used := notes.DayZero.UTC().Format(time.DateOnly)
@@ -463,17 +607,7 @@ func notesStated(body QueryBody, notes query.Notes) []core.Stated {
 		}
 		out = append(out, core.Stated{Label: "day 0", Value: day0})
 	}
-	if notes.Start != nil {
-		out = append(out, core.Stated{Label: "in the backlog at day 0's start", Value: strconv.Itoa(*notes.Start)})
-	}
-	if notes.StartNoFix != nil {
-		out = append(out, core.Stated{Label: "no fix released at day 0's start", Value: strconv.Itoa(*notes.StartNoFix)})
-	}
-	if notes.Rate != nil {
-		for _, t := range notes.Toward {
-			out = append(out, projectionToward(t, notes.Rate.Converging, notes.LeftNow))
-		}
-	}
+	out = append(out, projectionStated(projection)...)
 	if len(notes.Chosen) > 0 {
 		packages := make([]string, 0, len(notes.Chosen))
 		for _, c := range notes.Chosen {
@@ -488,25 +622,43 @@ func notesStated(body QueryBody, notes query.Notes) []core.Stated {
 	return append(out, codeNotesStated(notes)...)
 }
 
-// projectionToward is one target's line in a file: what it stands for, and
-// where the pace takes the backlog from what is in it today.
-func projectionToward(t query.Toward, converging bool, left int) core.Stated {
-	label := "projection to zero"
-	if t.Target == query.TargetNoFixFloor {
-		label = "projection to the no-fix floor"
+// projectionStated is what a file states of a projection: what the count
+// projected and each target held at day 0's start where the table holds
+// that, the pace, and the day the pace reaches each target.
+func projectionStated(p *query.Projected) []core.Stated {
+	if p == nil {
+		return nil
 	}
-	value := strconv.Itoa(t.Count)
-	switch {
-	case left <= t.Count:
-		value += ", reached"
-	case t.ReachedOn != nil:
-		value += ", reached on " + t.ReachedOn.UTC().Format(time.DateOnly)
-	case converging:
-		value += ", more than ten years away"
-	default:
-		value += ", not converging"
+	var out []core.Stated
+	if p.Start != nil {
+		out = append(out, core.Stated{Label: p.Measure + " at day 0's start", Value: strconv.Itoa(*p.Start)})
 	}
-	return core.Stated{Label: label, Value: value}
+	for _, t := range p.Targets {
+		if t.Start != nil {
+			out = append(out, core.Stated{Label: t.Measure + " at day 0's start", Value: strconv.Itoa(*t.Start)})
+		}
+	}
+	out = append(out, core.Stated{Label: p.Name + " pace", Value: fmt.Sprintf(
+		"%d done and %d added over %d days, %.2f a day", p.Pace.Done, p.Pace.Added, p.Pace.Days, p.Pace.PerDay)})
+	for _, t := range p.Targets {
+		target := strconv.Itoa(t.Count)
+		if t.Measure != "" {
+			target = t.Measure + ", " + target
+		}
+		value := target
+		switch {
+		case t.ReachedOn != nil:
+			value += ", reached on " + t.ReachedOn.UTC().Format(time.DateOnly)
+		case !p.Pace.Converging:
+			value += ", not converging"
+		case p.Left > t.Count:
+			value += ", more than ten years away"
+		default:
+			value += ", reached"
+		}
+		out = append(out, core.Stated{Label: p.Name + " toward", Value: value})
+	}
+	return out
 }
 
 // queryExample is the query the API document shows on a query's body:
@@ -553,9 +705,22 @@ func registerQuery(api huma.API, in core.Deps) {
 			"longer detected now. A breakdown by `release` counts each " +
 			"tag of one product, in the order the tags went out. Each filter " +
 			"names one product, branch or tag, variant or component, and one you may not read contributes " +
-			"no rows. `notes` carries what is not a row: the day the first period starts, and on a daily " +
-			"count of the backlog kept to `dismissed` false, what was in it then, the latest pace and the " +
-			"day it reaches the no-fix floor and zero.\n\n" +
+			"no rows. `notes` carries what is not a row: the day the first period starts, and the packages " +
+			"a component name chose.\n\n" +
+			"`code_releases` is the code findings each tagged release of one product holds now, read by a " +
+			"reader of security testing material. It names one product, breaks down by `release` first, and " +
+			"takes neither `every` nor `project`. A count's own `where` names one `state` (`open`, `dismissed`, " +
+			"`not-security` or `no-longer-detected`) or `tier` values, never both. Without `limit` the answer " +
+			"is the newest releases a chart plots; with it, the first that many releases in the order asked, " +
+			"out of the most a chart plots. `limit` counts releases, and `truncated` says releases were left " +
+			"out.\n\n" +
+			"A count may hold conditions of its own and a name: `{\"measure\":\"issues_at_components\"," +
+			"\"where\":[{\"field\":\"fix_released\",\"values\":[false]}],\"as\":\"no_fix_yet\"}`, in text " +
+			"`COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet`. A screen heads each column with its name.\n\n" +
+			"`project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward " +
+			"one or more targets, each another count or a number, and answers `projection`: the pace, the day " +
+			"each target is reached, and the projected line's points. On `backlog` the query keeps `dismissed` " +
+			"false and holds no `fix_released` filter, since the pace is read from every move of the selection.\n\n" +
 			"Every name is one the catalog lists; an unknown name, a value of the wrong type or " +
 			"outside a field's values, and a query past the deployment's bounds are refused with 422, " +
 			"saying what to send instead. A breakdown or filter on branch or tag, or on variant, " +
@@ -568,7 +733,8 @@ func registerQuery(api huma.API, in core.Deps) {
 			"A query may be sent as text instead, alone in `text`: " +
 			"`SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset " +
 			"of SQL over one table, and every SQL keyword in it does what it does in SQL. `EVERY` is this " +
-			"product's own: `SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 30 DAYS`. " +
+			"product's own: `SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 30 DAYS`, and so is `PROJECT`: " +
+			"`SELECT as_of, COUNT(*) AS open FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD 0`. " +
 			"Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character " +
 			"it starts at and what to write there instead. Text past " + strconv.Itoa(query.TextLength) +
 			" characters is refused: send fewer filter values. Text without `LIMIT` asks for every group, " +
@@ -592,12 +758,15 @@ func registerQuery(api huma.API, in core.Deps) {
 			Query:   asked.tree,
 			Columns: make([]QueryColumnBody, 0, len(table.Columns)), Rows: table.Rows,
 			Truncated: table.Truncated, Notes: notesBody(asked.checked, table.Notes),
+			Projection: projectionBody(table.Projection),
 		}
 		if out.Rows == nil {
 			out.Rows = [][]any{}
 		}
 		for _, c := range table.Columns {
-			out.Columns = append(out.Columns, QueryColumnBody{Name: c.Name, Kind: core.QueryValue(c.Kind)})
+			out.Columns = append(out.Columns, QueryColumnBody{
+				Name: c.Name, Kind: core.QueryValue(c.Kind), Label: c.Label, Labels: c.Labels,
+			})
 		}
 		return &struct{ Body QueryAnswerBody }{Body: out}, nil
 	})
@@ -661,7 +830,7 @@ func registerQuery(api huma.API, in core.Deps) {
 		return core.Export(in, input.Format, "query", core.Exporting{
 			What: "a chart query's answer",
 			About: append(append(about, core.Stated{Label: "truncated", Value: cut}),
-				notesStated(asked.tree, table.Notes)...),
+				notesStated(asked.tree, table.Notes, table.Projection)...),
 			Header: header,
 			Held:   rows,
 		})
@@ -699,7 +868,7 @@ func registerQuery(api huma.API, in core.Deps) {
 			out.Tables = append(out.Tables, QueryTableBody{
 				Name: table.Name, Label: table.Label, Summary: table.Summary, Description: table.Description,
 				Measures: measuresBody(table.Measures), Fields: fieldsBody(table.Fields), Time: timesBody(table.Time),
-				OneBreakdown: table.OneBreakdown(), Windowed: table.Windowed(),
+				OneBreakdown: table.OneBreakdown(), Windowed: table.Windowed(), Now: table.Current(),
 			})
 		}
 		return &struct{ Body QueryCatalogBody }{Body: out}, nil
@@ -738,7 +907,7 @@ func fieldsBody(fields []query.Field) []QueryFieldBody {
 		out = append(out, QueryFieldBody{
 			Name: f.Name, Label: f.Label, Description: f.Description, Kind: core.QueryValue(f.Kind),
 			Values: f.Values, Breakdown: f.Breakdown, Filter: f.Filter, NeedsProduct: f.NeedsProduct,
-			One: f.One, Needs: f.Needs, AndWorse: f.AndWorse,
+			One: f.One, Needs: f.Needs, AndWorse: f.AndWorse, Counted: f.Counted, Leads: f.Leads, Labels: f.Labels,
 		})
 	}
 	return out

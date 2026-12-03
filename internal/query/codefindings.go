@@ -7,6 +7,7 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
@@ -58,6 +59,24 @@ func tierNames() []string {
 	return out
 }
 
+// tierLabels is the words each tier of a rule's weaknesses is shown by.
+var tierLabels = map[string]string{
+	"memory-safety": "Memory safety",
+	"input":         "Input reaching where it should not",
+	"resource":      "Resource or error unhandled",
+	"other":         "Everything else",
+}
+
+// methodLabels is the words each testing method is shown by: its initials,
+// as testing methods are spoken.
+func methodLabels() map[string]string {
+	out := map[string]string{}
+	for _, method := range analysis.Methods() {
+		out[method] = strings.ToUpper(method)
+	}
+	return out
+}
+
 // codeSelection is the selection both code finding tables take: the
 // product, which may be left out, a build, a source package, and a subtree.
 func codeSelection() []Field {
@@ -77,7 +96,8 @@ func codeSelection() []Field {
 		},
 		{
 			Name: fieldMethod, Label: "Method", Kind: Text, Values: analysis.Methods(), Breakdown: true, Filter: true,
-			One: true, Description: "The testing method that reported the code finding. sast is static analysis",
+			Labels: methodLabels(),
+			One:    true, Description: "The testing method that reported the code finding. sast is static analysis",
 		},
 		product, byName[fieldBranchOrTag], byName[fieldVariant],
 		{
@@ -111,7 +131,7 @@ func codeFindingsTables() []VirtualTable {
 			Supports:    []string{fieldTier, fieldSeries, fieldMethod},
 		}},
 		Fields: append([]Field{{
-			Name: fieldTier, Label: "Tier", Kind: Text, Values: tierNames(), Breakdown: true,
+			Name: fieldTier, Label: "Tier", Kind: Text, Values: tierNames(), Breakdown: true, Labels: tierLabels,
 			Description: "The tier of the rule's weaknesses as rated now",
 		}}, codeSelection()...),
 		Time: []TimeColumn{{
@@ -141,6 +161,7 @@ func codeFindingsTables() []VirtualTable {
 		}},
 		Fields: append([]Field{{
 			Name: fieldMove, Label: "Move", Kind: Text, Values: codeMoveValues, Breakdown: true, Filter: true,
+			Counted: true, Labels: map[string]string{codeMoveOpened: "Opened", codeMoveFixed: "Fixed"},
 			Description: "opened is not fixed at the day's end and not at the day before's; fixed is closed as fixed " +
 				"in the day. The first day has nothing before it, so nothing moves in it",
 		}}, selected...),
@@ -190,7 +211,7 @@ func (s *Store) RunCodeFindings(ctx context.Context, subject access.Subject, q C
 	out.Notes.AnalyzerChanges = trended.Markers
 	out.Notes.NoLongerDetected = &trended.NoLongerDetected
 	if e.table.Name == CodeMoves {
-		out.Rows = e.codeMoveRows(trended.Points)
+		out.Rows = e.codeMoveRows(q.measures, trended.Points)
 		return out, nil
 	}
 	var series []string
@@ -209,8 +230,17 @@ func (s *Store) RunCodeFindings(ctx context.Context, subject access.Subject, q C
 	for _, period := range periods(trendEnds(trended.Points), unitSteps[e.unit]) {
 		p := trended.Points[period.to-1]
 		at := lastDay(p.At)
+		// Every count of a code finding table counts the same rows, since
+		// none takes conditions of its own.
+		each := func(n int) []any {
+			row := make([]any, 0, len(q.measures))
+			for range q.measures {
+				row = append(row, int64(n))
+			}
+			return row
+		}
 		if len(e.by) == 0 {
-			out.Rows = append(out.Rows, []any{at, int64(p.NotFixed)})
+			out.Rows = append(out.Rows, append([]any{at}, each(p.NotFixed)...))
 			continue
 		}
 		split, values := p.ByTier, tierNames()
@@ -221,8 +251,11 @@ func (s *Store) RunCodeFindings(ctx context.Context, subject access.Subject, q C
 			split, values = p.ByMethod, analysis.Methods()
 		}
 		for _, value := range values {
-			out.Rows = append(out.Rows, []any{at, value, int64(split[value])})
+			out.Rows = append(out.Rows, append([]any{at, value}, each(split[value])...))
 		}
+	}
+	if q.project != nil && len(trended.Points) > 0 {
+		out.Projection = q.project.ofCodeFindings(e, q.measures, trended.Points, since, time.Now().UTC())
 	}
 	return out, nil
 }
@@ -237,8 +270,10 @@ func trendEnds(points []analysis.TrendPoint) []time.Time {
 }
 
 // codeMoveRows is each period's moves, summed over its days: one row, or
-// one for each move kept. The first day is no move, having nothing before it.
-func (e *everyChecked) codeMoveRows(points []analysis.TrendPoint) [][]any {
+// one for each move kept, each holding every count. The first day has no day
+// before it to differ from, so what moved in it is unknown, and a period
+// holding it answers nil rather than a sum missing a day.
+func (e *everyChecked) codeMoveRows(measures []checkedMeasure, points []analysis.TrendPoint) [][]any {
 	kept := codeMoveValues
 	if len(e.moves) > 0 {
 		kept = e.moves
@@ -251,16 +286,29 @@ func (e *everyChecked) codeMoveRows(points []analysis.TrendPoint) [][]any {
 			moved[codeMoveOpened] += int64(points[i].Opened)
 			moved[codeMoveFixed] += int64(points[i].Fixed)
 		}
-		if len(e.by) == 0 {
-			var n int64
-			for _, move := range kept {
-				n += moved[move]
+		counts := func(moves []string) []any {
+			row := make([]any, 0, len(measures))
+			for _, m := range measures {
+				var n int64
+				for _, move := range moves {
+					if keeps(m.where, fieldMove, move) {
+						n += moved[move]
+					}
+				}
+				if period.from == 0 {
+					row = append(row, nil)
+				} else {
+					row = append(row, n)
+				}
 			}
-			rows = append(rows, []any{at, n})
+			return row
+		}
+		if len(e.by) == 0 {
+			rows = append(rows, append([]any{at}, counts(kept)...))
 			continue
 		}
 		for _, move := range kept {
-			rows = append(rows, []any{at, move, moved[move]})
+			rows = append(rows, append([]any{at, move}, counts([]string{move})...))
 		}
 	}
 	return rows

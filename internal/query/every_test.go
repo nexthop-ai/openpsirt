@@ -21,6 +21,10 @@ func TestEveryColumnOfATableOverTimeIsOneACheckedQueryTakes(t *testing.T) {
 	checked := 0
 	one := 1
 	for _, table := range cat.Tables {
+		// A table read now has no time column, and its own test checks it.
+		if table.current {
+			continue
+		}
 		for _, column := range table.Time {
 			for _, unit := range column.Units {
 				for _, m := range table.Measures {
@@ -36,7 +40,7 @@ func TestEveryColumnOfATableOverTimeIsOneACheckedQueryTakes(t *testing.T) {
 						for _, lacked := range column.lacks {
 							by = slices.DeleteFunc(slices.Clone(by), func(name string) bool { return name == lacked })
 						}
-						tree := Tree{From: table.Name, Measures: []string{m.Name}, By: by,
+						tree := Tree{From: table.Name, Measures: Counts(m.Name), By: by,
 							Where: []Condition{{Field: fieldProduct, Values: []any{"x"}}},
 							Every: &Every{Column: column.Name, Unit: unit, Last: &one},
 						}
@@ -74,7 +78,7 @@ func TestEveryColumnOfATableOverTimeIsOneACheckedQueryTakes(t *testing.T) {
 			if f.Name != fieldProduct {
 				where = append(where, Condition{Field: f.Name, Values: []any{value}})
 			}
-			q, err := Check(cat, Tree{From: table.Name, Measures: []string{table.Measures[0].Name}, Where: where,
+			q, err := Check(cat, Tree{From: table.Name, Measures: Counts(table.Measures[0].Name), Where: where,
 				Every: &Every{Column: table.Time[0].Name, Unit: UnitDay, Last: &one}}, roomy)
 			if err != nil {
 				t.Errorf("%s filtered on %s was refused: %v", table.Name, f.Name, err)
@@ -103,7 +107,7 @@ func TestASeverityFilterOverTimeKeepsABandAndEveryWorseOne(t *testing.T) {
 		{[]any{"high"}, ""},
 		{[]any{"critical", "medium"}, ""},
 	} {
-		q, err := Check(cat, Tree{From: Backlog, Measures: []string{measureIssuesAtComponents},
+		q, err := Check(cat, Tree{From: Backlog, Measures: Counts(measureIssuesAtComponents),
 			Every: &Every{Column: fieldAsOf, Unit: UnitDay},
 			Where: []Condition{{Field: fieldSeverity, Values: c.values}}}, Limits{Groups: 1, FilterValues: 4, Breakdowns: 1})
 		switch {
@@ -120,19 +124,19 @@ func TestEveryIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 	two := 2
 	tooMany := finding.MostBurndownDays/7 + 1
 	backlog := func(every *Every, by ...string) Tree {
-		return Tree{From: Backlog, Measures: []string{measureIssuesAtComponents}, By: by, Every: every}
+		return Tree{From: Backlog, Measures: Counts(measureIssuesAtComponents), By: by, Every: every}
 	}
 	codeFindings := func(every *Every, where ...Condition) Tree {
-		return Tree{From: CodeFindings, Measures: []string{measureCodeFindings}, Where: where, Every: every}
+		return Tree{From: CodeFindings, Measures: Counts(measureCodeFindings), Where: where, Every: every}
 	}
 	for _, c := range []struct {
 		tree Tree
 		says string
 	}{
 		{backlog(nil), "backlog is read only over time"},
-		{Tree{Measures: []string{"findings"}, Every: &Every{Column: fieldAsOf, Unit: UnitDay}},
+		{Tree{Measures: Counts("findings"), Every: &Every{Column: fieldAsOf, Unit: UnitDay}},
 			`EVERY divides a time column of open_findings, and "as_of" is none: send opened_at`},
-		{Tree{From: "trend", Measures: []string{"open"}}, `no table is called "trend"`},
+		{Tree{From: "trend", Measures: Counts("open")}, `no table is called "trend"`},
 		{backlog(&Every{Column: fieldMovedAt, Unit: UnitDay}), `"moved_at" is none: send as_of`},
 		{backlog(&Every{Column: fieldAsOf, Unit: "release"}), "as_of is divided by day, week or month"},
 		{backlog(&Every{Column: fieldAsOf, Unit: "hour"}), "as_of is divided by day, week or month"},
@@ -141,28 +145,28 @@ func TestEveryIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 		{backlog(&Every{Column: fieldAsOf, Unit: UnitDay, Since: "2026-1-1"}), "SINCE takes a date"},
 		{backlog(&Every{Column: fieldAsOf, Unit: UnitDay}, fieldAsOf), "as_of is a time column"},
 		{backlog(&Every{Column: fieldAsOf, Unit: UnitDay}, fieldProduct), "backlog breaks down by severity, fix_released, dismissed alone"},
-		{Tree{From: Moves, Measures: []string{measureMoves}, By: []string{fieldFixReleased},
+		{Tree{From: Moves, Measures: Counts(measureMoves), By: []string{fieldFixReleased},
 			Every: &Every{Column: fieldMovedAt, Unit: UnitDay}}, "moves breaks down by move, severity alone"},
-		{Tree{From: Moves, Measures: []string{measureIssuesAtComponents},
-			Every: &Every{Column: fieldMovedAt, Unit: UnitDay}}, `moves has no measure called "issues_at_components"`},
-		{Tree{From: Backlog, Measures: []string{measureIssuesAtComponents}, Every: &Every{Column: fieldAsOf, Unit: UnitDay},
+		{Tree{From: Moves, Measures: Counts(measureIssuesAtComponents),
+			Every: &Every{Column: fieldMovedAt, Unit: UnitDay}}, `no measure is called "issues_at_components" on moves`},
+		{Tree{From: Backlog, Measures: Counts(measureIssuesAtComponents), Every: &Every{Column: fieldAsOf, Unit: UnitDay},
 			Where: []Condition{{Field: fieldEcosystem, Values: []any{"deb"}}, {Field: fieldPurl, Values: []any{"pkg:deb/"}}}},
 			"ecosystem and purl both choose packages"},
-		{Tree{From: Backlog, Measures: []string{measureIssuesAtComponents}, Every: &Every{Column: fieldAsOf, Unit: UnitDay},
+		{Tree{From: Backlog, Measures: Counts(measureIssuesAtComponents), Every: &Every{Column: fieldAsOf, Unit: UnitDay},
 			Where: []Condition{{Field: fieldEcosystem, Values: []any{"none"}}}}, "ecosystem over time names a package type"},
-		{Tree{From: Backlog, Measures: []string{measureIssuesAtComponents}, Every: &Every{Column: fieldAsOf, Unit: UnitDay},
+		{Tree{From: Backlog, Measures: Counts(measureIssuesAtComponents), Every: &Every{Column: fieldAsOf, Unit: UnitDay},
 			Where: []Condition{{Field: fieldAsOf, Values: []any{"2026-01-01"}}}}, "as_of is bounded by EVERY's SINCE or LAST"},
-		{Tree{From: Backlog, Measures: []string{measureIssuesAtComponents}, Every: &Every{Column: fieldAsOf, Unit: UnitDay},
+		{Tree{From: Backlog, Measures: Counts(measureIssuesAtComponents), Every: &Every{Column: fieldAsOf, Unit: UnitDay},
 			Limit: &two}, "an answer over time holds every period EVERY names"},
-		{Tree{From: CodeMoves, Measures: []string{measureCodeMoves}, By: []string{fieldTier},
+		{Tree{From: CodeMoves, Measures: Counts(measureCodeMoves), By: []string{fieldTier},
 			Every: &Every{Column: fieldMovedAt, Unit: UnitDay, Last: &two}}, "code_moves breaks down by move alone"},
-		{Tree{From: CodeMoves, Measures: []string{measureCodeMoves}, Every: &Every{Column: fieldMovedAt, Unit: UnitDay},
+		{Tree{From: CodeMoves, Measures: Counts(measureCodeMoves), Every: &Every{Column: fieldMovedAt, Unit: UnitDay},
 			Where: []Condition{{Field: fieldMove, Values: []any{"returned"}}}}, "code_moves is read over the periods"},
 		{codeFindings(&Every{Column: fieldAsOf, Unit: UnitDay}, Condition{Field: fieldProduct, Values: []any{"x"}}),
 			"code_findings is read over the periods SINCE or LAST names"},
 		{codeFindings(&Every{Column: fieldAsOf, Unit: UnitDay, Last: &two}, Condition{Field: fieldProduct, Values: []any{"x"}},
 			Condition{Field: fieldTier, Values: []any{"other"}}), `code_findings takes no filter called "tier"`},
-		{Tree{From: CodeFindings, Measures: []string{measureCodeFindings}, By: []string{fieldTier, fieldMethod},
+		{Tree{From: CodeFindings, Measures: Counts(measureCodeFindings), By: []string{fieldTier, fieldMethod},
 			Where: []Condition{{Field: fieldProduct, Values: []any{"x"}}}, Every: &Every{Column: fieldAsOf, Unit: UnitDay, Last: &two}},
 			"code_findings is split one way at a time"},
 	} {
@@ -176,7 +180,7 @@ func TestEveryIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 func TestLastCountsPeriodsEndingToday(t *testing.T) {
 	three := 3
 	for unit, days := range map[string]int{UnitDay: 3, UnitWeek: 21} {
-		q, err := Check(Shipped(), Tree{From: Moves, Measures: []string{measureMoves},
+		q, err := Check(Shipped(), Tree{From: Moves, Measures: Counts(measureMoves),
 			Every: &Every{Column: fieldMovedAt, Unit: unit, Last: &three}}, roomy)
 		if err != nil {
 			t.Fatalf("LAST 3 every %s was refused: %v", unit, err)
@@ -187,7 +191,7 @@ func TestLastCountsPeriodsEndingToday(t *testing.T) {
 		}
 	}
 	// Three months are this one to date and the two calendar months before.
-	q, err := Check(Shipped(), Tree{From: Moves, Measures: []string{measureMoves},
+	q, err := Check(Shipped(), Tree{From: Moves, Measures: Counts(measureMoves),
 		Every: &Every{Column: fieldMovedAt, Unit: UnitMonth, Last: &three}}, roomy)
 	if err != nil {
 		t.Fatalf("LAST 3 every month was refused: %v", err)
@@ -233,7 +237,7 @@ func TestAMonthHoldsTheDaysOfItsCalendarMonth(t *testing.T) {
 }
 
 func TestASnapshotSplitsIntoBandsAndFixesThatSumToWhatIsLeft(t *testing.T) {
-	q, err := Check(Shipped(), Tree{From: Backlog, Measures: []string{measureIssuesAtComponents},
+	q, err := Check(Shipped(), Tree{From: Backlog, Measures: Counts(measureIssuesAtComponents),
 		By: []string{fieldFixReleased, fieldSeverity}, Every: &Every{Column: fieldAsOf, Unit: UnitDay}}, roomy)
 	if err != nil {
 		t.Fatal(err)
@@ -241,7 +245,7 @@ func TestASnapshotSplitsIntoBandsAndFixesThatSumToWhatIsLeft(t *testing.T) {
 	p := finding.BurnPoint{Left: 5, NoFix: 2,
 		BySeverity:      map[string]int{"critical": 1, "unrated": 2, "medium": 1, "low": 1},
 		NoFixBySeverity: map[string]int{"unrated": 1, "low": 1}}
-	rows := q.every.backlogRows("2026-01-05", p)
+	rows := q.every.backlogRows(q.measures, "2026-01-05", p)
 	if len(rows) != 2*len(finding.Bands()) {
 		t.Fatalf("a snapshot by fix and band is %d rows, want %d", len(rows), 2*len(finding.Bands()))
 	}
@@ -262,7 +266,7 @@ func TestASnapshotSplitsIntoBandsAndFixesThatSumToWhatIsLeft(t *testing.T) {
 }
 
 func TestAMovesFilterKeepsOnlyTheMovesItNames(t *testing.T) {
-	q, err := Check(Shipped(), Tree{From: Moves, Measures: []string{measureMoves},
+	q, err := Check(Shipped(), Tree{From: Moves, Measures: Counts(measureMoves),
 		Where: []Condition{{Field: fieldMove, Values: []any{"dismissed", "fixed"}}},
 		Every: &Every{Column: fieldMovedAt, Unit: UnitWeek}}, roomy)
 	if err != nil {
@@ -273,13 +277,13 @@ func TestAMovesFilterKeepsOnlyTheMovesItNames(t *testing.T) {
 			finding.MovedDismissed: {"low": 2}}},
 		{Moved: map[string]map[string]int{finding.MovedFixed: {"critical": 3}, finding.MovedBaseline: {"low": 9}}},
 	}
-	if got := q.every.moveRows("2026-01-05", days); !reflect.DeepEqual(got, [][]any{{"2026-01-05", int64(6)}}) {
+	if got := q.every.moveRows(q.measures, "2026-01-05", days, nil); !reflect.DeepEqual(got, [][]any{{"2026-01-05", int64(6)}}) {
 		t.Errorf("fixed and dismissed over two days are %v, want 6", got)
 	}
 }
 
 func TestAMoveSplitsByTheBandItsIssueHeld(t *testing.T) {
-	q, err := Check(Shipped(), Tree{From: Moves, Measures: []string{measureMoves},
+	q, err := Check(Shipped(), Tree{From: Moves, Measures: Counts(measureMoves),
 		By: []string{fieldMove, fieldSeverity}, Where: []Condition{{Field: fieldMove, Values: []any{"new"}}},
 		Every: &Every{Column: fieldMovedAt, Unit: UnitDay}}, roomy)
 	if err != nil {
@@ -291,7 +295,7 @@ func TestAMoveSplitsByTheBandItsIssueHeld(t *testing.T) {
 		{"2026-01-05", "new", "critical", int64(1)}, {"2026-01-05", "new", "high", int64(0)},
 		{"2026-01-05", "new", "medium", int64(3)}, {"2026-01-05", "new", "low", int64(0)},
 	}
-	if got := q.every.moveRows("2026-01-05", days); !reflect.DeepEqual(got, want) {
+	if got := q.every.moveRows(q.measures, "2026-01-05", days, nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("new moves by band are %v, want %v: unrated is counted as medium", got, want)
 	}
 }
@@ -313,12 +317,12 @@ func TestASnapshotSplitsIntoWhatIsLeftAndWhatADismissalAnswers(t *testing.T) {
 			[]string{fieldSeverity}, [][]any{
 				{"d", "critical", int64(2)}, {"d", "high", int64(0)}, {"d", "medium", int64(0)}, {"d", "low", int64(0)}}},
 	} {
-		q, err := Check(Shipped(), Tree{From: Backlog, Measures: []string{measureIssuesAtComponents}, By: c.by,
+		q, err := Check(Shipped(), Tree{From: Backlog, Measures: Counts(measureIssuesAtComponents), By: c.by,
 			Where: c.where, Every: &Every{Column: fieldAsOf, Unit: UnitDay}}, roomy)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := q.every.backlogRows("d", p); !reflect.DeepEqual(got, c.want) {
+		if got := q.every.backlogRows(q.measures, "d", p); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("where %v by %v is %v, want %v", c.where, c.by, got, c.want)
 		}
 	}

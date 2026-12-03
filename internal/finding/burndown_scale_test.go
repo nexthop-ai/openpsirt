@@ -244,7 +244,7 @@ func TestMeasureTheBurndownAndTheRepositoryList(t *testing.T) {
 		} {
 			var b *finding.Burndown
 			took := timed(func() (err error) {
-				b, err = f.store.Burndown(ctx, who, read.scope, time.Time{}, read.least, read.within, true)
+				b, err = f.store.Burndown(ctx, who, read.scope, time.Time{}, read.least, read.within)
 				return err
 			})
 			got := burnedOver(b)

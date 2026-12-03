@@ -153,6 +153,9 @@ GET /v1/products/{product}/code-findings-by-release?releases=12
 ```
 
 Whether a release shipped fewer code findings than the one before (REQ-54).
+The page draws its chart and table from `code_releases` queries
+(`design-docs/analytics-queries.md`), and its files are the table query's own;
+the endpoint answers the same counts to an integrator.
 
 | Part | Holds |
 |---|---|

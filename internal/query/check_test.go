@@ -17,10 +17,10 @@ func TestAMeasureIsBrokenDownOnlyByWhatItSupports(t *testing.T) {
 	// held over a catalog where one does.
 	cat := Current()
 	cat.Measures[0].Supports = []string{fieldSeverity}
-	if _, err := Check(cat, Tree{Measures: []string{cat.Measures[0].Name}, By: []string{fieldSeverity}}, roomy); err != nil {
+	if _, err := Check(cat, Tree{Measures: Counts(cat.Measures[0].Name), By: []string{fieldSeverity}}, roomy); err != nil {
 		t.Errorf("a supported breakdown was refused: %v", err)
 	}
-	_, err := Check(cat, Tree{Measures: []string{cat.Measures[0].Name}, By: []string{fieldEcosystem}}, roomy)
+	_, err := Check(cat, Tree{Measures: Counts(cat.Measures[0].Name), By: []string{fieldEcosystem}}, roomy)
 	if err == nil || !refusal.In(err) || !strings.Contains(err.Error(), "cannot be broken down by ecosystem") {
 		t.Errorf("an unsupported breakdown answered %v", err)
 	}
@@ -35,7 +35,7 @@ func TestEveryNameOfTheCurrentCatalogIsOneACheckedQueryTakes(t *testing.T) {
 	for _, m := range cat.Measures {
 		for _, f := range cat.Fields {
 			// One product named, so a field that needs one has it.
-			tree := Tree{Measures: []string{m.Name}, Where: []Condition{{Field: fieldProduct, Values: []any{"x"}}}}
+			tree := Tree{Measures: Counts(m.Name), Where: []Condition{{Field: fieldProduct, Values: []any{"x"}}}}
 			if f.Breakdown {
 				tree.By = []string{f.Name}
 			}
@@ -69,7 +69,7 @@ func TestEveryNameOfTheCurrentCatalogIsOneACheckedQueryTakes(t *testing.T) {
 
 func TestEveryCheckedValueIsInTheFormTheStatementCompares(t *testing.T) {
 	q, err := Check(Current(), Tree{
-		Measures: []string{"findings"},
+		Measures: Counts("findings"),
 		Where: []Condition{
 			{Field: fieldSeverity, Values: []any{" High "}},
 			{Field: fieldExploited, Values: []any{true, false}},

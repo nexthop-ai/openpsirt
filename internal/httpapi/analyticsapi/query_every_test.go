@@ -26,22 +26,36 @@ type overAnswer struct {
 	} `json:"columns"`
 	Rows  [][]any `json:"rows"`
 	Notes struct {
-		Limit      *int   `json:"limit"`
-		DayZero    string `json:"day_0"`
-		Start      *int   `json:"start"`
-		StartNoFix *int   `json:"start_no_fix"`
-		Rate       *struct {
-			Days int `json:"days"`
-		} `json:"rate"`
-		Toward []struct {
-			Target string `json:"target"`
-			Count  int    `json:"count"`
-		} `json:"toward"`
-		Chosen []struct {
+		Limit   *int   `json:"limit"`
+		DayZero string `json:"day_0"`
+		Chosen  []struct {
 			Package   string `json:"package"`
 			Ecosystem string `json:"ecosystem"`
 		} `json:"chosen"`
 	} `json:"notes"`
+	Projection *struct {
+		Measure string `json:"measure"`
+		Name    string `json:"name"`
+		Label   string `json:"label"`
+		Start   *int   `json:"start"`
+		Pace    struct {
+			Days       int     `json:"days"`
+			Done       int     `json:"done"`
+			Added      int     `json:"added"`
+			PerDay     float64 `json:"per_day"`
+			Converging bool    `json:"converging"`
+		} `json:"pace"`
+		Targets []struct {
+			Measure   string `json:"measure"`
+			Count     int    `json:"count"`
+			Start     *int   `json:"start"`
+			ReachedOn string `json:"reached_on"`
+		} `json:"targets"`
+		Points []struct {
+			At    string  `json:"at"`
+			Count float64 `json:"count"`
+		} `json:"points"`
+	} `json:"projection"`
 }
 
 // askOver runs a query over time as somebody and decodes the answer,
@@ -244,12 +258,24 @@ func TestAQueryOverTimeAnswersAPeriodARowAndAValueARow(t *testing.T) {
 			rows[24] != today+" critical true 0" || rows[26] != today+" high true 1" || rows[31] != today+" low false 1" {
 			t.Errorf("the backlog by severity and fix over four days answered %v under %+v", rows, daily.Columns)
 		}
-		n := daily.Notes
-		if n.Limit != nil || n.DayZero != since || n.Start == nil || *n.Start != 2 || n.StartNoFix == nil ||
-			*n.StartNoFix != 1 || n.Rate == nil || len(n.Toward) != 2 || n.Toward[0].Target != "no_fix_floor" ||
-			n.Toward[0].Count != 1 || n.Toward[1].Target != "zero" || n.Toward[1].Count != 0 {
-			t.Errorf("a daily backlog's notes are %+v, want day 0 as asked, two in and one with no fix at its "+
-				"start, and the pace toward one and toward zero", n)
+		if n := daily.Notes; n.Limit != nil || n.DayZero != since || daily.Projection != nil {
+			t.Errorf("a daily backlog's notes are %+v, projection %+v, want day 0 as asked and no projection",
+				n, daily.Projection)
+		}
+		projected := askOver(t, r, "private", `{"text":"SELECT as_of, COUNT(*) AS open, `+
+			`COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'mine' `+
+			`AND dismissed = FALSE EVERY as_of DAY SINCE DATE '`+since+`' PROJECT open TOWARD no_fix_yet, 0"}`)
+		p := projected.Projection
+		if p == nil || p.Measure != "open" || p.Name != "projected" || p.Label != "Projected" ||
+			p.Start == nil || *p.Start != 2 || len(p.Targets) != 2 ||
+			p.Targets[0].Measure != "no_fix_yet" || p.Targets[0].Count != 1 || p.Targets[0].Start == nil ||
+			*p.Targets[0].Start != 1 || p.Targets[1].Measure != "" || p.Targets[1].Count != 0 ||
+			p.Pace.Days != 4 {
+			t.Errorf("a projected backlog answered %+v, want two in and one with no fix at its start, "+
+				"the pace over four days toward one and toward zero", p)
+		}
+		if got := projected.cells(); len(got) != 4 || got[3] != today+" 2 1" {
+			t.Errorf("open and no fix yet answered %v, want two and one today", got)
 		}
 
 		weekly := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
@@ -258,13 +284,13 @@ func TestAQueryOverTimeAnswersAPeriodARowAndAValueARow(t *testing.T) {
 		// last snapshot holds both, never a week's sum and never its first day.
 		if len(weekly.Rows) != 2 || weekly.Rows[1][0] != today || weekly.Rows[0][1] != float64(2) ||
 			weekly.lastOf(t, "issues_at_components") != 2 ||
-			weekly.Notes.Rate != nil || weekly.Notes.Start != nil {
+			weekly.Projection != nil {
 			t.Errorf("a weekly backlog answered %v with %+v, want two weeks ending today and no pace", weekly.Rows, weekly.Notes)
 		}
 
 		noFix := askOver(t, r, "private", `{"from":"backlog","measures":["issues_at_components"],`+
 			`"where":[{"field":"fix_released","values":[false]}],"every":{"column":"as_of","unit":"day","last":1}}`)
-		if noFix.lastOf(t, "issues_at_components") != 1 || noFix.Notes.Rate != nil {
+		if noFix.lastOf(t, "issues_at_components") != 1 || noFix.Projection != nil {
 			t.Errorf("the backlog with no fix released answered %v with %+v", noFix.Rows, noFix.Notes)
 		}
 
@@ -336,17 +362,20 @@ func TestAQueryOverTimeFileStatesWhatItsNotesSay(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		r.ScannedTwoIssues(t)
 		openedTenDaysBack(t, r)
-		const burn = `{"from":"backlog","measures":["issues_at_components"],"where":[{"field":"product","values":["mine"]},` +
-			`{"field":"dismissed","values":[false]}],` +
-			`"every":{"column":"as_of","unit":"day"%s}}`
+		const burn = `{"from":"backlog","measures":["issues_at_components",` +
+			`{"measure":"issues_at_components","where":[{"field":"fix_released","values":[false]}],"as":"no_fix_yet"}],` +
+			`"where":[{"field":"product","values":["mine"]},{"field":"dismissed","values":[false]}],` +
+			`"every":{"column":"as_of","unit":"day"%s},` +
+			`"project":{"measure":"issues_at_components","toward":[{"measure":"no_fix_yet"},{"count":0}],"as":"at_this_pace"}}`
 		for _, c := range []struct {
 			every string
 			says  []string
 		}{
-			{"", []string{", the day the earliest finding opened", `projection to the no-fix floor,"1,`, `projection to zero,"0,`}},
+			{"", []string{", the day the earliest finding opened", `at_this_pace toward,"no_fix_yet, 1,`,
+				`at_this_pace toward,"0,`, "at_this_pace pace,"}},
 			{`,"since":"2020-01-01"`, []string{", moved from 2020-01-01"}},
 			{`,"since":"` + time.Now().UTC().AddDate(0, 0, -3).Format(time.DateOnly) + `"`,
-				[]string{"in the backlog at day 0's start,2", "no fix released at day 0's start,1"}},
+				[]string{"issues_at_components at day 0's start,2", "no_fix_yet at day 0's start,1"}},
 		} {
 			got := exported(t, r, "private", "csv", fmt.Sprintf(burn, c.every))
 			for _, says := range c.says {
@@ -357,7 +386,7 @@ func TestAQueryOverTimeFileStatesWhatItsNotesSay(t *testing.T) {
 		}
 		undisclosed(t, r, "CVE-2026-1000")
 		got := exported(t, r, "reader", "csv", fmt.Sprintf(burn, ""))
-		if !strings.Contains(got.Body.String(), `projection to the no-fix floor,"0,`) {
+		if !strings.Contains(got.Body.String(), `at_this_pace toward,"no_fix_yet, 0,`) {
 			t.Errorf("the floor counts what the reader cannot see:\n%s", got.Body.String())
 		}
 	})
@@ -380,7 +409,7 @@ func TestAQueryOverTimeIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 			backlog + `"every":{"column":"as_of","unit":"day","last":3,"since":"2026-01-01"}}`:                         "SINCE and LAST both bound",
 			backlog + `"every":{"column":"as_of","unit":"day","since":"2999-01-01"}}`:                                  "today or earlier",
 			backlog + `"every":{"column":"as_of","unit":"day","since":"2026-02-30"}}`:                                  "SINCE takes a date",
-			`{"from":"backlog","measures":["moves"],` + day + `}`:                                                      "backlog has no measure called",
+			`{"from":"backlog","measures":["moves"],` + day + `}`:                                                      "on backlog: send one of issues_at_components",
 			`{"from":"backlog","measures":[],` + day + `}`:                                                             "names no measure",
 			backlog + `"by":["product"],` + day + `}`:                                                                  "breaks down by severity, fix_released, dismissed alone",
 			backlog + `"by":["as_of"],` + day + `}`:                                                                    "as_of is a time column",
@@ -466,6 +495,7 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 				} `json:"measures"`
 				OneBreakdown bool `json:"one_breakdown"`
 				Windowed     bool `json:"windowed"`
+				Now          bool `json:"now"`
 			} `json:"tables"`
 		}
 		httpapitest.Read(t, r, "reader", "/v1/query/catalog", &body)
@@ -486,16 +516,18 @@ func TestTheQueryCatalogListsEveryTableOverTime(t *testing.T) {
 		}) {
 			t.Errorf("the catalog lists the time columns %v", listed)
 		}
-		// A client offers what each table takes: the code finding tables are
-		// split one way and read over a window, and the backlog and moves are
-		// neither.
+		// A client offers what each table takes: the code finding tables over
+		// time are split one way and read over a window, the backlog and moves
+		// are neither, and code_releases is read now.
 		var shapes []string
 		for _, table := range body.Tables {
-			shapes = append(shapes, fmt.Sprintf("%s one=%t windowed=%t", table.Name, table.OneBreakdown, table.Windowed))
+			shapes = append(shapes, fmt.Sprintf("%s one=%t windowed=%t now=%t", table.Name, table.OneBreakdown,
+				table.Windowed, table.Now))
 		}
 		if !slices.Equal(shapes, []string{
-			"backlog one=false windowed=false", "moves one=false windowed=false",
-			"code_findings one=true windowed=true", "code_moves one=true windowed=true",
+			"backlog one=false windowed=false now=false", "moves one=false windowed=false now=false",
+			"code_findings one=true windowed=true now=false", "code_moves one=true windowed=true now=false",
+			"code_releases one=false windowed=false now=true",
 		}) {
 			t.Errorf("the catalog states the tables' shapes as %v", shapes)
 		}

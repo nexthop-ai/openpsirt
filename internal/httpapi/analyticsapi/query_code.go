@@ -54,16 +54,46 @@ type QueryAnalyzerChangeBody struct {
 // security testing material in.
 func (a *queryAsked) codeFindings(ctx context.Context, in core.Deps, n query.Narrowing,
 	series, method string) (query.Table, error) {
+	scope, found, err := a.codeScope(ctx, in, n, series, method)
+	if err != nil || !found {
+		return query.Nothing(a.checked), err
+	}
+	table, err := query.NewStore(in.DB.DB).RunCodeFindings(ctx, a.subject, a.checked, scope)
+	if err != nil {
+		return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
+	}
+	return table, nil
+}
 
+// codeReleases answers a query over code_releases, its product resolved and
+// its security testing material checked as codeFindings does.
+func (a *queryAsked) codeReleases(ctx context.Context, in core.Deps, n query.Narrowing,
+	series, method string) (query.Table, error) {
+	scope, found, err := a.codeScope(ctx, in, n, series, method)
+	if err != nil || !found {
+		return query.Nothing(a.checked), err
+	}
+	table, err := query.NewStore(in.DB.DB).RunCodeReleases(ctx, a.subject, a.checked, scope)
+	if err != nil {
+		return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
+	}
+	return table, nil
+}
+
+// codeScope resolves a code finding query's selection, and whether its
+// names matched anything: a product named is resolved and its security
+// testing material checked before any other name is.
+func (a *queryAsked) codeScope(ctx context.Context, in core.Deps, n query.Narrowing,
+	series, method string) (analysis.Scope, bool, error) {
 	scope := analysis.Scope{Series: series, Method: analysis.Method(method)}
 	if n.Product == "" {
 		if n.Beneath != "" {
-			return query.Table{}, huma.Error422UnprocessableEntity(
+			return analysis.Scope{}, false, huma.Error422UnprocessableEntity(
 				"beneath is a walk over one build's edges: add conditions on product, branch_or_tag and variant")
 		}
 		products, err := catalog.NewStore(in.DB.DB).Products(ctx, a.subject)
 		if err != nil {
-			return query.Table{}, core.WentWrong(in.Log(), "the products could not be read", err)
+			return analysis.Scope{}, false, core.WentWrong(in.Log(), "the products could not be read", err)
 		}
 		scope.Across = []int64{}
 		for _, product := range products {
@@ -88,20 +118,20 @@ func (a *queryAsked) codeFindings(ctx context.Context, in core.Deps, n query.Nar
 		}
 		product, found, err := resolve(core.ScopeQuery{Product: n.Product})
 		if err != nil || !found {
-			return query.Nothing(a.checked), err
+			return analysis.Scope{}, false, err
 		}
 		// Refused with a status, never answered with no rows: a product the
 		// asker reads and holds no security testing material in is no
 		// product with no code findings.
 		if err := analysis.MayCount(a.subject, *product.ProductID, "read code findings over time"); err != nil {
-			return query.Table{}, huma.Error403Forbidden(
+			return analysis.Scope{}, false, huma.Error403Forbidden(
 				"code findings are read only by a reader of security testing material in the product")
 		}
 		resolved, found, err := resolve(core.ScopeQuery{
 			Product: n.Product, BranchOrTag: n.BranchOrTag, Variant: n.Variant,
 		})
 		if err != nil || !found {
-			return query.Nothing(a.checked), err
+			return analysis.Scope{}, false, err
 		}
 		scope.ProductID, scope.BranchOrTagID, scope.VariantID =
 			*resolved.ProductID, resolved.BranchOrTagID, resolved.VariantID
@@ -109,18 +139,14 @@ func (a *queryAsked) codeFindings(ctx context.Context, in core.Deps, n query.Nar
 			Version: n.BeneathVersion, Ecosystem: n.BeneathEcosystem, Namespace: n.BeneathNamespace,
 		})
 		if err != nil {
-			return query.Table{}, err
+			return analysis.Scope{}, false, err
 		}
 		scope.BuildID, scope.Beneath = build, beneath
 	}
 	if scope.Component = n.Component; scope.Component != "" {
 		scope.ComponentVersion = n.ComponentVersion
 	}
-	table, err := query.NewStore(in.DB.DB).RunCodeFindings(ctx, a.subject, a.checked, scope)
-	if err != nil {
-		return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
-	}
-	return table, nil
+	return scope, true, nil
 }
 
 // analyzerChangesBody is a code finding table's analyzer changes as the API

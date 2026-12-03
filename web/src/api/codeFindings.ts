@@ -379,7 +379,6 @@ type CodeFindingPrecision = Body<"CodeFindingPrecisionBody">;
 export type CodeFindingAnswered = Body<"CodeFindingAnsweredBody">;
 export type AnalysisCoverage = Body<"AnalysisCoverageBody">;
 export type Analyzed = Body<"AnalyzedBody">;
-type CodeFindingRelease = Body<"CodeFindingReleaseBody">;
 
 // The narrowing a security testing figure takes, as its request carries it:
 // the queue's narrowing but the state and the holder, and the weeks where
@@ -470,27 +469,6 @@ export function analysisCoverageRead(product: string, asked: CoverageAsked) {
     queryFn: async (): Promise<AnalysisCoverage> =>
       unwrap(
         await api.GET("/v1/products/{product}/analysis-coverage", {
-          params: { path: { product }, query: codeFindingsQuery(asked) },
-        }),
-      ),
-    retry: false,
-  });
-}
-
-export function useCodeFindingsByRelease(
-  product: string,
-  asked: Pick<
-    CodeFindingFigureAsked,
-    "variant" | "series" | "method" | "component" | "component_version"
-  > & { releases?: number },
-  enabled: boolean,
-): UseQueryResult<{ releases: CodeFindingRelease[] }> {
-  return useQuery({
-    enabled,
-    queryKey: ["code-findings", product, "by-release", asked],
-    queryFn: async () =>
-      unwrap(
-        await api.GET("/v1/products/{product}/code-findings-by-release", {
           params: { path: { product }, query: codeFindingsQuery(asked) },
         }),
       ),
