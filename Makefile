@@ -483,7 +483,7 @@ web-check: web-deps web-api
 # Which packages hold a measurement. Named here rather than globbed, because a
 # package with no measurement in it is a run that reports "no tests to run",
 # which -run already refuses for the whole invocation.
-MEASURED := ./internal/finding/ ./internal/notify/ ./internal/triage/ ./internal/httpapi/triageapi/ ./internal/database/migrate/migrations/ ./internal/publish/ ./internal/upstream/
+MEASURED := ./internal/finding/ ./internal/notify/ ./internal/triage/ ./internal/httpapi/triageapi/ ./internal/publish/ ./internal/upstream/
 
 # The PostgreSQL test servers run without the query compiler, and a deployment
 # keeps PostgreSQL's default of compiling a query the planner estimates is
