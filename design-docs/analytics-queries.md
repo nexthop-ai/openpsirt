@@ -889,7 +889,7 @@ the charts it draws at once in one request.
 |---|---|
 | Each query is read, checked and answered on its own, with the asker authorized once for the request | One query's refusal is no answer about another's |
 | A refused query is answered in its place with the status and the words `POST /v1/query` refuses it with | A screen shows one chart's failure beside the others |
-| A burndown, a trend by build date or a code finding trend over the same selection and window, with the same subject, is worked out once and read by every query of the request asking it | A backlog and its moves are one computation |
+| A burndown, a trend by build date or a code finding trend over the same selection and window, or the code findings of one product's releases, with the same subject, is worked out once and read by every query of the request asking it | A backlog and its moves are one computation, and a release line and its tiers are one read |
 | The burndown carries the floor where any query of the request splits by `fix_released`, and every query over its selection reads that one | A query not splitting by fix answers the same with the floor or without it |
 | Shared work lives as long as the request, and nothing is kept after it | Nothing stored can go stale |
 | The queries of a request are answered side by side, each computation started once | On a server engine a screen waits for its slowest chart, as it did sending each apart |

@@ -20,7 +20,7 @@ import (
 
 // Shared is the work the queries of one request have in common: a burndown,
 // a trend by build date or a code finding trend over the same selection and
-// window is worked out once and read by every query asking it. It lives as
+// window, or the code findings of a product's releases, is worked out once and read by every query asking it. It lives as
 // long as the request and is never kept after it, so nothing it holds can go
 // stale. Every query reading it asks with the same subject.
 //
@@ -106,6 +106,22 @@ func (s *Store) codeTrend(ctx context.Context, subject access.Subject, scope ana
 	return once(s, "code "+keyOf(scope, since, step, steps), func() (*analysis.Trended, error) {
 		return analysis.Trend(ctx, s.db, subject, scope, since, step, steps)
 	})
+}
+
+// releases is the code findings of each release of a product, the most
+// recent read of them where read is set.
+type releases struct {
+	each []analysis.Release
+	cut  bool
+}
+
+func (s *Store) byRelease(ctx context.Context, subject access.Subject, scope analysis.Scope,
+	read int) ([]analysis.Release, bool, error) {
+	got, err := once(s, "releases "+keyOf(scope, read), func() (releases, error) {
+		each, cut, err := analysis.ByRelease(ctx, s.db, subject, scope, read)
+		return releases{each: each, cut: cut}, err
+	})
+	return got.each, got.cut, err
 }
 
 // keyOf writes values as a key, every field of a structure included, a

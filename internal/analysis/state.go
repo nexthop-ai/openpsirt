@@ -159,13 +159,19 @@ const (
 // product stands or waits, as a set asked of each row by identifier. A
 // decision bears only on an open finding.
 //
-// Read from the decisions, which are few, to the code findings they reach by
-// occurrence, and to their builds by key alone, so the decisions are the one
-// place an engine can start. Asked of each row as NOT EXISTS, PostgreSQL 16
-// read every decision of the product once per code finding, 502 ms for time
-// to judge against 163 ms, and every other form was planned by some engine
-// through every decision or every open finding of a build
-// (design-docs/analysis-measurements.md § Code finding queue).
+// Read as two sets joined on both keys: the decisions, which are few, and the
+// open code findings of the scope's builds, each read once. Asked of each row
+// as NOT EXISTS, PostgreSQL 16 read every decision of the product once per
+// code finding, 502 ms for time to judge against 163 ms, and every other form
+// was planned by some engine through every decision or every open finding of
+// a build (design-docs/analysis-measurements.md § Code finding queue).
+//
+// The code findings are a distinct table of their own. Joined as a table,
+// PostgreSQL estimated a rule's code findings as one row and reached them by
+// the rule alone, reading every code finding of the rule once per decision:
+// 16 ms of a 46 ms count of each release's code findings, against 4 ms for
+// the two sets hashed (design-docs/analytics-measurements.md § Charts against
+// v0.15.0).
 //
 // The decisions are outermost through CROSS JOIN ... WHERE, an inner join on
 // every engine that also fixes the order on SQLite. A SQLite database without
@@ -174,6 +180,12 @@ const (
 func (scope Scope) decidedIn(db bun.IDB, which decided) *bun.SelectQuery {
 	kinds, kindArgs := kind.CodeFindings.Where(`"f"."kind"`)
 	products, productArgs := scope.productIn(`"de"."product_id"`)
+	built, builtArgs := scope.productIn(`"bt"."product_id"`)
+	open := scope.builtIn(db.NewSelect().Distinct().TableExpr(`"finding" AS "f"`).
+		ColumnExpr(`"f"."id", "f"."vulnerability_id", "f"."occurrence_identity", "bt"."product_id"`).
+		Where(built, builtArgs...).
+		Where(`"f"."closed_at" IS NULL`).
+		Where(kinds, kindArgs...))
 	q := finding.FromDecisionOccurrences(db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
 		de = de.Where(products, productArgs...).Where(`"de"."live_key" IS NOT NULL`)
 		if which == waiting {
@@ -182,14 +194,10 @@ func (scope Scope) decidedIn(db bun.IDB, which decided) *bun.SelectQuery {
 		}
 		return de.Where(finding.InForceOn("de"))
 	}).
-		Join(`CROSS JOIN "finding" AS "f"`).
-		Join(`JOIN "build" AS "t" ON "t"."id" = "f"."build_id"`).
-		Join(`JOIN "branch_or_tag" AS "bt" ON "bt"."id" = "t"."branch_or_tag_id"`).
+		Join(`CROSS JOIN (?) AS "f"`, open).
 		ColumnExpr(`"f"."id"`).
 		Where(finding.DecidedOccurrenceOf("f")).
-		Where(`"bt"."product_id" = "de"."product_id"`).
-		Where(`"f"."closed_at" IS NULL`).
-		Where(kinds, kindArgs...)
+		Where(`"f"."product_id" = "de"."product_id"`)
 	return identifiers(db, q.GroupExpr(`"f"."id"`))
 }
 

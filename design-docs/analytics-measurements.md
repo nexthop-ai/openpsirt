@@ -732,8 +732,9 @@ servers of § A twenty-two build estate.
 
 Justifies the fix columns read only where a query tells fixed from unfixed
 and the closures before a window reduced before naming
-(`design-docs/analytics.md` § Computed on demand), and the decisions outermost
-in the code finding queue's decided set (`design-docs/analysis-queue.md`).
+(`design-docs/analytics.md` § Computed on demand), and the open code findings
+a distinct set in the code finding queue's decided set
+(`design-docs/analysis-queue.md`).
 
 ### Shape
 
@@ -784,5 +785,5 @@ Each cell is v0.15.0, then this release with every change in.
 |---|---|
 | A screen drawing two charts over one table | Each chart is its own request, and each request works out the same moments: the product's burndown screen on SQLite, whose one connection serializes them, 4.0 s against 2.7 s |
 | Open now on MariaDB | The group index carries the fix columns the burndown reads, and an open count scans the wider index |
-| Code findings by release on PostgreSQL | The decision occurrences are a derived table there, as in the decision filters |
+| Code findings by release on PostgreSQL | Joined as a table, a rule's code findings were reached by the rule alone, once per decision: 16 ms of the statement's 46 ms. As a distinct set the two sets are hashed, 4 ms |
 | Code findings by release on MySQL and MariaDB | Measured only without planner statistics: 145 / 47 and 126 / 64 |
