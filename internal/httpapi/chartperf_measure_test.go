@@ -461,6 +461,9 @@ func TestMeasureTheChartRequests(t *testing.T) {
 			t.Fatal(err)
 		}
 		cpSeed(t, db)
+		if _, err := database.AnalyzeEveryTable(t.Context(), db); err != nil {
+			t.Fatal(err)
+		}
 	}
 	reqs := cpRequests(t, "testdata/chart-requests.json")
 	if only := os.Getenv("OPENPSIRT_TEST_CHARTS_ONLY"); only != "" {

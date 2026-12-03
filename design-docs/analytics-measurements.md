@@ -741,7 +741,8 @@ The estate of § A twenty-two build estate at divisor ten, with three tags of
 the branch, each a small build of one variant released a month apart: 25
 builds, 860,856 findings, 193,309 open. `TestMeasureTheChartRequests` seeds it with the
 tree's own code and sends each request a screen sends through the handler,
-once unmeasured and five times measured, as a reader of the product. The code
+once unmeasured and five times measured, as a reader of the product,
+with planner statistics refreshed after seeding. The code
 finding charts are measured over the hub of
 `TestMeasureTheSecurityTestingFigures` by `TestMeasureTheCodeFindingCharts`. The same two
 files, copied into v0.15.0, seed and measure that release with its own code.
