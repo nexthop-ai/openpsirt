@@ -23,7 +23,7 @@ Satisfies REQ-75.
 | Stylelint | CSS correctness: unknown properties, duplicate selectors, notation; no whitespace rules |
 | `npm run classes` | The class-name checks |
 | `npm run lint`, after ESLint | A query's data defaulted to an empty list in a file never consulting the read's failure: its error, `known`, a count, a failure line beside a picker, or the component drawing a read's three arms. `silent-read:` and a reason exempt a read. `design-docs/interface.md` § A read that failed |
-| `npm run lint`, after the read check | A list paging without being brought to its top: a pager's move built beside it, a state setter handed over as one, a pager in a file holding no page move, or Previous or Next drawn outside the two pagers. The page move's type stops the rest at compile time. `design-docs/interface-findings-list.md` § Sorting, paging and selection |
+| `npm run lint`, after the read check | A list paging without being brought to its top: a function cast to a page move outside the file making them, a pager's move built beside it, a state setter handed over as one, a pager in a file holding no page move, or Previous or Next drawn outside the two pagers. The page move's type stops the rest at compile time. Pagers drawn with a move and the buttons that page are counted apart, and none of either fails it, since the two pagers' own buttons are always there. `design-docs/interface-findings-list.md` § Sorting, paging and selection |
 | `npm run copy` | More than 20 words of paragraph, hint or empty-state detail on a screen at once. `design-docs/interface.md` § Screen copy |
 
 | Rule | Reason |
