@@ -732,9 +732,10 @@ servers of § A twenty-two build estate.
 
 Justifies the fix columns read only where a query tells fixed from unfixed
 and the closures before a window reduced before naming
-(`design-docs/analytics.md` § Computed on demand), and the open code findings
-a distinct set in the code finding queue's decided set
-(`design-docs/analysis-queue.md`).
+(`design-docs/analytics.md` § Computed on demand), the decisions outermost
+in the code finding queue's decided set (`design-docs/analysis-queue.md`), and
+a screen's chart queries asked in one request
+(`design-docs/analytics-queries.md` § Queries asked together).
 
 ### Shape
 
@@ -761,11 +762,26 @@ holds one connection, so a screen's requests run one after another.
 
 ### Results
 
-v0.15.0 and this release are run interleaved on one engine, A then B, two or
-three rounds, the four engines at once, so load on the host falls on both
-alike. Each figure is a median in milliseconds of a whole screen: its slowest
-request on a server engine, the sum of its requests on SQLite. Statistics are
-taken after seeding, as a running server takes them.
+Each figure is a median in milliseconds. Before is this release without the
+change the row justifies.
+
+| Read | Engine | v0.15.0 | Before | After |
+|---|---|--:|--:|--:|
+| Open now | MariaDB 11.4 | 349 | 447 | 358 |
+| Code findings by release, each of two requests, without planner statistics | SQLite | 95 | 524 | 26 |
+| The product's backlog, last 90 days | PostgreSQL 16 | 1,494 | 1,271 | 706 |
+
+### Screens against v0.15.0
+
+v0.15.0 runs its own `testdata/chart-requests.json`, one request per chart;
+this release runs its own, each screen's chart queries in one
+`POST /v1/queries` request. Each test seeds its release's own database. The
+two are run interleaved on one engine, v0.15.0 then this release, two rounds,
+the four engines at once, so load on the host falls on both alike; each round
+is the tests' one unmeasured and five measured requests. Each figure is the
+median in milliseconds of a whole screen: its slowest request on a server
+engine, the sum of its requests on SQLite. Statistics are taken after seeding,
+as a running server takes them. Each cell is v0.15.0, then this release.
 
 | Screen | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
 |---|--:|--:|--:|--:|
@@ -778,14 +794,8 @@ taken after seeding, as a running server takes them.
 | Component history | 173 / 166 | 202 / 237 | 94 / 98 | 157 / 161 |
 | Open now, the estate | 401 / 380 | 231 / 266 | 395 / 402 | 357 / 385 |
 
-Each cell is v0.15.0, then this release.
-
-| Read | Engine | v0.15.0 | Before | After |
-|---|---|--:|--:|--:|
-| Code findings by release, each request | PostgreSQL 16 | 36 | 62 | 41 |
-
 | Reading | Detail |
 |---|---|
 | A screen drawing several charts | The screen asks its chart queries in one request, and a burndown, a trend by build date or a release line they share is read once |
-| Code findings by release on PostgreSQL | Joined as a table, a rule's code findings were reached by the rule alone, once per decision: 16 ms of the statement's 46 ms. As a distinct set the two sets are hashed, 4 ms |
-| Open now and component history | Each is a burndown where v0.15.0 drew a trend. The statements they share take the same time; the burndown sends more small statements, for first scans, earlier presence and dismissals, and works out each issue's state. Alone on a quiet host, component history on PostgreSQL is 208 / 223 and open now across the estate on MariaDB 360 / 383 |
+| Open now, Home and component history | Open now and component history are each a burndown where v0.15.0 drew a trend, and Home holds open now. The statements they share take the same time; the burndown sends more small statements, for first scans, earlier presence and dismissals, and works out each issue's state. Alone on a quiet host, three rounds: component history on PostgreSQL 208 / 223, open now across the estate on MariaDB 360 / 383 |
+| Code findings by release on PostgreSQL | The decided set reaches a rule's code findings through the rule alone, once per decision. Read as a distinct set of the scope's open code findings, the request took 41 ms against 62, and v0.15.0 36; MySQL 8.4 and MariaDB 11.4 materialize that set before the decisions, and on 5 builds holding 36,000 open code findings under 200 standing decisions the set took 122 ms against 15 on MariaDB and 150 against 10 on MySQL. The decisions stay outermost |
