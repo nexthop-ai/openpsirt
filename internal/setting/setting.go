@@ -317,6 +317,9 @@ const (
 	QueryGroups       = "query.max-groups"
 	QueryFilterValues = "query.max-filter-values"
 	QueryBreakdowns   = "query.max-breakdowns"
+	// QueryBatch bounds the chart queries one request answers together, so
+	// the work one request starts at once is a size the deployment chose.
+	QueryBatch = "query.max-per-request"
 	// AttachmentShare is how much of that one person may hold, in bytes.
 	//
 	// The deployment-wide quota bounds the store, and without this one
@@ -432,6 +435,10 @@ const (
 	DefaultQueryFilterValues = 50
 	DefaultQueryBreakdowns   = 3
 )
+
+// DefaultQueryBatch is how many chart queries one request answers where
+// nobody has said: more than the most charts a screen draws at once.
+const DefaultQueryBatch = 20
 
 // DefaultBulkDecisionCap is how many rows one ruling, one answer about one issue,
 // or one screen's loop may reach where nobody has said.

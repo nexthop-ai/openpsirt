@@ -34,6 +34,7 @@ count with a condition of its own (§ Counts), and its projection is the
 - [The statement](#the-statement)
 - [Visibility](#visibility)
 - [Bounds](#bounds)
+- [Queries asked together](#queries-asked-together)
 - [The answer table](#the-answer-table)
 - [Files](#files)
 - [Limits](#limits)
@@ -385,6 +386,7 @@ looked up.
 | Where | Carries | Refused |
 |---|---|---|
 | `POST /v1/query` | The text alone, as the body's `text` | `text` beside any tree key, naming both |
+| `POST /v1/queries` | Each query as `POST /v1/query` takes it, in `queries` | Each query as `POST /v1/query` refuses it, in its own place in the answer |
 | A file link | The text in the `text` parameter, URL-encoded | A link carrying both `query` and `text`, or neither |
 
 The tree and the text answer byte for byte alike. A test runs each worked
@@ -640,7 +642,7 @@ compute.
 | Rule | Reason |
 |---|---|
 | `backlog` and `moves` by `as_of` and `moved_at` call the burndown computation; by `built_at`, the build date trend's; `code_findings` and `code_moves`, the code finding computation's. The translator writes none of their SQL | Their shapes were chosen by measurement (`design-docs/analytics-measurements.md`), and one function keeps one answer |
-| A `backlog` and a `moves` query each work their computation out once over their selection | The burndown sheet and the trend charts ask both, so each works it out twice; unmeasured |
+| Queries of one request over the same selection and window work their computation out once (§ Queries asked together) | The burndown sheet and the trend charts ask a backlog and its moves; asked apart, each works the computation out |
 | By `built_at`, every period's end is a snapshot of every build in the selection | Unmeasured across two years of weeks |
 | The selection is resolved after the asker is authorized and the query checked, through the scope every read resolves | `design-docs/access-enforcement.md` § Enforcement sites |
 | A product, branch or tag or variant nothing matches, and one in a product the asker cannot read, contribute no rows, with no refusal | REQ-42: a held and an unheld name answer alike |
@@ -857,14 +859,17 @@ answered zeros across products.
 
 ## Bounds
 
-Three settings bound one query; each refuses zero or negative, and each is read
-on every query and by the catalog.
+Three settings bound one query, and a fourth the queries one request asks
+together; each refuses zero or negative. The first three are read on every
+query and by the catalog, the fourth on every request asking queries
+together.
 
 | Setting | Bounds | Shipped |
 |---|---|---|
 | `query.max-groups` | The groups one answer holds, and the largest limit a query may ask | 500 |
 | `query.max-filter-values` | The values one condition names | 50 |
 | `query.max-breakdowns` | The breakdowns one query asks for | 3 |
+| `query.max-per-request` | The queries one request asks together | 20 |
 
 | Rule | Reason |
 |---|---|
@@ -873,6 +878,24 @@ on every query and by the catalog.
 | Measures and filters on different fields are bounded by the catalog's size | Each name appears once |
 | An answer over a table over time is bounded by its periods, never by `query.max-groups` | 730 days by four bands by two values at most, or one series each |
 | An answer over `opened_at` holds at most `query.max-groups` values of its breakdowns, each in every period | Its breakdowns are open sets, such as products |
+
+## Queries asked together
+
+`POST /v1/queries` answers several queries in one request, each as
+`POST /v1/query` answers it, in the order sent. A screen sends the queries of
+the charts it draws at once in one request.
+
+| Rule | Reason |
+|---|---|
+| Each query is read, checked and answered on its own, with the asker authorized once for the request | One query's refusal is no answer about another's |
+| A refused query is answered in its place with the status and the words `POST /v1/query` refuses it with | A screen shows one chart's failure beside the others |
+| A burndown, a trend by build date or a code finding trend over the same selection and window, with the same subject, is worked out once and read by every query of the request asking it | A backlog and its moves are one computation |
+| The burndown carries the floor where any query of the request splits by `fix_released`, and every query over its selection reads that one | A query not splitting by fix answers the same with the floor or without it |
+| Shared work lives as long as the request, and nothing is kept after it | Nothing stored can go stale |
+| The queries of a request are answered side by side, each computation started once | On a server engine a screen waits for its slowest chart, as it did sending each apart |
+| A request past `query.max-per-request` queries answers the first that many; each query past them is refused with 422, and the answer states the cap | The client sends those again at the cap stated |
+| A request with no query is refused | |
+| The client holds the queries asked in one task and sends them together, at most the cap the server last stated, the shipped one until it has | A screen mounts its charts in one render |
 
 ## The answer table
 

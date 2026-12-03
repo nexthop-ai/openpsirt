@@ -371,6 +371,19 @@ type queryAsked struct {
 	checked query.Checked
 	tree    QueryBody
 	text    *string
+	// shared is the work this query has in common with the others of its
+	// request, nil where it is asked alone.
+	shared *query.Shared
+}
+
+// store is the store a query is answered through, sharing the work of its
+// request where it has any.
+func (a *queryAsked) store(in core.Deps) *query.Store {
+	store := query.NewStore(in.DB.DB)
+	if a.shared != nil {
+		return store.Sharing(a.shared)
+	}
+	return store
 }
 
 // tree is the query a body sends: its members, or the tree its text writes.
@@ -465,11 +478,17 @@ func (b QueryBody) read(ctx context.Context, in core.Deps) (*queryAsked, error) 
 	if err != nil {
 		return nil, err
 	}
-	if err := b.filterKeys(); err != nil {
-		return nil, err
-	}
 	lim, err := queryLimits(ctx, in)
 	if err != nil {
+		return nil, err
+	}
+	return b.readAs(subject, lim)
+}
+
+// readAs checks the query for a subject already authorized, against the
+// deployment's bounds already read.
+func (b QueryBody) readAs(subject access.Subject, lim query.Limits) (*queryAsked, error) {
+	if err := b.filterKeys(); err != nil {
 		return nil, err
 	}
 	tree, err := b.tree()
@@ -493,7 +512,7 @@ func (b QueryBody) read(ctx context.Context, in core.Deps) (*queryAsked, error) 
 // nothing matches, and one in a product the asker cannot read, answer no rows
 // alike, so a query is no directory.
 func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, error) {
-	store := query.NewStore(in.DB.DB)
+	store := a.store(in)
 	if narrowing, series, method, ok := a.checked.Releases(); ok {
 		return a.codeReleases(ctx, in, narrowing, series, method)
 	}
@@ -537,6 +556,25 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 		return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
 	}
 	return table, nil
+}
+
+// body is a query's answer as the API sends it.
+func (a *queryAsked) body(table query.Table) QueryAnswerBody {
+	out := QueryAnswerBody{
+		Query:   a.tree,
+		Columns: make([]QueryColumnBody, 0, len(table.Columns)), Rows: table.Rows,
+		Truncated: table.Truncated, Notes: notesBody(a.checked, table.Notes),
+		Projection: projectionBody(table.Projection),
+	}
+	if out.Rows == nil {
+		out.Rows = [][]any{}
+	}
+	for _, c := range table.Columns {
+		out.Columns = append(out.Columns, QueryColumnBody{
+			Name: c.Name, Kind: core.QueryValue(c.Kind), Label: c.Label, Labels: c.Labels,
+		})
+	}
+	return out
 }
 
 // notesBody is what an answer says about itself, as the API sends it.
@@ -754,21 +792,7 @@ func registerQuery(api huma.API, in core.Deps) {
 		if err != nil {
 			return nil, err
 		}
-		out := QueryAnswerBody{
-			Query:   asked.tree,
-			Columns: make([]QueryColumnBody, 0, len(table.Columns)), Rows: table.Rows,
-			Truncated: table.Truncated, Notes: notesBody(asked.checked, table.Notes),
-			Projection: projectionBody(table.Projection),
-		}
-		if out.Rows == nil {
-			out.Rows = [][]any{}
-		}
-		for _, c := range table.Columns {
-			out.Columns = append(out.Columns, QueryColumnBody{
-				Name: c.Name, Kind: core.QueryValue(c.Kind), Label: c.Label, Labels: c.Labels,
-			})
-		}
-		return &struct{ Body QueryAnswerBody }{Body: out}, nil
+		return &struct{ Body QueryAnswerBody }{Body: asked.body(table)}, nil
 	})
 
 	huma.Register(api, core.Requiring(huma.Operation{

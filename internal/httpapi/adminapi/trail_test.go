@@ -641,6 +641,8 @@ var outsideTheTrail = map[string]string{
 	// Answers a chart query, sent as a body because the query is a tree,
 	// and writes nothing.
 	"run-query": "writes nothing",
+	// Answers several chart queries, sent as a body for the same reason.
+	"run-queries": "writes nothing",
 	// The decision record (REQ-22). Every one of these is a triage decision
 	// or an argument about one, kept beside the decision it belongs to with
 	// who made it and when.

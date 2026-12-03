@@ -65,10 +65,19 @@ export function serve(answer: Served) {
 export type Sent = [path: string, init: unknown];
 
 // One of the generated client's writes, answered the same way. What it
-// returns reads back every request sent so far, in order.
+// returns reads back every request sent so far, in order, with queries sent
+// together read as each sent alone to POST /v1/query.
 export function answer(method: "POST" | "PUT" | "PATCH" | "DELETE", served: Served): () => Sent[] {
   const spy = vi.spyOn(api, method).mockImplementation(answering(served));
-  return () => spy.mock.calls as unknown as Sent[];
+  return () =>
+    (spy.mock.calls as unknown as Sent[]).flatMap(([path, init]): Sent[] =>
+      path === "/v1/queries"
+        ? (init as { body: { queries: unknown[] } }).body.queries.map((query): Sent => [
+            "/v1/query",
+            { body: query },
+          ])
+        : [[path, init]],
+    );
 }
 
 // The generated client's POST.
@@ -78,6 +87,7 @@ export function accept(served: Served): () => Sent[] {
 
 function answering(answer: Served) {
   return (async (path: string, init: unknown) => {
+    if (path === "/v1/queries") return together(answer, init);
     const said = answer(path, init) ?? { status: 500 };
     const status = said.status ?? 200;
     const ok = status >= 200 && status < 300;
@@ -87,6 +97,25 @@ function answering(answer: Served) {
       response: new Response(null, { status, headers: said.headers }),
     };
   }) as never;
+}
+
+// Queries sent together, each answered as the fake server answers it sent
+// alone to POST /v1/query, so a test states what one query answers whichever
+// way the screen sent it.
+function together(answer: Served, init: unknown) {
+  const { queries } = (init as { body: { queries: unknown[] } }).body;
+  const answers = queries.map((query) => {
+    const said = answer("/v1/query", { body: query }) ?? { status: 500 };
+    const status = said.status ?? 200;
+    return status >= 200 && status < 300
+      ? { status, answer: said.data }
+      : { status, detail: `HTTP ${status}` };
+  });
+  return {
+    data: { answers, most: 20 },
+    error: undefined,
+    response: new Response(null, { status: 200 }),
+  };
 }
 
 // Where the router is, after whatever the test pressed.

@@ -203,7 +203,7 @@ func (s *Store) RunCodeFindings(ctx context.Context, subject access.Subject, q C
 	}
 	days := int(until.Sub(since) / day)
 	since = until.Add(-time.Duration(days) * day)
-	trended, err := analysis.Trend(ctx, s.db, subject, scope, since, day, days)
+	trended, err := s.codeTrend(ctx, subject, scope, since, day, days)
 	if err != nil {
 		return Table{}, err
 	}

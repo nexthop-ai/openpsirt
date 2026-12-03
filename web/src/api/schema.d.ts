@@ -6472,6 +6472,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run chart queries in one request
+         * @description Answers several chart queries together, each as `POST /v1/query` answers it, in the order sent. A screen drawing several charts sends their queries in one request.
+         *
+         *     Queries over the same selection and window share their work: a backlog and its moves over one product read one burndown, and two queries by `built_at` one trend by build date. Nothing is kept after the request.
+         *
+         *     Each query is answered or refused on its own. `status` is what `POST /v1/query` would answer it with, and a refused query carries `detail` beside the others' answers. Each text is held to 4096 characters. A request holds at most the deployment's cap of queries, which `most` states; each query past it is refused with 422, to be sent in another request. A request with no query is refused with 422.
+         *
+         *     Read with your own visibility, so two people asking may get different answers.
+         *
+         *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
+         */
+        post: operations["run-queries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/query": {
         parameters: {
             query?: never;
@@ -13866,6 +13894,42 @@ export interface components {
             /** @description Whether the public document generated now says something different from the last one that went out. Absent where nothing has gone out or no publisher is configured */
             changed?: boolean;
             items: components["schemas"]["PublishedVEXBody"][] | null;
+        };
+        QueriesAnswerBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/QueriesAnswerBody.json
+             */
+            readonly $schema?: string;
+            /** @description One per query, in the order the queries were sent */
+            answers: components["schemas"]["QueriesItemBody"][] | null;
+            /**
+             * Format: int64
+             * @description The most queries one request answers: the deployment's cap. A query past it is refused, to be sent in another request
+             */
+            most: number;
+        };
+        QueriesBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/QueriesBody.json
+             */
+            readonly $schema?: string;
+            /** @description The queries, each as POST /v1/query takes one. Those past the deployment's cap are refused one by one, each with 422 */
+            queries: components["schemas"]["QueryBody"][] | null;
+        };
+        QueriesItemBody: {
+            /** @description The answer, as POST /v1/query sends it. Present with status 200 */
+            answer?: components["schemas"]["QueryAnswerBody"];
+            /** @description Why the query was refused, saying what to send instead. Present with any other status */
+            detail?: string;
+            /**
+             * Format: int64
+             * @description The status POST /v1/query answers this query with: 200 with answer, or the refusal's status with detail
+             */
+            status: number;
         };
         QueryAnalyzerChangeBody: {
             /**
@@ -27517,6 +27581,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatementsTakenBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "run-queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "queries": [
+                 *         {
+                 *           "text": "SELECT as_of, COUNT(*) AS open FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY LAST 30 DAYS"
+                 *         },
+                 *         {
+                 *           "text": "SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'sonic' EVERY moved_at DAY LAST 30 DAYS GROUP BY move"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["QueriesBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueriesAnswerBody"];
                 };
             };
             /** @description Error */

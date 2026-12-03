@@ -3,16 +3,79 @@
 
 import { api, type Body } from "./client";
 import { fileAt } from "./links";
-import { unwrap } from "./queries";
+import { Refused, unwrap } from "./queries";
 
 // A chart query, as POST /v1/query takes it, and its answer.
 export type ChartQuery = Body<"QueryBody">;
 export type Answer = Body<"QueryAnswerBody">;
 
+// The queries a screen asks at once are sent in one request, so the server
+// works out what they share once: a backlog and its moves read one burndown.
+// A query waits for the rest of the screen's until the current task ends.
+
+type Waiting = {
+  query: ChartQuery;
+  resolve: (answer: Answer) => void;
+  reject: (error: unknown) => void;
+};
+
+let waiting: Waiting[] = [];
+let flushing = false;
+
+// The most queries one request holds, as the server last said; until it has,
+// the deployment default.
+let most = 20;
+
+function asked(query: ChartQuery): Promise<Answer> {
+  return new Promise((resolve, reject) => {
+    waiting.push({ query, resolve, reject });
+    schedule();
+  });
+}
+
+function schedule() {
+  if (flushing) return;
+  flushing = true;
+  setTimeout(flush, 0);
+}
+
+function flush() {
+  flushing = false;
+  const all = waiting;
+  waiting = [];
+  for (let at = 0; at < all.length; at += most) void send(all.slice(at, at + most));
+}
+
+// One request of waiting queries. A query past the server's cap is sent
+// again with the next request, at the cap the server stated.
+async function send(batch: Waiting[]) {
+  let answered;
+  try {
+    answered = unwrap(
+      await api.POST("/v1/queries", { body: { queries: batch.map((each) => each.query) } }),
+    );
+  } catch (error) {
+    for (const each of batch) each.reject(error);
+    return;
+  }
+  most = answered.most;
+  batch.forEach((each, i) => {
+    const item = answered.answers?.[i];
+    if (i >= most) {
+      waiting.push(each);
+      schedule();
+    } else if (item?.status === 200 && item.answer) {
+      each.resolve(item.answer);
+    } else {
+      each.reject(new Refused(item?.status ?? 500, item?.detail ?? "HTTP 500"));
+    }
+  });
+}
+
 // A chart's answer, read through the query language with the reader's own
 // visibility.
-export async function runQuery(query: ChartQuery): Promise<Answer> {
-  return unwrap(await api.POST("/v1/query", { body: query }));
+export function runQuery(query: ChartQuery): Promise<Answer> {
+  return asked(query);
 }
 
 // The catalog a query's names come from, and the deployment's bounds on one.
@@ -24,8 +87,8 @@ export async function queryCatalog(): Promise<QueryCatalog> {
 
 // A chart's answer to a query written as text. The answer states the tree the
 // text wrote.
-export async function runText(text: string): Promise<Answer> {
-  return unwrap(await api.POST("/v1/query", { body: { text } }));
+export function runText(text: string): Promise<Answer> {
+  return asked({ text });
 }
 
 // The link a query written as text is fetched from as a file.
