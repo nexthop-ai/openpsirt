@@ -61,6 +61,19 @@ describe("a list paged in the screen's own state", () => {
     expect(scrolled.map((each) => each.textContent)).toEqual(["The list"]);
   });
 
+  // The page drawn when the scroll happens, which is what the position is
+  // recorded against. Verified by scrolling as Next is pressed: the scroll
+  // happens on the page left and the test fails.
+  it("scrolls once the next page is drawn, never as Next is pressed", () => {
+    const drawn: (string | null | undefined)[] = [];
+    HTMLElement.prototype.scrollIntoView = function () {
+      drawn.push(mount.host().querySelector("[data-offset]")?.getAttribute("data-offset"));
+    };
+    mount.render(<Below rows />);
+    act(() => button("Next")?.click());
+    expect(drawn).toEqual(["50"]);
+  });
+
   // Verified by scrolling to the window where the heading is missing: the
   // window is scrolled and the heading never is.
   it("waits for a heading that leaves while the next page is read", () => {

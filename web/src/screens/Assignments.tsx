@@ -204,7 +204,10 @@ export function Assignments() {
         </>
       ) : holder ? (
         <>
-          <div className="filters" style={{ marginBottom: 10 }}>
+          {/* The holder's list shares the dependency findings' offset, so
+              paging it lands here rather than on a heading this tab does not
+              draw. */}
+          <div className="filters" ref={top} style={{ marginBottom: 10 }}>
             <button
               type="button"
               className="linkish"

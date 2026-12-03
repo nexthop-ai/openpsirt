@@ -208,16 +208,23 @@ describe("paging the findings list", () => {
 
   // The list is the page, so its top is the window's. Verified by dropping
   // the scroll from the shared paging hook: the window stays where Next was
-  // pressed and the test fails.
+  // pressed and the test fails; and by scrolling as Next is pressed: the
+  // address is still the first page's and the test fails.
   it("brings the reader from the pager at its foot to the top of the next page", async () => {
     await drawPage("/findings");
-    const scrolled = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    // The address when the window moves, which the position is recorded
+    // against: the page arrived at, never the page left.
+    const at: string[] = [];
+    const scrolled = vi.spyOn(window, "scrollTo").mockImplementation(() => {
+      at.push(query().get("offset") ?? "");
+    });
     const next = buttons().find((each) => each.textContent === "Next");
     expect(next, "no pager under the rows").toBeDefined();
     act(() => next?.click());
     await settle();
     expect(query().get("offset")).toBe("50");
     expect(scrolled).toHaveBeenCalledWith({ top: 0 });
+    expect(at).toEqual(["50"]);
   });
 
   // Verified by scrolling on every change of offset rather than on a page
