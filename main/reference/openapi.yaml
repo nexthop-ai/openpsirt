@@ -10802,6 +10802,69 @@ components:
       required:
         - items
       type: object
+    QueriesAnswerBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/QueriesAnswerBody.json
+          format: uri
+          readOnly: true
+          type: string
+        answers:
+          description: One per query, in the order the queries were sent
+          items:
+            $ref: "#/components/schemas/QueriesItemBody"
+          type:
+            - array
+            - "null"
+        most:
+          description: "The most queries one request answers: the deployment's cap. A query past it is refused, to be sent in another request"
+          format: int64
+          type: integer
+      required:
+        - answers
+        - most
+      type: object
+    QueriesBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/QueriesBody.json
+          format: uri
+          readOnly: true
+          type: string
+        queries:
+          description: The queries, each as POST /v1/query takes one. Those past the deployment's cap are refused one by one, each with 422
+          items:
+            $ref: "#/components/schemas/QueryBody"
+          maxItems: 100
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - queries
+      type: object
+    QueriesItemBody:
+      additionalProperties: false
+      properties:
+        answer:
+          $ref: "#/components/schemas/QueryAnswerBody"
+          description: The answer, as POST /v1/query sends it. Present with status 200
+        detail:
+          description: Why the query was refused, saying what to send instead. Present with any other status
+          type: string
+        status:
+          description: "The status POST /v1/query answers this query with: 200 with answer, or the refusal's status with detail"
+          format: int64
+          type: integer
+      required:
+        - status
+      type: object
     QueryAnalyzerChangeBody:
       additionalProperties: false
       properties:
@@ -35469,6 +35532,48 @@ paths:
         - Ingest
       x-openpsirt-requires:
         scope: deployment
+  /v1/queries:
+    post:
+      description: |-
+        Answers several chart queries together, each as `POST /v1/query` answers it, in the order sent. A screen drawing several charts sends their queries in one request.
+
+        Queries over the same selection and window share their work: a backlog and its moves over one product read one burndown, and two queries by `built_at` one trend by build date. Nothing is kept after the request.
+
+        Each query the schema takes is answered or refused on its own. `status` is what `POST /v1/query` would answer it with, and a refused query carries `detail` beside the others' answers. A query the schema refuses, such as one with an unknown member, refuses the whole request with 422. Each text is held to 4096 characters. Each query past the deployment's cap, which `most` states, is refused with 422, to be sent in another request. A request with no query, or more than 100, is refused with 422.
+
+        Read with your own visibility, so two people asking may get different answers.
+
+        Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
+      operationId: run-queries
+      requestBody:
+        content:
+          application/json:
+            example:
+              queries:
+                - text: SELECT as_of, COUNT(*) AS open FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY LAST 30 DAYS
+                - text: SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'sonic' EVERY moved_at DAY LAST 30 DAYS GROUP BY move
+            schema:
+              $ref: "#/components/schemas/QueriesBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueriesAnswerBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Run chart queries in one request
+      tags:
+        - Analytics
+      x-openpsirt-requires:
+        scope: person
+        note: Answers only what you may see.
   /v1/query:
     post:
       description: |-
