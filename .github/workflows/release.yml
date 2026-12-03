@@ -463,6 +463,8 @@ jobs:
     name: Build the documentation
     needs: [name, publish]
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.pages.outputs.changed }}
     permissions:
       contents: read
     steps:
@@ -494,6 +496,7 @@ jobs:
       # The pages name the release a reader deploys, and this build names the
       # tag it was started by rather than looking for the newest one.
       - name: Build under this version
+        id: pages
         env:
           LATEST: ${{ needs.name.outputs.latest }}
           DOCS_RELEASE: ${{ github.ref_name }}
@@ -510,10 +513,17 @@ jobs:
           esac
           mkdir -p bin
           # The bundle holds what is new since the published branch, or the
-          # whole branch where there is none.
+          # whole branch where there is none. A build that changed no page
+          # commits nothing, git refuses an empty bundle, and there is nothing
+          # to publish.
           published=$(git rev-parse --verify -q origin/gh-pages || true)
-          git bundle create bin/pages.bundle gh-pages ${published:+"^$published"}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+          new=$(git rev-list gh-pages ${published:+"^$published"})
+          if [ -n "$new" ]; then
+            git bundle create bin/pages.bundle gh-pages ${published:+"^$published"}
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.pages.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: pages
           path: bin/pages.bundle
@@ -522,6 +532,7 @@ jobs:
   docs:
     name: Publish the documentation
     needs: docs-build
+    if: needs.docs-build.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
