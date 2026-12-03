@@ -166,6 +166,10 @@ const (
 // to judge against 163 ms, and every other form was planned by some engine
 // through every decision or every open finding of a build
 // (design-docs/analysis-measurements.md § Code finding queue).
+//
+// The decisions are outermost through CROSS JOIN ... WHERE, an inner join on
+// every engine that also fixes the order on SQLite: left to choose, SQLite
+// starts from every code finding and reads the decisions once per row.
 func (scope Scope) decidedIn(db bun.IDB, which decided) *bun.SelectQuery {
 	kinds, kindArgs := kind.CodeFindings.Where(`"f"."kind"`)
 	products, productArgs := scope.productIn(`"de"."product_id"`)
@@ -177,10 +181,11 @@ func (scope Scope) decidedIn(db bun.IDB, which decided) *bun.SelectQuery {
 		}
 		return de.Where(finding.InForceOn("de"))
 	}).
-		Join(`JOIN "finding" AS "f" ON `+finding.DecidedOccurrenceOf("f")).
+		Join(`CROSS JOIN "finding" AS "f"`).
 		Join(`JOIN "build" AS "t" ON "t"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "bt" ON "bt"."id" = "t"."branch_or_tag_id"`).
 		ColumnExpr(`"f"."id"`).
+		Where(finding.DecidedOccurrenceOf("f")).
 		Where(`"bt"."product_id" = "de"."product_id"`).
 		Where(`"f"."closed_at" IS NULL`).
 		Where(kinds, kindArgs...)
