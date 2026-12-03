@@ -54,7 +54,7 @@ func serverDatabase(engine database.Engine, base string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("fingerprint the migrations: %w", err)
 	}
-	held, own, err := leaseDatabase(context.Background(), engine, base, harnessPrefix, fingerprint)
+	held, own, err := leaseDatabase(context.Background(), engine, base, harnessPrefix, fingerprint, os.Stderr)
 	if err != nil {
 		return "", err
 	}

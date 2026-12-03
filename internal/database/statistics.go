@@ -6,11 +6,13 @@ package database
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/uptrace/bun"
 )
 
@@ -88,28 +90,20 @@ const lockWait = 1
 // table of that database analyzes in 140 ms.
 //
 // A table something holds is stepped over rather than waited for, so that
-// another replica's schema change or vacuum never holds a start. PostgreSQL
-// skips it in the statement and says so only as a warning, so a skipped table
-// is reported there as analyzed. MySQL 8.4 and MariaDB 11.4 analyze a table
-// beside a long query reading it without waiting, and leave the next query
-// waiting for nothing.
+// another replica's schema change, vacuum or background analysis never holds
+// a start, and it is reported in Skipped, never counted in Tables. A caller
+// needing every table's statistics present asks again. MySQL 8.4 and MariaDB
+// 11.4 analyze a table beside a long query reading it without waiting, and
+// leave the next query waiting for nothing.
 func AnalyzeEveryTable(ctx context.Context, db *DB) (Analyzed, error) {
 	if db.Server.Engine == SQLite {
 		return Analyzed{}, RefreshStatistics(ctx, db)
 	}
-	// One connection, so that the bound on waiting set below reaches every
-	// statement, and is put back before the connection returns to the pool.
-	conn, err := db.Conn(ctx)
-	if err != nil {
-		return Analyzed{}, fmt.Errorf("reserve a connection to analyze with: %w", err)
-	}
-	defer func() { _ = conn.Close() }()
-
 	var names []string
-	listing := conn.NewRaw(`SELECT "table_name" AS "name" FROM "information_schema"."tables"
+	listing := db.NewRaw(`SELECT "table_name" AS "name" FROM "information_schema"."tables"
 		WHERE "table_schema" = DATABASE() AND "table_type" = 'BASE TABLE'`)
 	if db.Server.Engine == Postgres {
-		listing = conn.NewRaw(`SELECT "tablename" AS "name" FROM "pg_catalog"."pg_tables"
+		listing = db.NewRaw(`SELECT "tablename" AS "name" FROM "pg_catalog"."pg_tables"
 			WHERE "schemaname" = current_schema()`)
 	}
 	if err := listing.Scan(ctx, &names); err != nil {
@@ -119,13 +113,26 @@ func AnalyzeEveryTable(ctx context.Context, db *DB) (Analyzed, error) {
 	var done Analyzed
 	if db.Server.Engine == Postgres {
 		for _, name := range names {
-			if _, err := conn.ExecContext(ctx, "ANALYZE (SKIP_LOCKED) ?", bun.Ident(name)); err != nil {
-				return done, fmt.Errorf("refresh the statistics of %s: %w", name, err)
+			held, err := analyzePostgresTable(ctx, db, name)
+			if err != nil {
+				return done, err
+			}
+			if held {
+				done.Skipped = append(done.Skipped, name)
+				continue
 			}
 			done.Tables++
 		}
 		return done, nil
 	}
+
+	// One connection, so that the bound on waiting set below reaches every
+	// statement, and is put back before the connection returns to the pool.
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return done, fmt.Errorf("reserve a connection to analyze with: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
 
 	if err := BoundLockWait(ctx, conn, db.Server.Engine, lockWait); err != nil {
 		return done, err
@@ -149,6 +156,34 @@ func AnalyzeEveryTable(ctx context.Context, db *DB) (Analyzed, error) {
 		done.Tables++
 	}
 	return done, nil
+}
+
+// analyzePostgresTable refreshes the statistics of one table on PostgreSQL,
+// and reports whether it was stepped over because something held it.
+//
+// The table's lock is taken without waiting before the analysis, inside one
+// transaction that the analysis then runs under. ANALYZE (SKIP_LOCKED) steps
+// over a held table with a warning alone and succeeds, and the cumulative
+// statistics a skip could be read from are written asynchronously below
+// release 15, so the refused lock is the one answer that says what happened.
+// Autovacuum's own analysis of a table just loaded holds this lock.
+func analyzePostgresTable(ctx context.Context, db *DB, table string) (bool, error) {
+	err := InTransaction(ctx, db.DB, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.ExecContext(ctx, "LOCK TABLE ? IN SHARE UPDATE EXCLUSIVE MODE NOWAIT",
+			bun.Ident(table)); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "ANALYZE ?", bun.Ident(table))
+		return err
+	})
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "55P03" { // lock not available
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("refresh the statistics of %s: %w", table, err)
+	}
+	return false, nil
 }
 
 // analyzeTable refreshes the statistics of one table on MySQL or MariaDB, and

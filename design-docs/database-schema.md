@@ -67,7 +67,10 @@ rest.
 | A server is not asked again after a scan | Its own background refresh follows the writes. SQLite is asked after every scan (`design-docs/database.md` § SQLite settings) |
 | A failed refresh is logged, and the start or the upgrade goes on | Stale estimates make a statement slow, never wrong |
 | The refresh has a quarter of the startup deadline | The rest of the start keeps its time |
-| A table something else holds is stepped over and named in the log | An analysis needs a shared lock, so waits only behind a schema change or a vacuum, never another replica's start. PostgreSQL steps over it in the statement and says so as a warning alone; MySQL and MariaDB wait a second for the metadata lock, where the server default is a year |
+| A table something else holds is stepped over, reported as not analyzed, and named in the log | An analysis needs a shared lock, so waits only behind a schema change, a vacuum or a background analysis, never another replica's start. MySQL and MariaDB wait a second for the metadata lock, where the server default is a year |
+| On PostgreSQL the table's lock is taken without waiting, then the table analyzed, in one transaction | `ANALYZE (SKIP_LOCKED)` steps over a held table with a warning alone and succeeds, and the cumulative statistics a skip could be read from are written asynchronously below release 15. Autovacuum's analysis of a table a bulk load just filled holds the lock |
+| A running server is not asked again for a table it stepped over | Its background analysis holds the table and is refreshing it |
+| A test or measurement reading a plan or a layout asks again until no table is stepped over, for up to two minutes | A plan or layout read from a table never analyzed describes an empty table, and the result depends on when autovacuum ran |
 | The startup deadline starts again once an automatic migration finishes | A migration is unbounded |
 
 Analyzing every table at start took 140 ms on MySQL 8.4 over 381,337 findings

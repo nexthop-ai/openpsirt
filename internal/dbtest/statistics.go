@@ -28,15 +28,9 @@ func SettleStatistics(t *testing.T, db *database.DB) {
 	t.Helper()
 	ctx := t.Context()
 	started := time.Now()
-	done, err := database.AnalyzeEveryTable(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
+	done := Analyze(t, db)
 	if db.Server.Engine != database.SQLite && done.Tables == 0 {
 		t.Fatal("no table was analyzed, so no statistics were refreshed")
-	}
-	if len(done.Skipped) > 0 {
-		t.Fatalf("tables held by something else were not analyzed: %v", done.Skipped)
 	}
 	t.Logf("statistics refreshed on %s over %d tables in %s", db.Server.Engine, done.Tables,
 		time.Since(started).Round(time.Millisecond))
@@ -52,6 +46,41 @@ func SettleStatistics(t *testing.T, db *database.DB) {
 		t.Fatalf("read the layout a measurement runs over: %v", err)
 	}
 	t.Logf("layout on %s of %s", db.Server.Engine, l)
+}
+
+// analyzeWithin bounds how long Analyze asks again for a table something
+// holds. Autovacuum's analysis of a table a measurement just loaded holds it
+// for as long as that analysis samples.
+const analyzeWithin = 2 * time.Minute
+
+// Analyze refreshes the statistics of every table, and asks again until no
+// table is stepped over, for a test that reads a plan or a layout chosen from
+// them. A bulk load draws the server's own background analysis of the table
+// it loaded, which holds the table, and AnalyzeEveryTable steps over a held
+// table. It fails the test where a table is still held when analyzeWithin
+// passes. It returns what the last pass did.
+func Analyze(t testing.TB, db *database.DB) database.Analyzed {
+	t.Helper()
+	ctx := t.Context()
+	deadline := time.Now().Add(analyzeWithin)
+	for {
+		done, err := database.AnalyzeEveryTable(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(done.Skipped) == 0 {
+			return done
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("tables held by something else were not analyzed within %s: %v",
+				analyzeWithin, done.Skipped)
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 // EstimatedRows is how many rows the planner believes a table holds, read

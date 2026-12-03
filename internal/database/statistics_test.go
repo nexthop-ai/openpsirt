@@ -200,9 +200,11 @@ func TestRefreshingStatisticsAsksNothingOfAServer(t *testing.T) {
 }
 
 // A table something else holds is stepped over rather than waited for, so a
-// schema change or a vacuum on another replica never holds a start. MySQL and
-// MariaDB otherwise wait for the server's default of a year, and PostgreSQL
-// until the holder lets go.
+// schema change or a vacuum on another replica never holds a start, and is
+// reported as stepped over rather than counted as analyzed. MySQL and MariaDB
+// otherwise wait for the server's default of a year, and PostgreSQL until the
+// holder lets go. On PostgreSQL the holder takes the lock autovacuum's own
+// analysis takes, which a table just loaded draws.
 func TestAnalyzingStepsOverATableSomethingHolds(t *testing.T) {
 	dbtest.Servers(t, func(t *testing.T, db *database.DB) {
 		ctx := t.Context()
@@ -218,7 +220,7 @@ func TestAnalyzingStepsOverATableSomethingHolds(t *testing.T) {
 			if _, err := holder.ExecContext(ctx, `BEGIN`); err != nil {
 				t.Fatal(err)
 			}
-			hold, release = `LOCK TABLE "held" IN ACCESS EXCLUSIVE MODE`, `ROLLBACK`
+			hold, release = `LOCK TABLE "held" IN SHARE UPDATE EXCLUSIVE MODE`, `ROLLBACK`
 		}
 		if _, err := holder.ExecContext(ctx, hold); err != nil {
 			t.Fatal(err)
@@ -235,7 +237,7 @@ func TestAnalyzingStepsOverATableSomethingHolds(t *testing.T) {
 		if done.Tables == 0 {
 			t.Fatal("no table was analyzed, so this checked nothing")
 		}
-		if db.Server.Engine != database.Postgres && !slices.Contains(done.Skipped, "held") {
+		if !slices.Contains(done.Skipped, "held") {
 			t.Errorf("the held table was not reported as stepped over: %v", done.Skipped)
 		}
 	})
