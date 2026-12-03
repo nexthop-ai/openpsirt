@@ -530,6 +530,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#code-findings-by-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code findings by release
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -631,6 +642,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Worked examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-burndown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The burndown
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -919,6 +947,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#code-findings-by-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code findings by release
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1020,6 +1059,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Worked examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-burndown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The burndown
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1306,6 +1362,49 @@ EVERY as_of WEEK LAST 12 WEEKS GROUP BY tier
 <pre><code class="language-sql">SELECT moved_at, move, COUNT(*) FROM code_moves
 EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
 </code></pre>
+<h3 id="code-findings-by-release">Code findings by release<a class="headerlink" href="#code-findings-by-release" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>code_releases</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>A code finding not fixed on a build of a tagged release, once however many of its builds hold it, counted now</td>
+</tr>
+<tr>
+<td>Time column</td>
+<td>None: read now, never with <code>EVERY</code></td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>What each release still holds from security testing, by tier or by state</td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td><code>release</code> first, then <code>released_on</code> or <code>tier</code></td>
+</tr>
+<tr>
+<td>Needs</td>
+<td>A condition on <code>product</code> naming one, and reading security testing material</td>
+</tr>
+</tbody>
+</table>
+<p>A count's own <code>FILTER</code> names one <code>state</code> (<code>open</code>, <code>dismissed</code>, <code>not-security</code>,
+<code>no-longer-detected</code>) or <code>tier</code> values, never both. Without <code>LIMIT</code> the answer
+is the newest 12 releases. <code>LIMIT n</code> counts releases, each a row or a row for
+each tier: it keeps the first n in the order asked, out of the newest 50.
+<code>truncated</code> says releases were left out.</p>
+<pre><code class="language-sql">SELECT release, COUNT(*) AS not_fixed, COUNT(*) FILTER (WHERE state = 'open') AS open
+FROM code_releases WHERE product = 'mine' GROUP BY release ORDER BY release
+</code></pre>
 <h2 id="credentials">Credentials<a class="headerlink" href="#credentials" title="Permanent link">&para;</a></h2>
 <p>A query is a person's read. Send it from a signed-in session, or with a
 personal token as a bearer token: create one while signed in with
@@ -1586,23 +1685,13 @@ with no filter, every open issue at a component.</p>
     [&quot;2026-03-01&quot;, &quot;medium&quot;, true, 0]
   ],
   &quot;truncated&quot;: false,
-  &quot;notes&quot;: {
-    &quot;day_0&quot;: &quot;2026-03-01&quot;,
-    &quot;start&quot;: 2,
-    &quot;start_no_fix&quot;: 1,
-    &quot;rate&quot;: {&quot;days&quot;: 14, &quot;done&quot;: 3, &quot;added&quot;: 1, &quot;per_day&quot;: 0.14, &quot;converging&quot;: true},
-    &quot;toward&quot;: [
-      {&quot;target&quot;: &quot;no_fix_floor&quot;, &quot;count&quot;: 1, &quot;reached_on&quot;: &quot;2026-03-23&quot;},
-      {&quot;target&quot;: &quot;zero&quot;, &quot;count&quot;: 0, &quot;reached_on&quot;: &quot;2026-04-06&quot;}
-    ]
-  }
+  &quot;notes&quot;: {&quot;day_0&quot;: &quot;2026-03-01&quot;}
 }
 </code></pre>
-<p>The rows are cut here. On a daily backlog by <code>as_of</code> with <code>dismissed = false</code>, and never by week or month, <code>notes</code> carries what was in it at
-day 0's start, the latest 14 days' pace, and where that pace takes it: the
-no-fix floor, what has no fixed version today, then zero, each with
-<code>reached_on</code> where it is reached. <code>chosen</code> names the packages a <code>component</code> or
-<code>purl</code> filter matched.</p>
+<p>The rows are cut here. <code>notes</code> carries the day 0 the periods start from, and
+<code>chosen</code> names the packages a <code>component</code> or <code>purl</code> filter matched. The pace
+and where it takes the backlog come from <code>PROJECT</code>, in <code>projection</code> (§ The
+answer).</p>
 <table>
 <thead>
 <tr>
@@ -1761,6 +1850,21 @@ naming the character it starts at.</p>
 <td><code>issues_at_components</code></td>
 </tr>
 <tr>
+<td><code>COUNT(*) FILTER (WHERE severity = 'high') AS high</code></td>
+<td>A filtered count: only what its own conditions keep, on top of the query's <code>WHERE</code>, in a column of its own name</td>
+<td>A count's <code>where</code> and <code>as</code></td>
+</tr>
+<tr>
+<td><code>AS name</code> after a count</td>
+<td>The count's column name: a lower-case letter, then lower-case letters, digits and underscores, 60 at most</td>
+<td>A count's <code>as</code></td>
+</tr>
+<tr>
+<td><code>PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace</code></td>
+<td>Where the latest pace takes one count, and the day it reaches each target; after <code>EVERY</code></td>
+<td><code>project</code></td>
+</tr>
+<tr>
 <td><code>FROM open_findings</code>, <code>FROM backlog</code>, <code>FROM moves</code>, <code>FROM code_findings</code>, <code>FROM code_moves</code></td>
 <td>The one table</td>
 <td><code>from</code></td>
@@ -1856,11 +1960,24 @@ naming the character it starts at.</p>
 <td><code>EVERY</code></td>
 <td>After <code>WHERE</code>, before <code>GROUP BY</code>; its column needs no <code>GROUP BY</code>; no <code>ORDER BY</code> or <code>LIMIT</code> beside it</td>
 </tr>
+<tr>
+<td>A count's own <code>FILTER</code></td>
+<td>Names only the fields the catalog marks <code>counted</code>; a severity there keeps the bands named, never a band and every worse one</td>
+</tr>
+<tr>
+<td>A measure counted twice</td>
+<td>Each count but one needs its own <code>AS</code></td>
+</tr>
+<tr>
+<td><code>PROJECT</code></td>
+<td>On <code>backlog</code> by <code>as_of</code> with <code>dismissed = FALSE</code> and no <code>fix_released</code> filter, or on <code>code_findings</code> by <code>as_of</code>, with no <code>GROUP BY</code>; the projected count holds no <code>FILTER</code> of its own; each target is another count or a whole number; the pace is 1 to 91 days or 1 to 13 weeks, 14 days where <code>PACE</code> is left out</td>
+</tr>
 </tbody>
 </table>
 <p>Not offered, each refused by name: <code>OR</code>, <code>NOT</code>, comparisons other than <code>=</code> and
 <code>IN</code> (<code>&lt;&gt;</code>, <code>&lt;</code>, <code>LIKE</code>, <code>BETWEEN</code>, <code>IS NULL</code>), <code>JOIN</code> and other tables,
-subqueries, <code>WITH</code>, <code>UNION</code>, <code>HAVING</code>, <code>OFFSET</code>, <code>SELECT *</code>, <code>AS</code>, functions
+subqueries, <code>WITH</code>, <code>UNION</code>, <code>HAVING</code>, <code>OFFSET</code>, <code>SELECT *</code>, <code>AS</code> anywhere
+but after a count or a projection, functions
 other than <code>COUNT</code>, a second <code>ORDER BY</code> key, double-quoted identifiers,
 comments, and a second statement.</p>
 <h2 id="the-answer">The answer<a class="headerlink" href="#the-answer" title="Permanent link">&para;</a></h2>
@@ -1882,11 +1999,15 @@ comments, and a second statement.</p>
 <tbody>
 <tr>
 <td><code>columns</code></td>
-<td>Over time, the step first; the breakdowns, then the measures, each with its name and kind: <code>text</code>, <code>boolean</code>, <code>count</code> or <code>date</code></td>
+<td>Over time, the step first; the breakdowns, then the measures, each with its name, kind (<code>text</code>, <code>boolean</code>, <code>count</code> or <code>date</code>) and <code>label</code>; a breakdown with words of its own carries <code>labels</code>, one per value, such as a tag's shown name for a release</td>
 </tr>
 <tr>
 <td><code>rows</code></td>
-<td>One row per group, each value in its column's kind</td>
+<td>One row per group, each value in its column's kind; a count of moves is <code>null</code> where the period holds nothing to compare against</td>
+</tr>
+<tr>
+<td><code>projection</code></td>
+<td>Where the query projects: the count projected, the line's name, the pace read, each target with its value today and the day it is reached, and the line's points from today</td>
 </tr>
 <tr>
 <td><code>truncated</code></td>
@@ -2010,6 +2131,69 @@ LIMIT 10
   &quot;notes&quot;: {&quot;limit&quot;: 500}
 }
 </code></pre>
+<h3 id="the-burndown">The burndown<a class="headerlink" href="#the-burndown" title="Permanent link">&para;</a></h3>
+<p>The Findings burndown sheet is two queries and a display, and opens whole in
+the chart builder. The first is what is open each day since day 0, by band and
+with no fix yet, projected at the last fortnight's pace:</p>
+<pre><code class="language-sql">SELECT as_of, COUNT(*) AS open,
+       COUNT(*) FILTER (WHERE severity = 'critical') AS critical,
+       COUNT(*) FILTER (WHERE severity = 'high') AS high,
+       COUNT(*) FILTER (WHERE severity = 'medium') AS medium,
+       COUNT(*) FILTER (WHERE severity = 'low') AS low,
+       COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet
+FROM backlog WHERE product = 'mine' AND dismissed = FALSE
+EVERY as_of DAY SINCE DATE '2026-11-01'
+PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
+</code></pre>
+<p>The second is each day's moves, one filtered count a move, with what was added
+and what was done:</p>
+<pre><code class="language-sql">SELECT moved_at,
+       COUNT(*) FILTER (WHERE move = 'new') AS new,
+       COUNT(*) FILTER (WHERE move = 'returned') AS returned,
+       COUNT(*) FILTER (WHERE move = 'fixed') AS fixed,
+       COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed,
+       COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan,
+       COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap,
+       COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added,
+       COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done
+FROM moves WHERE product = 'mine'
+EVERY moved_at DAY SINCE DATE '2026-11-01'
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Drawn</th>
+<th>From</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open, each band, No fix yet</td>
+<td>The first query's columns, each named by its <code>AS</code> made readable</td>
+</tr>
+<tr>
+<td>At this pace, dotted</td>
+<td>The first answer's <code>projection.points</code>; the line runs to <code>no_fix_yet</code> and stops there</td>
+</tr>
+<tr>
+<td>The day the floor is reached</td>
+<td><code>projection.targets[0].reached_on</code></td>
+</tr>
+<tr>
+<td>New and returned above a zero line, fixed and dismissed below it</td>
+<td>The second query's columns, the display setting fixed and dismissed below zero</td>
+</tr>
+<tr>
+<td>First scan and Returned after a gap as dashed rules</td>
+<td>The display marking <code>first_scan</code> and <code>returned_after_a_gap</code></td>
+</tr>
+<tr>
+<td>Added and done since day 0</td>
+<td>The display drawing <code>added</code> and <code>done</code> as running totals in a third panel</td>
+</tr>
+</tbody>
+</table>
+<p>Turning "Stop at no fix" off sends the first query with <code>TOWARD 0</code> alone.</p>
 <h2 id="refusals">Refusals<a class="headerlink" href="#refusals" title="Permanent link">&para;</a></h2>
 <p>A query the server cannot answer is refused with 422, naming the first thing
 wrong and what to send instead. Every refusal comes before anything is read,
@@ -2143,6 +2327,54 @@ syntax.</p>
 <tr>
 <td><code>COUNT(DISTINCT …)</code> on <code>backlog</code>, <code>moves</code>, <code>code_findings</code> or <code>code_moves</code></td>
 <td><code>COUNT(*)</code></td>
+</tr>
+<tr>
+<td>A count's own <code>FILTER</code> on a field the catalog does not mark <code>counted</code>, or on a field its time column does not offer</td>
+<td>A field the catalog marks <code>counted</code>, or the condition moved to the query's <code>WHERE</code></td>
+</tr>
+<tr>
+<td>An <code>AS</code> that is not a lower-case name, repeats a column of the table or another count's name, or a measure counted twice without names</td>
+<td>A name of lower-case letters, digits and underscores, once in the answer</td>
+</tr>
+<tr>
+<td><code>PROJECT</code> on <code>moves</code> or <code>code_moves</code></td>
+<td><code>backlog</code> or <code>code_findings</code>, which hold a level</td>
+</tr>
+<tr>
+<td><code>PROJECT</code> by <code>built_at</code>, or on <code>open_findings</code></td>
+<td><code>FROM backlog EVERY as_of DAY</code></td>
+</tr>
+<tr>
+<td><code>PROJECT</code> beside <code>GROUP BY</code></td>
+<td>One line: each part counted with a <code>FILTER (WHERE …)</code> of its own</td>
+</tr>
+<tr>
+<td><code>PROJECT</code> of a count with its own <code>FILTER</code></td>
+<td>Its conditions moved to the query's <code>WHERE</code></td>
+</tr>
+<tr>
+<td><code>PROJECT</code> on <code>backlog</code> without <code>dismissed = FALSE</code>, or with a <code>fix_released</code> filter</td>
+<td><code>dismissed = FALSE</code>, and the <code>fix_released</code> side named as a target</td>
+</tr>
+<tr>
+<td>No target, a target named twice, a negative number, the projected count as its own target, or a name that is no count</td>
+<td>A count of the query or a whole number</td>
+</tr>
+<tr>
+<td>A pace past 91 days or 13 weeks, below one, or in months</td>
+<td>A pace in that range</td>
+</tr>
+<tr>
+<td><code>code_releases</code> without a <code>product</code> condition naming one, without <code>GROUP BY release</code> first, or with <code>EVERY</code> or <code>PROJECT</code></td>
+<td>One product, <code>release</code> as the first breakdown, and neither</td>
+</tr>
+<tr>
+<td>A <code>code_releases</code> count naming several states, or a state beside a tier breakdown</td>
+<td>One state a count, or the tiers without states</td>
+</tr>
+<tr>
+<td><code>LIMIT</code> on <code>code_releases</code> below 1 or above 50</td>
+<td>A limit in that range, or none for the newest 12</td>
 </tr>
 </tbody>
 </table>
