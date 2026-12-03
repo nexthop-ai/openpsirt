@@ -115,6 +115,10 @@ var Held = []Entry{
 
 	// Written here, or produced here by running a tool over something this
 	// project builds or a public image. The fixture READMEs say which.
+	{"internal/httpapi/testdata/chart-requests.json", Ours, ""},
+	{"internal/httpapi/testdata/chart-requests-v0.15.0.json", Ours, ""},
+	{"internal/httpapi/triageapi/testdata/code-chart-requests.json", Ours, ""},
+	{"internal/httpapi/triageapi/testdata/code-chart-requests-v0.15.0.json", Ours, ""},
 	{"internal/uploadclient/testdata/clang18-a.plist", Ours, ""},
 	{"internal/uploadclient/testdata/clang18-b.plist", Ours, ""},
 	{"internal/uploadclient/testdata/cppcheck222.xml", Ours, ""},

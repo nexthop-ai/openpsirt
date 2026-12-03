@@ -18,6 +18,7 @@ Benchmark runs behind the analytics rules.
 - [Deadline compliance](#deadline-compliance)
 - [A twenty-two build estate](#a-twenty-two-build-estate)
 - [Many products](#many-products)
+- [Charts against v0.15.0](#charts-against-v0150)
 
 ## Early grouping
 
@@ -726,3 +727,62 @@ servers of § A twenty-two build estate.
 | The scope's builds listed on the occurrences alone | MySQL 38 ms, MariaDB 112 ms against 41 ms, SQLite 208 ms against 195 ms |
 | Every product | Nothing is listed; the figures are the expression join and the open issues left out: 1.53 s against 1.27 s on SQLite and 480 ms against 445 ms on PostgreSQL. Joined by index, MySQL read a 22-build product's findings build by build, 147 s against 5.0 s (§ A twenty-two build estate) |
 | The estate's product | Its 11,144 issues closing in the month at divisor one pass the bound on a listed set, so they are asked as a subquery |
+
+## Charts against v0.15.0
+
+Justifies the fix columns read only where a query tells fixed from unfixed
+and the closures before a window reduced before naming
+(`design-docs/analytics.md` § Computed on demand), and the decisions outermost
+in the code finding queue's decided set (`design-docs/analysis-queue.md`).
+
+### Shape
+
+The estate of § A twenty-two build estate at divisor ten, with three tags of
+the branch, each a small build of one variant released a month apart: 25
+builds, 860,856 findings, 193,309 open. `TestMeasureTheChartRequests` seeds it with the
+tree's own code and sends each request a screen sends through the handler,
+once unmeasured and five times measured, as a reader of the product,
+with planner statistics refreshed after seeding. The code
+finding charts are measured over the hub of
+`TestMeasureTheSecurityTestingFigures` by `TestMeasureTheCodeFindingCharts`. The same two
+files, copied into v0.15.0, seed and measure that release with its own code.
+
+Neither test is in `make measure`. Both are built with `-tags measure`. The
+estate test runs from `internal/httpapi` with `OPENPSIRT_TEST_CHARTS_URL`
+naming a database of its own and `OPENPSIRT_TEST_CHARTS_SEED=1` on the first
+run; that URL bypasses `MEASURE_POSTGRES_URL`, so a PostgreSQL URL carries
+`jit=on` itself. The code finding test runs from `internal/httpapi/triageapi`
+against the engines `OPENPSIRT_TEST_ENGINES` names.
+
+PostgreSQL 16 with 1 GB of shared buffers; MySQL 8.4 and MariaDB 11.4 with a
+1 GB buffer pool; each on a disk-backed volume, alone on a shared host. SQLite
+holds one connection, so a screen's requests run one after another.
+
+### Results
+
+Each figure is a median in milliseconds. Before is this release without the
+change the row justifies.
+
+| Read | Engine | v0.15.0 | Before | After |
+|---|---|--:|--:|--:|
+| Open now | MariaDB 11.4 | 349 | 447 | 358 |
+| Code findings by release, each of two requests, without planner statistics | SQLite | 95 | 524 | 26 |
+| The product's backlog, last 90 days | PostgreSQL 16 | 1,494 | 1,271 | 706 |
+
+Each cell is v0.15.0, then this release with every change in.
+
+| Read | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
+|---|--:|--:|--:|--:|
+| The product's backlog, 30 days | 1,024 / 893 | 643 / 459 | 977 / 862 | 1,598 / 945 |
+| The product's burndown | 2,746 / 2,357 | 926 / 781 | 2,108 / 1,681 | 1,423 / 1,467 |
+| Open now, one product | 427 / 437 | 238 / 236 | 396 / 403 | 322 / 365 |
+| Last 90 days, weekly by severity | 1,823 / 1,437 | 1,205 / 717 | 1,778 / 1,409 | 3,207 / 1,538 |
+| Code findings by release | 17 / 16 | 36 / 55 | | |
+| Component history | 185 / 167 | 185 / 208 | 90 / 92 | 146 / 147 |
+
+| Reading | Detail |
+|---|---|
+| A screen drawing two charts over one table | Each chart is its own request, and each request works out the same moments: the product's burndown screen on SQLite, whose one connection serializes them, 4.0 s against 2.7 s |
+| Open now on MariaDB | The group index carries the fix columns the burndown reads, and an open count scans the wider index |
+| Code findings by release on PostgreSQL | The decision occurrences are a derived table there, as in the decision filters |
+| Code findings by release on MySQL and MariaDB | Measured only without planner statistics: 145 / 47 and 126 / 64 |

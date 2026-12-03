@@ -413,20 +413,6 @@ func mergedMoments(rows []trendRow, byBuild bool) []trendRow {
 	return out
 }
 
-// identify sets each row's identifying name.
-func identify(rows []trendRow) {
-	known := map[int64]string{}
-	for i := range rows {
-		r := &rows[i]
-		identifying, held := known[r.ComponentID]
-		if !held {
-			identifying = graph.IdentifyingFolded(r.Component, r.Name, r.Version, r.Purl)
-			known[r.ComponentID] = identifying
-		}
-		r.Identifying = identifying
-	}
-}
-
 // nameComponents puts on each row its component's names and identifying name,
 // read once per component. Moments repeat a component once per build and run,
 // 198,000 moments over 7,000 components for 15 builds of one image, and a
@@ -561,6 +547,10 @@ func (r trendRow) key() trendKey {
 // Asked by issue and answered by pair, because a statement naming each pair is
 // a row-value list the engines spell differently. A pair nobody asked about is
 // never looked up.
+//
+// The closures are reduced on the finding's own columns, the latest of each
+// build, component and reason, and named after: grouped on the component's
+// names, PostgreSQL sorted every closed finding of the issues on disk.
 func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within Within, since time.Time,
 	pairs []trendKey) (map[trendKey]*trendRow, error) {
 
@@ -579,19 +569,15 @@ func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within
 			TableExpr(`"finding" AS "f"`).
 			Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 			Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
-			Join(`JOIN "component" AS "pc" ON "pc"."id" = "f"."component_id"`).
 			ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
-			ColumnExpr(`"pc"."name_folded" AS "component"`).
-			ColumnExpr(`"pc"."name" AS "name", "pc"."version" AS "version"`).
-			ColumnExpr(`COALESCE("pc"."purl", '') AS "purl"`).
 			// The last closure of each, because a return after a removal is
 			// told by what removed it.
 			ColumnExpr(`"f"."build_id" AS "build_id"`).
 			ColumnExpr(`"f"."component_id" AS "component_id"`).
-			ColumnExpr(`"f"."closed_at" AS "closed_at"`).
+			ColumnExpr(`MAX("f"."closed_at") AS "closed_at"`).
 			ColumnExpr(`COALESCE("f"."closed_because", '') AS "closed_because"`).
 			Where(`"f"."vulnerability_id" IN (?)`, bun.List(chunk)).
-			GroupExpr(`"f"."vulnerability_id", "pc"."name_folded", "pc"."name", "pc"."version", "pc"."purl", "f"."build_id", "f"."component_id", "f"."closed_at", "f"."closed_because"`)
+			GroupExpr(`"f"."vulnerability_id", "f"."build_id", "f"."component_id", "f"."closed_because"`)
 		q, err := narrow(ctx, q, `"f"."closed_at" <= ?`, since)
 		if err != nil {
 			return nil, err
@@ -600,7 +586,9 @@ func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within
 		if err := q.Scan(ctx, &read); err != nil {
 			return nil, fmt.Errorf("read which issues were present before the trend's window: %w", err)
 		}
-		identify(read)
+		if err := s.nameComponents(ctx, read); err != nil {
+			return nil, err
+		}
 		read = chosen(read, within)
 		for i := range read {
 			r := &read[i]

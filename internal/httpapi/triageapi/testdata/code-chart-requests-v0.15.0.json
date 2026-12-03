@@ -1,0 +1,26 @@
+[
+ {
+  "screen": "code-product",
+  "name": "trend days=30",
+  "method": "GET",
+  "path": "/v1/products/mine/code-finding-trend?days=30"
+ },
+ {
+  "screen": "code-estate",
+  "name": "trend days=30",
+  "method": "GET",
+  "path": "/v1/code-finding-trend?days=30"
+ },
+ {
+  "screen": "code-product",
+  "name": "trend weeks=13",
+  "method": "GET",
+  "path": "/v1/products/mine/code-finding-trend?weeks=13"
+ },
+ {
+  "screen": "release-code",
+  "name": "by release",
+  "method": "GET",
+  "path": "/v1/products/mine/code-findings-by-release"
+ }
+]

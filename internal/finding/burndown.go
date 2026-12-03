@@ -149,12 +149,16 @@ const mostMatched = 20
 // today, narrowed as a trend narrows, to issues rated at least as severe as
 // least where one is named. Where its pace takes it is Projected's.
 //
+// The floor, each day's NoFix and the counts beside it, is worked out where
+// floor is set, and is zero otherwise: it is read from the fix columns of every
+// finding, which a reader of the backlog alone never needs.
+//
 // Day 0 is the day since falls on. Zero is the day the earliest finding in the
 // selection opened at any severity: the first scan that found anything there. A day 0 more
 // than 729 days back is moved to 729 days back, so at most MostBurndownDays are
 // drawn, today included.
 func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
-	least string, within Within) (*Burndown, error) {
+	least string, within Within, floor bool) (*Burndown, error) {
 
 	if subject.Kind != access.Person {
 		return nil, access.Denied("read how the backlog is burning down")
@@ -189,9 +193,15 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 		since = until.Add(-24 * time.Hour)
 	}
 
-	rows, err := s.momentsOf(ctx, narrow, within, builds, since, false, true)
+	rows, err := s.momentsOf(ctx, narrow, within, builds, since, false, floor)
 	if err != nil {
 		return nil, err
+	}
+	if !floor {
+		// Every finding read as fixed throughout, so no day holds a floor.
+		for i := range rows {
+			rows[i].FixUnplaced = rows[i].Findings
+		}
 	}
 	if fromFirst {
 		var first *time.Time

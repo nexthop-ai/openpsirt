@@ -130,7 +130,7 @@ func measureSmallBuilds(t *testing.T, db *database.DB, builds int) {
 		return err
 	})
 	median("burndown", func() error {
-		_, err := store.Burndown(ctx, who, everywhere, time.Time{}, "", finding.Within{})
+		_, err := store.Burndown(ctx, who, everywhere, time.Time{}, "", finding.Within{}, true)
 		return err
 	})
 	median("unassigned", func() error {
