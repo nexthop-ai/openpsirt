@@ -4,10 +4,15 @@
 //go:build measure
 
 // What every chart a screen draws costs over the estate, request by request
-// through the handler. CHARTPERF_URL names the database; with CHARTPERF_SEED
-// set to 1 the estate is migrated and seeded into it first, and the requests
-// in the JSON file CHARTPERF_REQUESTS are each sent five times after one
-// unmeasured run, the median printed beside the answer's size and digest.
+// through the handler (design-docs/analytics-measurements.md § Charts against
+// v0.15.0). OPENPSIRT_TEST_CHARTS_URL names a database of its own; with
+// OPENPSIRT_TEST_CHARTS_SEED set to 1 the estate is migrated and seeded into
+// it first. Each request of testdata/chart-requests.json, or of the file
+// OPENPSIRT_TEST_CHARTS_REQUESTS names, is sent once unmeasured and five times
+// measured, and the median is printed beside the answer's size and digest; a
+// screen's requests are then sent together. OPENPSIRT_TEST_CHARTS_ONLY keeps
+// the requests whose screen or name holds it, and OPENPSIRT_TEST_CHARTS_OUT
+// names a directory each answer is written to.
 package httpapi_test
 
 import (
@@ -79,7 +84,7 @@ func cpDivisor(t *testing.T) int {
 	return n
 }
 
-func cpScrambled(n int) int { return int(uint64(n) * 2654435761 % (1 << 32) >> 8) }
+func cpScrambled(n int) int { return int(uint64(n) * 2654435761 % (1 << 32) >> 8) } //nolint:gosec // n is a small non-negative index
 
 // cpSeed is the estate of internal/finding/estate_scale_test.go, plus
 // cpTags tags of the branch, each a small build of the customer variant
@@ -375,6 +380,33 @@ type cpRequest struct {
 	Body   json.RawMessage `json:"body,omitempty"`
 }
 
+// cpRequests is the requests of the file OPENPSIRT_TEST_CHARTS_REQUESTS names,
+// or of the file given where it names none, with {today-30} and {today-90}
+// written as those days.
+func cpRequests(t *testing.T, file string) []cpRequest {
+	t.Helper()
+	if named := os.Getenv("OPENPSIRT_TEST_CHARTS_REQUESTS"); named != "" {
+		file = named
+	}
+	raw, err := os.ReadFile(file) //nolint:gosec // the measurement's own request file, named by whoever runs it
+	if err != nil {
+		t.Fatal(err)
+	}
+	today := time.Now().UTC()
+	text := strings.NewReplacer(
+		"{today-30}", today.AddDate(0, 0, -30).Format(time.DateOnly),
+		"{today-90}", today.AddDate(0, 0, -90).Format(time.DateOnly),
+	).Replace(string(raw))
+	var reqs []cpRequest
+	if err := json.Unmarshal([]byte(text), &reqs); err != nil {
+		t.Fatal(err)
+	}
+	if len(reqs) == 0 {
+		t.Fatalf("%s holds no request, so this measures nothing", file)
+	}
+	return reqs
+}
+
 func cpHandler(t *testing.T, db *database.DB) http.Handler {
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	rights := access.NewStore(db.DB)
@@ -418,45 +450,31 @@ func cpMedian(d []time.Duration) time.Duration {
 	return s[len(s)/2]
 }
 
-func TestChartPerf(t *testing.T) {
-	url := os.Getenv("CHARTPERF_URL")
+func TestMeasureTheChartRequests(t *testing.T) {
+	url := os.Getenv("OPENPSIRT_TEST_CHARTS_URL")
 	if url == "" {
-		t.Skip("CHARTPERF_URL unset")
+		t.Skip("OPENPSIRT_TEST_CHARTS_URL names no database of the measurement's own")
 	}
 	db := dbtest.Open(t, url)
-	if os.Getenv("CHARTPERF_SEED") == "1" {
+	if os.Getenv("OPENPSIRT_TEST_CHARTS_SEED") == "1" {
 		if err := migrate.Up(t.Context(), db, slog.New(slog.NewTextHandler(io.Discard, nil)), 0); err != nil {
 			t.Fatal(err)
 		}
 		cpSeed(t, db)
 	}
-	reqFile := os.Getenv("CHARTPERF_REQUESTS")
-	if reqFile == "" {
-		return
-	}
-	raw, err := os.ReadFile(reqFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var reqs []cpRequest
-	if err := json.Unmarshal(raw, &reqs); err != nil {
-		t.Fatal(err)
-	}
-	if only := os.Getenv("CHARTPERF_ONLY"); only != "" {
+	reqs := cpRequests(t, "testdata/chart-requests.json")
+	if only := os.Getenv("OPENPSIRT_TEST_CHARTS_ONLY"); only != "" {
 		reqs = slices.DeleteFunc(reqs, func(r cpRequest) bool {
 			return !strings.Contains(r.Screen+"/"+r.Name, only)
 		})
 	}
-	out := os.Getenv("CHARTPERF_OUT")
+	out := os.Getenv("OPENPSIRT_TEST_CHARTS_OUT")
 	if out != "" {
-		if err := os.MkdirAll(out, 0o755); err != nil {
+		if err := os.MkdirAll(out, 0o750); err != nil { //nolint:gosec // a directory whoever runs the measurement names
 			t.Fatal(err)
 		}
 	}
-	runs := 5
-	if n, err := strconv.Atoi(os.Getenv("CHARTPERF_RUNS")); err == nil && n > 0 {
-		runs = n
-	}
+	const runs = 5
 	h := cpHandler(t, db)
 	engine := db.Server.Engine
 	var screens []string
@@ -489,7 +507,7 @@ func TestChartPerf(t *testing.T) {
 			slices.Sort(took)
 			if out != "" {
 				name := strings.NewReplacer("/", "_", " ", "_").Replace(screen + "__" + r.Name)
-				_ = os.WriteFile(filepath.Join(out, name+".json"), body, 0o644)
+				_ = os.WriteFile(filepath.Join(out, name+".json"), body, 0o600) //nolint:gosec // in a directory whoever runs the measurement names
 			}
 			sum := sha256.Sum256(body)
 			fmt.Printf("RESULT\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%s\n", engine, screen, r.Name,
