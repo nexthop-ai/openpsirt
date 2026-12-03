@@ -126,20 +126,6 @@ func (u *upgrader) run(statements []string) error {
 	return apply(u.ctx, u.raw, statements)
 }
 
-// create applies the statements that make the named tables and their indexes.
-func (u *upgrader) create(statements []string, tables ...string) error {
-	var picked []string
-	for _, table := range tables {
-		made, indexes, err := pick(statements, table)
-		if err != nil {
-			return err
-		}
-		picked = append(picked, made)
-		picked = append(picked, indexes...)
-	}
-	return u.run(picked)
-}
-
 // change describes what one existing table gains.
 type change struct {
 	table string
@@ -506,18 +492,4 @@ func changeRecorded(ctx context.Context, tx bun.Tx, version int64) error {
 		return fmt.Errorf("record the schema change: %w", err)
 	}
 	return nil
-}
-
-// hasTable reports whether a table of this name is there.
-func (u *upgrader) hasTable(table string) (bool, error) {
-	query := `SELECT 1 FROM "information_schema"."TABLES"
-		WHERE "TABLE_SCHEMA" = DATABASE() AND "TABLE_NAME" = ? LIMIT 1`
-	switch u.engine {
-	case database.Postgres:
-		query = `SELECT 1 FROM "information_schema"."tables"
-			WHERE "table_schema" = CURRENT_SCHEMA() AND "table_name" = ?`
-	case database.SQLite:
-		query = `SELECT 1 FROM "sqlite_master" WHERE "type" = 'table' AND "name" = ?`
-	}
-	return exists(u.ctx, u.tx, "there is a table "+table, query, table)
 }

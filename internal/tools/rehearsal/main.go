@@ -4,7 +4,7 @@
 // Command rehearsal carries a database a tagged release built through an
 // upgrade to this tree, and checks what arrives.
 //
-//	rehearsal -from v0.13.0 -engine postgres -dir .demo/rehearsal
+//	rehearsal -from v0.14.0 -engine postgres -dir .demo/rehearsal
 //
 // A server engine's URL is read from OPENPSIRT_TEST_<ENGINE>_URL, the variable
 // the test suite reads, so the password is never on the command line.
@@ -56,7 +56,6 @@ import (
 
 	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/database/migrate"
-	"github.com/nexthop-ai/openpsirt/internal/database/migrate/migrations"
 	"github.com/nexthop-ai/openpsirt/internal/database/migrate/released"
 	"github.com/nexthop-ai/openpsirt/internal/dbtest"
 	"github.com/nexthop-ai/openpsirt/internal/schema"
@@ -96,7 +95,7 @@ func main() {
 	r := run{client: proxyClient()}
 	var dir string
 	var keep bool
-	flag.StringVar(&r.from, "from", "", "the release to upgrade from, as v0.13.0")
+	flag.StringVar(&r.from, "from", "", "the release to upgrade from, as v0.14.0")
 	flag.StringVar(&r.engine, "engine", "", "sqlite, postgres, mysql or mariadb")
 	flag.StringVar(&dir, "dir", ".demo/rehearsal", "where the run keeps what it makes")
 	flag.StringVar(&r.grype, "grype", "", "the scanner's database directory, shared between runs")
@@ -260,7 +259,7 @@ func (r *run) rehearse(ctx context.Context) ([]string, error) {
 			r.from, strings.Join(empty, ", "))
 	}
 
-	filled, err := r.filled(ctx, record.Last)
+	filled, err := r.filled(record.Last)
 	if err != nil {
 		return nil, err
 	}
@@ -475,28 +474,15 @@ func (r *run) count(ctx context.Context, tables []string, required map[string]bo
 }
 
 // fills is every table a migration writes from what a release held elsewhere,
-// with its rows worked out from the release's database.
-func fills(ctx context.Context, db *database.DB) []Fill {
-	return []Fill{{Migration: migrations.ComponentNamesV0140, Table: "component_name",
-		Rows: func() (int64, error) {
-			var n int64
-			err := each(ctx, db, `SELECT COALESCE("purl", ''), COALESCE("name_folded", '') FROM "component"`,
-				func(purl, folded string) { n += migrations.NamesV0140(purl, folded) })
-			return n, err
-		}}}
-}
+// with its rows worked out from the release's database. No migration this
+// tree carries after the baseline writes one.
+func fills() []Fill { return nil }
 
 // filled is the rows the upgrade from a release whose last migration is given
-// writes into each table it fills, read from the release's database before the
-// upgrade runs.
-func (r *run) filled(ctx context.Context, fromLast int64) (Counts, error) {
-	db, err := connect(ctx, r.hostURL)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = db.Close() }()
+// writes into each table it fills, worked out before the upgrade runs.
+func (r *run) filled(fromLast int64) (Counts, error) {
 	out := Counts{}
-	for _, f := range Owed(fromLast, fills(ctx, db)) {
+	for _, f := range Owed(fromLast, fills()) {
 		n, err := f.Rows()
 		if err != nil {
 			return nil, fmt.Errorf("work out what fills %s: %w", f.Table, err)
@@ -505,23 +491,6 @@ func (r *run) filled(ctx context.Context, fromLast int64) (Counts, error) {
 		r.note("%s is filled with %d rows", f.Table, n)
 	}
 	return out, nil
-}
-
-// each runs a query of two text columns and hands every row to row.
-func each(ctx context.Context, db *database.DB, query string, row func(a, b string)) error {
-	rows, err := db.QueryContext(ctx, query)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var a, b string
-		if err := rows.Scan(&a, &b); err != nil {
-			return err
-		}
-		row(a, b)
-	}
-	return rows.Err()
 }
 
 // container is what every run of this tree's image shares: the release's

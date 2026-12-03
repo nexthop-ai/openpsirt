@@ -1421,7 +1421,7 @@ deleting by surprise.
 
 A database is upgraded in place, at startup or by `openpsirt migrate up`,
 through each later release's upgrade on the way. A database built by the
-release the [oldest section below](#from-v0120) names, or by an earlier one, is
+release the [oldest section below](#from-v0130) names, or by an earlier one, is
 refused, and that section says how to bring it forward. A database built by a
 release candidate
 or any build between releases is recreated.
@@ -1444,34 +1444,29 @@ database a later release upgraded and serves it, failing on what changed, so
 redeploying one, `helm rollback` included, is not going back: restore the
 backup first.
 
-### From v0.12.0
+### From v0.13.0
 
-A database v0.12.0 or an earlier release built is refused at startup and by
+A database v0.13.0 or an earlier release built is refused at startup and by
 `openpsirt migrate up`, naming the version it holds and the releases that
-upgrade it. This release makes v0.13.0's schema in one step and carries none of
+upgrade it. This release makes v0.14.0's schema in one step and carries none of
 the upgrades before it.
 
 1. Back the database up.
-2. Read v0.14.0's [upgrade notes](https://nexthop-ai.github.io/openpsirt/0.14.0/configuration/#upgrading)
+2. Read v0.15.1's [upgrade notes](https://nexthop-ai.github.io/openpsirt/0.15.1/configuration/#upgrading)
    from the section for your release on, and do what they say before upgrading
    as well as after.
-3. For a database v0.12.0 built, run `openpsirt migrate up` with v0.14.0
+3. For a database v0.13.0 built, run `openpsirt migrate up` with v0.15.1
+   against it. That leaves v0.15.0's schema, which this release upgrades.
+4. For a database v0.12.0 built, run `openpsirt migrate up` with v0.14.0
    against it. That leaves v0.14.0's schema, which this release upgrades.
-4. For a database v0.9.0 built, run `openpsirt migrate up` with v0.12.0
+5. For a database v0.10.0, v0.10.1, v0.10.2 or v0.11.0 built, run
+   `openpsirt migrate up` with v0.13.0 against it, then with v0.15.1.
+6. For a database v0.9.0 built, run `openpsirt migrate up` with v0.12.0
    against it, then with v0.14.0.
-5. For a database v0.8.0 or an earlier release built, follow the steps of
+7. For a database v0.8.0 or an earlier release built, follow the steps of
    v0.13.0's [From v0.9.0](https://nexthop-ai.github.io/openpsirt/0.13.0/configuration/#from-v090)
-   up to running `openpsirt migrate up` with v0.10.2, then run it with v0.13.0.
-6. For a database v0.10.0, v0.10.1, v0.10.2 or v0.11.0 built, run
-   `openpsirt migrate up` with v0.13.0 against it. That leaves v0.13.0's
-   schema, which this release upgrades.
-7. Deploy this release, reading the sections from v0.13.0 on.
+   up to running `openpsirt migrate up` with v0.10.2, then run it with v0.13.0,
+   then with v0.15.1.
+8. Deploy this release.
 
-A database v0.13.0 or a later release built needs none of this, and reads the
-sections from its release on.
-
-### From v0.13.0
-
-| Change | What to do |
-|---|---|
-| A finding's closure is explained at its occurrence: upgraded or revised where what pulled the component in now pulls in another version of it, removed where that consumer left the build or pulls in nothing of the component's name and no other version of it took its place. v0.13.0 asked of the component across the build, so both closed as unexplained wherever another consumer kept the component, and a build holding several logged the warning that one scan went wrong | Nothing. A finding v0.13.0 closed keeps the reason it recorded |
+A database v0.14.0 or a later release built needs none of this.

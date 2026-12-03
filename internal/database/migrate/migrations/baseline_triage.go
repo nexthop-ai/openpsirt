@@ -555,3 +555,54 @@ func decisionStampBaseline(t *columnTypes) []string {
 		)` + t.suffix,
 	}
 }
+
+// sourceCorrectionBaseline declares what a correction by source paths names.
+func sourceCorrectionBaseline(t *columnTypes) []string {
+	return []string{
+		// One row per decision that is a correction by source paths: the
+		// package it answers in one product, the source package that package
+		// is matched through, and the paths within that source the package
+		// is built from, one a line in byte order. The names are held in
+		// lower case, which is how a match records the source.
+		`CREATE TABLE "source_correction" (
+			"id"           ` + t.id + `,
+			"decision_id"  ` + t.ref + ` NOT NULL,
+			"product_id"   ` + t.ref + ` NOT NULL,
+			"package_name" ` + t.name + ` NOT NULL,
+			"source_name"  ` + t.name + ` NOT NULL,
+			"source_paths" ` + t.text + ` NOT NULL,
+			-- When the decision was withdrawn, after which the correction
+			-- answers nothing more. Null while it stands.
+			"withdrawn_at" ` + t.timestamp + ` NULL,
+			CONSTRAINT "source_correction_decision_unique" UNIQUE ("decision_id"),
+			CONSTRAINT "source_correction_decision_fk" FOREIGN KEY ("decision_id") REFERENCES "decision"("id"),
+			CONSTRAINT "source_correction_product_fk" FOREIGN KEY ("product_id") REFERENCES "product"("id")
+		)` + t.suffix,
+		// The corrections a scan of one of the product's builds answers by.
+		`CREATE INDEX "source_correction_product_idx" ON "source_correction" ("product_id")`,
+	}
+}
+
+// sourceAnswerBaseline declares the files that justified each occurrence a
+// correction by source paths answered.
+func sourceAnswerBaseline(t *columnTypes) []string {
+	return []string{
+		// The files the issue's record listed when the row was written, one
+		// a line in byte order. Kept, because the record can change after
+		// and the row is answered on what it said then. Withdrawn when the
+		// answer stops holding: the moment; what withdrew it, the record
+		// (record), a match other than through the source (match) or an
+		// incident (incident); and the files the record listed where it
+		// was the record, empty where it lists none.
+		`CREATE TABLE "source_answer" (
+			"id"                     ` + t.id + `,
+			"decision_occurrence_id" ` + t.ref + ` NOT NULL,
+			"files"                  ` + t.text + ` NOT NULL,
+			"withdrawn_at"           ` + t.timestamp + ` NULL,
+			"withdrawn_because"      ` + t.kind + ` NULL,
+			"withdrawn_on"           ` + t.text + ` NULL,
+			CONSTRAINT "source_answer_occurrence_unique" UNIQUE ("decision_occurrence_id"),
+			CONSTRAINT "source_answer_occurrence_fk" FOREIGN KEY ("decision_occurrence_id") REFERENCES "decision_occurrence"("id")
+		)` + t.suffix,
+	}
+}

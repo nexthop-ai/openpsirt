@@ -145,6 +145,11 @@ func findingBaseline(t *columnTypes) []string {
 			-- three would have caught later.
 			"matched_in"       ` + t.free + ` NULL,
 			"matched_range"    ` + t.free + ` NULL,
+			-- The source package the scanner matched this through, in lower
+			-- case, where every detail of the match was through it. Null where
+			-- the match was on the package's own name or a CPE, which a
+			-- correction by source paths never answers.
+			"matched_through"  ` + t.name + ` NULL,
 			-- When this stops being an embargo, on a finding nobody has
 			-- announced. Null on a public one: it is already disclosed, and a
 			-- date on it would be a deadline for something that has happened.
@@ -297,8 +302,14 @@ func findingBaseline(t *columnTypes) []string {
 		// two columns and without them: 578 pages read and 16,500, the trend
 		// grouped in the database 88 ms and 172 ms, and the index 4.6 MB and
 		// 4.2 MB. The holder is read by every list asking who holds a group,
-		// and last because nothing narrows on it through this index.
-		`CREATE INDEX "finding_group_idx" ON "finding" ("build_id", "closed_at", "visibility", "kind", "vulnerability_id", "component_id", "urgency", "urgency_exploited", "urgency_incident", "opened_at", "closed_because", "assigned_to")`,
+		// and nothing narrows on it through this index.
+		//
+		// Then the run that opened a finding, last, so the index holds every
+		// column the trend and the burndown reduce one build's findings to
+		// moments by: the moments in 0.46 s against 1.5 s without it, for
+		// fifteen builds of a real image, 3.6 million findings, on PostgreSQL
+		// (design-docs/analytics-measurements.md § Many builds).
+		`CREATE INDEX "finding_group_idx" ON "finding" ("build_id", "closed_at", "visibility", "kind", "vulnerability_id", "component_id", "urgency", "urgency_exploited", "urgency_incident", "opened_at", "closed_because", "assigned_to", "opened_run_id")`,
 		// What a run opened, and what it closed, counted per page of receipts.
 		// Each count is the distinct issues at components among a build's
 		// findings naming the run, at the visibilities a reader may see,
@@ -312,8 +323,21 @@ func findingBaseline(t *columnTypes) []string {
 		// the page of fifty receipts took 510 ms without them, reading every
 		// finding of the build, and 74 ms with them. Each index is 21 to 29 MB
 		// beside a 306 MB table and takes 0.7 s to build.
-		`CREATE INDEX "finding_opened_run_idx" ON "finding" ("build_id", "opened_run_id", "vulnerability_id", "component_id", "visibility", "kind", "closed_run_id")`,
-		`CREATE INDEX "finding_closed_run_idx" ON "finding" ("build_id", "closed_run_id", "vulnerability_id", "component_id", "visibility", "kind", "opened_run_id")`,
+		//
+		// Each also holds why a finding closed, which tells a check's match
+		// apart from a record taken back, so what each upload on a page
+		// changed is counted from them: 0.11 s against 0.43 s for a page
+		// holding a build's first upload, which opened 379,136 findings, over
+		// the fifteen builds above.
+		//
+		// The group index and these two each hold a column more rather than
+		// standing beside a second index, because a second index leading with
+		// the build is one the planners weigh for every read of a build:
+		// SQLite took one ordered for the trend's grouping for the findings
+		// list's, and reached decided occurrences through it rather than by
+		// their identity.
+		`CREATE INDEX "finding_opened_run_idx" ON "finding" ("build_id", "opened_run_id", "vulnerability_id", "component_id", "visibility", "kind", "closed_run_id", "closed_because")`,
+		`CREATE INDEX "finding_closed_run_idx" ON "finding" ("build_id", "closed_run_id", "vulnerability_id", "component_id", "visibility", "kind", "opened_run_id", "closed_because")`,
 		// Whether an issue has a flaw recorded here, from the few rows of that
 		// kind; through the issue index every finding of the issue is read for
 		// its kind.
@@ -323,7 +347,8 @@ func findingBaseline(t *columnTypes) []string {
 
 // suppressionBaseline declares a build's own claims, with the subject's name
 // folded, the version the claim was made about, the product the subject ships
-// inside and the published statement the claim was taken from, and its index.
+// inside, the published statement the claim was taken from and the status
+// notes it gives, and its index.
 func suppressionBaseline(t *columnTypes) []string {
 	return []string{
 		`CREATE TABLE "suppression" (
@@ -341,6 +366,12 @@ func suppressionBaseline(t *columnTypes) []string {
 			-- reference without a foreign key: stored reasoning is never
 			-- deleted, so the reference cannot dangle.
 			"statement_id" ` + t.refNull + ` NULL,
+			-- The status notes the claim gives, stored once however many
+			-- subjects its statement names, beside the reasoning and never in
+			-- its place. Null where it gave none. A plain reference without a
+			-- foreign key: stored words are never deleted, so the reference
+			-- cannot dangle.
+			"notes_id" ` + t.refNull + ` NULL,
 			"origin"         ` + t.kind + ` NOT NULL,
 			"subject_purl"   ` + t.text + ` NULL,
 			"subject_name"   ` + t.free + ` NULL,
@@ -488,10 +519,4 @@ func tagBaseline(t *columnTypes) []string {
 		// What the list filters on: everything in a product carrying a tag.
 		`CREATE INDEX "finding_label_named_idx" ON "finding_label" ("product_id", "label")`,
 	}
-}
-
-// findingV0110 is the baseline's declaration of the finding table, under the
-// name the v0.14.0 upgrade reads it by.
-func findingV0110(t *columnTypes) []string {
-	return findingBaseline(t)
 }

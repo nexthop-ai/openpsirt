@@ -163,23 +163,32 @@ func NotAhead(ctx context.Context, db *database.DB) error {
 	return nil
 }
 
-// newest is the release that upgrades a database v0.12.0 built. It is the
-// last release whose baseline makes v0.12.0's schema, and it leaves a schema
+// newest is the release that upgrades a database v0.13.0 built. It is the
+// last release whose baseline makes v0.13.0's schema, and it leaves a schema
 // this build upgrades.
-const newest = "v0.14.0"
+const newest = "v0.15.1"
 
-// newestBaseline is v0.14.0's baseline migration, the first version v0.14.0
+// newestBaseline is v0.15.1's baseline migration, the first version v0.15.1
 // upgrades.
-const newestBaseline = 46
+const newestBaseline = 47
 
-// newer is the release that upgrades a database v0.10.x or v0.11.0 built. It
+// newer is the release that upgrades a database v0.12.0 built. It is the last
+// release whose baseline makes v0.12.0's schema, and it leaves v0.14.0's
+// schema, which this build's baseline makes.
+const newer = "v0.14.0"
+
+// newerBaseline is v0.14.0's baseline migration, the first version v0.14.0
+// upgrades.
+const newerBaseline = 46
+
+// older is the release that upgrades a database v0.10.x or v0.11.0 built. It
 // is the last release whose baseline makes v0.10.0's schema, and it leaves
-// v0.13.0's schema, which this build's baseline makes.
-const newer = "v0.13.0"
+// v0.13.0's schema, which v0.15.1 upgrades.
+const older = "v0.13.0"
 
-// newerBaseline is v0.13.0's baseline migration, the first version v0.13.0
+// olderBaseline is v0.13.0's baseline migration, the first version v0.13.0
 // upgrades.
-const newerBaseline = 44
+const olderBaseline = 44
 
 // last is the release that upgrades a database v0.9.0 built. It is the last
 // release whose baseline makes v0.9.0's schema, and it leaves v0.12.0's
@@ -213,9 +222,9 @@ const earlierBaseline = 39
 // baseline makes v0.5.0's schema at once.
 const earliest = "v0.6.0"
 
-// NotBeforeTheBaseline refuses a database a release before v0.13.0 built.
+// NotBeforeTheBaseline refuses a database a release before v0.14.0 built.
 //
-// This build makes v0.13.0's schema in one migration and carries none of the
+// This build makes v0.14.0's schema in one migration and carries none of the
 // ones before it, so it has no way to upgrade an earlier schema.
 func NotBeforeTheBaseline(ctx context.Context, db *database.DB) error {
 	applied, err := Version(ctx, db)
@@ -223,8 +232,8 @@ func NotBeforeTheBaseline(ctx context.Context, db *database.DB) error {
 		return err
 	}
 	if BeforeTheBaseline(applied) {
-		return fmt.Errorf("the database is at schema version %d, which a release before v0.13.0 "+
-			"built, and this build upgrades a database v0.13.0 or a later release built: take a "+
+		return fmt.Errorf("the database is at schema version %d, which a release before v0.14.0 "+
+			"built, and this build upgrades a database v0.14.0 or a later release built: take a "+
 			"backup, run openpsirt migrate up with %s, and deploy this build", applied, UpgradeWith(applied))
 	}
 	return nil
@@ -235,13 +244,15 @@ func NotBeforeTheBaseline(ctx context.Context, db *database.DB) error {
 func UpgradeWith(applied int64) string {
 	switch {
 	case applied < earlierBaseline:
-		return earliest + ", " + earlier + ", " + through + " and then " + newer
+		return earliest + ", " + earlier + ", " + through + ", " + older + " and then " + newest
 	case applied < throughBaseline:
-		return earlier + ", " + through + " and then " + newer
+		return earlier + ", " + through + ", " + older + " and then " + newest
 	case applied < lastBaseline:
-		return through + " and then " + newer
+		return through + ", " + older + " and then " + newest
+	case applied < olderBaseline:
+		return last + " and then " + newer
 	case applied < newerBaseline:
-		return last + " and then " + newest
+		return older + " and then " + newest
 	case applied < newestBaseline:
 		return newer
 	}
@@ -249,7 +260,7 @@ func UpgradeWith(applied int64) string {
 }
 
 // BeforeTheBaseline reports whether a schema version is one a release before
-// v0.13.0 built. Zero is an empty database, which the baseline makes from
+// v0.14.0 built. Zero is an empty database, which the baseline makes from
 // nothing.
 func BeforeTheBaseline(applied int64) bool {
 	return applied > 0 && applied < migrations.Baseline
