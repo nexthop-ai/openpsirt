@@ -4,7 +4,8 @@
 package migrations
 
 // vulnerabilityBaseline declares the vulnerability table: the issue each row is
-// read as, and the day the known-exploited catalog listed it.
+// read as, the day the known-exploited catalog listed it, and the files its
+// CVE record lists.
 func vulnerabilityBaseline(t *columnTypes) []string {
 	return []string{
 		`CREATE TABLE "vulnerability" (
@@ -53,6 +54,11 @@ func vulnerabilityBaseline(t *columnTypes) []string {
 			-- the issue. It means nothing; a write of a value already held is
 			-- skipped on MySQL and MariaDB, and a cluster never certifies it.
 			"taken_by"       ` + t.free + ` NULL,
+			-- The source files the issue's CVE record says it is in, one path
+			-- a line in byte order, as the record snapshot read by the last
+			-- scan reporting the issue had them. Null where the record lists
+			-- none or no scan has read one.
+			"program_files"  ` + t.text + ` NULL,
 			-- The issue this row is read as: its own identifier, or the
 			-- issue it was merged into. Always the issue that stands rather
 			-- than a chain, so a row merged twice is one step from the issue
@@ -463,10 +469,4 @@ func recordedRatingBaseline(t *columnTypes) []string {
 				REFERENCES "product"("id")
 		)` + t.suffix,
 	}
-}
-
-// vulnerabilityV0120 is the baseline's declaration of the vulnerability table,
-// under the name the v0.14.0 upgrade reads it by.
-func vulnerabilityV0120(t *columnTypes) []string {
-	return vulnerabilityBaseline(t)
 }

@@ -11,9 +11,9 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/database"
 )
 
-// seederV0130 writes rows as a v0.13.0 database holds them, for one product,
+// seederV0140 writes rows as a v0.14.0 database holds them, for one product,
 // build and issue.
-type seederV0130 struct {
+type seederV0140 struct {
 	t                      *testing.T
 	db                     *database.DB
 	at                     time.Time
@@ -21,14 +21,14 @@ type seederV0130 struct {
 	issue                  int64
 }
 
-func (s *seederV0130) exec(query string, args ...any) {
+func (s *seederV0140) exec(query string, args ...any) {
 	s.t.Helper()
 	if _, err := s.db.DB.NewRaw(query, args...).Exec(s.t.Context()); err != nil {
 		s.t.Fatalf("%v\n%s", err, query)
 	}
 }
 
-func (s *seederV0130) id(query string) int64 {
+func (s *seederV0140) id(query string) int64 {
 	s.t.Helper()
 	var out int64
 	if err := s.db.DB.NewRaw(query).Scan(s.t.Context(), &out); err != nil {
@@ -37,11 +37,11 @@ func (s *seederV0130) id(query string) int64 {
 	return out
 }
 
-// seedRowsV0130 writes a person, a product with one build, and one issue into
-// a v0.13.0 database.
-func seedRowsV0130(t *testing.T, db *database.DB) *seederV0130 {
+// seedRowsV0140 writes a person, a product with one build, and one issue into
+// a v0.14.0 database.
+func seedRowsV0140(t *testing.T, db *database.DB) *seederV0140 {
 	t.Helper()
-	s := &seederV0130{t: t, db: db, at: time.Date(2026, 11, 12, 2, 0, 0, 0, time.UTC)}
+	s := &seederV0140{t: t, db: db, at: time.Date(2026, 11, 12, 2, 0, 0, 0, time.UTC)}
 	s.exec(`INSERT INTO "party" ("kind") VALUES (?)`, "person")
 	party := s.id(`SELECT MAX("id") FROM "party"`)
 	s.exec(`INSERT INTO "person" ("party_id", "identity", "is_admin", "is_bootstrap", "admin_derived", "audits",
@@ -68,7 +68,7 @@ func seedRowsV0130(t *testing.T, db *database.DB) *seederV0130 {
 	return s
 }
 
-func (s *seederV0130) component(name, version, purl string) int64 {
+func (s *seederV0140) component(name, version, purl string) int64 {
 	s.t.Helper()
 	s.exec(`INSERT INTO "component" ("identity", "purl", "name", "version", "name_folded", "fold_key",
 		"first_seen_at") VALUES (?, ?, ?, ?, ?, ?, ?)`, name+"@"+version, purl, name, version,
@@ -76,7 +76,7 @@ func (s *seederV0130) component(name, version, purl string) int64 {
 	return s.id(`SELECT MAX("id") FROM "component"`)
 }
 
-func (s *seederV0130) finding(componentID int64, occurrence string) int64 {
+func (s *seederV0140) finding(componentID int64, occurrence string) int64 {
 	s.t.Helper()
 	s.exec(`INSERT INTO "finding" ("build_id", "kind", "visibility", "vulnerability_id", "component_id",
 		"occurrence_identity", "urgency", "urgency_exploited", "urgency_incident", "urgency_shipped",

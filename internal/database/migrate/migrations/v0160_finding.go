@@ -12,7 +12,7 @@ import (
 // findingV0160 is v0.16.0's declaration of the finding table, and the indexes
 // it makes.
 //
-// v0.14.0's, with the group index holding the deadline, so it holds
+// The baseline's, with the group index holding the deadline, so it holds
 // every column deadline compliance groups a build's findings by, and
 // PostgreSQL answers the rate from the index alone: for 7.9 million findings
 // in 22 builds, 66,445 buffers of the index against 263,188 of the table
@@ -23,7 +23,7 @@ import (
 // from the index alone (design-docs/analytics-measurements.md § A
 // twenty-two build estate).
 //
-// Widened rather than made beside it, for the reason v0.14.0 widened it: a
+// Widened rather than made beside it, for the reason the baseline widens it: a
 // second index leading with the build is one the planners weigh for every
 // read of a build.
 //
@@ -46,7 +46,7 @@ import (
 // to follow reads one range of that index; with the closing time between the
 // issue and the build, each term is the occurrence's whole history.
 func findingV0160(t *columnTypes) []string {
-	declared := withIndex(findingV0140(t), "finding_group_idx",
+	declared := withIndex(findingBaseline(t), "finding_group_idx",
 		`CREATE INDEX "finding_group_idx" ON "finding" ("build_id", "closed_at", "visibility", "kind", "vulnerability_id", "component_id", "urgency", "urgency_exploited", "urgency_incident", "opened_at", "closed_because", "assigned_to", "opened_run_id", "due_at", "fix_state", "fixed_at")`)
 	declared = withIndex(declared, "finding_occurrence_idx",
 		`CREATE INDEX "finding_occurrence_idx" ON "finding" ("occurrence_identity", "vulnerability_id", "build_id", "kind", "id", "visibility", "component_id")`)

@@ -3,8 +3,9 @@
 
 package migrations
 
-// componentBaseline declares the component table, with the license an inventory
-// declares and the name with its own version taken out, and its indexes.
+// componentBaseline declares the component table, with the license and the
+// description an inventory declares and the name with its own version taken
+// out, and its indexes.
 func componentBaseline(t *columnTypes) []string {
 	return []string{
 		// identity is derived from the component's own content — its package
@@ -101,6 +102,10 @@ func componentBaseline(t *columnTypes) []string {
 			-- wrote it. Not part of identity, for the reason the supplier
 			-- is not: two producers state it differently or not at all.
 			"license"            ` + t.free + ` NULL,
+			-- What the inventory says the component is, as one line cut to
+			-- the width of an index's summary. Shown where no index gave a
+			-- summary. Absent where no inventory said.
+			"description"        ` + t.free + ` NULL,
 			-- The name with its own version taken out, folded, where the
 			-- name holds that version: what a count across versions groups
 			-- on. Null where the name holds no version, which reads the
@@ -262,8 +267,21 @@ func imageVersionBaseline(t *columnTypes) []string {
 	}
 }
 
-// componentV0130 is the baseline's declaration of the component table, under
-// the name the v0.14.0 upgrade reads it by.
-func componentV0130(t *columnTypes) []string {
-	return componentBaseline(t)
+// componentNameBaseline declares the component name table: every name a
+// component goes by, folded. Its own name, and the name its package identifier
+// gives where that differs. A component keeps the name its first inventory
+// gave it, and a statement is stored under the name its identifier gives, so a
+// statement reaches a component through this table by one indexed equality
+// whichever name it used.
+func componentNameBaseline(t *columnTypes) []string {
+	return []string{
+		`CREATE TABLE "component_name" (
+			"id"           ` + t.id + `,
+			"component_id" ` + t.ref + ` NOT NULL,
+			"name_folded"  ` + t.name + ` NOT NULL,
+			CONSTRAINT "component_name_unique" UNIQUE ("name_folded", "component_id"),
+			CONSTRAINT "component_name_component_fk" FOREIGN KEY ("component_id") REFERENCES "component"("id")
+		)` + t.suffix,
+		`CREATE INDEX "component_name_component_idx" ON "component_name" ("component_id")`,
+	}
 }

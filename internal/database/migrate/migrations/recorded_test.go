@@ -33,13 +33,13 @@ func unrecorded(source string, version int) bool {
 // killed between the commit and the migration library recording the version
 // leaves serving instances paused on every engine.
 func TestEveryReleaseMigrationRecordsItsChange(t *testing.T) {
-	if !unrecorded("return inV020(ctx, sqldb, upgradeV0140)", 48) {
+	if !unrecorded("return inV020(ctx, sqldb, upgradeV0150)", 49) {
 		t.Error("a migration calling inV020 directly was not reported")
 	}
-	if !unrecorded("return releaseUpgrade(ctx, sqldb, 47, upgradeV0140)", 48) {
+	if !unrecorded("return releaseUpgrade(ctx, sqldb, 48, upgradeV0150)", 49) {
 		t.Error("a migration recording another version than its own was not reported")
 	}
-	if unrecorded("return releaseUpgrade(ctx, sqldb, 48, upgradeV0140)", 48) {
+	if unrecorded("return releaseUpgrade(ctx, sqldb, 49, upgradeV0150)", 49) {
 		t.Error("a migration recording its own version through releaseUpgrade was reported")
 	}
 	entries, err := os.ReadDir(".")
