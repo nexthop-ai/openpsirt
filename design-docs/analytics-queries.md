@@ -887,14 +887,14 @@ the charts it draws at once in one request.
 
 | Rule | Reason |
 |---|---|
-| Each query is read, checked and answered on its own, with the asker authorized once for the request | One query's refusal is no answer about another's |
+| Each query the schema takes is read, checked and answered on its own, with the asker authorized once for the request; a query the schema refuses, such as one with an unknown member, refuses the request | One query's refusal is no answer about another's; the schema is checked over the whole body before any query is read |
 | A refused query is answered in its place with the status and the words `POST /v1/query` refuses it with | A screen shows one chart's failure beside the others |
 | A burndown, a trend by build date or a code finding trend over the same selection and window, or the code findings of one product's releases, with the same subject, is worked out once and read by every query of the request asking it | A backlog and its moves are one computation, and a release line and its tiers are one read |
-| The burndown carries the floor where any query of the request splits by `fix_released`, and every query over its selection reads that one | A query not splitting by fix answers the same with the floor or without it |
+| Every burndown of a request carries the floor where any query of the request splits by `fix_released`, whatever its selection | A query not splitting by fix answers the same with the floor or without it; a request holds one screen's charts |
 | Shared work lives as long as the request, and nothing is kept after it | Nothing stored can go stale |
 | The queries of a request are answered side by side, each computation started once | On a server engine a screen waits for its slowest chart, as it did sending each apart |
 | A request past `query.max-per-request` queries answers the first that many; each query past them is refused with 422, and the answer states the cap | The client sends those again at the cap stated |
-| A request with no query is refused | |
+| A request with no query, or more than 100, is refused, and the cap takes no value above 100 | A refusal is answered for each query past the cap, so what a request may hold bounds its answer |
 | The client holds the queries asked in one task and sends them together, at most the cap the server last stated, the shipped one until it has | A screen mounts its charts in one render |
 
 ## The answer table

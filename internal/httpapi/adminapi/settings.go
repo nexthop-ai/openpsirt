@@ -349,6 +349,7 @@ var inDays = map[string]struct{ because, example string }{
 // ceiling, with the ceiling.
 var atMost = map[string]int{
 	setting.AttachmentMaxSize: setting.MostAttachmentMaxSize,
+	setting.QueryBatch:        setting.MostQueryBatch,
 }
 
 // theSwitch is the two values an on-or-off setting may take.

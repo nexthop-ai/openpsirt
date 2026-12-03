@@ -187,9 +187,26 @@ func TestQueriesPastTheCapAreEachRefused(t *testing.T) {
 
 func TestARequestWithNoQueryIsRefused(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
-		got := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/queries", `{"queries":[]}`)
-		if got.Code != http.StatusUnprocessableEntity {
-			t.Errorf("no query answered %d: %s", got.Code, got.Body.String())
+		for _, body := range []string{`{"queries":[]}`, `{"queries":null}`, `{}`} {
+			got := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/queries", body)
+			if got.Code != http.StatusUnprocessableEntity {
+				t.Errorf("%s answered %d: %s", body, got.Code, got.Body.String())
+			}
 		}
+	})
+}
+
+func TestARequestPastTheMostAnyRequestHoldsIsRefused(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		queries := make([]string, setting.MostQueryBatch+1)
+		for i := range queries {
+			queries[i] = `{"text":"SELECT severity, COUNT(*) FROM open_findings GROUP BY severity"}`
+		}
+		got := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/queries",
+			`{"queries":[`+strings.Join(queries, ",")+`]}`)
+		httpapitest.RefusedWith(t, got, http.StatusUnprocessableEntity)
+		set := httpapitest.AsPerson(t, r, "admin", http.MethodPut, "/v1/settings/"+setting.QueryBatch,
+			`{"value":"`+strconv.Itoa(setting.MostQueryBatch+1)+`"}`)
+		httpapitest.RefusedWith(t, set, http.StatusUnprocessableEntity)
 	})
 }

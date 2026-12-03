@@ -19,7 +19,7 @@ import (
 
 // QueriesBody is several chart queries asked together.
 type QueriesBody struct {
-	Queries []QueryBody `json:"queries" minItems:"1" doc:"The queries, each as POST /v1/query takes one. Those past the deployment's cap are refused one by one, each with 422"`
+	Queries []QueryBody `json:"queries" minItems:"1" maxItems:"100" doc:"The queries, each as POST /v1/query takes one. Those past the deployment's cap are refused one by one, each with 422"`
 }
 
 // QueriesAnswerBody is the answers to queries asked together.
@@ -51,11 +51,13 @@ func registerQueries(api huma.API, in core.Deps) {
 			"Queries over the same selection and window share their work: a backlog and its moves over " +
 			"one product read one burndown, and two queries by `built_at` one trend by build date. " +
 			"Nothing is kept after the request.\n\n" +
-			"Each query is answered or refused on its own. `status` is what `POST /v1/query` would " +
-			"answer it with, and a refused query carries `detail` beside the others' answers. Each text " +
-			"is held to " + strconv.Itoa(query.TextLength) + " characters. A request holds at most the " +
-			"deployment's cap of queries, which `most` states; each query past it is refused with 422, " +
-			"to be sent in another request. A request with no query is refused with 422.\n\n" +
+			"Each query the schema takes is answered or refused on its own. `status` is what " +
+			"`POST /v1/query` would answer it with, and a refused query carries `detail` beside the " +
+			"others' answers. A query the schema refuses, such as one with an unknown member, refuses " +
+			"the whole request with 422. Each text is held to " + strconv.Itoa(query.TextLength) +
+			" characters. Each query past the deployment's cap, which `most` states, is refused with " +
+			"422, to be sent in another request. A request with no query, or more than " +
+			strconv.Itoa(setting.MostQueryBatch) + ", is refused with 422.\n\n" +
 			"Read with your own visibility, so two people asking may get different answers.",
 		Tags:        []string{"Analytics"},
 		RequestBody: exampleBody(queriesExample),
@@ -63,6 +65,9 @@ func registerQueries(api huma.API, in core.Deps) {
 		Body QueriesBody
 	}) (*struct{ Body QueriesAnswerBody }, error) {
 		in := core.Of(ctx, in)
+		if len(input.Body.Queries) == 0 {
+			return nil, huma.Error422UnprocessableEntity("the request holds no query: send at least one in queries")
+		}
 		subject, err := core.Reading(ctx)
 		if err != nil {
 			return nil, err
@@ -75,13 +80,14 @@ func registerQueries(api huma.API, in core.Deps) {
 		if err != nil {
 			return nil, core.WentWrong(in.Log(), "the bound on queries per request could not be read", err)
 		}
+		past := QueriesItemBody{Status: http.StatusUnprocessableEntity, Detail: "the request holds more than " +
+			strconv.Itoa(most) + " queries, the most one request answers: send this one in another request"}
 		out := QueriesAnswerBody{Answers: make([]QueriesItemBody, len(input.Body.Queries)), Most: most}
 		asked := make([]*queryAsked, len(input.Body.Queries))
 		var checked []query.Checked
 		for i, body := range input.Body.Queries {
 			if i >= most {
-				out.Answers[i] = QueriesItemBody{Status: http.StatusUnprocessableEntity, Detail: "the request holds more than " +
-					strconv.Itoa(most) + " queries, the most one request answers: send this one in another request"}
+				out.Answers[i] = past
 				continue
 			}
 			a, err := body.readAs(subject, lim)

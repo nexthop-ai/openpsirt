@@ -195,7 +195,7 @@ each, across products.
 GET /v1/code-finding-counts
 GET /v1/code-finding-time-to-judge?weeks=13
 GET /v1/analysis-coverage?weeks=13
-POST /v1/query, code_findings and code_moves with no product named
+POST /v1/queries, code_findings and code_moves with no product named, asked together
 ```
 
 | Figure | Holds |

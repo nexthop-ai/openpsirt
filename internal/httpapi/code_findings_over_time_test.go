@@ -541,3 +541,69 @@ func TestAProjectionOfCodeFindingsReadsDaysItCanCompare(t *testing.T) {
 		}
 	})
 }
+
+// A code finding trend and its moves over one window, asked together, read
+// the code findings once and answer as each asked alone.
+func TestCodeFindingsAndTheirMovesAskedTogetherShareOneTrend(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		trendSeeded(t, r)
+		counted := &findingReads{}
+		hooked := *r.DB
+		hooked.DB = r.DB.WithQueryHook(counted)
+		over := r.Over(&hooked)
+		ask := func(path, body string) (int64, []byte) {
+			counted.count.Store(0)
+			counted.on.Store(true)
+			got := httpapitest.AsPerson(t, over, "security-testing-reader", http.MethodPost, path, body)
+			counted.on.Store(false)
+			if got.Code != http.StatusOK {
+				t.Fatalf("%s answered %d: %s", body, got.Code, got.Body.String())
+			}
+			return counted.count.Load(), got.Body.Bytes()
+		}
+		trend := `{"text":"SELECT as_of, COUNT(*) AS not_fixed FROM code_findings WHERE product = 'mine' EVERY as_of DAY LAST 7 DAYS"}`
+		moves := `{"text":"SELECT moved_at, move, COUNT(*) FROM code_moves WHERE product = 'mine' EVERY moved_at DAY LAST 7 DAYS GROUP BY move"}`
+		alone, trendAlone := ask("/v1/query", trend)
+		_, movesAlone := ask("/v1/query", moves)
+		both, together := ask("/v1/queries", `{"queries":[`+trend+`,`+moves+`]}`)
+		if alone == 0 || both != alone {
+			t.Errorf("the code findings were read in %d statements for the trend alone and %d asked with its moves, want the same",
+				alone, both)
+		}
+		var answers struct {
+			Answers []struct {
+				Status int             `json:"status"`
+				Answer json.RawMessage `json:"answer"`
+			} `json:"answers"`
+		}
+		if err := json.Unmarshal(together, &answers); err != nil {
+			t.Fatal(err)
+		}
+		if len(answers.Answers) != 2 {
+			t.Fatalf("two queries were answered with %d answers", len(answers.Answers))
+		}
+		for i, alone := range [][]byte{trendAlone, movesAlone} {
+			if answers.Answers[i].Status != http.StatusOK || !sameAnswer(t, answers.Answers[i].Answer, alone) {
+				t.Errorf("query %d answered differently together:\n%s\nand alone:\n%s", i, answers.Answers[i].Answer, alone)
+			}
+		}
+	})
+}
+
+// sameAnswer is whether two answers hold the same values, beside the schema a
+// response body names itself by.
+func sameAnswer(t *testing.T, a, b []byte) bool {
+	t.Helper()
+	var x, y map[string]any
+	if err := json.Unmarshal(a, &x); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &y); err != nil {
+		t.Fatal(err)
+	}
+	delete(x, "$schema")
+	delete(y, "$schema")
+	ax, _ := json.Marshal(x)
+	by, _ := json.Marshal(y)
+	return string(ax) == string(by)
+}

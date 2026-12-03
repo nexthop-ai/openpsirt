@@ -126,8 +126,8 @@ func (s *Store) byRelease(ctx context.Context, subject access.Subject, scope ana
 
 // keyOf writes values as a key, every field of a structure included, a
 // pointer by what it points at and a time by its instant, so two selections
-// key alike exactly where every part of them is equal, a field added later
-// included.
+// key alike exactly where every part of them is equal, whatever fields the
+// structure holds.
 func keyOf(values ...any) string {
 	var b strings.Builder
 	for _, v := range values {

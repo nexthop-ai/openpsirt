@@ -440,6 +440,11 @@ const (
 // nobody has said: more than the most charts a screen draws at once.
 const DefaultQueryBatch = 20
 
+// MostQueryBatch is the most chart queries any request may hold, whatever
+// the setting says: a refusal is answered for each query past the setting,
+// so the queries a request may hold bound the size of its answer.
+const MostQueryBatch = 100
+
 // DefaultBulkDecisionCap is how many rows one ruling, one answer about one issue,
 // or one screen's loop may reach where nobody has said.
 //
