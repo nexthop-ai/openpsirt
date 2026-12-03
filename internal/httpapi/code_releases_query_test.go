@@ -141,6 +141,11 @@ func TestCodeReleasesLimitTheReleasesAfterOrdering(t *testing.T) {
 		if got := names(top); len(got) != 1 || got[0] != "v00" || !top.Truncated {
 			t.Errorf("the release with the most is %v, truncated %v; want v00, truncated", got, top.Truncated)
 		}
+		newest := askReleases(t, r, ask+" ORDER BY release LIMIT 2")
+		if got := names(newest); len(got) != 2 || got[0] != "v12" || got[1] != "v13" || !newest.Truncated {
+			t.Errorf("LIMIT 2 in release order answers %v, truncated %v; want v12 and v13, truncated",
+				got, newest.Truncated)
+		}
 		tiers := askReleases(t, r, "SELECT release, tier, COUNT(*) FROM code_releases WHERE product = 'mine' "+
 			"GROUP BY release, tier ORDER BY release DESC LIMIT 1")
 		if len(tiers.Rows) != 4 || tiers.Rows[0][0] != "v13" {

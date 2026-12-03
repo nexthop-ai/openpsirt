@@ -807,8 +807,8 @@ func (p *parser) count() (MeasureAsked, error) {
 	}
 	m := MeasureAsked{Name: name}
 	if p.isWord("WHERE") {
-		return m, &SyntaxError{p.peek().pos, "a count's own conditions are written FILTER (WHERE …): " +
-			"COUNT(*) FILTER (WHERE severity = 'critical')"}
+		return m, &SyntaxError{p.peek().pos, "expected FROM, found WHERE: the query's WHERE follows FROM, " +
+			"and a count's own conditions are written FILTER (WHERE …)"}
 	}
 	if p.isWord("FILTER") {
 		p.at++

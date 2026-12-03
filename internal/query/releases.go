@@ -260,8 +260,16 @@ func (s *Store) RunCodeReleases(ctx context.Context, subject access.Subject, q C
 	} else if r.descending {
 		slices.Reverse(order)
 	}
+	// In release order oldest first, a limit keeps the newest n, so the
+	// window never shifts as older tags are read; any other order keeps its
+	// first n.
 	if r.limit > 0 && len(order) > r.limit {
-		order, out.Truncated = order[:r.limit], true
+		if r.order < 0 && !r.descending {
+			order = order[len(order)-r.limit:]
+		} else {
+			order = order[:r.limit]
+		}
+		out.Truncated = true
 	}
 	tiers := []string{""}
 	if slices.Contains(r.by, fieldTier) {

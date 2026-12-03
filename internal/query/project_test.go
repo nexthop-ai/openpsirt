@@ -86,7 +86,7 @@ func TestProjectIsRefusedWhatCannotBeProjected(t *testing.T) {
 		{"SELECT as_of, severity, COUNT(*) AS open FROM backlog WHERE dismissed = FALSE EVERY as_of DAY " +
 			"PROJECT open TOWARD 0 GROUP BY severity", "PROJECT draws one line"},
 		{kept + "PROJECT remaining TOWARD 0", `PROJECT names "remaining", which is none of the counts: project one of open, no_fix_yet`},
-		{kept + "PROJECT no_fix_yet TOWARD 0", "the count projected has no WHERE of its own"},
+		{kept + "PROJECT no_fix_yet TOWARD 0", "the count projected has no FILTER of its own"},
 		{counts + "EVERY as_of DAY PROJECT open TOWARD 0", "add dismissed = FALSE to WHERE"},
 		{counts + "WHERE dismissed = TRUE EVERY as_of DAY PROJECT open TOWARD 0", "add dismissed = FALSE to WHERE"},
 		{"SELECT as_of, COUNT(*) AS open FROM backlog WHERE dismissed = FALSE AND fix_released = TRUE EVERY as_of DAY " +

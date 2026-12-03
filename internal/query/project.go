@@ -82,7 +82,7 @@ func checkProject(c *Checked, t Tree, lim Limits) error {
 			e.column.Name, fieldAsOf)
 	}
 	if len(c.by) > 0 {
-		return refusal.Errorf("PROJECT draws one line: leave GROUP BY out, and count each part with a WHERE of its own")
+		return refusal.Errorf("PROJECT draws one line: leave GROUP BY out, and count each part with a FILTER (WHERE …) of its own")
 	}
 	columns := make([]string, 0, len(c.measures))
 	for _, m := range c.measures {
@@ -95,7 +95,7 @@ func checkProject(c *Checked, t Tree, lim Limits) error {
 	}
 	if len(c.measures[at].where) > 0 {
 		return refusal.Errorf("the pace is read from what moved in the whole selection, so the count projected has "+
-			"no WHERE of its own: move the conditions of %s into the query's WHERE", p.Measure)
+			"no FILTER of its own: move the conditions of %s into the query's WHERE", p.Measure)
 	}
 	if table.Name == Backlog {
 		if e.dismissed == nil || *e.dismissed {

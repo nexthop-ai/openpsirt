@@ -156,7 +156,7 @@ EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
 | Breaks down by | `release` first, then `released_on` or `tier` |
 | Needs | A condition on `product` naming one, and reading security testing material |
 
-A count's own `WHERE` names one `state` (`open`, `dismissed`, `not-security`,
+A count's own `FILTER` names one `state` (`open`, `dismissed`, `not-security`,
 `no-longer-detected`) or `tier` values, never both. Without `LIMIT` the answer
 is the newest 12 releases. `LIMIT n` counts releases, each a row or a row for
 each tier: it keeps the first n in the order asked, out of the newest 50.
@@ -411,9 +411,9 @@ naming the character it starts at.
 | One statement | One closing `;` at most |
 | Length | 4,096 characters at most |
 | `EVERY` | After `WHERE`, before `GROUP BY`; its column needs no `GROUP BY`; no `ORDER BY` or `LIMIT` beside it |
-| A count's own `WHERE` | Names only the fields the catalog marks `counted`; a severity there keeps the bands named, never a band and every worse one |
+| A count's own `FILTER` | Names only the fields the catalog marks `counted`; a severity there keeps the bands named, never a band and every worse one |
 | A measure counted twice | Each count but one needs its own `AS` |
-| `PROJECT` | On `backlog` by `as_of` with `dismissed = FALSE` and no `fix_released` filter, or on `code_findings` by `as_of`, with no `GROUP BY`; the projected count holds no `WHERE` of its own; each target is another count or a whole number; the pace is 1 to 91 days or 1 to 13 weeks, 14 days where `PACE` is left out |
+| `PROJECT` | On `backlog` by `as_of` with `dismissed = FALSE` and no `fix_released` filter, or on `code_findings` by `as_of`, with no `GROUP BY`; the projected count holds no `FILTER` of its own; each target is another count or a whole number; the pace is 1 to 91 days or 1 to 13 weeks, 14 days where `PACE` is left out |
 
 Not offered, each refused by name: `OR`, `NOT`, comparisons other than `=` and
 `IN` (`<>`, `<`, `LIKE`, `BETWEEN`, `IS NULL`), `JOIN` and other tables,
@@ -677,12 +677,12 @@ syntax.
 | A severity filter over time that skips a band | Every band from `critical` down to the least kept |
 | A breakdown over time the table does not offer, `sort` or `limit` over time, `opened_at` included | The table's breakdowns; rows come in period order |
 | `COUNT(DISTINCT …)` on `backlog`, `moves`, `code_findings` or `code_moves` | `COUNT(*)` |
-| A count's own `WHERE` on a field the catalog does not mark `counted`, or on a field its time column does not offer | A field the catalog marks `counted`, or the condition moved to the query's `WHERE` |
+| A count's own `FILTER` on a field the catalog does not mark `counted`, or on a field its time column does not offer | A field the catalog marks `counted`, or the condition moved to the query's `WHERE` |
 | An `AS` that is not a lower-case name, repeats a column of the table or another count's name, or a measure counted twice without names | A name of lower-case letters, digits and underscores, once in the answer |
 | `PROJECT` on `moves` or `code_moves` | `backlog` or `code_findings`, which hold a level |
 | `PROJECT` by `built_at`, or on `open_findings` | `FROM backlog EVERY as_of DAY` |
-| `PROJECT` beside `GROUP BY` | One line: each part counted with a `WHERE` of its own |
-| `PROJECT` of a count with its own `WHERE` | Its conditions moved to the query's `WHERE` |
+| `PROJECT` beside `GROUP BY` | One line: each part counted with a `FILTER (WHERE …)` of its own |
+| `PROJECT` of a count with its own `FILTER` | Its conditions moved to the query's `WHERE` |
 | `PROJECT` on `backlog` without `dismissed = FALSE`, or with a `fix_released` filter | `dismissed = FALSE`, and the `fix_released` side named as a target |
 | No target, a target named twice, a negative number, the projected count as its own target, or a name that is no count | A count of the query or a whole number |
 | A pace past 91 days or 13 weeks, below one, or in months | A pace in that range |

@@ -291,7 +291,7 @@ func TestEverySQLConstructNotOfferedIsRefusedByName(t *testing.T) {
 		{"SELECT COUNT(ALL severity) FROM open_findings", 14, "ALL is not offered"},
 		{"SELECT COUNT(*) OVER () FROM open_findings", 17, "OVER is not offered"},
 		{"SELECT COUNT(*) WHERE severity = 'high' AS high FROM open_findings", 17,
-			"a count's own conditions are written FILTER (WHERE …)"},
+			"expected FROM, found WHERE: the query's WHERE follows FROM, and a count's own conditions are written FILTER (WHERE …)"},
 		{"SELECT COUNT(*) FILTER (severity = 'high') FROM open_findings", 25, `expected WHERE, found severity`},
 		{"SELECT COUNT(*) FILTER (WHERE severity = 'high' FROM open_findings", 49, `expected AND or ")", found FROM`},
 		{s + "LIMIT ALL", 42, "ALL is not offered"},

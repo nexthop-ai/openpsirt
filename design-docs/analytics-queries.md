@@ -154,7 +154,7 @@ it.
 ## The text syntax
 
 The text form a query takes is a strict subset of SQL with clauses of this
-product's own, `EVERY` and `PROJECT`, and a count's own `WHERE`: every SQL
+product's own, `EVERY` and `PROJECT`, and a count's own `FILTER (WHERE …)`: every SQL
 keyword it uses does what it does in SQL, anything else SQL offers is a parse
 error, and it writes nothing the tree cannot hold.
 
@@ -166,7 +166,7 @@ query     = "SELECT" , columns , "FROM" , table ,
             [ "ORDER" , "BY" , key , [ "ASC" | "DESC" ] ] ,
             [ "LIMIT" , integer ] , [ ";" ] ;
 columns   = { name , "," } , count , { "," , count } ;
-count     = aggregate , [ "WHERE" , condition , { "AND" , condition } ] ,
+count     = aggregate , [ "FILTER" , "(" , "WHERE" , condition , { "AND" , condition } , ")" ] ,
             [ "AS" , name ] ;
 aggregate = "COUNT" , "(" , ( "*" | "DISTINCT" , name , { "," , name } ) , ")" ;
 condition = name , ( "=" , literal | "IN" , "(" , literal , { "," , literal } , ")" ) ;
@@ -259,7 +259,7 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | `EVERY` with `ORDER BY` or `LIMIT` is refused | An answer over time comes in period order, and its period bounds it |
 | `LAST` counts periods of EVERY's own unit, singular or plural | `LAST 12 WEEKS` under `EVERY … DAY` would say two things |
 | `COUNT(DISTINCT …)` on a table over time is refused | A row is already one of what the table counts |
-| A count's `WHERE` reads only the conditions after it, up to the next count, `AS` or `FROM` | The query's own `WHERE` follows `FROM`, so the two never meet |
+| A count's `FILTER (WHERE …)` holds its conditions inside its parentheses; a bare `WHERE` after a count is refused, saying the query's `WHERE` follows `FROM` and a count's conditions are written `FILTER (WHERE …)` | The parentheses show where a count's conditions end |
 | `AS` names a count alone; after a grouped column or a table it is refused, saying so | A breakdown and a table are named by the catalog |
 | `ORDER BY` takes a count's `AS` name | As SQL orders by an alias |
 | `PROJECT` follows `EVERY` and its window, and is refused anywhere else | A projection runs over periods |
@@ -674,8 +674,8 @@ PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
 | `moves` or `code_moves` | That a table of moves counts what moved in a period, and to project `backlog` or `code_findings` |
 | `built_at` | That a pace is read day by day, and to read `as_of` |
 | `open_findings` | To read `FROM backlog EVERY as_of DAY` |
-| `GROUP BY` | That a projection draws one line, and to count each part with a `WHERE` of its own |
-| A projected count with a `WHERE` of its own | To move its conditions into the query's `WHERE` |
+| `GROUP BY` | That a projection draws one line, and to count each part with a `FILTER (WHERE …)` of its own |
+| A projected count with a `FILTER (WHERE …)` of its own | To move its conditions into the query's `WHERE` |
 | `backlog` not filtered to `dismissed` false | To add `dismissed = FALSE` |
 | A `fix_released` filter on `backlog` | To leave it out, and to name that side as a target |
 | No target, more targets than the values bound, a target named twice, a negative number, the count itself as a target, or a name that is no count | What to aim at instead |
@@ -730,7 +730,7 @@ GROUP BY release, released_on ORDER BY release
 | No `EVERY` and no `PROJECT` | A tag is one frozen point, answered today |
 | A count names one `state`, and no `tier` beside it | A code finding on two builds in two states counts in both, and the computation splits states by release alone |
 | Releases come in the order each went out; `ORDER BY release` or `released_on` states it, `DESC` reverses it, and `ORDER BY` a count orders by it | The axis is the sequence |
-| Without `LIMIT`, the newest releases a chart plots by default; `LIMIT n` keeps the first n releases in the order asked, out of the most a chart plots, and is refused above that | The releases somebody compares are the recent ones, and a cut after ordering answers the release with the highest count |
+| Without `LIMIT`, the newest releases a chart plots by default; `LIMIT n` keeps the newest n in release order, and the first n in any other order, out of the most a chart plots, and is refused above that | The releases somebody compares are the recent ones, and a cut after ordering answers the release with the highest count |
 | `LIMIT` counts releases: a release broken down by tier is a row for each tier | A release's tiers are one release |
 | `truncated` says releases were left out, older ones or those past the limit | A cut answer says so |
 | A release is listed once a run of a series in the selection was applied to one of its builds | A release never analyzed is absent, and one analyzed with nothing open is a row at zero |
