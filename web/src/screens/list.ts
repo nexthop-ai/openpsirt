@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 
 import type { Body } from "../api/client";
 import { allFindingsAt, requeried } from "../app/routes";
+import { type PageMove, usePageMove } from "../ui/paging";
 import type { operations } from "../api/schema";
 
 // The findings list, apart from the screen that draws it.
@@ -648,17 +649,20 @@ export function fromAt(from: string, absolute: number, limit: number): string {
 // somebody sends is the page they were looking at. One copy, because the rule
 // that keeps a first page's address clean — deleting rather than setting zero
 // — is a chance at every copy to write `?offset=0` into a link. A screen
-// paging two lists apart names the second one's parameter.
-export function usePaging(key = "offset"): { offset: number; go: (to: number) => void } {
+// paging two lists apart names the second one's parameter. Paging brings the
+// list to its top (`usePageMove`).
+export function usePaging(key = "offset"): {
+  offset: number;
+  go: PageMove;
+  top: (element: HTMLElement | null) => void;
+} {
   const [params, setParams] = useSearchParams();
   const offset = num(params.get(key), 0, Number.MAX_SAFE_INTEGER) ?? 0;
-  return {
-    offset,
-    go(to: number) {
-      const next = new URLSearchParams(params);
-      if (to <= 0) next.delete(key);
-      else next.set(key, String(to));
-      setParams(next);
-    },
-  };
+  const { go, top } = usePageMove(offset, (to) => {
+    const next = new URLSearchParams(params);
+    if (to <= 0) next.delete(key);
+    else next.set(key, String(to));
+    setParams(next);
+  });
+  return { offset, go, top };
 }

@@ -8,6 +8,7 @@ import { PAGE, unwrap } from "../api/queries";
 import { Failed } from "../ui/Failed";
 import { Paged } from "../ui/Paged";
 import { Severity } from "../ui/Severity";
+import type { PageMove } from "../ui/paging";
 
 // AssessmentRow is one decision about how bad an issue is.
 type AssessmentRow = Body<"AssessmentBody">;
@@ -43,7 +44,10 @@ type Pending<T> = {
   // The offset this page starts at, and the controls that move it, so every
   // row the total counts is reachable.
   offset?: number;
-  onGo?: (offset: number) => void;
+  onGo?: PageMove;
+  // Where paging brings the reader: the section's heading, since it sits
+  // under the queue.
+  top?: (element: HTMLElement | null) => void;
   // A failed read, so the section says so rather than drawing nothing. Absent
   // and empty look identical, and empty is the ordinary state here.
   error?: unknown;
@@ -57,6 +61,7 @@ function PendingSection<T extends { id?: number }>({
   total,
   offset = 0,
   onGo,
+  top,
   error,
   id,
   heading,
@@ -95,7 +100,7 @@ function PendingSection<T extends { id?: number }>({
 
   return (
     <>
-      <div className="screen-head" id={id} style={{ marginTop: 22 }}>
+      <div className="screen-head" id={id} ref={top} style={{ marginTop: 22 }}>
         <h2>{heading}</h2>
         <p>
           {said(waiting.length, total)} · {saying}

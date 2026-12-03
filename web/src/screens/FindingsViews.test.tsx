@@ -7,6 +7,7 @@ import { ByBump, ByComponent, Pager, Peek, Sits } from "./FindingsViews";
 import type { Row } from "./list";
 import { mounted, screen, serve, settle } from "../test/mount";
 import { press } from "../test/controls";
+import type { PageMove } from "../ui/paging";
 
 const mount = mounted();
 
@@ -74,7 +75,12 @@ describe("the open findings by component", () => {
           }
         : undefined,
     );
-    const acts = { onHide: vi.fn(), onOnly: vi.fn(), onSort: vi.fn(), onPage: vi.fn() };
+    const acts = {
+      onHide: vi.fn(),
+      onOnly: vi.fn(),
+      onSort: vi.fn(),
+      onPage: vi.fn() as unknown as PageMove,
+    };
     mount.render(
       screen(
         <ByComponent
@@ -162,7 +168,7 @@ describe("the open findings by upgrade", () => {
           query={{ severity: "high", component: ["libssl3"] }}
           offset={0}
           size={50}
-          onPage={() => undefined}
+          onPage={(() => undefined) as unknown as PageMove}
           cannot={["age"]}
         />,
       ),
@@ -207,7 +213,7 @@ describe("an upgrade whose worst issue is unrated", () => {
           query={{}}
           offset={0}
           size={50}
-          onPage={() => undefined}
+          onPage={(() => undefined) as unknown as PageMove}
           cannot={[]}
         />,
       ),
@@ -221,13 +227,15 @@ describe("an upgrade whose worst issue is unrated", () => {
 
 describe("the pager", () => {
   it("draws nothing for a single page", () => {
-    mount.render(<Pager offset={0} total={10} size={50} onGo={() => undefined} />);
+    mount.render(
+      <Pager offset={0} total={10} size={50} onGo={(() => undefined) as unknown as PageMove} />,
+    );
     expect(text()).toBe("");
   });
 
   it("stops at either end", async () => {
     const onGo = vi.fn();
-    mount.render(<Pager offset={100} total={120} size={50} onGo={onGo} />);
+    mount.render(<Pager offset={100} total={120} size={50} onGo={onGo as unknown as PageMove} />);
     const [previous, next] = Array.from(mount.host().querySelectorAll("button"));
     expect(next?.disabled).toBe(true);
     await act(async () => previous?.click());

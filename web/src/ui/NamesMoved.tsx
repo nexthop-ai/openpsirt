@@ -7,6 +7,7 @@ import { Empty } from "./Empty";
 import { Paged } from "./Paged";
 import { Wide } from "./Wide";
 import { componentAt } from "../app/routes";
+import type { PageMove } from "./paging";
 
 // One kind of change, or every kind where it is empty.
 export type Kind = "" | "removed" | "added" | "changed";
@@ -44,7 +45,7 @@ export function MovedPage({
   rows: NameMoved[];
   total: number;
   offset: number;
-  onGo: (offset: number) => void;
+  onGo: PageMove;
   removedIsGone?: boolean;
   // What else changed, where one kind is asked for and none of it moved.
   otherwise: string;

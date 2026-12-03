@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { act } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Findings } from "./Findings";
 import { readerOf } from "../test/reach";
 import { location, mounted, screen, serve, settle } from "../test/mount";
@@ -182,5 +182,64 @@ describe("the findings list's keys", () => {
     await settle();
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(at()).toBeUndefined();
+  });
+});
+
+describe("paging the findings list", () => {
+  const row = {
+    product: "sonic",
+    branch_or_tag: "master",
+    variant: "broadcom",
+    vulnerability: "CVE-2026-1",
+    component: "openssl",
+    version: "3.0.0",
+    fold: "openssl@3.0.0",
+  };
+
+  async function drawPage(address: string) {
+    serve((path) => {
+      if (path === "/v1/session/me") return { data: me };
+      if (path === "/v1/findings") return { data: { items: [row], total: 120 } };
+      return { data: { items: [], total: 0 } };
+    });
+    mount.render(screen(<Findings />, address, "/findings"));
+    await settle();
+  }
+
+  // The list is the page, so its top is the window's. Verified by dropping
+  // the scroll from the shared paging hook: the window stays where Next was
+  // pressed and the test fails; and by scrolling as Next is pressed: the
+  // address is still the first page's and the test fails.
+  it("brings the reader from the pager at its foot to the top of the next page", async () => {
+    await drawPage("/findings");
+    // The address when the window moves, which the position is recorded
+    // against: the page arrived at, never the page left.
+    const at: string[] = [];
+    const scrolled = vi.spyOn(window, "scrollTo").mockImplementation(() => {
+      at.push(query().get("offset") ?? "");
+    });
+    const next = buttons().find((each) => each.textContent === "Next");
+    expect(next, "no pager under the rows").toBeDefined();
+    act(() => next?.click());
+    await settle();
+    expect(query().get("offset")).toBe("50");
+    expect(scrolled).toHaveBeenCalledWith({ top: 0 });
+    expect(at).toEqual(["50"]);
+  });
+
+  // Verified by scrolling on every change of offset rather than on a page
+  // asked for: the narrowing drops the offset, scrolls, and the test fails.
+  it("leaves the page where it is when a filter changes", async () => {
+    await drawPage("/findings?offset=50");
+    const scrolled = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    act(() => chip("More filters")?.click());
+    await settle();
+    const box = Array.from(mount.host().querySelectorAll("label.check")).find(
+      (each) => each.textContent === "Sent back to its author",
+    );
+    act(() => box?.querySelector<HTMLInputElement>("input")?.click());
+    await settle();
+    expect(query().get("offset")).toBeNull();
+    expect(scrolled).not.toHaveBeenCalled();
   });
 });

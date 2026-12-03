@@ -1,6 +1,8 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import type { PageMove } from "./paging";
+
 // A list that is a page of something larger says so.
 //
 // A page of fifty drawn as if it were everything reads as a count, and the
@@ -23,9 +25,9 @@ export function Paged({
   offset?: number;
   // The most one request returns.
   limit: number;
-  // Moves to another page. Absent where the list cannot be paged, in which
-  // case only the count is said.
-  onGo?: (offset: number) => void;
+  // Moves to another page and brings the list to its top. Absent where the
+  // list cannot be paged, in which case only the count is said.
+  onGo?: PageMove;
   what?: string;
 }) {
   if (total === undefined) {

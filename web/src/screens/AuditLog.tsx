@@ -28,6 +28,7 @@ import { reasonSaid } from "./codeFindings";
 import { useWho } from "../app/session";
 import { readsNothing } from "../app/families";
 import { Downloads } from "../ui/Downloads";
+import { usePage } from "../ui/paging";
 
 // The share of the audit log one page holds. The server's own ceiling is two
 // hundred; a page is what somebody reads, and the rest is a click away rather
@@ -132,14 +133,7 @@ export function AuditLog() {
     setParams(next);
   }
 
-  // The shared handler, with the audit log's own addition: this list is long
-  // and paging it from the foot leaves the reader at the foot of the next
-  // page, looking at rows they have to scroll up to reach.
-  const { offset, go: paged } = usePaging();
-  function go(to: number) {
-    paged(to);
-    window.scrollTo({ top: 0 });
-  }
+  const { offset, go } = usePaging();
 
   const declared = useProducts();
   // A reader holding no finding in any product, an auditor most often, has no
@@ -392,7 +386,7 @@ function Ruled() {
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   const sent = periodSent(params);
-  const [offset, setOffset] = useState(0);
+  const { offset, setOffset, go, top } = usePage();
   const ruled = useRulingsAcross({ products, from: sent.from, to: sent.to, offset });
   useBackOff(ruled.data?.items?.length, offset, setOffset);
   if (ruled.isError) {
@@ -408,7 +402,7 @@ function Ruled() {
   if (total === 0) return null;
   return (
     <div style={{ marginTop: 24 }} id="rulings">
-      <div className="screen-head">
+      <div className="screen-head" ref={top}>
         <h3>
           Rulings on reports <span className="n">{total.toLocaleString()}</span>
         </h3>
@@ -427,7 +421,7 @@ function Ruled() {
           total={total}
           offset={offset}
           limit={RULINGS_PAGE}
-          onGo={setOffset}
+          onGo={go}
           what="listed"
         />
       </div>

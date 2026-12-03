@@ -30,6 +30,7 @@ import { cut } from "../ui/cut";
 import { componentAt } from "../app/routes";
 import { exportQuery, fileAt } from "../api/links";
 import { Downloads } from "../ui/Downloads";
+import type { PageMove } from "../ui/paging";
 
 // A component's place, as the two ends that differ between sibling rows —
 // or, where the selection spans builds, which build the row is being read in.
@@ -125,7 +126,7 @@ export function ByComponent({
   onSort: (key: string) => void;
   // The rows a page holds, so the by-component view pages the same way.
   size: number;
-  onPage: (offset: number) => void;
+  onPage: PageMove;
 }) {
   const opener = useRowOpener();
   const grouped = useQuery({
@@ -395,7 +396,7 @@ export function ByBump({
   query: Record<string, unknown>;
   offset: number;
   size: number;
-  onPage: (offset: number) => void;
+  onPage: PageMove;
   // Filters that are set and that this view cannot apply, by the name their
   // chip carries. Named on the screen rather than dropped: a view that
   // quietly ignored them would widen the list back out while the chips above
@@ -631,7 +632,7 @@ export function Pager({
 }: {
   offset: number;
   total: number;
-  onGo: (offset: number) => void;
+  onGo: PageMove;
   // The rows a page holds, where somebody has chosen. Fifty is 153 pages of
   // one product's findings.
   size?: number;

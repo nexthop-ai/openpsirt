@@ -11,6 +11,7 @@ import { on } from "../ui/when";
 import { notACredential } from "../ui/noautofill";
 import { Paged } from "../ui/Paged";
 import { Wide } from "./Wide";
+import { usePage } from "./paging";
 
 // The claims a build makes about dealing with things itself, over time.
 //
@@ -31,7 +32,7 @@ export function CarriedPatches({
   at: { product: string; branch_or_tag: string; variant: string };
 }) {
   const [component, setComponent] = useState("");
-  const [offset, setOffset] = useState(0);
+  const { offset, setOffset, go, top } = usePage();
   const [open, setOpen] = useState(false);
 
   // The previous page stays while the next is read, so a keystroke in the
@@ -59,6 +60,7 @@ export function CarriedPatches({
 
   return (
     <section
+      ref={top}
       className="panel"
       style={{ marginTop: 14 }}
       title="Patches and VEX statements this build's own inventory declares. A fixed or not-affected status suppresses matching findings"
@@ -194,7 +196,7 @@ export function CarriedPatches({
                 total={total}
                 offset={offset}
                 limit={PAGE}
-                onGo={setOffset}
+                onGo={go}
                 what="listed"
               />
             </>

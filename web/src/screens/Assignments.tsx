@@ -22,6 +22,7 @@ import { counted, holding } from "../app/families";
 import { useOwnWork, type WorkFamily } from "../app/ownWork";
 import { HeldLine } from "../ui/HeldLine";
 import { on } from "../ui/when";
+import type { PageMove } from "../ui/paging";
 
 // Assignments: what is running out of time undecided, and what each person
 // holds. What nobody holds has its own entry in the rail, which opens each
@@ -46,7 +47,7 @@ export function Assignments() {
   const code = holding(who.data, "code", scope.product);
   const othersCounted = counted(dependencies) || counted(code);
   const tab = othersCounted ? (params.get("tab") ?? "due") : "due";
-  const { offset, go: goTo } = usePaging();
+  const { offset, go: goTo, top } = usePaging();
   // What the reader holds is two lists, one per family, each paged on its
   // own: a rule at a place and an advisory at a component are different
   // units, so neither page nor total spans both.
@@ -196,13 +197,17 @@ export function Assignments() {
               work={work}
               onGo={work.family === "code" ? codePaging.go : goTo}
               offset={work.family === "code" ? codePaging.offset : offset}
+              top={work.family === "code" ? codePaging.top : top}
             />
           ))}
           <Reports whose={{ person: "me" }} product={scope.product} />
         </>
       ) : holder ? (
         <>
-          <div className="filters" style={{ marginBottom: 10 }}>
+          {/* The holder's list shares the dependency findings' offset, so
+              paging it lands here rather than on a heading this tab does not
+              draw. */}
+          <div className="filters" ref={top} style={{ marginBottom: 10 }}>
             <button
               type="button"
               className="linkish"
@@ -276,10 +281,14 @@ function OwnFamily({
   work,
   offset,
   onGo,
+  top,
 }: {
   work: ReturnType<typeof useOwnWork>;
   offset: number;
-  onGo: (offset: number) => void;
+  onGo: PageMove;
+  // Where paging this family brings the reader: its heading, since the code
+  // family sits under the dependency one.
+  top: (element: HTMLElement | null) => void;
 }) {
   const said = OWN[work.family];
   if (!work.drawn) {
@@ -287,14 +296,16 @@ function OwnFamily({
     if (work.at.held === "nowhere") return null;
     return (
       <>
-        <h3 style={{ margin: "18px 0 8px" }}>{said.title}</h3>
+        <h3 ref={top} style={{ margin: "18px 0 8px" }}>
+          {said.title}
+        </h3>
         <HeldLine at={work.at} />
       </>
     );
   }
   return (
     <>
-      <h3 style={{ margin: "18px 0 8px" }}>
+      <h3 ref={top} style={{ margin: "18px 0 8px" }}>
         {said.title} <span className="n">{(work.query.data?.total ?? 0).toLocaleString()}</span>
       </h3>
       <HeldLine at={work.at} />
@@ -524,7 +535,7 @@ function Held({
   total: number;
   query: Query;
   offset: number;
-  onGo: (offset: number) => void;
+  onGo: PageMove;
   empty: string;
   detail: string;
 }) {

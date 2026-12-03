@@ -1,7 +1,6 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
@@ -14,6 +13,7 @@ import { PickPair, useBuildPair } from "../ui/PickBuild";
 import { comparisonAt } from "../app/routes";
 import { fileAt } from "../api/links";
 import { Downloads } from "../ui/Downloads";
+import { usePage } from "../ui/paging";
 
 // Which names any two builds of a product differ on.
 //
@@ -25,7 +25,7 @@ export function InventoryCompare() {
   const builds = useBuildPair(product);
   const { ready, pair } = builds;
   const only = (builds.params.get("change") ?? "") as Kind;
-  const [offset, setOffset] = useState(0);
+  const { offset, setOffset, go } = usePage();
 
   const differences = useQuery({
     queryKey: ["inventory-comparison", product, pair, only, offset],
@@ -105,7 +105,7 @@ export function InventoryCompare() {
             rows={items}
             total={total}
             offset={offset}
-            onGo={setOffset}
+            onGo={go}
             removedIsGone={false}
             otherwise="These two differ in other ways."
             nothing={{ title: "No differences.", detail: "Both builds hold the same components." }}

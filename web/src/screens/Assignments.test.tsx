@@ -1,9 +1,10 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Assignments } from "./Assignments";
-import { screen, serve, settle, mounted } from "../test/mount";
+import { location, screen, serve, settle, mounted } from "../test/mount";
 import { remember } from "../app/scope";
 import { reaching, readingDependencies } from "../test/reach";
 
@@ -149,5 +150,90 @@ describe("what is assigned to the reader, one family at a time", () => {
     const got = await own([], { dependency: 0, code: 0 });
     expect(got.headed).toEqual([]);
     expect(got.text).toContain("Nothing is assigned to you.");
+  });
+});
+
+describe("paging the reader's own code findings", () => {
+  // Both families a page and more, so the code findings sit under the
+  // dependency ones and each has a pager.
+  async function drawBoth() {
+    serve((path) => {
+      if (path === "/v1/session/me") return { data: me };
+      if (path === "/v1/people/{identity}/assignments")
+        return { data: { items: [HELD], total: 120 } };
+      return { data: { items: [], total: 0 } };
+    });
+    mount.render(screen(<Assignments />, "/assignments"));
+    await settle();
+  }
+
+  // Verified by dropping the scroll from the shared paging hook: nothing is
+  // brought into view and the test fails.
+  it("brings the code findings' heading into view from the pager at their foot", async () => {
+    await drawBoth();
+    const kept = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      const nexts = Array.from(mount.host().querySelectorAll("button")).filter(
+        (each) => each.textContent === "Next",
+      );
+      expect(nexts, "a pager under each family").toHaveLength(2);
+      act(() => nexts[1]?.click());
+      await settle();
+    } finally {
+      if (kept) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", kept);
+      else delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
+    expect(new URLSearchParams(location().split("?")[1] ?? "").get("code_offset")).toBe("50");
+    expect(scrolled.map((each) => each.tagName)).toEqual(["H3"]);
+    expect(scrolled[0]?.textContent).toContain("Code findings");
+  });
+});
+
+describe("paging one holder's list", () => {
+  afterEach(() => window.sessionStorage.clear());
+
+  // Verified by leaving the holder's row unnamed as the list's top: the
+  // window is scrolled and nothing is brought into view.
+  it("brings the row naming the holder into view from the pager at its foot", async () => {
+    remember({ product: "sonic" });
+    serve((path) => {
+      if (path === "/v1/session/me")
+        return {
+          data: {
+            ...me,
+            reach: [{ product: "sonic", reads_public: true, reads_security_testing: true }],
+          },
+        };
+      if (path === "/v1/assignments") return { data: [] };
+      if (path === "/v1/people/{identity}/assignments")
+        return { data: { items: [HELD], total: 120 } };
+      return { data: { items: [], total: 0 } };
+    });
+    mount.render(screen(<Assignments />, "/assignments?tab=people&person=bob"));
+    await settle();
+    const kept = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      const next = Array.from(mount.host().querySelectorAll("button")).find(
+        (each) => each.textContent === "Next",
+      );
+      expect(next, "no pager under the holder's list").toBeDefined();
+      act(() => next?.click());
+      await settle();
+    } finally {
+      if (kept) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", kept);
+      else delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
+    expect(new URLSearchParams(location().split("?")[1] ?? "").get("offset")).toBe("50");
+    expect(scrolled.map((each) => each.textContent)).toEqual([
+      expect.stringContaining("is dealing with"),
+    ]);
   });
 });

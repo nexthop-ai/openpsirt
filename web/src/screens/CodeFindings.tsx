@@ -1,7 +1,6 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useWho } from "../app/session";
 import { counted, heldLine, holding } from "../app/families";
@@ -41,6 +40,7 @@ import {
 } from "./codeFindings";
 import { Downloads } from "../ui/Downloads";
 import { NeedsOneBuild } from "../ui/NeedsOneBuild";
+import { usePage } from "../ui/paging";
 
 // A product's static analysis code findings. With no state it is the queue: open
 // code findings nothing waits on. A state lists that state's code findings instead.
@@ -72,7 +72,7 @@ export function CodeFindings() {
     beneath_ecosystem: params.get("beneath_ecosystem") ?? undefined,
     beneath_namespace: params.get("beneath_namespace") ?? undefined,
   };
-  const [offset, setOffset] = useState(0);
+  const { offset, setOffset, go: paged } = usePage();
   // Code findings, asked and drawn only where the reader reads them in the
   // product: a queue of zeros reads as an analyzer finding nothing.
   const code = holding(useWho().data, "code", product || undefined);
@@ -437,7 +437,7 @@ export function CodeFindings() {
             total={listed.data?.total}
             offset={offset}
             limit={PAGE}
-            onGo={setOffset}
+            onGo={paged}
           />
         </>
       )}

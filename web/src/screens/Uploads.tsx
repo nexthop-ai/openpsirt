@@ -24,6 +24,7 @@ import { counted as familyCounted, holding } from "../app/families";
 import { HeldLine } from "../ui/HeldLine";
 import { AnalysisRuns, Documents } from "./UploadLists";
 import { Paged } from "../ui/Paged";
+import { usePage } from "../ui/paging";
 
 // How often a page holding an unsettled upload is asked for again.
 const UNSETTLED = 15_000;
@@ -147,7 +148,7 @@ function SBOMs({ build }: { build: Build }) {
   // reader: a reader who does not read them here would see a zero on every row.
   const dependencies = holding(useWho().data, "dependency", product);
   const changes = familyCounted(dependencies);
-  const [offset, setOffset] = useState(0);
+  const { offset, go } = usePage();
   const scans = useQuery({
     queryKey: ["scans", product, branchOrTag, variant, offset],
     queryFn: async () =>
@@ -369,7 +370,7 @@ function SBOMs({ build }: { build: Build }) {
           </table>
         </Wide>
       )}
-      <Paged shown={items.length} total={total} offset={offset} limit={PAGE} onGo={setOffset} />
+      <Paged shown={items.length} total={total} offset={offset} limit={PAGE} onGo={go} />
 
       {measured && (
         <div className="card" style={{ marginTop: 16 }}>

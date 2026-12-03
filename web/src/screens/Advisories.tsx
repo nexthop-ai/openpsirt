@@ -19,6 +19,7 @@ import { on } from "../ui/when";
 import { standing, statusLabel } from "./advisory";
 import { FlawPicker } from "./FlawPicker";
 import { advisoryAt } from "../app/routes";
+import { usePage } from "../ui/paging";
 
 // Every advisory this deployment has minted, newest first.
 //
@@ -33,7 +34,7 @@ import { advisoryAt } from "../app/routes";
 export function Advisories() {
   const navigate = useNavigate();
   const opener = useRowOpener();
-  const [offset, setOffset] = useState(0);
+  const { offset, go } = usePage();
   const rows = useAdvisories(offset);
   const [starting, setStarting] = useState(false);
   // An advisory name minted by a start whose naming was refused, kept for the
@@ -123,7 +124,7 @@ export function Advisories() {
           </table>
         </Wide>
       )}
-      <Paged shown={items.length} total={total} offset={offset} limit={PAGE} onGo={setOffset} />
+      <Paged shown={items.length} total={total} offset={offset} limit={PAGE} onGo={go} />
     </>
   );
 }

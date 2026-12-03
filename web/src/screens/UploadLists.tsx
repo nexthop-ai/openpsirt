@@ -1,7 +1,6 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, type Body } from "../api/client";
@@ -13,6 +12,7 @@ import { Loading } from "../ui/Loading";
 import { Paged } from "../ui/Paged";
 import { Wide } from "../ui/Wide";
 import { at as minute } from "../ui/when";
+import { usePage } from "../ui/paging";
 
 // How often a page holding an unsettled run is asked for again.
 const UNSETTLED = 15_000;
@@ -43,7 +43,7 @@ const RUN_STATES: Record<RunStatus, { cls: string; label: string; means: string 
 // upload of each series that was turned away.
 export function AnalysisRuns({ build }: { build: Build }) {
   const { product, branch_or_tag: branchOrTag, variant } = build;
-  const [offset, setOffset] = useState(0);
+  const { offset, go } = usePage();
   const runs = useQuery({
     queryKey: ["analyses", product, branchOrTag, variant, offset],
     queryFn: async () =>
@@ -147,13 +147,7 @@ export function AnalysisRuns({ build }: { build: Build }) {
           </table>
         </Wide>
       )}
-      <Paged
-        shown={items.length}
-        total={runs.data.total}
-        offset={offset}
-        limit={PAGE}
-        onGo={setOffset}
-      />
+      <Paged shown={items.length} total={runs.data.total} offset={offset} limit={PAGE} onGo={go} />
     </>
   );
 }
@@ -186,7 +180,7 @@ function sender(doc: DocumentUpload) {
 // taken and turned away, newest first. They are the product's, so every build
 // of it lists the same ones.
 export function Documents({ product, type }: { product: string; type: keyof typeof DOCUMENTS }) {
-  const [offset, setOffset] = useState(0);
+  const { offset, go } = usePage();
   const kind = DOCUMENTS[type];
   const held = useQuery({
     queryKey: ["upload-documents", product, type, offset],
@@ -282,13 +276,7 @@ export function Documents({ product, type }: { product: string; type: keyof type
           </table>
         </Wide>
       )}
-      <Paged
-        shown={items.length}
-        total={held.data.total}
-        offset={offset}
-        limit={PAGE}
-        onGo={setOffset}
-      />
+      <Paged shown={items.length} total={held.data.total} offset={offset} limit={PAGE} onGo={go} />
     </>
   );
 }

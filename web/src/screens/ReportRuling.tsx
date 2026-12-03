@@ -24,6 +24,7 @@ import { Markdown } from "../ui/Markdown";
 import { on } from "../ui/when";
 import { dispositionSaid, needsReason, needsSecond, RULABLE, ready } from "./reportStanding";
 import { vulnerabilityReportsAt, vulnerabilityReportAt, issueAt } from "../app/routes";
+import { usePage } from "../ui/paging";
 
 // Saying what one or more reports are, where the answer is not an issue here.
 //
@@ -265,7 +266,7 @@ export function RulingCard({
 // The rulings waiting for a second person, across every product the reader
 // may work reports in, for the review queue.
 export function WaitingRulings({ product }: { product?: string }) {
-  const [offset, setOffset] = useState(0);
+  const { offset, setOffset, go, top } = usePage();
   // The rulings this reader may agree to, which is what the badge counts and
   // what the decisions above are: somebody's own proposals wait for somebody else.
   const listed = useRulingsAcross({
@@ -290,7 +291,7 @@ export function WaitingRulings({ product }: { product?: string }) {
   if (total === 0) return null;
   return (
     <>
-      <div className="screen-head" id="rulings" style={{ marginTop: 22 }}>
+      <div className="screen-head" id="rulings" ref={top} style={{ marginTop: 22 }}>
         <h2>
           Rulings on vulnerability reports <span className="n">{total.toLocaleString()}</span>
         </h2>
@@ -299,7 +300,7 @@ export function WaitingRulings({ product }: { product?: string }) {
       {rows.map((ruling) => (
         <RulingCard key={ruling.id} ruling={ruling} named />
       ))}
-      <Paged shown={rows.length} total={total} offset={offset} limit={PAGE} onGo={setOffset} />
+      <Paged shown={rows.length} total={total} offset={offset} limit={PAGE} onGo={go} />
     </>
   );
 }
