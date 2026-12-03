@@ -1,0 +1,4 @@
+# The migrations v0.16.0 tagged, and the digest of each file below its license header.
+last 50
+870f4019e34cf7f456d062981869245b02969eb8beda923c9e3d738098158047  00050_v0160.go
+d2ea42c9a6b7161d52ce3b8fcbe91244a78be3d4f1c07b2b82a1f769609ada65  v0160_finding.go
