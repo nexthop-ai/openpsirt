@@ -85,11 +85,9 @@ export function Queue() {
     lapsedMine,
     became,
     embargoes,
-    embargoAt,
-    setEmbargoAt,
+    embargoPage,
     ratings,
-    ratingAt,
-    setRatingAt,
+    ratingPage,
   } = useQueueReads(params, offset);
 
   const found =
@@ -432,8 +430,9 @@ export function Queue() {
       <Ratings
         waiting={(ratings.data?.items ?? []).filter((each) => each.needs_approval)}
         total={ratings.data?.total}
-        offset={ratingAt}
-        onGo={setRatingAt}
+        offset={ratingPage.offset}
+        onGo={ratingPage.go}
+        top={ratingPage.top}
         error={ratings.isError ? ratings.error : undefined}
       />
 
@@ -443,8 +442,9 @@ export function Queue() {
       <Embargoes
         waiting={embargoes.data?.items ?? []}
         total={embargoes.data?.total}
-        offset={embargoAt}
-        onGo={setEmbargoAt}
+        offset={embargoPage.offset}
+        onGo={embargoPage.go}
+        top={embargoPage.top}
         error={embargoes.isError ? embargoes.error : undefined}
       />
 

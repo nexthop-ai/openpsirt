@@ -87,7 +87,9 @@ that is not a key leaves the list in its own order.
 | The tie-break is always one pair of identifiers | Equal rows do not swap between pages |
 | A page holds fifty, a hundred or two hundred, kept in the address | Fifty is 153 pages of one product |
 | A switched or narrowed list starts at its own beginning; an address past the end draws the pager, never "empty" | |
-| Previous and Next bring the list that paged to its top: the window's top where the list is the page, its own heading where it sits under other things or beside another list. Every list paged in the address does this, in one place | The pager sits under the rows, so the next page opens at its foot |
+| Previous and Next bring the list that paged to its top: the window's top where the list is the page, its own heading or panel where it sits under other things or beside another list. Every paged list does this, its page kept in the address or in the screen | The pager sits under the rows, so the next page opens at its foot |
+| The scroll follows the new page's commit; a heading drawn only beside rows is scrolled to when it returns | The position is recorded per address as somebody scrolls, and a list read again per page draws no heading while it reads |
+| A pager moves only through a page move, which only the two paging hooks make; a check over the source reports a pager getting round it (`design-docs/build-interface.md` § Interface tools) | A list paging any other way opens at its foot |
 | The columns deciding the next action come first: severity, deadline and decision state; the component, path, estimate, fix and reach may run off the edge | The table is 1,583 px in 1,088 at a 1,366 laptop |
 | An empty list names how many filters are in force and offers removing them all, or says nothing is open here where none was | |
 | A filter change keeps and dims the rows while the next answer is read, with `aria-busy` | Unmounting blanks the search box and takes the cursor |

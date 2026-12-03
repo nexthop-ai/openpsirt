@@ -20,6 +20,7 @@ import { Wide } from "../ui/Wide";
 import { useReseed } from "../ui/reseed";
 import { issueAt, recordFlawAt } from "../app/routes";
 import { scopeQuery, useScope } from "../app/scope";
+import { usePage } from "../ui/paging";
 
 // The findings approaching disclosure, and the place an embargo is moved (a
 // finding saying whether it is disclosed, a movement needing agreement).
@@ -87,7 +88,7 @@ export function DisclosureDeadlines() {
   const [because, setBecause] = useState("");
   // What the last act answered, on the row it was taken from.
   const [said, setSaid] = useState<{ key: string; text: string; waiting: boolean } | null>(null);
-  const [offset, setOffset] = useState(0);
+  const { offset, setOffset, go } = usePage();
   // A list moved to another scope starts at its own beginning.
   useReseed(JSON.stringify(scope), () => setOffset(0));
 
@@ -421,7 +422,7 @@ export function DisclosureDeadlines() {
       )}
       {/* On the screen whose whole job is catching a date before it arrives,
           a row past the first page was counted and unreachable. */}
-      <Paged shown={items.length} total={total} offset={offset} limit={PAGE} onGo={setOffset} />
+      <Paged shown={items.length} total={total} offset={offset} limit={PAGE} onGo={go} />
     </>
   );
 }

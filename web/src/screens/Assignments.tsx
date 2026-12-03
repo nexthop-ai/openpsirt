@@ -22,6 +22,7 @@ import { counted, holding } from "../app/families";
 import { useOwnWork, type WorkFamily } from "../app/ownWork";
 import { HeldLine } from "../ui/HeldLine";
 import { on } from "../ui/when";
+import type { PageMove } from "../ui/paging";
 
 // Assignments: what is running out of time undecided, and what each person
 // holds. What nobody holds has its own entry in the rail, which opens each
@@ -281,7 +282,7 @@ function OwnFamily({
 }: {
   work: ReturnType<typeof useOwnWork>;
   offset: number;
-  onGo: (offset: number) => void;
+  onGo: PageMove;
   // Where paging this family brings the reader: its heading, since the code
   // family sits under the dependency one.
   top: (element: HTMLElement | null) => void;
@@ -531,7 +532,7 @@ function Held({
   total: number;
   query: Query;
   offset: number;
-  onGo: (offset: number) => void;
+  onGo: PageMove;
   empty: string;
   detail: string;
 }) {

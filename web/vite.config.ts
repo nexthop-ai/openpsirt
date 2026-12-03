@@ -41,7 +41,7 @@ export default defineConfig({
     // key warnings and a render that threw arrive there, and a passing run
     // prints them where nobody reads. Every test answers that there is no
     // canvas, since a screen drawing a chart draws it with ECharts.
-    setupFiles: ["src/test/console.ts", "src/test/canvas.ts"],
+    setupFiles: ["src/test/console.ts", "src/test/canvas.ts", "src/test/scroll.ts"],
     // Every spy is restored before each test, so a fake server one test
     // installs never answers the next. A spy a test needs is installed in
     // that test or in a beforeEach.

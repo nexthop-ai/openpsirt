@@ -1,12 +1,12 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { PAGE, unwrap } from "../api/queries";
 import { queueNarrowing } from "./QueueFilters";
 import { queueReason, type Reason } from "./queueReasons";
+import { usePage } from "../ui/paging";
 
 // Everything the review queue reads, and what the address asks of it.
 //
@@ -108,8 +108,10 @@ export function useQueueReads(params: URLSearchParams, offset: number) {
   // rather than a queue card, because what is agreed to is not a decision about
   // code — it is how long something stays hidden, and nothing about a decision's
   // shape fits it.
-  const [embargoAt, setEmbargoAt] = useState(0);
-  const [ratingAt, setRatingAt] = useState(0);
+  const embargoPage = usePage();
+  const ratingPage = usePage();
+  const embargoAt = embargoPage.offset;
+  const ratingAt = ratingPage.offset;
   const embargoes = useQuery({
     queryKey: ["movements", "pending", embargoAt],
     queryFn: async () =>
@@ -145,10 +147,8 @@ export function useQueueReads(params: URLSearchParams, offset: number) {
     lapsedMine,
     became,
     embargoes,
-    embargoAt,
-    setEmbargoAt,
+    embargoPage,
     ratings,
-    ratingAt,
-    setRatingAt,
+    ratingPage,
   };
 }

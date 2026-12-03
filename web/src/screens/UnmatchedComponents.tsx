@@ -1,7 +1,6 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Body } from "../api/client";
@@ -16,6 +15,7 @@ import { own } from "../ui/own";
 import { fileAt as linkedFile } from "../api/links";
 import { componentAt } from "../app/routes";
 import { Downloads } from "../ui/Downloads";
+import { usePage } from "../ui/paging";
 
 const PAGE = 200;
 
@@ -51,7 +51,7 @@ export function UnmatchedComponents() {
   const { product = "", branch_or_tag: branchOrTag = "", variant = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const reason = params.get("reason") ?? "";
-  const [offset, setOffset] = useState(0);
+  const { offset, setOffset, go } = usePage();
   const coverage = useQuery({
     queryKey: ["unmatched-components", product, branchOrTag, variant, reason, offset],
     queryFn: async () =>
@@ -174,13 +174,7 @@ export function UnmatchedComponents() {
               </tbody>
             </table>
           </Wide>
-          <Paged
-            shown={items.length}
-            total={data.total}
-            offset={offset}
-            limit={PAGE}
-            onGo={setOffset}
-          />
+          <Paged shown={items.length} total={data.total} offset={offset} limit={PAGE} onGo={go} />
         </>
       )}
     </>

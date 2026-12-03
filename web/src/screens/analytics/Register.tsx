@@ -22,6 +22,7 @@ import { HeldLine } from "../../ui/HeldLine";
 import { STATES, type Stands, drawn, said } from "../../ui/states";
 import { Wide } from "../../ui/Wide";
 import { Downloads } from "../../ui/Downloads";
+import { usePage } from "../../ui/paging";
 
 // The share of the register one page holds. The server's own ceiling is five
 // hundred; this is what somebody reads before paging, and the file is what
@@ -46,7 +47,7 @@ const PAGE = 200;
 // on which somebody can rely on it.
 export function Register() {
   const at = useScope();
-  const [offset, setOffset] = useState(0);
+  const { offset, setOffset, go, top } = usePage();
   const whole = Boolean(at.product && at.branch_or_tag && at.variant);
   const where = {
     product: at.product ?? "",
@@ -143,7 +144,7 @@ export function Register() {
       ) : register.isError ? (
         <Failed error={register.error} what="The register could not be read." />
       ) : (
-        <section className="panel">
+        <section className="panel" ref={top}>
           {/* An auditor's questions, asked of the whole answer rather than
               of a narrower one: "what has nobody decided", "what is still
               open". The register applies no minimum severity whatever is picked
@@ -362,7 +363,7 @@ export function Register() {
               total={total}
               offset={offset}
               limit={PAGE}
-              onGo={setOffset}
+              onGo={go}
               what="listed"
             />
           </div>

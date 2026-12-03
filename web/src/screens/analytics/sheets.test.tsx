@@ -3,7 +3,7 @@
 
 import { answerTo, sentText } from "../../test/textAnswers";
 import { act } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Backlog } from "./Backlog";
 import { Burndown } from "./Burndown";
 import { Compliance } from "./Compliance";
@@ -62,6 +62,14 @@ const REGISTER =
   "/v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/register";
 
 describe("the disposition register", () => {
+  // Paging brings the register's panel into view, which jsdom does not draw.
+  beforeEach(() => {
+    HTMLElement.prototype.scrollIntoView = () => undefined;
+  });
+  afterEach(() => {
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  });
+
   const row = {
     vulnerability: "CVE-2026-1",
     occurrence: "p1",

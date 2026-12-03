@@ -10,6 +10,7 @@ import { Failed } from "../ui/Failed";
 import { Loading } from "../ui/Loading";
 import { MovedPage, PAGE, type Kind } from "../ui/NamesMoved";
 import { uploadsAt } from "../app/routes";
+import { usePage } from "../ui/paging";
 
 // What one upload changed about a build's inventory.
 //
@@ -24,7 +25,7 @@ export function InventoryChanges() {
     variant = "",
     sbom: scan = "",
   } = useParams();
-  const [offset, setOffset] = useState(0);
+  const { offset, setOffset, go } = usePage();
   const [only, setOnly] = useState<Kind>("");
   const at = { product, branch_or_tag: branchOrTag, variant, scan: Number(scan) };
 
@@ -80,7 +81,7 @@ export function InventoryChanges() {
         rows={items}
         total={total}
         offset={offset}
-        onGo={setOffset}
+        onGo={go}
         otherwise="This upload changed other things."
         nothing={{
           title: "Nothing changed here.",
