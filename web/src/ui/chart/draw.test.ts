@@ -104,7 +104,8 @@ const twoWays = answerOf(
 
 describe("small multiples", () => {
   it("give their table the answer's own rows, each breakdown its own column", () => {
-    const table = tableOf(chart(["lines"]), [twoWays]);
+    expect(tableOf(chart(["table"]), [twoWays])).toEqual(tableOf(chart(["lines"]), [twoWays]));
+    const table = tableOf(chart(["table"]), [twoWays]);
     expect(table.headings).toHaveLength(4);
     expect(table.rows).toHaveLength(8);
     expect(table.rows[4]?.map((cell) => cell.said)).toEqual(["2026-11-02", critical, "true", "5"]);

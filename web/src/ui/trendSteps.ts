@@ -3,7 +3,7 @@
 
 import { BANDS } from "./severities";
 import { labelOf } from "./chart/definition";
-import type { Answer, ChartQuery } from "../api/chartQuery";
+import { type Answer, type ChartQuery, queryCatalog, runQuery } from "../api/chartQuery";
 import type { Step } from "./trend";
 
 // One step a trend's sentences read.
@@ -22,13 +22,24 @@ export function whereOf(
 // The open-findings query release over release reads: issues at components
 // on each tagged release of one product by severity, the most recent first,
 // so an answer cut at its limit keeps the latest.
-export function releasesQuery(where: ChartQuery["where"]): ChartQuery {
+function releasesQuery(where: ChartQuery["where"]): ChartQuery {
   return {
     measures: ["issues_at_components"],
     by: ["release", "severity"],
     where,
     sort: { by: "release", descending: true },
   };
+}
+
+// The most releases a release chart draws: the latest, in the order they
+// went out.
+const RELEASES_DRAWN = 12;
+
+// The releases a release chart draws, oldest first: the latest twelve, or
+// fewer where one filter may name fewer values, since the chart names each.
+export async function releasesRead(where: ChartQuery["where"]): Promise<ReleaseStep[]> {
+  const [answer, catalog] = await Promise.all([runQuery(releasesQuery(where)), queryCatalog()]);
+  return releasesOf(answer, Math.min(RELEASES_DRAWN, catalog.limits.filter_values));
 }
 
 // A release point: the tag, what it holds open and its split by severity.

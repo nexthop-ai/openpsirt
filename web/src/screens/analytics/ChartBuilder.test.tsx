@@ -696,4 +696,57 @@ describe("the chart builder", () => {
     );
     expect(valuesOf("added")).toEqual(["new", "fixed"]);
   });
+
+  it("refuses a style past what a link holds, keeping the link's display and saying why", async () => {
+    server(BY_SEVERITY);
+    // Series named in the link, styled, up to just under the bound.
+    const series: Record<string, { color: "muted" }> = {};
+    for (let i = 0; JSON.stringify({ series }).length < 4096 - 16; i++) {
+      series[`s${String(i).padStart(4, "0")}`] = { color: "muted" };
+    }
+    const definition: Definition = {
+      layers: [{ q: queryText(BY_SEVERITY), show: "bars" }],
+      display: { series },
+    };
+    mount.render(screen(<ChartBuilder />, chartBuilderAt(definition)));
+    await settle();
+    const before = new URL(location(), "http://here").searchParams.get("display");
+    expect(before).not.toBeNull();
+    const color = mount.host().querySelector<HTMLSelectElement>('select[aria-label$=" color"]');
+    change(color, "accent");
+    await settle();
+    expect(new URL(location(), "http://here").searchParams.get("display")).toBe(before);
+    expect(mount.host().textContent).toContain("The display is as long as a link holds.");
+  });
+
+  it("keeps a style picked for a series named like an object's own keys", async () => {
+    serve((path) => (path === "/v1/query/catalog" ? { data: CATALOG } : undefined));
+    accept((path) =>
+      path === "/v1/query"
+        ? {
+            data: {
+              ...answered(BY_SEVERITY),
+              rows: [
+                ["__proto__", 3],
+                [low, 1],
+              ],
+            },
+          }
+        : undefined,
+    );
+    mount.render(
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "bars" }])),
+      ),
+    );
+    await settle();
+    change(
+      mount.host().querySelector<HTMLSelectElement>('select[aria-label="__proto__ color"]'),
+      "accent",
+    );
+    await settle();
+    const display = new URL(location(), "http://here").searchParams.get("display");
+    expect(display).toBe('{"series":{"__proto__":{"color":"accent"}}}');
+  });
 });

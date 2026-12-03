@@ -101,7 +101,7 @@ alike; § Burndown adds what a dismissal answers.
 | Answered against today's vulnerability data | Re-scanning a release is for the advisory published after it shipped |
 | Rates stay on calendar | Between releases they measure how far apart they were cut |
 | Release over release names a product and needs two releases | Tags across products interleave; one bar reads as broken |
-| Release over release reads the twelve latest tags with something open, in the order they went out | A tag holding nothing open is no group of a count |
+| Release over release reads the twelve latest tags with something open, in the order they went out, or as many as one filter may name where that is fewer | A tag holding nothing open is no group of a count; the chart names each tag in one filter |
 | The query asks every tag by severity, newest first, and the chart keeps the twelve latest | A limit counts groups of every breakdown, so a limit would cut a release's bands apart; the newest come first, so the groups bound cuts the oldest |
 | Release over release counts each issue at a component open against the release, a component by its identifying name at any version | One identity per issue at a component, as every trend counts (REQ-54 and REQ-89) |
 | A fixed issue counts at the severity it held while open, at the end of the day before | |

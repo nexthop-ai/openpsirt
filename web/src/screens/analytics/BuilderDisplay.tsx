@@ -40,12 +40,15 @@ const COLOR_WORDS: Record<Color, string> = {
 // A display with one series' style changed, nothing kept where it holds
 // nothing.
 function withSeries(display: Display, key: string, style: SeriesDisplay): Display {
-  const series = { ...(display.series ?? {}) };
   const kept = Object.fromEntries(
     Object.entries(style).filter(([, value]) => value !== undefined && value !== false),
   ) as SeriesDisplay;
-  if (Object.keys(kept).length === 0) delete series[key];
-  else series[key] = kept;
+  // Built as entries, because assigning a key such as __proto__ sets the
+  // object's prototype rather than storing the style.
+  const others = Object.entries(display.series ?? {}).filter(([name]) => name !== key);
+  const series: Record<string, SeriesDisplay> = Object.fromEntries(
+    Object.keys(kept).length > 0 ? [...others, [key, kept]] : others,
+  );
   const next: Display = { ...display, series };
   if (Object.keys(series).length === 0) delete next.series;
   return next;

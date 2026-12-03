@@ -54,7 +54,7 @@ the time columns each table over time offers, counted as those tables count.
 | Chart | Opens as |
 |---|---|
 | Home trend, scan or build date | As Backlog over time's first chart |
-| Open issues in each release, on home | Open issues in each release by band as stacked bars, its total in the table, filtered to the releases home draws, the newest 12 at most, by name, in the order they went out, each named as its tag is shown |
+| Open issues in each release, on home | Open issues in each release by band as stacked bars, its total in the table, filtered to the releases home draws, the newest 12 at most, or as many as one filter may name, by name, in the order they went out, each named as its tag is shown |
 | Severity over time | The backlog by severity as a stacked area |
 | Open issues by severity | The backlog's last day by severity as a ring |
 | Open findings by release, on Release comparison | Open findings by release, variant and severity as stacked bars, in the order the releases went out, drawn where the product has a tag; a build on a branch is in no release |
@@ -396,11 +396,14 @@ descriptions define names for the API and are never a hover here.
 | "draws the trend, severity over time and the ring in their places", "keeps the trend in its place at a product with releases, and adds a panel of the releases" | Each home panel by its heading and place: the table, the time column and window or the breakdown, and each series drawn with its kind; the trend at a product with releases, and the release panel there alone |
 | "a chart's link" keys and bound | A series key or a value of any spelling read as the display's own, a trailing space kept, and the bound a link holds |
 | "keeps a count's further conditions through an edit of another count" | A count's conditions past the first, kept |
-| "give their table the answer's own rows, each breakdown its own column" | The table beneath small multiples |
+| "give their table the answer's own rows, each breakdown its own column" | The table of two breakdowns over time, the type a table or small multiples |
 | "leaves a count the display keeps to the table out of the bars" | Table only in bars |
 | "a built-in chart opened in the builder" | Every built-in definition read back from its link draws the option and the table its screen draws |
 | "a chart on a screen" | No file outside the renderer mounts a chart; one input mounting its own chart is reported and one drawing a definition is not |
 | `TestAReleaseBreakdownLabelsEachTagAsItIsShown` | A release breakdown labels a tag by its shown spelling, on every engine |
+| "names no more releases than one filter of a query may" | Release comparison and home name no more tags than the filter-values bound |
+| "refuses a style past what a link holds, keeping the link's display and saying why" | An edit past the display bound leaves the link as it was and shows the hint |
+| "keeps a style picked for a series named like an object's own keys" | A series keyed `__proto__` keeps the style picked |
 | `TestReleaseComparisonsChartCountsEachTagAsTheReleasesListDoes` | Release comparison's query counts each tagged build as the releases list does, in release order, on every engine |
 | "the burndown chart" | The panels, axes, flows, running totals, marks, readout, dates and paper of the burndown drawn by the renderer |
 | "small multiples", "an answer over time", "an answer without time" | Small multiples moving pointer, zoom and date range together; series named as the query names them; layers on their own axes and in their own panels; no two series of a layered chart in one color in either look; the projection drawn through the server's points; a null as a gap and a dash; each display setting; one period read as now |

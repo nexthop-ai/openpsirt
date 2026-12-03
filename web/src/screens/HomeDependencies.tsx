@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
-import { runQuery } from "../api/chartQuery";
 import { OpenInBuilder } from "../ui/OpenInBuilder";
 import { unwrap } from "../api/queries";
 import { counted, type Holding } from "../app/families";
@@ -27,14 +26,8 @@ import { Failed } from "../ui/Failed";
 import { HeldLine } from "../ui/HeldLine";
 import { Loading } from "../ui/Loading";
 import { mixReading, paceReading, settled } from "../ui/trend";
-import { releasesOf, releasesQuery, stepsRead, whereOf } from "../ui/trendSteps";
-import {
-  RELEASES_DRAWN,
-  openNowChart,
-  releasesChart,
-  severityChart,
-  trendChart,
-} from "../ui/chart/builtins";
+import { releasesRead, stepsRead, whereOf } from "../ui/trendSteps";
+import { openNowChart, releasesChart, severityChart, trendChart } from "../ui/chart/builtins";
 import { Charted, DefinedChart, useAnswers } from "../ui/chart/Chart";
 import { SOON_DAYS } from "./FindingsFilters";
 
@@ -47,8 +40,6 @@ import { SOON_DAYS } from "./FindingsFilters";
 // whole-answer count beside it, so the figures say when they are a floor
 // rather than leaving a page to pass for the answer.
 const OVERDUE_LIMIT = 200;
-
-// The most releases release over release draws.
 
 // The weeks the trend by build date reads: a period each week reads every
 // build, so the cost of a longer window grows with the history.
@@ -108,7 +99,7 @@ export function DependencyFigures({
   const releases = useQuery({
     queryKey: ["home", "release-trend", scope],
     enabled: figures && !!at.product,
-    queryFn: async () => releasesOf(await runQuery(releasesQuery(where)), RELEASES_DRAWN),
+    queryFn: () => releasesRead(where),
   });
   // The releases the charts draw: those tags by name, so each is drawn whole
   // and the text stays under the groups bound however many tags a product

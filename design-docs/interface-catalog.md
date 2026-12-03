@@ -156,7 +156,7 @@ exploited.
 | What it opened and closed are dependency findings, drawn under `design-docs/interface.md` § Families a reader holds: absent for a reader not reading them in the product, with the line where they are read in another; the scanner, its data and its timing stay | "Nothing changed" reads as a clean run |
 
 Release comparison carries a chart across the latest twelve tagged releases
-holding anything open, by name, in release order (REQ-54), in bars, because the
+holding anything open, or as many as one filter may name where that is fewer, by name, in release order (REQ-54), in bars, because the
 builds are separate points and a line draws a trend through a gap. A tag holding
 nothing open is no group of a count, so it is no bar, as on home. The chart,
 the columns and the notes are dependency findings: for a reader not reading them

@@ -8,6 +8,7 @@ import { answer, mounted, screen, serve, settle } from "../test/mount";
 import { answerTo, sentText } from "../test/textAnswers";
 import { readerOf } from "../test/reach";
 import { queryText } from "../ui/queryText";
+import { CATALOG } from "../test/queryCatalog";
 
 const mount = mounted();
 
@@ -29,9 +30,13 @@ const comparison = {
 const READER = readerOf("sonic");
 
 // The reads the screen makes, answered, and every one it asked for.
-function serving(builds: { branch_or_tag: string; kind: string; variant: string }[] = []) {
+function serving(
+  builds: { branch_or_tag: string; kind: string; variant: string }[] = [],
+  catalog = CATALOG,
+) {
   return serve((path) => {
     if (path === "/v1/session/me") return { data: READER };
+    if (path === "/v1/query/catalog") return { data: catalog };
     if (path === "/v1/products/{product}/comparison") return { data: comparison };
     if (path === "/v1/products/{product}/comparison/notes") return { data: "## Fixed\n" };
     if (path === "/v1/products/{product}/releases") return { data: { items: builds } };
@@ -136,6 +141,15 @@ describe("open findings by release", () => {
             ),
       };
     });
+
+  it("names no more releases than one filter of a query may", async () => {
+    serving(BUILDS, { ...CATALOG, limits: { ...CATALOG.limits, filter_values: 1 } });
+    const sent = releasesAnswered(["202411", "202405"]);
+    mount.render(screen(<Compare />, `/products/sonic/compare?${PAIR}`, PATTERN));
+    await settle();
+    expect(sent().map(([, init]) => asked(init))[1]).toContain("AND release = '202411' GROUP BY");
+    expect(mount.host().textContent).not.toContain("could not be read");
+  });
 
   it("draws the latest releases with something open, by name, in release order, opening in the builder", async () => {
     serving(BUILDS);

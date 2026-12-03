@@ -15,9 +15,8 @@ import { Unread } from "../ui/Reading";
 import { Outcome } from "../ui/Outcome";
 import { drawn, said } from "../ui/states";
 import { Severity } from "../ui/Severity";
-import { RELEASES_DRAWN, acrossChart } from "../ui/chart/builtins";
-import { runQuery } from "../api/chartQuery";
-import { releasesOf, releasesQuery } from "../ui/trendSteps";
+import { acrossChart } from "../ui/chart/builtins";
+import { releasesRead } from "../ui/trendSteps";
 import { Charted } from "../ui/chart/Chart";
 import { OpenInBuilder } from "../ui/OpenInBuilder";
 import { PickPair, useBuildPair } from "../ui/PickBuild";
@@ -106,7 +105,7 @@ export function Compare() {
   const releases = useQuery({
     queryKey: ["query", "compare-releases", product],
     enabled: figures,
-    queryFn: async () => releasesOf(await runQuery(releasesQuery(where)), RELEASES_DRAWN),
+    queryFn: () => releasesRead(where),
   });
   const tags = (releases.data ?? []).map((release) => release.branch_or_tag);
   const across = acrossChart(where, tags);
@@ -133,8 +132,8 @@ export function Compare() {
           </header>
           <Charted definition={across} what="The releases could not be read." />
           <p className="hint">
-            Every open finding on the {RELEASES_DRAWN} latest releases with something open, before
-            any minimum severity.
+            Every open finding on the {tags.length} latest releases with something open, before any
+            minimum severity.
           </p>
         </div>
       )}

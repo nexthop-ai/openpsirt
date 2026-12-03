@@ -395,11 +395,6 @@ export function codeReleasesChart(where: Where, table: boolean): Definition {
   };
 }
 
-// What each build compared holds open, by severity, in build order.
-// The most releases a release chart draws: the latest, in the order they
-// went out.
-export const RELEASES_DRAWN = 12;
-
 // Open findings by release, variant and severity, for the releases named by
 // tag, so the answer stays under the groups bound however many tags a
 // product has.

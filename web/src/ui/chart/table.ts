@@ -43,9 +43,10 @@ export function tableOf(definition: Definition, answers: Answer[]): Table {
   const first = answers[0];
   if (!first) return { headings: [], rows: [] };
   const { display } = definition;
-  // Small multiples key a series on two breakdowns, which the joined table
-  // would add together, so their table is the answer's own rows.
-  if (!overTime(first) || kindOf(definition.layers[0]?.show ?? "", first) === "multiples") {
+  // Two breakdowns over time key a series on both, which the joined table
+  // would add together, so their table is the answer's own rows, whatever
+  // type the chart is shown as.
+  if (!overTime(first) || kindOf("", first) === "multiples") {
     return rowsOf(first, !!display.links);
   }
   const all = timeSeries(definition, answers);
