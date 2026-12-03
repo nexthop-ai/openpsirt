@@ -747,6 +747,13 @@ finding charts are measured over the hub of
 `TestMeasureTheSecurityTestingFigures` by `TestMeasureTheCodeFindingCharts`. The same two
 files, copied into v0.15.0, seed and measure that release with its own code.
 
+Neither test is in `make measure`. Both are built with `-tags measure`. The
+estate test runs from `internal/httpapi` with `OPENPSIRT_TEST_CHARTS_URL`
+naming a database of its own and `OPENPSIRT_TEST_CHARTS_SEED=1` on the first
+run; that URL bypasses `MEASURE_POSTGRES_URL`, so a PostgreSQL URL carries
+`jit=on` itself. The code finding test runs from `internal/httpapi/triageapi`
+against the engines `OPENPSIRT_TEST_ENGINES` names.
+
 PostgreSQL 16 with 1 GB of shared buffers; MySQL 8.4 and MariaDB 11.4 with a
 1 GB buffer pool; each on a disk-backed volume, alone on a shared host. SQLite
 holds one connection, so a screen's requests run one after another.
@@ -759,7 +766,7 @@ change the row justifies.
 | Read | Engine | v0.15.0 | Before | After |
 |---|---|--:|--:|--:|
 | Open now | MariaDB 11.4 | 349 | 447 | 358 |
-| Code findings by release, each of two requests | SQLite | 95 | 524 | 26 |
+| Code findings by release, each of two requests, without planner statistics | SQLite | 95 | 524 | 26 |
 | The product's backlog, last 90 days | PostgreSQL 16 | 1,494 | 1,271 | 706 |
 
 Each cell is v0.15.0, then this release with every change in.
@@ -770,7 +777,7 @@ Each cell is v0.15.0, then this release with every change in.
 | The product's burndown | 2,746 / 2,357 | 926 / 781 | 2,108 / 1,681 | 1,423 / 1,467 |
 | Open now, one product | 427 / 437 | 238 / 236 | 396 / 403 | 322 / 365 |
 | Last 90 days, weekly by severity | 1,823 / 1,437 | 1,205 / 717 | 1,778 / 1,409 | 3,207 / 1,538 |
-| Code findings by release | 96 / 25 | 36 / 55 | 145 / 47 | 126 / 64 |
+| Code findings by release | 17 / 16 | 36 / 55 | | |
 | Component history | 185 / 167 | 185 / 208 | 90 / 92 | 146 / 147 |
 
 | Reading | Detail |
@@ -778,3 +785,4 @@ Each cell is v0.15.0, then this release with every change in.
 | A screen drawing two charts over one table | Each chart is its own request, and each request works out the same moments: the product's burndown screen on SQLite, whose one connection serializes them, 4.0 s against 2.7 s |
 | Open now on MariaDB | The group index carries the fix columns the burndown reads, and an open count scans the wider index |
 | Code findings by release on PostgreSQL | The decision occurrences are a derived table there, as in the decision filters |
+| Code findings by release on MySQL and MariaDB | Measured only without planner statistics: 145 / 47 and 126 / 64 |

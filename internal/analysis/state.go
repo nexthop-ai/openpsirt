@@ -168,8 +168,9 @@ const (
 // (design-docs/analysis-measurements.md § Code finding queue).
 //
 // The decisions are outermost through CROSS JOIN ... WHERE, an inner join on
-// every engine that also fixes the order on SQLite: left to choose, SQLite
-// starts from every code finding and reads the decisions once per row.
+// every engine that also fixes the order on SQLite. A SQLite database without
+// planner statistics, left to choose, starts from every code finding and reads
+// the decisions once per row; with statistics it chooses this order itself.
 func (scope Scope) decidedIn(db bun.IDB, which decided) *bun.SelectQuery {
 	kinds, kindArgs := kind.CodeFindings.Where(`"f"."kind"`)
 	products, productArgs := scope.productIn(`"de"."product_id"`)
