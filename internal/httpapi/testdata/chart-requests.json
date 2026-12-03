@@ -1,92 +1,64 @@
 [
  {
   "screen": "home-estate",
-  "name": "T1b backlog built_at",
+  "name": "together",
   "method": "POST",
-  "path": "/v1/query",
+  "path": "/v1/queries",
   "body": {
-   "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog EVERY built_at WEEK LAST 12 WEEKS"
-  }
- },
- {
-  "screen": "home-estate",
-  "name": "T2b moves built_at",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves EVERY built_at WEEK LAST 12 WEEKS"
-  }
- },
- {
-  "screen": "home-estate",
-  "name": "T3 open now",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
-  }
- },
- {
-  "screen": "home-product",
-  "name": "T1b backlog built_at",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' EVERY built_at WEEK LAST 12 WEEKS"
-  }
- },
- {
-  "screen": "home-product",
-  "name": "T2b moves built_at",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' EVERY built_at WEEK LAST 12 WEEKS"
-  }
- },
- {
-  "screen": "home-product",
-  "name": "T3 open now",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 1 DAY GROUP BY severity"
-  }
- },
- {
-  "screen": "home-product",
-  "name": "T3all open now all",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
-  }
- },
- {
-  "screen": "home-product",
-  "name": "R0 release list",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "measures": [
-    "issues_at_components"
-   ],
-   "by": [
-    "release",
-    "severity"
-   ],
-   "where": [
+   "queries": [
     {
-     "field": "product",
-     "values": [
-      "sonic"
-     ]
+     "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog EVERY built_at WEEK LAST 12 WEEKS"
+    },
+    {
+     "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves EVERY built_at WEEK LAST 12 WEEKS"
+    },
+    {
+     "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
     }
-   ],
-   "sort": {
-    "by": "release",
-    "descending": true
-   }
+   ]
+  }
+ },
+ {
+  "screen": "home-product",
+  "name": "together",
+  "method": "POST",
+  "path": "/v1/queries",
+  "body": {
+   "queries": [
+    {
+     "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' EVERY built_at WEEK LAST 12 WEEKS"
+    },
+    {
+     "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' EVERY built_at WEEK LAST 12 WEEKS"
+    },
+    {
+     "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+    },
+    {
+     "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+    },
+    {
+     "measures": [
+      "issues_at_components"
+     ],
+     "by": [
+      "release",
+      "severity"
+     ],
+     "where": [
+      {
+       "field": "product",
+       "values": [
+        "sonic"
+       ]
+      }
+     ],
+     "sort": {
+      "by": "release",
+      "descending": true
+     }
+    }
+   ]
   }
  },
  {
@@ -106,71 +78,51 @@
  },
  {
   "screen": "home-branch",
-  "name": "T1b backlog built_at",
+  "name": "together",
   "method": "POST",
-  "path": "/v1/query",
+  "path": "/v1/queries",
   "body": {
-   "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' EVERY built_at WEEK LAST 12 WEEKS"
-  }
- },
- {
-  "screen": "home-branch",
-  "name": "T2b moves built_at",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' EVERY built_at WEEK LAST 12 WEEKS"
-  }
- },
- {
-  "screen": "home-branch",
-  "name": "T3 open now",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' EVERY as_of DAY LAST 1 DAY GROUP BY severity"
-  }
- },
- {
-  "screen": "home-branch",
-  "name": "T3all open now all",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
-  }
- },
- {
-  "screen": "home-branch",
-  "name": "R0 release list",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "measures": [
-    "issues_at_components"
-   ],
-   "by": [
-    "release",
-    "severity"
-   ],
-   "where": [
+   "queries": [
     {
-     "field": "product",
-     "values": [
-      "sonic"
-     ]
+     "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' EVERY built_at WEEK LAST 12 WEEKS"
     },
     {
-     "field": "branch_or_tag",
-     "values": [
-      "master"
-     ]
+     "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' EVERY built_at WEEK LAST 12 WEEKS"
+    },
+    {
+     "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+    },
+    {
+     "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+    },
+    {
+     "measures": [
+      "issues_at_components"
+     ],
+     "by": [
+      "release",
+      "severity"
+     ],
+     "where": [
+      {
+       "field": "product",
+       "values": [
+        "sonic"
+       ]
+      },
+      {
+       "field": "branch_or_tag",
+       "values": [
+        "master"
+       ]
+      }
+     ],
+     "sort": {
+      "by": "release",
+      "descending": true
+     }
     }
-   ],
-   "sort": {
-    "by": "release",
-    "descending": true
-   }
+   ]
   }
  },
  {
@@ -190,77 +142,57 @@
  },
  {
   "screen": "home-build",
-  "name": "T1b backlog built_at",
+  "name": "together",
   "method": "POST",
-  "path": "/v1/query",
+  "path": "/v1/queries",
   "body": {
-   "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY built_at WEEK LAST 12 WEEKS"
-  }
- },
- {
-  "screen": "home-build",
-  "name": "T2b moves built_at",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY built_at WEEK LAST 12 WEEKS"
-  }
- },
- {
-  "screen": "home-build",
-  "name": "T3 open now",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY as_of DAY LAST 1 DAY GROUP BY severity"
-  }
- },
- {
-  "screen": "home-build",
-  "name": "T3all open now all",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
-  }
- },
- {
-  "screen": "home-build",
-  "name": "R0 release list",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "measures": [
-    "issues_at_components"
-   ],
-   "by": [
-    "release",
-    "severity"
-   ],
-   "where": [
+   "queries": [
     {
-     "field": "product",
-     "values": [
-      "sonic"
-     ]
+     "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY built_at WEEK LAST 12 WEEKS"
     },
     {
-     "field": "branch_or_tag",
-     "values": [
-      "master"
-     ]
+     "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY built_at WEEK LAST 12 WEEKS"
     },
     {
-     "field": "variant",
-     "values": [
-      "broadcom"
-     ]
+     "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+    },
+    {
+     "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+    },
+    {
+     "measures": [
+      "issues_at_components"
+     ],
+     "by": [
+      "release",
+      "severity"
+     ],
+     "where": [
+      {
+       "field": "product",
+       "values": [
+        "sonic"
+       ]
+      },
+      {
+       "field": "branch_or_tag",
+       "values": [
+        "master"
+       ]
+      },
+      {
+       "field": "variant",
+       "values": [
+        "broadcom"
+       ]
+      }
+     ],
+     "sort": {
+      "by": "release",
+      "descending": true
+     }
     }
-   ],
-   "sort": {
-    "by": "release",
-    "descending": true
-   }
+   ]
   }
  },
  {
@@ -280,92 +212,82 @@
  },
  {
   "screen": "backlog-product",
-  "name": "T1",
+  "name": "together",
   "method": "POST",
-  "path": "/v1/query",
+  "path": "/v1/queries",
   "body": {
-   "text": "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 30 DAYS"
-  }
- },
- {
-  "screen": "backlog-product",
-  "name": "T2",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'critical') AS new_critical, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'high') AS new_high, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'medium') AS new_medium, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'low') AS new_low, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'critical') AS corrected_critical, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'high') AS corrected_high, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'medium') AS corrected_medium, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'low') AS corrected_low, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' EVERY moved_at DAY LAST 30 DAYS"
-  }
- },
- {
-  "screen": "burndown-product",
-  "name": "T9",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+   "queries": [
+    {
+     "text": "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 30 DAYS"
+    },
+    {
+     "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'critical') AS new_critical, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'high') AS new_high, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'medium') AS new_medium, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'low') AS new_low, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'critical') AS corrected_critical, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'high') AS corrected_high, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'medium') AS corrected_medium, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'low') AS corrected_low, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' EVERY moved_at DAY LAST 30 DAYS"
+    }
+   ]
   }
  },
  {
   "screen": "burndown-product",
-  "name": "T10",
+  "name": "together",
   "method": "POST",
-  "path": "/v1/query",
+  "path": "/v1/queries",
   "body": {
-   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves WHERE product = 'sonic' EVERY moved_at DAY"
+   "queries": [
+    {
+     "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+    },
+    {
+     "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves WHERE product = 'sonic' EVERY moved_at DAY"
+    }
+   ]
   }
  },
  {
   "screen": "backlog-build",
-  "name": "T1",
+  "name": "together",
   "method": "POST",
-  "path": "/v1/query",
+  "path": "/v1/queries",
   "body": {
-   "text": "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY as_of DAY LAST 30 DAYS"
-  }
- },
- {
-  "screen": "backlog-build",
-  "name": "T2",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'critical') AS new_critical, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'high') AS new_high, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'medium') AS new_medium, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'low') AS new_low, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'critical') AS corrected_critical, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'high') AS corrected_high, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'medium') AS corrected_medium, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'low') AS corrected_low, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY moved_at DAY LAST 30 DAYS"
-  }
- },
- {
-  "screen": "burndown-build",
-  "name": "T9",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+   "queries": [
+    {
+     "text": "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY as_of DAY LAST 30 DAYS"
+    },
+    {
+     "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'critical') AS new_critical, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'high') AS new_high, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'medium') AS new_medium, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'low') AS new_low, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'critical') AS corrected_critical, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'high') AS corrected_high, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'medium') AS corrected_medium, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'low') AS corrected_low, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY moved_at DAY LAST 30 DAYS"
+    }
+   ]
   }
  },
  {
   "screen": "burndown-build",
-  "name": "T10",
+  "name": "together",
   "method": "POST",
-  "path": "/v1/query",
+  "path": "/v1/queries",
   "body": {
-   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY moved_at DAY"
+   "queries": [
+    {
+     "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+    },
+    {
+     "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY moved_at DAY"
+    }
+   ]
   }
  },
  {
   "screen": "burndown-estate",
-  "name": "T9",
+  "name": "together",
   "method": "POST",
-  "path": "/v1/query",
+  "path": "/v1/queries",
   "body": {
-   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
-  }
- },
- {
-  "screen": "burndown-estate",
-  "name": "T10",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves EVERY moved_at DAY"
+   "queries": [
+    {
+     "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+    },
+    {
+     "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves EVERY moved_at DAY"
+    }
+   ]
   }
  },
  {
@@ -382,29 +304,33 @@
  },
  {
   "screen": "compare",
-  "name": "R0 release list",
+  "name": "together",
   "method": "POST",
-  "path": "/v1/query",
+  "path": "/v1/queries",
   "body": {
-   "measures": [
-    "issues_at_components"
-   ],
-   "by": [
-    "release",
-    "severity"
-   ],
-   "where": [
+   "queries": [
     {
-     "field": "product",
-     "values": [
-      "sonic"
-     ]
+     "measures": [
+      "issues_at_components"
+     ],
+     "by": [
+      "release",
+      "severity"
+     ],
+     "where": [
+      {
+       "field": "product",
+       "values": [
+        "sonic"
+       ]
+      }
+     ],
+     "sort": {
+      "by": "release",
+      "descending": true
+     }
     }
-   ],
-   "sort": {
-    "by": "release",
-    "descending": true
-   }
+   ]
   }
  },
  {
@@ -418,20 +344,18 @@
  },
  {
   "screen": "component",
-  "name": "T1 beneath",
+  "name": "together",
   "method": "POST",
-  "path": "/v1/query",
+  "path": "/v1/queries",
   "body": {
-   "text": "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND beneath = 'linux-image-6.12.41+deb13-sonic-amd64-unsigned' EVERY as_of DAY LAST 30 DAYS"
-  }
- },
- {
-  "screen": "component",
-  "name": "T2 beneath",
-  "method": "POST",
-  "path": "/v1/query",
-  "body": {
-   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'critical') AS new_critical, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'high') AS new_high, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'medium') AS new_medium, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'low') AS new_low, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'critical') AS corrected_critical, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'high') AS corrected_high, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'medium') AS corrected_medium, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'low') AS corrected_low, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND beneath = 'linux-image-6.12.41+deb13-sonic-amd64-unsigned' EVERY moved_at DAY LAST 30 DAYS"
+   "queries": [
+    {
+     "text": "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND beneath = 'linux-image-6.12.41+deb13-sonic-amd64-unsigned' EVERY as_of DAY LAST 30 DAYS"
+    },
+    {
+     "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'critical') AS new_critical, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'high') AS new_high, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'medium') AS new_medium, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'low') AS new_low, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'critical') AS corrected_critical, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'high') AS corrected_high, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'medium') AS corrected_medium, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'low') AS corrected_low, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND beneath = 'linux-image-6.12.41+deb13-sonic-amd64-unsigned' EVERY moved_at DAY LAST 30 DAYS"
+    }
+   ]
   }
  },
  {
@@ -495,6 +419,375 @@
   "path": "/v1/query",
   "body": {
    "text": "SELECT built_at, severity, COUNT(*) FROM backlog WHERE product = 'sonic' EVERY built_at WEEK LAST 12 WEEKS GROUP BY severity"
+  }
+ },
+ {
+  "screen": "home-estate apart",
+  "name": "T1b backlog built_at",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog EVERY built_at WEEK LAST 12 WEEKS"
+  }
+ },
+ {
+  "screen": "home-estate apart",
+  "name": "T2b moves built_at",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves EVERY built_at WEEK LAST 12 WEEKS"
+  }
+ },
+ {
+  "screen": "home-estate apart",
+  "name": "T3 open now",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+  }
+ },
+ {
+  "screen": "home-product apart",
+  "name": "T1b backlog built_at",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' EVERY built_at WEEK LAST 12 WEEKS"
+  }
+ },
+ {
+  "screen": "home-product apart",
+  "name": "T2b moves built_at",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' EVERY built_at WEEK LAST 12 WEEKS"
+  }
+ },
+ {
+  "screen": "home-product apart",
+  "name": "T3 open now",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+  }
+ },
+ {
+  "screen": "home-product apart",
+  "name": "T3all open now all",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+  }
+ },
+ {
+  "screen": "home-product apart",
+  "name": "R0 release list",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "measures": [
+    "issues_at_components"
+   ],
+   "by": [
+    "release",
+    "severity"
+   ],
+   "where": [
+    {
+     "field": "product",
+     "values": [
+      "sonic"
+     ]
+    }
+   ],
+   "sort": {
+    "by": "release",
+    "descending": true
+   }
+  }
+ },
+ {
+  "screen": "home-branch apart",
+  "name": "T1b backlog built_at",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' EVERY built_at WEEK LAST 12 WEEKS"
+  }
+ },
+ {
+  "screen": "home-branch apart",
+  "name": "T2b moves built_at",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' EVERY built_at WEEK LAST 12 WEEKS"
+  }
+ },
+ {
+  "screen": "home-branch apart",
+  "name": "T3 open now",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+  }
+ },
+ {
+  "screen": "home-branch apart",
+  "name": "T3all open now all",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+  }
+ },
+ {
+  "screen": "home-branch apart",
+  "name": "R0 release list",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "measures": [
+    "issues_at_components"
+   ],
+   "by": [
+    "release",
+    "severity"
+   ],
+   "where": [
+    {
+     "field": "product",
+     "values": [
+      "sonic"
+     ]
+    },
+    {
+     "field": "branch_or_tag",
+     "values": [
+      "master"
+     ]
+    }
+   ],
+   "sort": {
+    "by": "release",
+    "descending": true
+   }
+  }
+ },
+ {
+  "screen": "home-build apart",
+  "name": "T1b backlog built_at",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT built_at, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY built_at WEEK LAST 12 WEEKS"
+  }
+ },
+ {
+  "screen": "home-build apart",
+  "name": "T2b moves built_at",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT built_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY built_at WEEK LAST 12 WEEKS"
+  }
+ },
+ {
+  "screen": "home-build apart",
+  "name": "T3 open now",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+  }
+ },
+ {
+  "screen": "home-build apart",
+  "name": "T3all open now all",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, severity, COUNT(*) FROM backlog EVERY as_of DAY LAST 1 DAY GROUP BY severity"
+  }
+ },
+ {
+  "screen": "home-build apart",
+  "name": "R0 release list",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "measures": [
+    "issues_at_components"
+   ],
+   "by": [
+    "release",
+    "severity"
+   ],
+   "where": [
+    {
+     "field": "product",
+     "values": [
+      "sonic"
+     ]
+    },
+    {
+     "field": "branch_or_tag",
+     "values": [
+      "master"
+     ]
+    },
+    {
+     "field": "variant",
+     "values": [
+      "broadcom"
+     ]
+    }
+   ],
+   "sort": {
+    "by": "release",
+    "descending": true
+   }
+  }
+ },
+ {
+  "screen": "backlog-product apart",
+  "name": "T1",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 30 DAYS"
+  }
+ },
+ {
+  "screen": "backlog-product apart",
+  "name": "T2",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'critical') AS new_critical, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'high') AS new_high, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'medium') AS new_medium, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'low') AS new_low, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'critical') AS corrected_critical, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'high') AS corrected_high, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'medium') AS corrected_medium, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'low') AS corrected_low, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' EVERY moved_at DAY LAST 30 DAYS"
+  }
+ },
+ {
+  "screen": "burndown-product apart",
+  "name": "T9",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+  }
+ },
+ {
+  "screen": "burndown-product apart",
+  "name": "T10",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves WHERE product = 'sonic' EVERY moved_at DAY"
+  }
+ },
+ {
+  "screen": "backlog-build apart",
+  "name": "T1",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY as_of DAY LAST 30 DAYS"
+  }
+ },
+ {
+  "screen": "backlog-build apart",
+  "name": "T2",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'critical') AS new_critical, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'high') AS new_high, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'medium') AS new_medium, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'low') AS new_low, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'critical') AS corrected_critical, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'high') AS corrected_high, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'medium') AS corrected_medium, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'low') AS corrected_low, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY moved_at DAY LAST 30 DAYS"
+  }
+ },
+ {
+  "screen": "burndown-build apart",
+  "name": "T9",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+  }
+ },
+ {
+  "screen": "burndown-build apart",
+  "name": "T10",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY moved_at DAY"
+  }
+ },
+ {
+  "screen": "burndown-estate apart",
+  "name": "T9",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+  }
+ },
+ {
+  "screen": "burndown-estate apart",
+  "name": "T10",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves EVERY moved_at DAY"
+  }
+ },
+ {
+  "screen": "compare apart",
+  "name": "R0 release list",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "measures": [
+    "issues_at_components"
+   ],
+   "by": [
+    "release",
+    "severity"
+   ],
+   "where": [
+    {
+     "field": "product",
+     "values": [
+      "sonic"
+     ]
+    }
+   ],
+   "sort": {
+    "by": "release",
+    "descending": true
+   }
+  }
+ },
+ {
+  "screen": "component apart",
+  "name": "T1 beneath",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, COUNT(*) AS open_issues, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND beneath = 'linux-image-6.12.41+deb13-sonic-amd64-unsigned' EVERY as_of DAY LAST 30 DAYS"
+  }
+ },
+ {
+  "screen": "component apart",
+  "name": "T2 beneath",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'critical') AS new_critical, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'high') AS new_high, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'medium') AS new_medium, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'low') AS new_low, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'critical') AS corrected_critical, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'high') AS corrected_high, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'medium') AS corrected_medium, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'low') AS corrected_low, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND beneath = 'linux-image-6.12.41+deb13-sonic-amd64-unsigned' EVERY moved_at DAY LAST 30 DAYS"
   }
  }
 ]
