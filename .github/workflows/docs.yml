@@ -8,8 +8,9 @@ on:
 # Read at the top, so a job added later starts with no write token and has to
 # ask. The documentation is built where nothing can write: mkdocs and its
 # plugins run there, from pip. The pages branch it commits leaves as a git
-# bundle, and the one job holding the write applies it to the published branch
-# and pushes it, through push-pages.sh.
+# bundle, through bundle-pages.sh, and the one job holding the write applies it
+# to the published branch and pushes it, through push-pages.sh. A build that
+# changed no page makes no bundle, and that job is skipped.
 permissions:
   contents: read
 
@@ -62,16 +63,7 @@ jobs:
             mike set-default main
           fi
           mkdir -p bin
-          # The bundle holds what is new since the published branch, or the
-          # whole branch where there is none. A build that changed no page
-          # commits nothing, git refuses an empty bundle, and there is nothing
-          # to publish.
-          published=$(git rev-parse --verify -q origin/gh-pages || true)
-          new=$(git rev-list gh-pages ${published:+"^$published"})
-          if [ -n "$new" ]; then
-            git bundle create bin/pages.bundle gh-pages ${published:+"^$published"}
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+          .github/scripts/bundle-pages.sh bin/pages.bundle
       - if: steps.pages.outputs.changed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:

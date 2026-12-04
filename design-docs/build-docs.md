@@ -36,6 +36,7 @@ Built with mkdocs-material, published to GitHub Pages, sets versioned by `mike`
 | A branch another run moved after the build started has the build's own commits applied again on its new head, with git and no build tool, and pushed again, up to four pushes | Two sets published close together both land, with no re-run |
 | A set that does not apply cleanly on the moved branch, or whose version list the other run changed too, stops the push for a re-run | Two `mike` runs merged by guess leave a version directory with no entry in the switcher |
 | A branch that already holds the build's commits counts as published | A push can land and still report a failure |
+| A test runs the bundle step against a local remote: a build with nothing new, and one with no pages branch, which fails | |
 | A test runs the push step against a local remote: a build on the published branch, one the branch moved under, one conflicting with it, and one already published | |
 
 ## Link check
