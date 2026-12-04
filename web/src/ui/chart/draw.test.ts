@@ -328,7 +328,7 @@ describe("an answer over time", () => {
         measure: "open",
         name: "at_this_pace",
         label: "At this pace",
-        pace: { days: 2, done: 4, added: 0, per_day: 2, converging: true },
+        pace: { days: 2, from: 12, to: 8, marks: 0, per_day: 2, converging: true },
         targets: [{ count: 0, reached_on: "2026-11-08" }],
         points: [
           { at: "2026-11-02", count: 12 },

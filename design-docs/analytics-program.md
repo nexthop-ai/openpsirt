@@ -259,7 +259,8 @@ where the reader turns the floor off.
 
 | Rule | Reason |
 |---|---|
-| The rate is done less added over the latest 14 days, or every day where fewer are drawn, a day | Two weeks: a quiet weekend does not swing it, and a change of pace shows within a sprint |
+| The rate is the drawn line's own fall over the latest 14 days, a day: open at the window's start less open today, over the days in it | The date follows the line a reader sees; a lump of work inside the window counts at the size the line fell by |
+| The window is 14 days, or every day from day 0's start where fewer are drawn | Two weeks: a quiet weekend does not swing it, and a change of pace shows within a sprint |
 | The sheet's query writes the 14 days as `PACE LAST 14 DAYS`, the clause's default | The window is read in the query a reader opens |
 | The target is the no-fix floor at the end of today, with the floor on; on is the default | An issue nobody has fixed is not work this team can finish |
 | With the floor off, the target is zero | A reader who wants everything gone asks for it |
@@ -267,7 +268,8 @@ where the reader turns the floor off.
 | Where what is left is at the target, no date is given; with the floor on the screen says nothing with a fix is left | The floor is never above what is left, so at it everything with a fix is done |
 | Where the rate is zero or below, there is no date; the screen says it is not converging and how many a day the backlog grows by | A line drawn to a date that never comes reads as a plan |
 | An issue moving onto or off the floor is no move of the rate | A fix published upstream is not work done here |
-| Marks are out of the rate | A first scan or a restored inventory is not work |
+| Marks are out of the rate: what they moved the line by in the window is taken off its fall, a first scan and a return after a gap added back, a departure not done taken away | A first scan, a restored inventory and a departure that is no fix are not work |
+| The answer states the window's days, the count at its start and today, and what the marks moved it by | A reader checks the rate against the line drawn |
 
 ### Narrowing
 

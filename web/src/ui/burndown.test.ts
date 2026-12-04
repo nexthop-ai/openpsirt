@@ -71,8 +71,9 @@ function answers(
       label: "At this pace",
       pace: {
         days: projection.days,
-        done: projection.done,
-        added: projection.added,
+        from: projection.from,
+        to: projection.to,
+        marks: projection.marks,
         per_day: projection.per_day,
         converging: projection.converging,
       },
@@ -122,8 +123,9 @@ const pace = (of: Partial<Projection>): Projection => ({
   to_floor: true,
   target: 0,
   days: 14,
-  done: 0,
-  added: 0,
+  from: 0,
+  to: 0,
+  marks: 0,
   per_day: 0,
   converging: false,
   ...of,
@@ -195,8 +197,8 @@ describe("the projection's words", () => {
     );
   });
 
-  it("says added keeps pace where the net is zero", () => {
-    expect(paceWords(pace({ per_day: 0 }), 40)).toBe("not converging: added keeps pace with done");
+  it("says the backlog is not falling where the line is flat", () => {
+    expect(paceWords(pace({ per_day: 0 }), 40)).toBe("not converging: the backlog isn't falling");
   });
 });
 

@@ -714,8 +714,8 @@ PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
 
 | Projected | Pace read from |
 |---|---|
-| `backlog` by `as_of`, `dismissed` false | Fixed and dismissed against new and returned: the moves of that backlog |
-| `code_findings` by `as_of` | Fixes against code findings opened |
+| `backlog` by `as_of`, `dismissed` false | The projected count's fall over the window, less what the marks of `moves` moved it by in its bands |
+| `code_findings` by `as_of` | The projected count's fall over the window; the table has no marks, and its first day's count is the earliest start |
 
 | Refused | Says |
 |---|---|
@@ -732,7 +732,9 @@ PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
 
 | Rule | Reason |
 |---|---|
-| The pace is read over the whole selection, never one count's part of it | The burndown's moves are the selection's; a part's moves are no column of `moves` |
+| The pace is the count's own fall over the window, less the marks: the count at the window's start less today's, plus what the marks moved it by, over the days in it | The date follows the line drawn (`design-docs/analytics-program.md` § The projection) |
+| The pace is read over the whole selection, never one count's part of it | The marks are counted by band alone; a part's marks are no column of `moves` |
+| The answer's pace names the days read, the count at their start and at their end, and the marks' move | A reader checks the rate against the line |
 | A target is what its count holds on the last day | The burndown aims at today's floor |
 | Each target is answered with the day the pace reaches it, where that is within ten years | A file and a screen say when, whichever target the line runs to |
 | The line runs from today to the day the pace reaches the first target, or, where that is later, as far past today as the first period starts before it, a day at least | The chart widens by as much again as it draws, at most |

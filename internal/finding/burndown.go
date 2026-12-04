@@ -32,6 +32,20 @@ const MostBurndownDays = 730
 // years. A date further out says nothing anybody plans by.
 const mostProjectionDays = 10 * 365
 
+// Marked is what a day's marks moved the level by in the bands kept: a first
+// scan and an inventory put right in, a departure not done out.
+func (p *BurnPoint) Marked(kept func(band string) bool) int {
+	n := 0
+	for name, sign := range map[string]int{MovedBaseline: 1, MovedRestored: 1, MovedDeparted: -1} {
+		for word, m := range p.Moved[name] {
+			if kept(Band(word)) {
+				n += sign * m
+			}
+		}
+	}
+	return n
+}
+
 // BurnPoint is one day of a burndown: what was left at its end, and what moved
 // in it.
 //
@@ -109,12 +123,14 @@ type Projection struct {
 	// Days is how many days the pace was read over, fewer than asked where
 	// fewer are held.
 	Days int
-	// Done and Added are the totals over those days: what left the level,
-	// and what joined it.
-	Done, Added int
-	// PerDay is the net pace, done less added, a day. Converging is whether
-	// it is above zero, and ReachedOn the day the line reaches the target at
-	// that pace, where it does and is above it today.
+	// From and To are the level at the start of those days and at the end
+	// of the last, and Marks what the marks moved it by over them, in less
+	// out.
+	From, To, Marks int
+	// PerDay is the line's own fall a day, the marks taken out: From less
+	// To, plus Marks, over Days. Converging is whether it is above zero, and
+	// ReachedOn the day the line reaches the target at that pace, where it
+	// does and is above it today.
 	PerDay     float64
 	Converging bool
 	ReachedOn  *time.Time
@@ -587,23 +603,30 @@ func openAcross(rows []trendRow, closed int) bool {
 }
 
 // Projected is the pace of the latest days of a level, and the day it
-// reaches a target from what it holds on the last day: done and added are
-// what left and joined it each day, and days how many of the latest are
-// read, every one where fewer are held. Now is the moment the days were
-// worked out at, whose day the date is counted from.
-func Projected(left int, done, added []int, days, target int, now time.Time) Projection {
-	from := max(0, len(done)-days)
-	out := Projection{Days: len(done) - from, Target: target}
-	if out.Days == 0 {
+// reaches a target from what it holds on the last day. Levels is the level at
+// the start of the first day, then at the end of each; marks is what the
+// marks moved it by each day, in less out; days is how many of the latest are
+// read, every one where fewer are held. Now is the moment the days were worked
+// out at, whose day the date is counted from.
+//
+// The pace is the drawn line's own slope over the window, so a lump of work
+// inside it shows at the size the line falls by. The marks are taken out of
+// it: a first scan, an inventory put right and a departure that is not done
+// are no work.
+func Projected(levels, marks []int, days, target int, now time.Time) Projection {
+	n := len(marks)
+	start := max(0, n-days)
+	out := Projection{Days: n - start, Target: target}
+	if out.Days == 0 || len(levels) != n+1 {
 		return out
 	}
-	for i := from; i < len(done); i++ {
-		out.Done += done[i]
-		out.Added += added[i]
+	out.From, out.To = levels[start], levels[n]
+	for _, m := range marks[start:] {
+		out.Marks += m
 	}
-	out.PerDay = float64(out.Done-out.Added) / float64(out.Days)
+	out.PerDay = float64(out.From-out.To+out.Marks) / float64(out.Days)
 	out.Converging = out.PerDay > 0
-	if above := left - out.Target; out.Converging && above > 0 {
+	if above := out.To - out.Target; out.Converging && above > 0 {
 		ahead := float64(above) / out.PerDay
 		if ahead <= mostProjectionDays {
 			reached := now.Truncate(24 * time.Hour).Add(time.Duration(ahead*24) * time.Hour)
@@ -611,16 +634,6 @@ func Projected(left int, done, added []int, days, target int, now time.Time) Pro
 		}
 	}
 	return out
-}
-
-// Moves is each day's done, fixed and dismissed, and added, new and
-// returned, the moves a burndown's pace is read from. Marks are out of both.
-func Moves(points []BurnPoint) (done, added []int) {
-	done, added = make([]int, len(points)), make([]int, len(points))
-	for i, p := range points {
-		done[i], added[i] = p.Fixed+p.Dismissed, p.New+p.Returned
-	}
-	return done, added
 }
 
 // chosenPackages is the packages the rows sit on where the narrowing chose
