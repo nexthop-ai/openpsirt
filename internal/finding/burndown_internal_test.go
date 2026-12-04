@@ -81,16 +81,16 @@ func TestThePaceReadsTheLatestDaysAsked(t *testing.T) {
 	}
 }
 
-func TestThePaceTakesTheMarksOutOfTheLinesFall(t *testing.T) {
+func TestThePaceTakesAFirstScanOutOfTheLinesFall(t *testing.T) {
 	now := time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)
 	// Falling by two a day over four days, with a first scan bringing six
-	// in on the second and a departure not done taking two out on the
-	// third: the line falls by four, and the work by eight.
-	levels := []int{50, 48, 52, 48, 46}
-	marks := []int{0, 6, -2, 0}
+	// in on the second: the line falls by four, and the pace is eight over
+	// the four days.
+	levels := []int{50, 48, 52, 50, 48}
+	marks := []int{0, 6, 0, 0}
 	ahead := Projected(levels, marks, 4, 0, now)
-	if ahead.From != 50 || ahead.To != 46 || ahead.Marks != 4 || ahead.PerDay != 2 {
-		t.Errorf("projected %+v, want 50 to 46, +4 by marks, 2 a day", ahead)
+	if ahead.From != 50 || ahead.To != 48 || ahead.Marks != 6 || ahead.PerDay != 2 {
+		t.Errorf("projected %+v, want 50 to 48, +6 by marks, 2 a day", ahead)
 	}
 }
 

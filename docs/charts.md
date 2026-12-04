@@ -472,7 +472,7 @@ comments, and a second statement.
 |---|---|
 | `columns` | Over time, the step first; the breakdowns, then the measures, each with its name, kind (`text`, `boolean`, `count` or `date`) and `label`; a breakdown with words of its own carries `labels`, one per value, such as a tag's shown name for a release |
 | `rows` | One row per group, each value in its column's kind; a count of moves is `null` where the period holds nothing to compare against |
-| `projection` | Where the query projects: the count projected, the line's name, the pace read (`days`, the count at their start as `from` and at their end as `to`, what the marks moved it by as `marks`, and `per_day`, which is `from` less `to` plus `marks` over `days`), each target with its value today and the day it is reached, and the line's points from today |
+| `projection` | Where the query projects: the count projected, the line's name, the pace read (`days`, the count at their start as `from` and at their end as `to`, what first scans and returns after a gap brought in as `marks`, and `per_day`, which is `from` less `to` plus `marks` over `days`), each target with its value today and the day it is reached, and the line's points from today |
 | `truncated` | Whether more groups matched than the limit let through |
 | `notes.limit` | The limit in force: the one asked for, or the deployment's bound. Not over time |
 | `query` | The query answered, as JSON members: the one its text wrote where it was sent as text |
@@ -665,7 +665,7 @@ EVERY moved_at DAY SINCE DATE '2026-11-01'
 |---|---|
 | Open, each band, No fix yet | The first query's columns, each named by its `AS` made readable |
 | At this pace, dotted | The first answer's `projection.points`; the line runs to `no_fix_yet` and stops there |
-| The pace | The line's own fall over the latest 14 days, less what first scans, returns after a gap and departures not done moved it by |
+| The pace | The line's own fall over the latest 14 days, less what first scans and returns after a gap brought in |
 | The day the floor is reached | `projection.targets[0].reached_on` |
 | New and returned above a zero line, fixed and dismissed below it | The second query's columns, the display setting fixed and dismissed below zero |
 | First scan, Returned after a gap and Left, not done as dashed rules | The display marking `first_scan`, `returned_after_a_gap` and `left_not_done` |

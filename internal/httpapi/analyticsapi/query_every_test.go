@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
 )
 
@@ -40,8 +41,9 @@ type overAnswer struct {
 		Start   *int   `json:"start"`
 		Pace    struct {
 			Days       int     `json:"days"`
-			Done       int     `json:"done"`
-			Added      int     `json:"added"`
+			From       int     `json:"from"`
+			To         int     `json:"to"`
+			Marks      int     `json:"marks"`
 			PerDay     float64 `json:"per_day"`
 			Converging bool    `json:"converging"`
 		} `json:"pace"`
@@ -137,6 +139,51 @@ func openedTenDaysBack(t *testing.T, r *httpapitest.Reach) {
 		Where("1 = 1").Exec(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// closedNoFix closes one issue's findings two days back with no fix: the
+// scanner stopped reporting the component unchanged.
+func closedNoFix(t *testing.T, r *httpapitest.Reach, identifier string) {
+	t.Helper()
+	if _, err := r.DB.DB.NewUpdate().Table("finding").
+		Set(`"closed_at" = ?`, time.Now().UTC().AddDate(0, 0, -2)).
+		Set(`"closed_because" = ?`, finding.Unexplained).
+		Where(`"vulnerability_id" IN (SELECT "id" FROM "vulnerability" WHERE "identifier" = ?)`, identifier).
+		Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestADropLeftNotDoneMovesTheProjectedDate(t *testing.T) {
+	// Both issues open ten days back; CVE-2026-9999 leaves two days back by a
+	// closure that is no fix, a departure left, not done. The line falls
+	// from two to one over the four days read, so the pace is a quarter a
+	// day and zero is reached; the departure is a mark and still in the
+	// pace.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		openedTenDaysBack(t, r)
+		closedNoFix(t, r, "CVE-2026-9999")
+		since := time.Now().UTC().AddDate(0, 0, -3).Format(time.DateOnly)
+
+		moves := askOver(t, r, "private", `{"text":"SELECT moved_at, COUNT(*) FILTER (WHERE move = 'left_not_done') `+
+			`AS left_not_done, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves `+
+			`WHERE product = 'mine' EVERY moved_at DAY SINCE DATE '`+since+`'"}`)
+		left, done := 0, 0
+		for _, row := range moves.Rows {
+			left += int(row[1].(float64))
+			done += int(row[2].(float64))
+		}
+		if left != 1 || done != 0 {
+			t.Fatalf("the moves answered %v, want one left, not done and nothing done", moves.Rows)
+		}
+		p := askOver(t, r, "private", `{"text":"SELECT as_of, COUNT(*) AS open FROM backlog WHERE product = 'mine' `+
+			`AND dismissed = FALSE EVERY as_of DAY SINCE DATE '`+since+`' PROJECT open TOWARD 0"}`).Projection
+		if p == nil || p.Pace.Days != 4 || p.Pace.From != 2 || p.Pace.To != 1 || p.Pace.Marks != 0 ||
+			p.Pace.PerDay != 0.25 || !p.Pace.Converging || len(p.Targets) != 1 || p.Targets[0].ReachedOn == "" {
+			t.Errorf("the projection answered %+v, want two to one over four days, a quarter a day, and a date", p)
+		}
+	})
 }
 
 // undisclosed makes one issue's findings undisclosed.

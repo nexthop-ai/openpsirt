@@ -66,7 +66,7 @@ alike; § Burndown adds what a dismissal answers.
 | `returned_after_gap` | Returned, its last departure a removal by an upload that moved its build's inventory sharply; drawn as a mark, never a bar |
 | `fixed`, drawn as corrected | Open at the end of the day before, closed at this one's end, every closure in the day a resolution (`design-docs/analytics.md` § The counting unit) or a statement and one a resolution, and not open since |
 | `baseline` | Open at the day's end for the first time, brought by a build's first scan; drawn as a mark, never a bar |
-| `left_not_done` | Open at the end of the day before, not at this one's end, and neither fixed nor dismissed: every closure that took it out no progress, or open again since; drawn as a mark, never a bar |
+| `left_not_done` | Open at the end of the day before, not at this one's end, and neither fixed nor dismissed: every closure that took it out no progress, or open again since; drawn as a mark, never a bar, and counted in the projection's pace |
 
 | Rule | Reason |
 |---|---|
@@ -268,8 +268,9 @@ where the reader turns the floor off.
 | Where what is left is at the target, no date is given; with the floor on the screen says nothing with a fix is left | The floor is never above what is left, so at it everything with a fix is done |
 | Where the rate is zero or below, there is no date; the screen says it is not converging and how many a day the backlog grows by | A line drawn to a date that never comes reads as a plan |
 | An issue moving onto or off the floor is no move of the rate | A fix published upstream is not work done here |
-| Marks are out of the rate: what they moved the line by in the window is taken off its fall, a first scan and a return after a gap added back, a departure not done taken away | A first scan, a restored inventory and a departure that is no fix are not work |
-| The answer states the window's days, the count at its start and today, and what the marks moved it by | A reader checks the rate against the line drawn |
+| First scans and returns after a gap are out of the rate: what they brought into the line in the window is added back to its fall | The inventory arriving or put right is not work |
+| A departure left, not done is in the rate | The line it lowers stays lower, and the date follows the line |
+| The answer states the window's days, the count at its start and today, and what first scans and returns after a gap brought in | A reader checks the rate against the line drawn |
 
 ### Narrowing
 

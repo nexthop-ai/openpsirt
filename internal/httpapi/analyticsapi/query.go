@@ -173,9 +173,9 @@ type QueryPaceBody struct {
 	Days       int     `json:"days" doc:"The latest days the pace is read over: those asked, or every day where fewer are answered"`
 	From       int     `json:"from" doc:"The projected count at the start of those days"`
 	To         int     `json:"to" doc:"The projected count at the end of the last of those days"`
-	Marks      int     `json:"marks" doc:"What the marks moved the count by over those days, in less out: first scans and returns after a gap in, departures not done out. Zero on code_findings"`
-	PerDay     float64 `json:"per_day" doc:"How far the count falls a day, the marks taken out: from less to, plus marks, over the days. Zero or below is a level not converging"`
-	Converging bool    `json:"converging" doc:"Whether the count fell over those days, the marks taken out"`
+	Marks      int     `json:"marks" doc:"What first scans and returns after a gap moved the count by over those days, the marks the pace leaves out. Zero on code_findings"`
+	PerDay     float64 `json:"per_day" doc:"How far the count falls a day, first scans and returns after a gap taken out: from less to, plus marks, over the days. Zero or below is a level not converging"`
+	Converging bool    `json:"converging" doc:"Whether the count fell over those days, first scans and returns after a gap taken out"`
 }
 
 // QueryReachedBody is one target of a projection.
@@ -765,7 +765,7 @@ func registerQuery(api huma.API, in core.Deps) {
 			"`project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward " +
 			"one or more targets, each another count or a number, and answers `projection`: the pace, the day " +
 			"each target is reached, and the projected line's points. The pace is the count's own fall over the " +
-			"latest days, less what first scans, returns after a gap and departures not done moved it by. On " +
+			"latest days, less what first scans and returns after a gap moved it by. On " +
 			"`backlog` the query keeps `dismissed` false and holds no `fix_released` filter, since a published fix " +
 			"moves that line with no work done.\n\n" +
 			"Every name is one the catalog lists; an unknown name, a value of the wrong type or " +

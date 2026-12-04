@@ -243,10 +243,11 @@ func (p *projectChecked) ofCodeFindings(e *everyChecked, measures []checkedMeasu
 
 // project is the projection of the count at p.measure from what each count
 // holds today and at day 0's start, the projected count's level at day 0's
-// start and each day's end, and what the marks moved it by each day. The line runs from today toward the first target at the pace, a
-// point at each period's end, to the day it reaches it, or to the chart's
-// edge where that is later: as far past today as day 0 is before it, a
-// period at least.
+// start and each day's end, and what first scans and returns after a gap
+// brought into it each day. The line runs from today toward the first
+// target at the pace, a point at each period's end, to the day it reaches
+// it, or to the chart's edge where that is later: as far past today as day
+// 0 is before it, a period at least.
 func (p *projectChecked) project(e *everyChecked, measures []checkedMeasure, today func(int) int,
 	then func(int) *int, levels, marks []int, since, now time.Time) *Projected {
 	left := today(p.measure)

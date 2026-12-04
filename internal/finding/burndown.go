@@ -32,14 +32,15 @@ const MostBurndownDays = 730
 // years. A date further out says nothing anybody plans by.
 const mostProjectionDays = 10 * 365
 
-// Marked is what a day's marks moved the level by in the bands kept: a first
-// scan and an inventory put right in, a departure not done out.
+// Marked is what a day's marks a pace leaves out moved the level by in the
+// bands kept: a first scan and an inventory put right, both in. A departure
+// not done is in the pace, since the line it lowers stays lower.
 func (p *BurnPoint) Marked(kept func(band string) bool) int {
 	n := 0
-	for name, sign := range map[string]int{MovedBaseline: 1, MovedRestored: 1, MovedDeparted: -1} {
+	for _, name := range []string{MovedBaseline, MovedRestored} {
 		for word, m := range p.Moved[name] {
 			if kept(Band(word)) {
-				n += sign * m
+				n += m
 			}
 		}
 	}
@@ -124,10 +125,10 @@ type Projection struct {
 	// fewer are held.
 	Days int
 	// From and To are the level at the start of those days and at the end
-	// of the last, and Marks what the marks moved it by over them, in less
-	// out.
+	// of the last, and Marks what the first scans and the returns after a
+	// gap moved it by over them, the marks a pace leaves out.
 	From, To, Marks int
-	// PerDay is the line's own fall a day, the marks taken out: From less
+	// PerDay is the line's own fall a day, those marks taken out: From less
 	// To, plus Marks, over Days. Converging is whether it is above zero, and
 	// ReachedOn the day the line reaches the target at that pace, where it
 	// does and is above it today.
@@ -605,14 +606,14 @@ func openAcross(rows []trendRow, closed int) bool {
 // Projected is the pace of the latest days of a level, and the day it
 // reaches a target from what it holds on the last day. Levels is the level at
 // the start of the first day, then at the end of each; marks is what the
-// marks moved it by each day, in less out; days is how many of the latest are
+// marks a pace leaves out moved it by each day; days is how many of the latest are
 // read, every one where fewer are held. Now is the moment the days were worked
 // out at, whose day the date is counted from.
 //
 // The pace is the drawn line's own slope over the window, so a lump of work
-// inside it shows at the size the line falls by. The marks are taken out of
-// it: a first scan, an inventory put right and a departure that is not done
-// are no work.
+// inside it shows at the size the line falls by. A first scan and an
+// inventory put right are taken out of it, as no work; a departure not done
+// stays in, since the line it lowers stays lower.
 func Projected(levels, marks []int, days, target int, now time.Time) Projection {
 	n := len(marks)
 	start := max(0, n-days)
