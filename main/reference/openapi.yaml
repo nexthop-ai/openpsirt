@@ -11128,11 +11128,14 @@ components:
     QueryCondition:
       additionalProperties: false
       properties:
+        exclude:
+          description: Whether the values are left out and every other value kept, as NOT IN writes it. In where, only on a field whose catalog entry says excludes; in a count's own where, on any field it takes but true or false
+          type: boolean
         field:
-          description: The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one
+          description: The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one kept
           type: string
         values:
-          description: "The values kept: text for a text field, true or false for a boolean one. A finding holding any of them is kept"
+          description: "The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out"
           items: {}
           type:
             - array
@@ -11151,7 +11154,7 @@ components:
           description: The measure counted, by its catalog name
           type: string
         where:
-          description: The conditions this count alone holds to, on top of the query's where, each on a different field the table's catalog marks counted. A severity condition here keeps the bands named, never a band and every worse one
+          description: The conditions this count alone holds to, on top of the query's where, each on a different field the table's catalog marks counted. A severity condition here keeps the bands named, or leaves them out, never a band and every worse one. A true or false field is never left out
           items:
             $ref: "#/components/schemas/QueryCondition"
           type:
@@ -11195,6 +11198,9 @@ components:
         description:
           description: What it holds
           type: string
+        excludes:
+          description: Whether a filter on it may leave its values out and keep the rest, with exclude
+          type: boolean
         filter:
           description: Whether a query may filter on it
           type: boolean

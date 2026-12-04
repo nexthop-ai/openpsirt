@@ -566,6 +566,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The catalog">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#values-left-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Values left out
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -983,6 +1000,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The catalog">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#values-left-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Values left out
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1213,10 +1247,18 @@ answer over time and need <code>EVERY</code>.</p>
 <td>Breaks down by</td>
 <td><code>severity</code>, <code>product</code>, <code>ecosystem</code>, <code>fix_state</code>, <code>exploited</code>, <code>held</code>, and <code>branch_or_tag</code>, <code>variant</code> and <code>release</code> beside one product</td>
 </tr>
+<tr>
+<td>Filters on</td>
+<td>Each of those, and <code>component</code></td>
+</tr>
 </tbody>
 </table>
 <pre><code class="language-sql">SELECT fix_state, COUNT(DISTINCT issue) FROM open_findings
 WHERE severity = 'critical' GROUP BY fix_state
+</code></pre>
+<p>Everything but the kernel:</p>
+<pre><code class="language-sql">SELECT severity, COUNT(*) FROM open_findings
+WHERE product = 'sonic' AND component NOT IN ('linux') GROUP BY severity
 </code></pre>
 <h3 id="open-findings-over-time">Open findings over time<a class="headerlink" href="#open-findings-over-time" title="Permanent link">&para;</a></h3>
 <table>
@@ -1507,8 +1549,70 @@ on, the values a closed field takes, and this deployment's bounds on one query.<
 <td>Beside a <code>product</code> filter naming one</td>
 <td>Beside a <code>product</code> filter naming one</td>
 </tr>
+<tr>
+<td><code>component</code></td>
+<td>Component names: the name a component holds, or one a build stated it under, at any version</td>
+<td>No</td>
+<td>Yes, one or several</td>
+</tr>
 </tbody>
 </table>
+<h3 id="values-left-out">Values left out<a class="headerlink" href="#values-left-out" title="Permanent link">&para;</a></h3>
+<p><code>NOT IN</code>, or <code>"exclude": true</code> on a condition, leaves the values out and keeps
+the rest. One component can hold most of an image's findings.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Left out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>severity</code> on <code>open_findings</code>, and in a count's own <code>FILTER</code> on any table</td>
+<td>The other bands</td>
+</tr>
+<tr>
+<td><code>severity</code> filtering <code>backlog</code> or <code>moves</code></td>
+<td>Refused, naming the bands to send</td>
+</tr>
+<tr>
+<td><code>exploited</code>, <code>held</code>, <code>fix_released</code>, <code>dismissed</code></td>
+<td>Refused, naming the other value</td>
+</tr>
+<tr>
+<td><code>fix_state</code>, <code>product</code>, and <code>move</code> on <code>moves</code></td>
+<td>The other values</td>
+</tr>
+<tr>
+<td><code>branch_or_tag</code>, <code>variant</code></td>
+<td>The product's other branches and tags, or variants, beside one product kept</td>
+</tr>
+<tr>
+<td><code>release</code></td>
+<td>The product's other tags; a finding on a branch is in no release</td>
+</tr>
+<tr>
+<td><code>ecosystem</code> on <code>open_findings</code></td>
+<td>The other ecosystems, <code>none</code> included</td>
+</tr>
+<tr>
+<td><code>component</code></td>
+<td>Components holding none of the names</td>
+</tr>
+<tr>
+<td><code>component</code>, <code>purl</code> and <code>ecosystem</code> on <code>backlog</code> and <code>moves</code></td>
+<td>Components none of the names or prefixes choose; one with no identifier is chosen by no prefix, so it is kept; <code>none</code> is refused</td>
+</tr>
+<tr>
+<td><code>product</code>, <code>branch_or_tag</code>, <code>variant</code> and <code>beneath</code> over time, and the code finding tables' filters</td>
+<td>Refused, naming the value or values to keep</td>
+</tr>
+</tbody>
+</table>
+<p>A product left out names no one product, so <code>branch_or_tag</code>, <code>variant</code> and
+<code>release</code> beside it are refused. Leaving out every value of a closed field is
+refused.</p>
 <p>Release over release, the twelve latest:</p>
 <pre><code class="language-sql">SELECT release, COUNT(*) FROM open_findings WHERE product = 'sonic'
 GROUP BY release ORDER BY release DESC LIMIT 12
@@ -1638,7 +1742,12 @@ with nothing in it as zero; the time column comes first.</p>
 <td>Break down <code>code_findings</code>, one at a time; filter either code finding table on <code>series</code> or <code>method</code></td>
 </tr>
 <tr>
-<td><code>product</code>, <code>branch_or_tag</code>, <code>variant</code>, <code>ecosystem</code>, <code>component</code>, <code>purl</code>, <code>beneath</code> and its refinements</td>
+<td><code>ecosystem</code>, <code>component</code>, <code>purl</code> on <code>backlog</code> and <code>moves</code></td>
+<td>One value or several, kept or left out</td>
+<td>Filter</td>
+</tr>
+<tr>
+<td><code>product</code>, <code>branch_or_tag</code>, <code>variant</code>, <code>beneath</code> and its refinements, and <code>component</code> and <code>component_version</code> on the code finding tables</td>
 <td>One value each</td>
 <td>Filter; the code finding tables take <code>component</code>, <code>component_version</code>, <code>beneath</code> and its refinements but <code>beneath_purl</code></td>
 </tr>
@@ -1781,7 +1890,7 @@ answer).</p>
 </tr>
 <tr>
 <td><code>where</code></td>
-<td>One condition per field: <code>field</code> and the <code>values</code> kept. A finding holding any value passes; every condition holds</td>
+<td>One condition per field: <code>field</code>, <code>values</code>, and <code>exclude</code>, true where the values are left out. A finding holding any value passes, or with <code>exclude</code> fails; every condition holds</td>
 <td>Nothing filtered</td>
 </tr>
 <tr>
@@ -1895,6 +2004,11 @@ naming the character it starts at.</p>
 <td>One condition's <code>values</code></td>
 </tr>
 <tr>
+<td><code>column NOT IN ('a', 'b')</code></td>
+<td>Keeps rows holding none of the values</td>
+<td>One condition's <code>values</code>, with <code>exclude</code></td>
+</tr>
+<tr>
 <td><code>TRUE</code>, <code>FALSE</code></td>
 <td>A boolean value</td>
 <td><code>true</code>, <code>false</code></td>
@@ -1962,7 +2076,7 @@ naming the character it starts at.</p>
 </tr>
 <tr>
 <td>A count's own <code>FILTER</code></td>
-<td>Names only the fields the catalog marks <code>counted</code>; a severity there keeps the bands named, never a band and every worse one</td>
+<td>Names only the fields the catalog marks <code>counted</code>; a severity there keeps the bands named, or leaves them out, never a band and every worse one; a true or false field is never left out</td>
 </tr>
 <tr>
 <td>A measure counted twice</td>
@@ -1974,8 +2088,9 @@ naming the character it starts at.</p>
 </tr>
 </tbody>
 </table>
-<p>Not offered, each refused by name: <code>OR</code>, <code>NOT</code>, comparisons other than <code>=</code> and
-<code>IN</code> (<code>&lt;&gt;</code>, <code>&lt;</code>, <code>LIKE</code>, <code>BETWEEN</code>, <code>IS NULL</code>), <code>JOIN</code> and other tables,
+<p>Not offered, each refused by name: <code>OR</code>, <code>NOT</code> anywhere but in <code>NOT IN</code>,
+comparisons other than <code>=</code>, <code>IN</code> and <code>NOT IN</code> (<code>&lt;&gt;</code>, <code>!=</code>, <code>&lt;</code>, <code>LIKE</code>,
+<code>BETWEEN</code>, <code>IS NULL</code>), <code>JOIN</code> and other tables,
 subqueries, <code>WITH</code>, <code>UNION</code>, <code>HAVING</code>, <code>OFFSET</code>, <code>SELECT *</code>, <code>AS</code> anywhere
 but after a count or a projection, functions
 other than <code>COUNT</code>, a second <code>ORDER BY</code> key, double-quoted identifiers,
@@ -2319,6 +2434,14 @@ syntax.</p>
 <tr>
 <td>A severity filter over time that skips a band</td>
 <td>Every band from <code>critical</code> down to the least kept</td>
+</tr>
+<tr>
+<td>Values left out of a field that only keeps</td>
+<td>What the refusal names: the other value, the bands or values to keep, or the one value</td>
+</tr>
+<tr>
+<td>Every value of a closed field left out</td>
+<td>Fewer values left out</td>
 </tr>
 <tr>
 <td>A breakdown over time the table does not offer, <code>sort</code> or <code>limit</code> over time, <code>opened_at</code> included</td>
