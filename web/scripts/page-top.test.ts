@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 // @ts-expect-error - a gate script, which is plain ESM with no types of its own
-import { checkedNothing, sweep, unscrolledPagers } from "./page-top.mjs";
+import { checkedNothing, unscrolledPagers } from "./page-top.mjs";
 
 describe("a list paging without the scroll to its top", () => {
   it("is reported where a state setter is the pager's move", () => {
@@ -57,12 +57,6 @@ describe("a list paging without the scroll to its top", () => {
       `const a = <Paged shown={1} total={2} limit={50} />;`,
     ];
     for (const way of ways) expect(unscrolledPagers("x.tsx", way).found, way).toEqual([]);
-  });
-
-  it("finds every pager in the interface bringing its list to its top", () => {
-    const swept = sweep();
-    expect(checkedNothing(swept)).toBe("");
-    expect(swept.found).toEqual([]);
   });
 });
 

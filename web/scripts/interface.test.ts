@@ -16,6 +16,8 @@ import { sweep as prose, sweepNames as names } from "./screen-copy.mjs";
 import { sweep as printedHeads } from "./printed-heads.mjs";
 // @ts-expect-error - a gate script, which is plain ESM with no types of its own
 import { sweep as stateColors } from "./state-colors.mjs";
+// @ts-expect-error - a gate script, which is plain ESM with no types of its own
+import { checkedNothing as pagersCheckedNothing, sweep as pagers } from "./page-top.mjs";
 
 // The whole tree is parsed once, which takes 1.3 s on two cores under the full
 // suite with coverage on and several seconds on a 2-vCPU CI runner. The
@@ -77,5 +79,11 @@ describe("the interface", { timeout: WHOLE_TREE_MS }, () => {
     expect(files, "no screens were found, so this checked nothing").toBeGreaterThan(0);
     expect(done, "no state class is drawn as done, so this checked nothing").not.toEqual([]);
     expect(found).toEqual([]);
+  });
+
+  it("finds every pager in the interface bringing its list to its top", () => {
+    const swept = pagers();
+    expect(pagersCheckedNothing(swept)).toBe("");
+    expect(swept.found).toEqual([]);
   });
 });
