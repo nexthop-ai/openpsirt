@@ -25,6 +25,9 @@ func backlogSteps(ctx context.Context, store *finding.Store, who access.Subject,
 	if err != nil {
 		return nil, err
 	}
+	if _, err := reconciled(burned); err != nil {
+		return nil, err
+	}
 	out := make([]finding.Point, 0, len(burned.Points))
 	for _, p := range burned.Points {
 		if err := splitByBand(p); err != nil {
@@ -61,6 +64,7 @@ func splitByBand(p finding.BurnPoint) error {
 	for move, n := range map[string]int{
 		finding.MovedNew: p.New, finding.MovedReturned: p.Returned, finding.MovedFixed: p.Fixed,
 		finding.MovedDismissed: p.Dismissed, finding.MovedRestored: p.Restored, finding.MovedBaseline: p.Baseline,
+		finding.MovedDeparted: p.Departed,
 	} {
 		split := 0
 		for band, m := range p.Moved[move] {

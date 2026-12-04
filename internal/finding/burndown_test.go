@@ -104,7 +104,7 @@ func (f *fixture) upstreamOf(t *testing.T, component int64) string {
 }
 
 // burned is the sum of each flow over a burndown, and what is left at its end.
-type burned struct{ left, fresh, returned, fixed, dismissed, restored, baseline int }
+type burned struct{ left, fresh, returned, fixed, dismissed, restored, baseline, departed int }
 
 func burnedOver(b *finding.Burndown) burned {
 	var out burned
@@ -115,6 +115,7 @@ func burnedOver(b *finding.Burndown) burned {
 		out.dismissed += p.Dismissed
 		out.restored += p.Restored
 		out.baseline += p.Baseline
+		out.departed += p.Departed
 	}
 	if len(b.Points) > 0 {
 		out.left = b.Points[len(b.Points)-1].Left
@@ -170,6 +171,9 @@ func (f *fixture) burndownBy(t *testing.T, who access.Subject, since time.Time, 
 	b, err := f.store.Burndown(t.Context(), who, finding.Scope{}, since, least, within, true)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := reconciled(b); err != nil {
+		t.Error(err)
 	}
 	return b
 }

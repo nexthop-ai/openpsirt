@@ -308,7 +308,7 @@ func TestAQueryOverTimeAnswersAPeriodARowAndAValueARow(t *testing.T) {
 				arrived += int(row[2].(float64))
 			}
 		}
-		if len(moves.Rows) != 2*6 || moves.Columns[0].Name != "moved_at" || arrived != 2 {
+		if len(moves.Rows) != 2*7 || moves.Columns[0].Name != "moved_at" || arrived != 2 {
 			t.Errorf("two weeks of moves by move answered %v, want both issues arriving in them", moves.Rows)
 		}
 

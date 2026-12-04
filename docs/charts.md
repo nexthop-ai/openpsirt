@@ -113,7 +113,7 @@ WHERE dismissed = FALSE EVERY as_of WEEK LAST 26 WEEKS GROUP BY fix_released
 | Name | `moves` |
 | One row | A move of an issue at a component into or out of the backlog no dismissal answers |
 | Time columns | `moved_at`, the day it moved; `built_at`, the build date it came with |
-| Answers | What arrives and what leaves each period: `new`, `returned`, `fixed`, `dismissed`, `baseline`, `returned_after_gap` |
+| Answers | What arrives and what leaves each period: `new`, `returned`, `fixed`, `dismissed`, `baseline`, `returned_after_gap`, `left_not_done` |
 | Breaks down by | `move`, `severity`; by `built_at`, `move` alone |
 
 ```sql
@@ -285,7 +285,7 @@ with nothing in it as zero; the time column comes first.
 | `severity` | `critical`, `high`, `medium`, `low` | Break down `backlog` and `moves`; filter either as a band and every worse one: `["critical", "high"]` |
 | `fix_released` | `true` where a fixed version was out | Break down or filter `backlog` |
 | `dismissed` | `true` where a dismissal answered the issue at the component | Break down or filter `backlog` |
-| `move` | `new`, `returned`, `fixed`, `dismissed`, `baseline` (a first scan's), `returned_after_gap` on `moves`; `opened`, `fixed` on `code_moves` | Break down or filter `moves` and `code_moves` |
+| `move` | `new`, `returned`, `fixed`, `dismissed`, `baseline` (a first scan's), `returned_after_gap`, `left_not_done` (out by a closure that is no fix, or out and since back) on `moves`; `opened`, `fixed` on `code_moves` | Break down or filter `moves` and `code_moves` |
 | `tier`, `series`, `method` | The rule's tier, the analyzer series, the testing method | Break down `code_findings`, one at a time; filter either code finding table on `series` or `method` |
 | `ecosystem`, `component`, `purl` on `backlog` and `moves` | One value or several, kept or left out | Filter |
 | `product`, `branch_or_tag`, `variant`, `beneath` and its refinements, and `component` and `component_version` on the code finding tables | One value each | Filter; the code finding tables take `component`, `component_version`, `beneath` and its refinements but `beneath_purl` |
@@ -654,6 +654,7 @@ SELECT moved_at,
        COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed,
        COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan,
        COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap,
+       COUNT(*) FILTER (WHERE move = 'left_not_done') AS left_not_done,
        COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added,
        COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done
 FROM moves WHERE product = 'mine'
@@ -666,7 +667,7 @@ EVERY moved_at DAY SINCE DATE '2026-11-01'
 | At this pace, dotted | The first answer's `projection.points`; the line runs to `no_fix_yet` and stops there |
 | The day the floor is reached | `projection.targets[0].reached_on` |
 | New and returned above a zero line, fixed and dismissed below it | The second query's columns, the display setting fixed and dismissed below zero |
-| First scan and Returned after a gap as dashed rules | The display marking `first_scan` and `returned_after_a_gap` |
+| First scan, Returned after a gap and Left, not done as dashed rules | The display marking `first_scan`, `returned_after_a_gap` and `left_not_done` |
 | Added and done since day 0 | The display drawing `added` and `done` as running totals in a third panel |
 
 Turning "Stop at no fix" off sends the first query with `TOWARD 0` alone.

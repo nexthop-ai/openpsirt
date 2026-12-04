@@ -60,6 +60,7 @@ export function burndownQueries(
         moved(["dismissed"], "dismissed"),
         moved(["baseline"], "first_scan"),
         moved(["returned_after_gap"], "returned_after_a_gap"),
+        moved(["left_not_done"], "left_not_done"),
         moved(["new", "returned"], "added"),
         moved(["fixed", "dismissed"], "done"),
       ],
@@ -71,7 +72,8 @@ export function burndownQueries(
 
 // How the burndown is displayed: what is open in the accent with its count at
 // its end, the no-fix floor dashed beneath it, the moves above and below a
-// zero line, first scans and returns after a gap marked rather than counted,
+// zero line, first scans, returns after a gap and departures not done marked
+// rather than counted,
 // and what was added and done as running totals in a panel of their own.
 const BURNDOWN_DISPLAY: Display = {
   title: "Open",
@@ -84,7 +86,7 @@ const BURNDOWN_DISPLAY: Display = {
     added: { color: "sev-high", running: true, end: true, panel: 2 },
     done: { color: "ok", running: true, end: true, panel: 2 },
   },
-  marks: ["first_scan", "returned_after_a_gap"],
+  marks: ["first_scan", "returned_after_a_gap", "left_not_done"],
 };
 
 // The burndown as a chart.

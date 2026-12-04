@@ -67,14 +67,19 @@ type BurnPoint struct {
 	Dismissed int
 	// Restored, Baseline and FirstScans are marks, never moves: an inventory
 	// a sharp removal broke put right, what a build's first scan brought, and
-	// how many builds were first scanned that day.
+	// how many builds were first scanned that day. Departed is the mark out:
+	// left the backlog and not done, by a closure that is no progress or by
+	// one it has since come back from. Every departure is fixed, dismissed or
+	// departed, so a day's change in Left is its moves and marks in less its
+	// moves and marks out.
 	Restored   int
 	Baseline   int
 	FirstScans int
+	Departed   int
 	// Moved splits each move by the severity its issue held: a move in at
 	// the day's end, a move out at the day before's. It is keyed by the
-	// move's own field name, New, Returned, Fixed, Dismissed, Restored and
-	// Baseline, then by severity.
+	// move's own field name, New, Returned, Fixed, Dismissed, Restored,
+	// Baseline and Departed, then by severity.
 	Moved map[string]map[string]int
 }
 
@@ -86,6 +91,7 @@ const (
 	MovedDismissed = "Dismissed"
 	MovedRestored  = "Restored"
 	MovedBaseline  = "Baseline"
+	MovedDeparted  = "Departed"
 )
 
 // move counts one move on a day at the severity its issue held.
@@ -462,22 +468,28 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 					points[k].move(MovedNew, is.held)
 				}
 			case was.left && !is.left:
-				// Done only where it has stayed done through now.
-				if lastLeft.After(bound(k + 1)) {
-					break
-				}
-				if is.present {
+				// Done only where it has stayed done through now; every other
+				// departure is the mark out, so the line's every move down is
+				// a move or a mark.
+				switch {
+				case lastLeft.After(bound(k + 1)):
+					points[k].Departed++
+					points[k].move(MovedDeparted, was.held)
+				case is.present:
 					points[k].Dismissed++
 					points[k].move(MovedDismissed, was.held)
-					break
-				}
-				switch leftBy(group, bound(k), bound(k+1)) {
-				case byFix:
-					points[k].Fixed++
-					points[k].move(MovedFixed, was.held)
-				case byStatement:
-					points[k].Dismissed++
-					points[k].move(MovedDismissed, was.held)
+				default:
+					switch leftBy(group, bound(k), bound(k+1)) {
+					case byFix:
+						points[k].Fixed++
+						points[k].move(MovedFixed, was.held)
+					case byStatement:
+						points[k].Dismissed++
+						points[k].move(MovedDismissed, was.held)
+					default:
+						points[k].Departed++
+						points[k].move(MovedDeparted, was.held)
+					}
 				}
 			}
 			was = is
@@ -528,12 +540,17 @@ const (
 	byStatement
 )
 
-// departed reads the closures of an issue's rows in the interval after one
+// leftBy reads the closures of an issue's rows in the interval after one
 // moment through another: a fix where every closure resolves or is a
 // statement and one resolves, a statement where every one is a statement.
+//
+// A closure that is no progress, with another row of the issue open across
+// it, is passed over: the issue stayed in the backlog through it, so it took
+// nothing out. A version bump carrying the issue and a fix later the same day
+// is a supersession then an upgrade, and the upgrade is how it left.
 func leftBy(rows []trendRow, after, through time.Time) leaving {
 	fixed, stated := false, false
-	for _, row := range rows {
+	for i, row := range rows {
 		if row.ClosedAt == nil || !row.ClosedAt.After(after) || row.ClosedAt.After(through) {
 			continue
 		}
@@ -542,6 +559,7 @@ func leftBy(rows []trendRow, after, through time.Time) leaving {
 			fixed = true
 		case reason == Disclaimed:
 			stated = true
+		case openAcross(rows, i):
 		default:
 			return byNothing
 		}
@@ -553,6 +571,19 @@ func leftBy(rows []trendRow, after, through time.Time) leaving {
 		return byStatement
 	}
 	return byNothing
+}
+
+// openAcross is whether another of an issue's rows was open at the moment
+// one of them closed: opened at or before it, and closed after it or not at
+// all.
+func openAcross(rows []trendRow, closed int) bool {
+	at := *rows[closed].ClosedAt
+	for i, row := range rows {
+		if i != closed && !row.OpenedAt.After(at) && (row.ClosedAt == nil || row.ClosedAt.After(at)) {
+			return true
+		}
+	}
+	return false
 }
 
 // Projected is the pace of the latest days of a level, and the day it

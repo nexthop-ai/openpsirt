@@ -289,6 +289,7 @@ describe("the burndown chart", () => {
         "COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, " +
         "COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, " +
         "COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, " +
+        "COUNT(*) FILTER (WHERE move = 'left_not_done') AS left_not_done, " +
         "COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, " +
         "COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done " +
         "FROM moves WHERE product = 'sonic' EVERY moved_at DAY SINCE DATE '2026-10-01'",
