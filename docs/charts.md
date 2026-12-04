@@ -77,10 +77,18 @@ answer over time and need `EVERY`.
 | Time column | `opened_at`, the day the finding opened |
 | Answers | What is open now, by any breakdown; what is open now by the week it opened; release over release |
 | Breaks down by | `severity`, `product`, `ecosystem`, `fix_state`, `exploited`, `held`, and `branch_or_tag`, `variant` and `release` beside one product |
+| Filters on | Each of those, and `component` |
 
 ```sql
 SELECT fix_state, COUNT(DISTINCT issue) FROM open_findings
 WHERE severity = 'critical' GROUP BY fix_state
+```
+
+Everything but the kernel:
+
+```sql
+SELECT severity, COUNT(*) FROM open_findings
+WHERE product = 'sonic' AND component NOT IN ('linux') GROUP BY severity
 ```
 
 ### Open findings over time
@@ -205,6 +213,29 @@ curl -H "Authorization: Bearer $OPENPSIRT_TOKEN" "$OPENPSIRT/v1/query/catalog"
 | `exploited` | `true`, `false` | Yes | Yes |
 | `held` | `true`, `false`: whether a person or a team holds the finding | Yes | Yes |
 | `release` | The product's tags; groups come in the order the tags went out | Beside a `product` filter naming one | Beside a `product` filter naming one |
+| `component` | Component names: the name a component holds, or one a build stated it under, at any version | No | Yes, one or several |
+
+### Values left out
+
+`NOT IN`, or `"exclude": true` on a condition, leaves the values out and keeps
+the rest. One component can hold most of an image's findings.
+
+| Field | Left out |
+|---|---|
+| `severity` on `open_findings`, and in a count's own `FILTER` on any table | The other bands |
+| `severity` filtering `backlog` or `moves` | Refused, naming the bands to send |
+| `exploited`, `held`, `fix_released`, `dismissed` | Refused, naming the other value |
+| `fix_state`, `product`, and `move` on `moves` | The other values |
+| `branch_or_tag`, `variant` | The product's other branches and tags, or variants, beside one product kept |
+| `release` | The product's other tags; a finding on a branch is in no release |
+| `ecosystem` on `open_findings` | The other ecosystems, `none` included |
+| `component` | Components holding none of the names |
+| `component`, `purl` and `ecosystem` on `backlog` and `moves` | Components none of the names or prefixes choose; one with no identifier is chosen by no prefix, so it is kept; `none` is refused |
+| `product`, `branch_or_tag`, `variant` and `beneath` over time, and the code finding tables' filters | Refused, naming the value or values to keep |
+
+A product left out names no one product, so `branch_or_tag`, `variant` and
+`release` beside it are refused. Leaving out every value of a closed field is
+refused.
 
 Release over release, the twelve latest:
 
@@ -256,7 +287,8 @@ with nothing in it as zero; the time column comes first.
 | `dismissed` | `true` where a dismissal answered the issue at the component | Break down or filter `backlog` |
 | `move` | `new`, `returned`, `fixed`, `dismissed`, `baseline` (a first scan's), `returned_after_gap` on `moves`; `opened`, `fixed` on `code_moves` | Break down or filter `moves` and `code_moves` |
 | `tier`, `series`, `method` | The rule's tier, the analyzer series, the testing method | Break down `code_findings`, one at a time; filter either code finding table on `series` or `method` |
-| `product`, `branch_or_tag`, `variant`, `ecosystem`, `component`, `purl`, `beneath` and its refinements | One value each | Filter; the code finding tables take `component`, `component_version`, `beneath` and its refinements but `beneath_purl` |
+| `ecosystem`, `component`, `purl` on `backlog` and `moves` | One value or several, kept or left out | Filter |
+| `product`, `branch_or_tag`, `variant`, `beneath` and its refinements, and `component` and `component_version` on the code finding tables | One value each | Filter; the code finding tables take `component`, `component_version`, `beneath` and its refinements but `beneath_purl` |
 
 The burndown reads `backlog` with `dismissed = false`; the trend charts read it
 with no filter, every open issue at a component.
@@ -348,7 +380,7 @@ answer).
 |---|---|---|
 | `measures` | One or more measure names; each becomes a column after the breakdowns | Refused |
 | `by` | Breakdown names, in the order the columns take | One row of totals |
-| `where` | One condition per field: `field` and the `values` kept. A finding holding any value passes; every condition holds | Nothing filtered |
+| `where` | One condition per field: `field`, `values`, and `exclude`, true where the values are left out. A finding holding any value passes, or with `exclude` fails; every condition holds | Nothing filtered |
 | `sort` | `by`, a breakdown or measure of the query, and `descending` | The first measure, most first |
 | `limit` | The most groups answered, from 1 to the deployment's bound | The bound |
 
@@ -395,6 +427,7 @@ naming the character it starts at.
 | `LAST 12 WEEKS` | The last 12 periods, in EVERY's unit: `DAYS`, `WEEKS` or `MONTHS` | `every.last` |
 | `WHERE` conditions joined by `AND` | Keeps rows every condition holds for | `where` |
 | `column = 'value'`, `column IN ('a', 'b')` | Keeps rows holding the value, or one of them | One condition's `values` |
+| `column NOT IN ('a', 'b')` | Keeps rows holding none of the values | One condition's `values`, with `exclude` |
 | `TRUE`, `FALSE` | A boolean value | `true`, `false` |
 | `GROUP BY` | One group per combination of the columns; the same columns as `SELECT` | `by` |
 | `ORDER BY` one column or aggregate, `ASC` or `DESC` | Orders the groups; `ASC` where neither is written | `sort` |
@@ -411,12 +444,13 @@ naming the character it starts at.
 | One statement | One closing `;` at most |
 | Length | 4,096 characters at most |
 | `EVERY` | After `WHERE`, before `GROUP BY`; its column needs no `GROUP BY`; no `ORDER BY` or `LIMIT` beside it |
-| A count's own `FILTER` | Names only the fields the catalog marks `counted`; a severity there keeps the bands named, never a band and every worse one |
+| A count's own `FILTER` | Names only the fields the catalog marks `counted`; a severity there keeps the bands named, or leaves them out, never a band and every worse one; a true or false field is never left out |
 | A measure counted twice | Each count but one needs its own `AS` |
 | `PROJECT` | On `backlog` by `as_of` with `dismissed = FALSE` and no `fix_released` filter, or on `code_findings` by `as_of`, with no `GROUP BY`; the projected count holds no `FILTER` of its own; each target is another count or a whole number; the pace is 1 to 91 days or 1 to 13 weeks, 14 days where `PACE` is left out |
 
-Not offered, each refused by name: `OR`, `NOT`, comparisons other than `=` and
-`IN` (`<>`, `<`, `LIKE`, `BETWEEN`, `IS NULL`), `JOIN` and other tables,
+Not offered, each refused by name: `OR`, `NOT` anywhere but in `NOT IN`,
+comparisons other than `=`, `IN` and `NOT IN` (`<>`, `!=`, `<`, `LIKE`,
+`BETWEEN`, `IS NULL`), `JOIN` and other tables,
 subqueries, `WITH`, `UNION`, `HAVING`, `OFFSET`, `SELECT *`, `AS` anywhere
 but after a count or a projection, functions
 other than `COUNT`, a second `ORDER BY` key, double-quoted identifiers,
@@ -675,6 +709,8 @@ syntax.
 | A field its time column does not offer, such as `dismissed` by `built_at` | The field left out, or the other time column |
 | `code_findings` or `code_moves` without `since` or `last`, `code_findings` broken down two ways, `code_moves` broken down by anything but `move`, or `beneath` on either with no product | What the refusal names |
 | A severity filter over time that skips a band | Every band from `critical` down to the least kept |
+| Values left out of a field that only keeps | What the refusal names: the other value, the bands or values to keep, or the one value |
+| Every value of a closed field left out | Fewer values left out |
 | A breakdown over time the table does not offer, `sort` or `limit` over time, `opened_at` included | The table's breakdowns; rows come in period order |
 | `COUNT(DISTINCT …)` on `backlog`, `moves`, `code_findings` or `code_moves` | `COUNT(*)` |
 | A count's own `FILTER` on a field the catalog does not mark `counted`, or on a field its time column does not offer | A field the catalog marks `counted`, or the condition moved to the query's `WHERE` |
