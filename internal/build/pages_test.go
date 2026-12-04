@@ -57,9 +57,9 @@ func (p *pages) commit(dir string, files map[string]string) {
 	p.git(dir, "commit", "-q", "-m", "pages")
 }
 
-// newPages makes a remote whose branch holds one set, and a build adding
-// built on top of it.
-func newPages(t *testing.T, built map[string]string) *pages {
+// publishedPages makes a remote whose branch holds one set, a build checked
+// out on it, and a clone to push from.
+func publishedPages(t *testing.T) *pages {
 	t.Helper()
 	root := t.TempDir()
 	p := &pages{t: t, remote: filepath.Join(root, "remote.git"), build: filepath.Join(root, "build"),
@@ -70,10 +70,39 @@ func newPages(t *testing.T, built map[string]string) *pages {
 	p.commit(p.build, map[string]string{"versions.json": `[{"version":"main"}]`, "main/index.html": "one"})
 	p.git(p.build, "push", "-q", "origin", "gh-pages")
 	p.git(root, "clone", "-q", p.remote, p.pusher)
-	published := p.git(p.build, "rev-parse", "HEAD")
-	p.commit(p.build, built)
-	p.git(p.build, "bundle", "create", p.bundle, "gh-pages", "^"+published)
 	return p
+}
+
+// newPages makes a published branch and a build adding built on top of it,
+// bundled by the build step.
+func newPages(t *testing.T, built map[string]string) *pages {
+	t.Helper()
+	p := publishedPages(t)
+	p.commit(p.build, built)
+	if out, changed, ok := p.bundlePages(); !ok || !changed {
+		t.Fatalf("bundling a build with new pages answered changed=%v, passed=%v: %s", changed, ok, out)
+	}
+	return p
+}
+
+// bundlePages runs the build step's bundling in the build, answering what it
+// printed, whether it reported the pages changed, and whether it passed.
+func (p *pages) bundlePages() (string, bool, bool) {
+	p.t.Helper()
+	script, err := filepath.Abs("../../.github/scripts/bundle-pages.sh")
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	output := filepath.Join(p.t.TempDir(), "output")
+	cmd := exec.Command(script, p.bundle) //nolint:gosec // G204: this repository's own script, over a temporary repository
+	cmd.Dir = p.build
+	cmd.Env = append(isolated(), "GITHUB_OUTPUT="+output)
+	out, err := cmd.CombinedOutput()
+	written, readErr := os.ReadFile(output) //nolint:gosec // G304: a file this test named
+	if readErr != nil && !os.IsNotExist(readErr) {
+		p.t.Fatal(readErr)
+	}
+	return string(out), strings.Contains(string(written), "changed=true"), err == nil
 }
 
 // elsewhere publishes another set while the build ran.
@@ -170,5 +199,28 @@ func TestPagesTheBranchAlreadyHoldsArePublished(t *testing.T) {
 	}
 	if after := p.git(p.remote, "rev-parse", "gh-pages"); after != before {
 		t.Error("pages the branch already held were pushed again")
+	}
+}
+
+func TestPagesWithNothingNewOverThePublishedBranchAreNotBundled(t *testing.T) {
+	p := publishedPages(t)
+	out, changed, ok := p.bundlePages()
+	if !ok {
+		t.Fatalf("bundling a build with nothing new failed: %s", out)
+	}
+	if changed {
+		t.Error("a build with nothing new reported its pages changed, so the publish job would run")
+	}
+	if _, err := os.Stat(p.bundle); !os.IsNotExist(err) {
+		t.Errorf("a build with nothing new left a bundle: %v", err)
+	}
+}
+
+func TestPagesThatCannotBeListedFailTheBuild(t *testing.T) {
+	p := publishedPages(t)
+	p.git(p.build, "checkout", "-q", "--detach")
+	p.git(p.build, "branch", "-q", "-D", "gh-pages")
+	if out, changed, ok := p.bundlePages(); ok || changed {
+		t.Errorf("a build with no pages branch answered changed=%v, passed=%v: %s; want it failed", changed, ok, out)
 	}
 }

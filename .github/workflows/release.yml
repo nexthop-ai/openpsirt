@@ -452,8 +452,9 @@ jobs:
 
   # The documentation is built where nothing can write: mkdocs and its
   # plugins run here, from pip. The pages branch it commits leaves as a git
-  # bundle, and the job holding the write applies it to the published
-  # branch and pushes it. Neither job is in the group docs.yml uses: a newer
+  # bundle, through bundle-pages.sh, and the job holding the write applies it
+  # to the published branch and pushes it. A build that changed no page makes
+  # no bundle, and that job is skipped. Neither job is in the group docs.yml uses: a newer
   # run queued in a group cancels the one waiting there, and a release's
   # pages would be lost. Two builds racing on gh-pages cannot leave a version
   # directory with no entry in the switcher: push-pages.sh applies a build's
@@ -463,6 +464,8 @@ jobs:
     name: Build the documentation
     needs: [name, publish]
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.pages.outputs.changed }}
     permissions:
       contents: read
     steps:
@@ -494,6 +497,7 @@ jobs:
       # The pages name the release a reader deploys, and this build names the
       # tag it was started by rather than looking for the newest one.
       - name: Build under this version
+        id: pages
         env:
           LATEST: ${{ needs.name.outputs.latest }}
           DOCS_RELEASE: ${{ github.ref_name }}
@@ -509,11 +513,9 @@ jobs:
                  fi ;;
           esac
           mkdir -p bin
-          # The bundle holds what is new since the published branch, or the
-          # whole branch where there is none.
-          published=$(git rev-parse --verify -q origin/gh-pages || true)
-          git bundle create bin/pages.bundle gh-pages ${published:+"^$published"}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+          .github/scripts/bundle-pages.sh bin/pages.bundle
+      - if: steps.pages.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: pages
           path: bin/pages.bundle
@@ -522,6 +524,7 @@ jobs:
   docs:
     name: Publish the documentation
     needs: docs-build
+    if: needs.docs-build.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -8,8 +8,9 @@ on:
 # Read at the top, so a job added later starts with no write token and has to
 # ask. The documentation is built where nothing can write: mkdocs and its
 # plugins run there, from pip. The pages branch it commits leaves as a git
-# bundle, and the one job holding the write applies it to the published branch
-# and pushes it, through push-pages.sh.
+# bundle, through bundle-pages.sh, and the one job holding the write applies it
+# to the published branch and pushes it, through push-pages.sh. A build that
+# changed no page makes no bundle, and that job is skipped.
 permissions:
   contents: read
 
@@ -20,6 +21,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.pages.outputs.changed }}
     steps:
       # Full history and tags: mike needs the documentation branch, and the
       # pages name the newest release tag reachable from main.
@@ -52,18 +55,17 @@ jobs:
       # its own directory. Once a release carries "latest", that is what a
       # visitor lands on; until then, unreleased work is. Set on every merge,
       # so a default that points anywhere else is put back.
-      - run: |
+      - id: pages
+        run: |
           if mike list --json | jq -e 'any(.[]; .aliases | index("latest"))' > /dev/null; then
             mike set-default latest
           else
             mike set-default main
           fi
           mkdir -p bin
-          # The bundle holds what is new since the published branch, or the
-          # whole branch where there is none.
-          published=$(git rev-parse --verify -q origin/gh-pages || true)
-          git bundle create bin/pages.bundle gh-pages ${published:+"^$published"}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+          .github/scripts/bundle-pages.sh bin/pages.bundle
+      - if: steps.pages.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: pages
           path: bin/pages.bundle
@@ -71,6 +73,7 @@ jobs:
 
   publish:
     needs: build
+    if: needs.build.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
       # The built set is pushed to the documentation branch.
