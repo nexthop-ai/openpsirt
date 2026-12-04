@@ -29,7 +29,7 @@ import (
 type QueryCondition struct {
 	Field   string `json:"field" doc:"The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one kept"`
 	Values  []any  `json:"values" doc:"The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out"`
-	Exclude bool   `json:"exclude,omitempty" doc:"Whether the values are left out and every other value kept, as NOT IN writes it. Only on a field whose catalog entry says excludes"`
+	Exclude bool   `json:"exclude,omitempty" doc:"Whether the values are left out and every other value kept, as NOT IN writes it. In where, only on a field whose catalog entry says excludes; in a count's own where, on any field it takes but true or false"`
 }
 
 // QuerySort is the order of a query's groups.

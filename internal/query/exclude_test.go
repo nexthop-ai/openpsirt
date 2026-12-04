@@ -114,6 +114,16 @@ func TestLeavingOutABandOverTimeIsRefusedNamingTheBandsToKeep(t *testing.T) {
 	}
 }
 
+func TestLeavingOutAClosedValueWhereTheFieldOnlyKeepsNamesTheValuesToKeep(t *testing.T) {
+	one := 1
+	_, err := Check(Shipped(), Tree{From: CodeMoves, Measures: Counts(measureCodeMoves),
+		Every: &Every{Column: fieldMovedAt, Unit: UnitDay, Last: &one},
+		Where: []Condition{{Field: fieldMove, Values: []any{codeMoveOpened}, Exclude: true}}}, roomy)
+	if err == nil || !strings.Contains(err.Error(), "send move IN ('"+codeMoveFixed+"')") {
+		t.Errorf("leaving out an opened code move answered %v", err)
+	}
+}
+
 func TestAProductLeftOutIsNoOneProductABranchNeeds(t *testing.T) {
 	_, err := Check(Shipped(), Tree{Measures: Counts(measureFindings), Where: []Condition{
 		{Field: fieldProduct, Values: []any{"mine"}, Exclude: true},

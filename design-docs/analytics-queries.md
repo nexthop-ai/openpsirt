@@ -486,13 +486,13 @@ filter on it may leave values out.
 | `severity` on `open_findings`, and in a count's own condition on any table | The other bands |
 | `severity` filtering `backlog` or `moves` | Refused, naming the bands to send: the filter keeps a band and every worse one |
 | `exploited`, `held`, `fix_released`, `dismissed` | Refused, naming the other value: a boolean with one value left out is the other kept |
-| `fix_state`, `product`, `move` | The field's other values |
+| `fix_state`, `product`, and `move` on `moves` | The field's other values |
 | `branch_or_tag`, `variant` | The product's other branches and tags, or variants, beside `product` kept to one |
 | `release` | The product's other tags; a finding on a branch is in no release, so neither form keeps it |
 | `ecosystem` on `open_findings` | The other ecosystems, `none` included; leaving out `none` keeps the components with an identifier |
 | `component` | Components holding none of the names, by the row's name and every name a build stated |
 | `purl` and `ecosystem` on `backlog` and `moves` | Components no prefix chooses; a component with no identifier is chosen by none, so it is kept. `none` is refused in either form |
-| `product`, `branch_or_tag`, `variant`, `beneath` and its refinements on a table over time, and every filter of a code finding table | Refused, saying to send the one value kept: each names the selection a computation reads |
+| `product`, `branch_or_tag`, `variant`, `beneath` and its refinements on a table over time, and every filter of a code finding table | Refused, saying to send the one value kept, or for `move` on `code_moves` the moves kept: each names the selection a computation reads |
 
 ## Counts
 
@@ -832,7 +832,7 @@ A query is checked against the catalog before anything is read. A refusal is
 | `since` and `last` together, a `since` that is no date or is after today, a `last` past its bound | One of them, a date, or the bound |
 | A breakdown the table does not group by, or a time column in `by` or `where`, `opened_at` included | The table's breakdowns, or that `every` groups and bounds it |
 | A filter the table does not take, more or fewer than one value in a selection field, a refinement of `beneath` without it, `ecosystem` beside `purl` or as `none` | The filters the table takes, or one value |
-| Values left out of a field the catalog does not mark `excludes` | The other value of a boolean, the bands to send, or the one value to keep (§ Values left out) |
+| Values left out of a field the catalog does not mark `excludes` | The other value of a boolean, the bands to send, the closed values to keep, or the one value to keep (§ Values left out) |
 | Every value of a closed field left out | To leave out fewer |
 | A severity filter over time that is not a band and every worse one | The bands to send |
 | `sort` or `limit` over time, `opened_at` included | To leave them out |

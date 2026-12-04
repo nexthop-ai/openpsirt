@@ -171,6 +171,16 @@ func TestAPackageLeftOutOverTimeCountsTheTotalLessThePackageKept(t *testing.T) {
 			t.Errorf("of %d open, %d are low and %d are not", open, low, worse)
 		}
 
+		// Moves left out count what the same moves kept do not.
+		for _, values := range []string{`"baseline"`, `"baseline","new"`} {
+			total := askOver(t, r, "private", fmt.Sprintf(moves, "")).lastOf(t, "moves")
+			kept := askOver(t, r, "private", fmt.Sprintf(moves, ","+condition("move", values, false))).lastOf(t, "moves")
+			left := askOver(t, r, "private", fmt.Sprintf(moves, ","+condition("move", values, true))).lastOf(t, "moves")
+			if kept == 0 || kept+left != total {
+				t.Errorf("moves %s kept %d and left out %d of %d", values, kept, left, total)
+			}
+		}
+
 		// A package chosen by leaving others out names none of them.
 		left := askOver(t, r, "private", fmt.Sprintf(backlog, ","+condition("component", `"libnl-3-200"`, true)))
 		if len(left.Notes.Chosen) != 0 {
@@ -221,7 +231,8 @@ func TestAValueLeftOutThatTheReaderCannotSeeChangesNothing(t *testing.T) {
 
 // A name a build stated is matched only in the products the reader reads, so
 // a name stated in an unread product leaves nothing out of the reader's
-// answer, and leaves the component out for a reader of that product.
+// answer, and leaves the component out for a reader of that product, now and
+// over time.
 func TestANameStatedInAnUnreadProductLeavesNothingOut(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		queried(t, r)
@@ -239,6 +250,15 @@ func TestANameStatedInAnUnreadProductLeavesNothingOut(t *testing.T) {
 			all := counted(t, ask(t, r, who, `{"measures":["findings"]}`))[0]
 			if got := all - counted(t, ask(t, r, who, left))[0]; got != want {
 				t.Errorf("a name stated in theirs left %d of %s's %d out, want %d", got, who, all, want)
+			}
+		}
+		const backlog = `{"from":"backlog","measures":["issues_at_components"],` +
+			`"every":{"column":"as_of","unit":"day","last":3}%s}`
+		over := fmt.Sprintf(backlog, `,"where":[`+condition("component", `"stated-in-theirs"`, true)+`]`)
+		for who, want := range map[string]int{"reader": 0, "outsider": 1} {
+			all := askOver(t, r, who, fmt.Sprintf(backlog, "")).lastOf(t, "issues_at_components")
+			if got := all - askOver(t, r, who, over).lastOf(t, "issues_at_components"); got != want {
+				t.Errorf("over time, a name stated in theirs left %d of %s's %d out, want %d", got, who, all, want)
 			}
 		}
 	})

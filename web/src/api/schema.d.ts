@@ -14060,7 +14060,7 @@ export interface components {
             name: string;
         };
         QueryCondition: {
-            /** @description Whether the values are left out and every other value kept, as NOT IN writes it. Only on a field whose catalog entry says excludes */
+            /** @description Whether the values are left out and every other value kept, as NOT IN writes it. In where, only on a field whose catalog entry says excludes; in a count's own where, on any field it takes but true or false */
             exclude?: boolean;
             /** @description The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one kept */
             field: string;

@@ -305,7 +305,7 @@ func Tables() []VirtualTable {
 		}},
 		Fields: append([]Field{
 			{
-				Name: fieldMove, Label: "Move", Kind: Text, Values: moveValues, Breakdown: true, Filter: true,
+				Name: fieldMove, Label: "Move", Kind: Text, Values: moveValues, Breakdown: true, Filter: true, Excludes: true,
 				Counted: true, Labels: moveLabels,
 				Description: "new is in for the first time other than through a build's first scan; returned is back after " +
 					"having been in, a dismissal that lapsed or was withdrawn included; fixed is out by a fix; dismissed is " +

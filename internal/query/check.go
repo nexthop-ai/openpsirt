@@ -395,6 +395,22 @@ func notLeftOut(f *Field, table string, values []any) error {
 		return refusal.Errorf("%s on %s keeps a band and every worse one, never leaves one out: "+
 			"send the bands kept, from %s down to the least", f.Name, table, f.Values[0])
 	}
+	if !f.One && len(f.Values) > 0 {
+		var named []string
+		for _, v := range values {
+			if s, ok := v.(string); ok {
+				named = append(named, strings.ToLower(strings.TrimSpace(s)))
+			}
+		}
+		var kept []string
+		for _, value := range f.Values {
+			if !slices.Contains(named, value) {
+				kept = append(kept, value)
+			}
+		}
+		return refusal.Errorf("%s on %s keeps the values named, and leaves nothing out: send %s IN (%s)",
+			f.Name, table, f.Name, quotedList(kept))
+	}
 	return refusal.Errorf("%s on %s names what is read, and leaves nothing out: send the one %s kept with =",
 		f.Name, table, f.Name)
 }
