@@ -67,8 +67,8 @@ type targetChecked struct {
 }
 
 // checkProject checks PROJECT against a query over time already checked:
-// a running level, read day by day, of one line, with a pace read from what
-// moved in the whole selection.
+// a running level, read day by day, of one line, with a pace read from that
+// line's fall less the whole selection's marks.
 func checkProject(c *Checked, t Tree, lim Limits) error {
 	p := t.Project
 	e := c.every
@@ -94,17 +94,17 @@ func checkProject(c *Checked, t Tree, lim Limits) error {
 			p.Measure, joined(columns))
 	}
 	if len(c.measures[at].where) > 0 {
-		return refusal.Errorf("the pace is read from what moved in the whole selection, so the count projected has "+
+		return refusal.Errorf("the pace takes out the marks of the whole selection, so the count projected has "+
 			"no FILTER of its own: move the conditions of %s into the query's WHERE", p.Measure)
 	}
 	if table.Name == Backlog {
 		if e.dismissed == nil || *e.dismissed {
-			return refusal.Errorf("the pace is read from what came into and left the backlog no dismissal answers: " +
+			return refusal.Errorf("the pace is read from the backlog no dismissal answers: " +
 				"add dismissed = FALSE to WHERE")
 		}
 		if e.fixReleased != nil {
-			return refusal.Errorf("the pace is read from every move of the selection, and a fix_released condition " +
-				"keeps one side of what moved: leave it out of WHERE, and name that side as a target, such as " +
+			return refusal.Errorf("a fix_released condition moves the line when a fix is published, which is no work " +
+				"done: leave it out of WHERE, and name that side as a target, such as " +
 				"COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet")
 		}
 	}
@@ -211,36 +211,45 @@ func (p *projectChecked) ofBacklog(e *everyChecked, measures []checkedMeasure, b
 		n := int(start.count(measures[i], kept))
 		return &n
 	}
-	done, added := finding.Moves(b.Points)
-	return p.project(e, measures, today, then, done, added, b.Since, b.Now)
+	// The projected count's own line, from day 0's start, and the marks in
+	// the bands it keeps.
+	levels := make([]int, 0, len(b.Points)+1)
+	levels = append(levels, *then(p.measure))
+	marks := make([]int, len(b.Points))
+	bands := kept[fieldSeverity]
+	for i := range b.Points {
+		levels = append(levels, int(snapshotOf(b.Points[i]).count(measures[p.measure], kept)))
+		marks[i] = b.Points[i].Marked(func(band string) bool {
+			return slices.Contains(bands, any(band))
+		})
+	}
+	return p.project(e, measures, today, then, levels, marks, b.Since, b.Now)
 }
 
-// ofCodeFindings projects code findings not fixed from their daily trend. A
-// code finding leaves by a fix alone and joins by opening; the trend holds
-// no count before its first day, so no start is given.
+// ofCodeFindings projects code findings not fixed from their daily trend.
+// The trend holds no count before its first day, so no start is given, and
+// the first day's level is where the pace may start from. A code finding
+// table has no marks.
 func (p *projectChecked) ofCodeFindings(e *everyChecked, measures []checkedMeasure, points []analysis.TrendPoint,
 	since, now time.Time) *Projected {
 	notFixed := int(points[len(points)-1].NotFixed)
-	done, added := make([]int, len(points)), make([]int, len(points))
+	levels := make([]int, len(points))
 	for i, point := range points {
-		if i > 0 {
-			done[i], added[i] = point.Fixed, point.Opened
-		}
+		levels[i] = point.NotFixed
 	}
 	today := func(int) int { return notFixed }
-	// Day 0 has no moves the trend can compare, so its forced zeros are left
-	// out of the pace rather than averaged in.
-	return p.project(e, measures, today, func(int) *int { return nil }, done[1:], added[1:], since, now)
+	return p.project(e, measures, today, func(int) *int { return nil }, levels, make([]int, len(points)-1), since, now)
 }
 
 // project is the projection of the count at p.measure from what each count
-// holds today and at day 0's start, and what left and joined the level each
-// day. The line runs from today toward the first target at the pace, a
-// point at each period's end, to the day it reaches it, or to the chart's
-// edge where that is later: as far past today as day 0 is before it, a
-// period at least.
+// holds today and at day 0's start, the projected count's level at day 0's
+// start and each day's end, and what first scans and returns after a gap
+// brought into it each day. The line runs from today toward the first
+// target at the pace, a point at each period's end, to the day it reaches
+// it, or to the chart's edge where that is later: as far past today as day
+// 0 is before it, a period at least.
 func (p *projectChecked) project(e *everyChecked, measures []checkedMeasure, today func(int) int,
-	then func(int) *int, done, added []int, since, now time.Time) *Projected {
+	then func(int) *int, levels, marks []int, since, now time.Time) *Projected {
 	left := today(p.measure)
 	out := &Projected{Measure: measures[p.measure].column, Name: p.name, Left: left, Start: then(p.measure)}
 	for _, t := range p.targets {
@@ -248,12 +257,12 @@ func (p *projectChecked) project(e *everyChecked, measures []checkedMeasure, tod
 		if t.measure >= 0 {
 			reached.Measure, reached.Count, reached.Start = measures[t.measure].column, today(t.measure), then(t.measure)
 		}
-		pace := finding.Projected(left, done, added, p.days, reached.Count, now)
+		pace := finding.Projected(levels, marks, p.days, reached.Count, now)
 		reached.ReachedOn = pace.ReachedOn
 		out.Targets = append(out.Targets, reached)
 	}
 	first := out.Targets[0]
-	out.Pace = finding.Projected(left, done, added, p.days, first.Count, now)
+	out.Pace = finding.Projected(levels, marks, p.days, first.Count, now)
 	out.Pace.ReachedOn = nil
 	pace := out.Pace
 	if !pace.Converging || pace.PerDay <= 0 || left <= first.Count {

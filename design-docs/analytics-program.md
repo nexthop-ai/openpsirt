@@ -48,6 +48,7 @@ and the flows are the burndown's `moves` (§ Burndown).
 | Corrected | `fixed` |
 | Returned after a gap, a mark | `returned_after_gap` |
 | First scan, a mark | `baseline` |
+| Left, not done, a mark | `left_not_done` |
 
 ### Counts by identity
 
@@ -65,6 +66,7 @@ alike; § Burndown adds what a dismissal answers.
 | `returned_after_gap` | Returned, its last departure a removal by an upload that moved its build's inventory sharply; drawn as a mark, never a bar |
 | `fixed`, drawn as corrected | Open at the end of the day before, closed at this one's end, every closure in the day a resolution (`design-docs/analytics.md` § The counting unit) or a statement and one a resolution, and not open since |
 | `baseline` | Open at the day's end for the first time, brought by a build's first scan; drawn as a mark, never a bar |
+| `left_not_done` | Open at the end of the day before, not at this one's end, and neither fixed nor dismissed: every closure that took it out no progress, or open again since; drawn as a mark, never a bar, and counted in the projection's pace |
 
 | Rule | Reason |
 |---|---|
@@ -74,6 +76,9 @@ alike; § Burndown adds what a dismissal answers.
 | A sharp upload is the one the alert about a sharply moved inventory names, with its share and floor as set when the backlog is read (`design-docs/notifications-alerts.md` § An inventory that moved sharply), worked out from the inventories stored | One rule for one event; nothing new is stored, so a changed threshold re-reads past marks |
 | A removal's upload is the latest to take the component out of the build, arriving at or before the closure | The run that closed the row read that inventory |
 | Only a removal is a gap; an upgrade a sharp upload made is a fix, and its return is returned | A component missing is the inventory broken; a version moved is work |
+| A removal by a sharp upload is fixed while the component stays out; once it is back, the departure is left, not done, and the return returned after a gap | An inventory still without the component ships without it; one put right was broken |
+| Every departure from the backlog is fixed, dismissed or left, not done, on the day it leaves | A day's change in the line is its moves and marks in less its moves and marks out |
+| A closure that is no progress, with another of the issue's findings open across it, takes nothing out; the closures after it decide the departure | A version bump carrying the issue, then a fix the same day, is a supersession then an upgrade, and the upgrade is how it left |
 | Returned after a gap is out of the arrivals a reading compares with corrected | The inventory coming back is not work arriving |
 | A fix stops counting when its issue returns, at whatever later moment | Fixed means still closed now; past bars move when an issue comes back |
 | A build's first scan is its earliest run by start that did not fail | A failed run opened nothing |
@@ -196,10 +201,11 @@ and `moves` (`design-docs/analytics-queries.md` § Tables over time).
 | No fix | Left at the day's end with no fix, split by the severity it held |
 | New | Left at the day's end for the first time, open at no moment before in the selection, not brought by a build's first scan |
 | Returned | Left at the day's end, not at the end of the day before, and open at some moment before; a dismissal that lapsed or was withdrawn is one |
-| Fixed | Left at the end of the day before, closed at this one's end, every closure in the day a resolution or a statement and one a resolution, and done |
+| Fixed | Left at the end of the day before, closed at this one's end, every closure in the day a resolution or a statement and one a resolution, and done; a closure another open finding of it spans is passed over (§ Counts by identity) |
 | Dismissed | Left at the end of the day before, open at this one's end with every finding answered, or closed in the day by statements alone, and done |
 | Returned after a gap | As on the trend; a mark |
 | Baseline | As on the trend; a mark |
+| Left, not done | Left at the end of the day before, not at this one's end, and neither fixed nor dismissed; a mark |
 
 ### Answered by a dismissal
 
@@ -253,7 +259,8 @@ where the reader turns the floor off.
 
 | Rule | Reason |
 |---|---|
-| The rate is done less added over the latest 14 days, or every day where fewer are drawn, a day | Two weeks: a quiet weekend does not swing it, and a change of pace shows within a sprint |
+| The rate is the drawn line's own fall over the latest 14 days, a day: open at the window's start less open today, over the days in it | The date follows the line a reader sees; a lump of work inside the window counts at the size the line fell by |
+| The window is 14 days, or every day from day 0's start where fewer are drawn | Two weeks: a quiet weekend does not swing it, and a change of pace shows within a sprint |
 | The sheet's query writes the 14 days as `PACE LAST 14 DAYS`, the clause's default | The window is read in the query a reader opens |
 | The target is the no-fix floor at the end of today, with the floor on; on is the default | An issue nobody has fixed is not work this team can finish |
 | With the floor off, the target is zero | A reader who wants everything gone asks for it |
@@ -261,7 +268,9 @@ where the reader turns the floor off.
 | Where what is left is at the target, no date is given; with the floor on the screen says nothing with a fix is left | The floor is never above what is left, so at it everything with a fix is done |
 | Where the rate is zero or below, there is no date; the screen says it is not converging and how many a day the backlog grows by | A line drawn to a date that never comes reads as a plan |
 | An issue moving onto or off the floor is no move of the rate | A fix published upstream is not work done here |
-| Marks are out of the rate | A first scan or a restored inventory is not work |
+| First scans and returns after a gap are out of the rate: what they brought into the line in the window is added back to its fall | The inventory arriving or put right is not work |
+| A departure left, not done is in the rate | The line it lowers stays lower, and the date follows the line |
+| The answer states the window's days, the count at its start and today, and what first scans and returns after a gap brought in | A reader checks the rate against the line drawn |
 
 ### Narrowing
 
@@ -281,8 +290,8 @@ mix stays visible.
 
 | Rule | Reason |
 |---|---|
-| Totals start at zero on day 0; the baseline and restored marks are out of both | The inventory arriving is not work arriving |
-| The totals need not sum to the line's move | A superseded or unexplained closure lowers the line and neither total, and an issue done and back is counted once, as returned |
+| Totals start at zero on day 0; the first scan, restored and left, not done marks are out of both | The inventory arriving or breaking is not work |
+| The totals need not sum to the line's move; the totals and the marks together do | A superseded or unexplained closure lowers the line by a mark, and an issue done and back is a mark out and a return |
 
 ### Burndown sheet
 
@@ -299,6 +308,7 @@ The catalog's findings burndown page draws its three panels for the scope picked
 | The three panels are one chart on one time axis, zoomed and hovered together, the zoom reset by a control | |
 | The day the dotted line reaches its target is written under the axis where it falls inside the chart | |
 | A legend entry switches a line, a flow, the dotted line or the marks off and on | |
+| Each panel's legend sits just above it: the left panel's names the total, the bands, the no-fix floor, the dotted line and the marks; the flows panel's each flow; the third's the two running totals | `design-docs/interface-look.md` § Charts drawn with ECharts |
 | A dotted line runs from today's count toward the target at the rate and ends there; the chart widens by as much again as is drawn at most, and past that the line ends at the edge at the count it would reach there | Two years of history and a ten-year date on one axis flatten the history |
 | The added and done panel spans the left panel's days, the dotted line's included | A day sits at one place in both, so the two are read against each other |
 | Every panel runs half the closest gap between days past day 0 and past the last day, or to the dotted line's end where that is further | The bars at either end stay whole (`design-docs/interface-look.md` § Charts) |
@@ -312,7 +322,7 @@ The catalog's findings burndown page draws its three panels for the scope picked
 | The packages a choice matched are listed beneath the controls, each with its ecosystem where two share a name, and "and more" where the answer says it chose more | |
 | A choice matching nothing open since day 0 says so in those words | "Matches nothing" reads as a typo |
 | At or under a component arrives in a link from the dependency tree, a repository row or the component screen, and needs one build; without one the sheet asks for a build and reads nothing | The walk is one build's |
-| The sheet asks two queries through the reader's own visibility: the daily `backlog` counted whole as `open`, with no fix released as `no_fix_yet` and by band, projected toward `no_fix_yet` then zero as `at_this_pace`; and the daily `moves`, a filtered count a move, `first_scan` and `returned_after_a_gap` among them, `added` counting new and returned and `done` fixed and dismissed (`design-docs/analytics-queries.md` § Counts) | Each line drawn is a column of the answer, named in the query, so "Open", "No fix yet" and "At this pace" are the query's words |
+| The sheet asks two queries through the reader's own visibility: the daily `backlog` counted whole as `open`, with no fix released as `no_fix_yet` and by band, projected toward `no_fix_yet` then zero as `at_this_pace`; and the daily `moves`, a filtered count a move, `first_scan`, `returned_after_a_gap` and `left_not_done` among them, `added` counting new and returned and `done` fixed and dismissed (`design-docs/analytics-queries.md` § Counts) | Each line drawn is a column of the answer, named in the query, so "Open", "No fix yet" and "At this pace" are the query's words |
 | The display draws `added` and `done` as running totals in the third panel | A running sum is presentation, which the display holds (`design-docs/interface-chart-builder.md` § Display) |
 | The sheet draws its definition through the builder's renderer, and Open in builder carries the definition whole | The builder draws the identical chart (`design-docs/interface-chart-builder.md` § Built-in charts) |
 | Turning the floor off asks the backlog again, projected toward zero alone | The line runs to the query's first target, so a target chosen is a query written |

@@ -5,6 +5,7 @@ import { Fragment } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Severity, Exploited, Incident } from "../ui/Severity";
+import { Ecosystem } from "../ui/Ecosystem";
 import { useRowOpener } from "../ui/opens";
 import { Wide } from "../ui/Wide";
 import { decidedAs } from "../ui/decided";
@@ -424,6 +425,7 @@ export function FindingsTable({
                         >
                           {row.component}
                         </Link>
+                        <Ecosystem type={row.ecosystem} />
                         <button
                           type="button"
                           className="linkish onlyit"

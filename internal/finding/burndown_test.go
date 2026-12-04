@@ -104,7 +104,7 @@ func (f *fixture) upstreamOf(t *testing.T, component int64) string {
 }
 
 // burned is the sum of each flow over a burndown, and what is left at its end.
-type burned struct{ left, fresh, returned, fixed, dismissed, restored, baseline int }
+type burned struct{ left, fresh, returned, fixed, dismissed, restored, baseline, departed int }
 
 func burnedOver(b *finding.Burndown) burned {
 	var out burned
@@ -115,6 +115,7 @@ func burnedOver(b *finding.Burndown) burned {
 		out.dismissed += p.Dismissed
 		out.restored += p.Restored
 		out.baseline += p.Baseline
+		out.departed += p.Departed
 	}
 	if len(b.Points) > 0 {
 		out.left = b.Points[len(b.Points)-1].Left
@@ -171,14 +172,28 @@ func (f *fixture) burndownBy(t *testing.T, who access.Subject, since time.Time, 
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := reconciled(b); err != nil {
+		t.Error(err)
+	}
 	return b
 }
 
 // projectedFrom is where a burndown's pace takes what is left today, over
-// the shipped window, toward a target.
+// the shipped window, toward a target: the line of what is left, and its
+// marks in every band.
 func projectedFrom(b *finding.Burndown, target int) finding.Projection {
-	done, added := finding.Moves(b.Points)
-	return finding.Projected(b.Points[len(b.Points)-1].Left, done, added, finding.ProjectionDays, target, b.Now)
+	return projectedOver(b, finding.ProjectionDays, target)
+}
+
+// projectedOver is projectedFrom over a window of days.
+func projectedOver(b *finding.Burndown, days, target int) finding.Projection {
+	levels := []int{b.Start}
+	marks := make([]int, len(b.Points))
+	for i := range b.Points {
+		levels = append(levels, b.Points[i].Left)
+		marks[i] = b.Points[i].Marked(func(string) bool { return true })
+	}
+	return finding.Projected(levels, marks, days, target, b.Now)
 }
 
 func TestABurndownCountsAFixAndADismissalInForceAsDoneAndAWaitingOneAsLeft(t *testing.T) {
@@ -290,15 +305,15 @@ func TestADeferralAndAPromiseAreNotDone(t *testing.T) {
 	}
 }
 
-func TestTheProjectionReachesItsTargetOnlyWhereDoneOutrunsAdded(t *testing.T) {
+func TestTheProjectionReachesItsTargetOnlyWhereTheLineFalls(t *testing.T) {
 	each(t, func(t *testing.T, f *fixture) {
 		f.fourIssues(t)
 		f.closeIt(t, "CVE-2026-1", finding.Upgraded, ago(10))
 		f.closeIt(t, "CVE-2026-2", finding.Upgraded, ago(9))
 
 		ahead := projectedFrom(f.burndown(t, "", finding.Within{}), 0)
-		if ahead.Days != finding.ProjectionDays || ahead.Done != 2 || ahead.Added != 0 || !ahead.Converging {
-			t.Fatalf("projected %+v, want two done and none added over %d days", ahead, finding.ProjectionDays)
+		if ahead.Days != finding.ProjectionDays || ahead.From != 4 || ahead.To != 2 || !ahead.Converging {
+			t.Fatalf("projected %+v, want four to two over %d days", ahead, finding.ProjectionDays)
 		}
 		// Two left at two in fourteen days is fourteen days.
 		want := time.Now().UTC().Truncate(24 * time.Hour).Add(14 * 24 * time.Hour)

@@ -227,6 +227,7 @@ func TestMeasureTheBurndownAndTheRepositoryList(t *testing.T) {
 			}
 		}
 		t.Logf("the widest repository is %s, at %d components", widestPurl, len(widest))
+		examined := 0
 		for _, read := range []struct {
 			name   string
 			scope  finding.Scope
@@ -248,8 +249,19 @@ func TestMeasureTheBurndownAndTheRepositoryList(t *testing.T) {
 				return err
 			})
 			got := burnedOver(b)
-			t.Logf("burndown of %s: %d days, %d at day 0, %d left, %d new, %d returned, %d fixed, %d dismissed; read in %v",
-				read.name, len(b.Points), b.Start, got.left, got.fresh, got.returned, got.fixed, got.dismissed, took)
+			t.Logf("burndown of %s: %d days, %d at day 0, %d left, %d new, %d returned, %d fixed, %d dismissed, "+
+				"%d departed; read in %v", read.name, len(b.Points), b.Start, got.left, got.fresh, got.returned,
+				got.fixed, got.dismissed, got.departed, took)
+			// Every day of the full-size history moves the line by its
+			// moves and marks.
+			days, err := reconciled(b)
+			if err != nil {
+				t.Errorf("burndown of %s: %v", read.name, err)
+			}
+			examined += days
+		}
+		if examined == 0 {
+			t.Fatal("no burndown day was examined, so this checked nothing")
 		}
 		for name, starts := range map[string][]int64{
 			"every commit": widest, "the first commit": widest[:1],

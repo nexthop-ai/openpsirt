@@ -9,6 +9,8 @@ import type { ChartOption } from "../chartbase";
 import { BANDS } from "../severities";
 import type { ChartType } from "../builder";
 import type { Definition, Display } from "./definition";
+import { BURN_DAYS, namedBurnAnswers } from "./burnFixture";
+import { burndownChart } from "./builtins";
 import { kindOf, numbersOf, optionOf, seriesOf } from "./draw";
 import { heatOf, panelCount } from "./multiples";
 import { tableOf } from "./table";
@@ -328,7 +330,7 @@ describe("an answer over time", () => {
         measure: "open",
         name: "at_this_pace",
         label: "At this pace",
-        pace: { days: 2, done: 4, added: 0, per_day: 2, converging: true },
+        pace: { days: 2, from: 12, to: 8, marks: 0, per_day: 2, converging: true },
         targets: [{ count: 0, reached_on: "2026-11-08" }],
         points: [
           { at: "2026-11-02", count: 12 },
@@ -416,6 +418,96 @@ describe("an answer over time", () => {
     expect(
       (named(option, "First scan") as { markLine?: { data: { xAxis: number }[] } }).markLine?.data,
     ).toEqual([{ xAxis: Date.UTC(2026, 10, 1) }]);
+  });
+});
+
+// The burndown's three panels over each of its projections: what is left,
+// the day's flows, and added and done.
+const BURNDOWNS = Object.entries(namedBurnAnswers(BURN_DAYS)).map(([name, answers]) => ({
+  name,
+  option: optionOf(burndownChart([], "", name !== "zero"), [answers.backlog, answers.moves], paint),
+}));
+
+type Legend = { type?: string; orient?: string; top?: number; data?: string[] };
+type Grid = { top: number; height: number };
+
+const legendsOf = (option: ChartOption | null) => (option?.legend ?? []) as Legend[];
+
+// A legend's line: 11 px text and the library's 5 px padding above and below.
+const LEGEND_LINE = 24;
+
+// A title's line: 12 px text and the same padding.
+const TITLE_LINE = 22;
+
+describe("a chart of several panels over time", () => {
+  it("covers some charts", () => expect(BURNDOWNS.length).toBeGreaterThan(0));
+
+  for (const { name, option } of BURNDOWNS) {
+    it(`lists in each panel's legend exactly that panel's series and marks, projection ${name}`, () => {
+      const grids = (option?.grid ?? []) as Grid[];
+      const legends = legendsOf(option);
+      expect(grids.length).toBe(3);
+      expect(legends.length).toBe(grids.length);
+      legends.forEach((legend, panel) => {
+        const own = [
+          ...new Set(
+            seriesIn(option)
+              .filter((each) => each.xAxisIndex === panel)
+              .map((each) => each.name),
+          ),
+        ];
+        expect(own.length).toBeGreaterThan(0);
+        expect(legend.data).toEqual(own);
+      });
+      expect(legends[0]?.data).toContain("First scan or returned after a gap");
+      expect(legends[2]?.data).toEqual(["Added", "Done"]);
+    });
+
+    it(`lists every series in exactly one legend, projection ${name}`, () => {
+      const names = [...new Set(seriesIn(option).map((each) => each.name))];
+      expect(names.length).toBeGreaterThan(0);
+      const listed = legendsOf(option).flatMap((legend) => legend.data ?? []);
+      for (const each of names) {
+        expect(
+          listed.filter((entry) => entry === each),
+          each,
+        ).toHaveLength(1);
+      }
+      expect(listed.length).toBe(names.length);
+    });
+
+    it(`lays each legend on one line that scrolls, projection ${name}`, () => {
+      const legends = legendsOf(option);
+      expect(legends.length).toBeGreaterThan(1);
+      for (const legend of legends) {
+        expect(legend.type).toBe("scroll");
+        expect(legend.orient).toBe("horizontal");
+      }
+    });
+
+    it(`keeps each legend clear of every panel, just above its own, projection ${name}`, () => {
+      const grids = (option?.grid ?? []) as Grid[];
+      const legends = legendsOf(option);
+      expect(legends.length).toBe(grids.length);
+      legends.forEach((legend, panel) => {
+        const top = legend.top ?? 0;
+        const bottom = top + LEGEND_LINE;
+        for (const grid of grids) {
+          expect(bottom <= grid.top || top >= grid.top + grid.height, `legend ${panel}`).toBe(true);
+        }
+        const own = grids[panel];
+        const above = grids[panel - 1];
+        expect(own && bottom <= own.top).toBe(true);
+        expect(!above || top >= above.top + above.height).toBe(true);
+      });
+    });
+  }
+
+  it("sets a panel's title above its legend", () => {
+    const option = BURNDOWNS[0]?.option ?? null;
+    const title = option?.title as { top: number } | undefined;
+    const legend = legendsOf(option)[2];
+    expect(title && legend && title.top + TITLE_LINE <= (legend.top ?? 0)).toBe(true);
   });
 });
 

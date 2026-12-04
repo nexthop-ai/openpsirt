@@ -157,9 +157,10 @@ const (
 	measureMoves = "moves"
 )
 
-// The moves, in the order a chart draws them. A baseline and a return after
-// a gap are moves of their own, counted in no other, so new and returned
-// keep meaning what the burndown means by them.
+// The moves, in the order a chart draws them. A baseline, a return after a
+// gap and a departure not done are moves of their own, counted in no other,
+// so new, returned, fixed and dismissed keep meaning what the burndown means
+// by them.
 const (
 	moveNew              = "new"
 	moveReturned         = "returned"
@@ -167,15 +168,17 @@ const (
 	moveDismissed        = "dismissed"
 	moveBaseline         = "baseline"
 	moveReturnedAfterGap = "returned_after_gap"
+	moveLeftNotDone      = "left_not_done"
 )
 
 // moveValues is every move, in the order a chart draws them.
-var moveValues = []string{moveNew, moveReturned, moveFixed, moveDismissed, moveBaseline, moveReturnedAfterGap}
+var moveValues = []string{moveNew, moveReturned, moveFixed, moveDismissed, moveBaseline, moveReturnedAfterGap,
+	moveLeftNotDone}
 
 // moveLabels is the words each move is shown by.
 var moveLabels = map[string]string{
 	moveNew: "New", moveReturned: "Returned", moveFixed: "Fixed", moveDismissed: "Dismissed",
-	moveBaseline: "First scan", moveReturnedAfterGap: "Returned after a gap",
+	moveBaseline: "First scan", moveReturnedAfterGap: "Returned after a gap", moveLeftNotDone: "Left, not done",
 }
 
 // selection is the columns backlog and moves filter on alike: the scope,
@@ -310,7 +313,8 @@ func Tables() []VirtualTable {
 				Description: "new is in for the first time other than through a build's first scan; returned is back after " +
 					"having been in, a dismissal that lapsed or was withdrawn included; fixed is out by a fix; dismissed is " +
 					"out by a dismissal or a statement that it is not affected; baseline is in through a build's first scan; " +
-					"returned_after_gap is back after an upload that removed a sharp share of its build's inventory",
+					"returned_after_gap is back after an upload that removed a sharp share of its build's inventory; " +
+					"left_not_done is out by a closure that is no fix, or out and since back. Unknown by build date",
 			},
 			severityOf(true, "when it moved: on the way in, at the day's end; on the way out, at the day before's"),
 		}, selection()...),
@@ -450,9 +454,11 @@ func (s *Store) runBuilt(ctx context.Context, subject access.Subject, q Checked,
 		}
 		// The first period has no snapshot before it, so only what a first
 		// scan brought is compared; the rest are unknown, never zero.
-		var unknown []string
+		// A departure not done is no flow between snapshots by build date,
+		// so it is unknown at every period.
+		unknown := []string{moveLeftNotDone}
 		if i == 0 {
-			unknown = []string{moveNew, moveReturned, moveFixed, moveDismissed, moveReturnedAfterGap}
+			unknown = append(unknown, moveNew, moveReturned, moveFixed, moveDismissed, moveReturnedAfterGap)
 		}
 		out.Rows = append(out.Rows, e.moveRows(q.measures, at, []finding.BurnPoint{{Moved: moved}}, unknown)...)
 	}
@@ -639,7 +645,7 @@ func (e *everyChecked) moveRows(measures []checkedMeasure, at string, days []fin
 	counted := map[string]string{
 		moveNew: finding.MovedNew, moveReturned: finding.MovedReturned, moveFixed: finding.MovedFixed,
 		moveDismissed: finding.MovedDismissed, moveBaseline: finding.MovedBaseline,
-		moveReturnedAfterGap: finding.MovedRestored,
+		moveReturnedAfterGap: finding.MovedRestored, moveLeftNotDone: finding.MovedDeparted,
 	}
 	sum := map[string]map[string]int{}
 	for _, p := range days {

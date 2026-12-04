@@ -171,10 +171,11 @@ type QueryNotesBody struct {
 // QueryPaceBody is the latest pace a projection reads.
 type QueryPaceBody struct {
 	Days       int     `json:"days" doc:"The latest days the pace is read over: those asked, or every day where fewer are answered"`
-	Done       int     `json:"done" doc:"What left the level over those days: fixed and dismissed moves on backlog, fixes on code_findings"`
-	Added      int     `json:"added" doc:"What joined the level over those days: new and returned moves on backlog, code findings opened on code_findings"`
-	PerDay     float64 `json:"per_day" doc:"Done less added, a day. Zero or below is a level not converging"`
-	Converging bool    `json:"converging" doc:"Whether done outran added over those days"`
+	From       int     `json:"from" doc:"The projected count at the start of those days"`
+	To         int     `json:"to" doc:"The projected count at the end of the last of those days"`
+	Marks      int     `json:"marks" doc:"What first scans and returns after a gap moved the count by over those days, the marks the pace leaves out. Zero on code_findings"`
+	PerDay     float64 `json:"per_day" doc:"How far the count falls a day, first scans and returns after a gap taken out: from less to, plus marks, over the days. Zero or below is a level not converging"`
+	Converging bool    `json:"converging" doc:"Whether the count fell over those days, first scans and returns after a gap taken out"`
 }
 
 // QueryReachedBody is one target of a projection.
@@ -611,7 +612,7 @@ func projectionBody(p *query.Projected) *QueryProjectionBody {
 	pace := p.Pace
 	out := &QueryProjectionBody{
 		Measure: p.Measure, Name: p.Name, Label: query.Readable(p.Name), Start: p.Start,
-		Pace: QueryPaceBody{Days: pace.Days, Done: pace.Done, Added: pace.Added, PerDay: pace.PerDay,
+		Pace: QueryPaceBody{Days: pace.Days, From: pace.From, To: pace.To, Marks: pace.Marks, PerDay: pace.PerDay,
 			Converging: pace.Converging},
 		Targets: make([]QueryReachedBody, 0, len(p.Targets)),
 		Points:  make([]QueryProjectedPointBody, 0, len(p.Points)),
@@ -682,7 +683,8 @@ func projectionStated(p *query.Projected) []core.Stated {
 		}
 	}
 	out = append(out, core.Stated{Label: p.Name + " pace", Value: fmt.Sprintf(
-		"%d done and %d added over %d days, %.2f a day", p.Pace.Done, p.Pace.Added, p.Pace.Days, p.Pace.PerDay)})
+		"%d to %d over %d days, %+d by marks, %.2f a day", p.Pace.From, p.Pace.To, p.Pace.Days, p.Pace.Marks,
+		p.Pace.PerDay)})
 	for _, t := range p.Targets {
 		target := strconv.Itoa(t.Count)
 		if t.Measure != "" {
@@ -762,8 +764,10 @@ func registerQuery(api huma.API, in core.Deps) {
 			"`COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet`. A screen heads each column with its name.\n\n" +
 			"`project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward " +
 			"one or more targets, each another count or a number, and answers `projection`: the pace, the day " +
-			"each target is reached, and the projected line's points. On `backlog` the query keeps `dismissed` " +
-			"false and holds no `fix_released` filter, since the pace is read from every move of the selection.\n\n" +
+			"each target is reached, and the projected line's points. The pace is the count's own fall over the " +
+			"latest days, less what first scans and returns after a gap moved it by. On " +
+			"`backlog` the query keeps `dismissed` false and holds no `fix_released` filter, since a published fix " +
+			"moves that line with no work done.\n\n" +
 			"Every name is one the catalog lists; an unknown name, a value of the wrong type or " +
 			"outside a field's values, and a query past the deployment's bounds are refused with 422, " +
 			"saying what to send instead. A breakdown or filter on branch or tag, or on variant, " +

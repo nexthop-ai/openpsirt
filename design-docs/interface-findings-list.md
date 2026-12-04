@@ -38,6 +38,7 @@ on the component they are 7,648.
 | The row carries the first line of what the issue says about itself, cut on the server | Every reader and the export get one summary, and a page carries no paragraphs |
 | The summary is clamped to one line; the whole is on the finding and the row's title | Row height sets page height: fifty rows are five thousand pixels |
 | The version sits beside the component | Every line a row spends is fifty on a page |
+| The package type follows the component's name as quiet text, in the words of § Package type labels, the type itself on hover; a row whose identifier names no type shows none | |
 | Narrow screens get cards, never a table that scrolls sideways (REQ-55) | |
 | A row names both ends of the way down: the part of the product it belongs to, and what directly pulls it in, with the steps between counted | The ends are what differ between sibling rows |
 | Where its occurrences are reached different ways, the row says the pair shown is one of several | |
@@ -55,6 +56,28 @@ with the edges among them. Routes are drawn in memory, the shortest from a root
 to each consumer; a route over sixty-four steps is not drawn. The climb is
 bounded by the graph above the page however edges loop
 (`design-docs/interface-measurements.md` § Ways down on the list).
+
+### Package type labels
+
+The type a package identifier spells is shown as the language or distribution
+somebody searches for. The findings list, the by-component view, the component
+screen's heading and the package type filter (`design-docs/interface-filters.md` § Filters)
+read the one mapping.
+
+| Type | Label |
+|---|---|
+| `pypi` | Python |
+| `golang` | Go |
+| `cargo` | Rust |
+| `npm` | npm |
+| `deb` | Debian |
+| `rpm` | RPM |
+| `apk` | Alpine |
+| `maven` | Java |
+| `gem` | Ruby |
+| `nuget` | .NET |
+| Any other type | As written |
+| None | Nothing shown |
 
 ## The cross-product list
 
@@ -127,6 +150,7 @@ question.
 |---|---|
 | Each row carries its issues by severity and the worst among them | By count alone forty-four lows outrank three criticals |
 | The weight stays the default order; the worst column is sortable | Where the volume is, is the view's question |
+| The package type follows the name, as on a row of the list (§ Package type labels) | Two packages of one name in two ecosystems are two rows |
 | The share bar is scaled to the heaviest row on the page | The first row may not be the heaviest |
 | The count beside a version says which it is: ranked, everything reaching it closes; unranked, what that release fixed alone; the reason on hover | |
 | It asks the same question as the by-issue view, every filter included (`design-docs/interface-filters.md` § Multi-value filters) | |
