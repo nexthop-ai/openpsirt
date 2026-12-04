@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from "vitest";
+import { ecosystemCalled } from "../ui/ecosystems";
 import { activeFilters, kindsOffered, unbumped, without, withoutAny } from "./FindingsFilters";
 import { BUMP_FILTERS, bumpQuery } from "./FindingsViews";
 import { listQuery } from "./list";
@@ -124,30 +125,48 @@ describe("the package kinds the filter offers", () => {
         [],
       ),
     ).toEqual([
-      ["deb", "Debian (deb) · 4,210"],
+      ["deb", "Debian · 4,210"],
       ["conan", "conan · 3"],
     ]);
+  });
+
+  it("are called what the package type is called everywhere else", () => {
+    const types = [
+      "pypi",
+      "golang",
+      "cargo",
+      "npm",
+      "deb",
+      "rpm",
+      "apk",
+      "maven",
+      "gem",
+      "nuget",
+      "conan",
+    ];
+    expect(kindsOffered([], types).map(([, label]) => label)).toEqual(types.map(ecosystemCalled));
+    expect(kindsOffered([], ["pypi"])).toEqual([["pypi", "Python"]]);
   });
 
   it("keep a kind already chosen that the scope does not hold", () => {
     // Ticked on another scope and carried here by a link: offered so it can
     // be seen and unticked, and without a count, because there is nothing.
     expect(kindsOffered([{ kind: "deb", open: 1 }], ["deb", "apk"])).toEqual([
-      ["deb", "Debian (deb) · 1"],
-      ["apk", "Alpine (apk)"],
+      ["deb", "Debian · 1"],
+      ["apk", "Alpine"],
     ]);
   });
 
   it("draw a chip naming the kind, and removing it removes that kind alone", () => {
     const asked = address("ecosystem=cargo&ecosystem=swift");
-    expect(chips(asked)).toEqual(["Package type: Rust (cargo)", "Package type: swift"]);
+    expect(chips(asked)).toEqual(["Package type: Rust", "Package type: swift"]);
     const cargo = activeFilters(asked)[0]!;
     expect(without(asked, cargo).toString()).toBe("ecosystem=swift");
   });
 
   it("draw a chip naming a package identifier, and removing it removes it", () => {
     const asked = address("purl=pkg%3Acargo%2Fgimli&ecosystem=cargo");
-    expect(chips(asked)).toEqual(["Package type: Rust (cargo)", "Package: pkg:cargo/gimli"]);
+    expect(chips(asked)).toEqual(["Package type: Rust", "Package: pkg:cargo/gimli"]);
     const purl = activeFilters(asked)[1]!;
     expect(without(asked, purl).toString()).toBe("ecosystem=cargo");
   });

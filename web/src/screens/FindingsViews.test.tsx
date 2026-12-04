@@ -49,7 +49,11 @@ describe("where a finding sits", () => {
 });
 
 describe("the open findings by component", () => {
-  async function drawn(query: Record<string, unknown>, total = 2) {
+  async function drawn(
+    query: Record<string, unknown>,
+    total = 2,
+    item: Record<string, unknown> = {},
+  ) {
     serve((path) =>
       path === "/v1/products/{product}/findings/components"
         ? {
@@ -69,6 +73,7 @@ describe("the open findings by component", () => {
                     { to: "1.4", closes: 4 },
                     { to: "2.0", closes: 1 },
                   ],
+                  ...item,
                 },
               ],
             },
@@ -136,6 +141,18 @@ describe("the open findings by component", () => {
     const acts = await drawn({}, 120);
     await press(mount.host(), "Next");
     expect(acts.onPage).toHaveBeenCalledWith(50);
+  });
+
+  it("names a package's type after its name, with the type on hover", async () => {
+    await drawn({}, 2, { ecosystem: "golang" });
+    const said = mount.host().querySelector("tbody td:first-child > .hint");
+    expect(said?.textContent).toBe("Go");
+    expect(said?.getAttribute("title")).toBe("golang");
+  });
+
+  it("names no type where the package identifier has none", async () => {
+    await drawn({});
+    expect(mount.host().querySelector("tbody td:first-child > .hint")).toBeNull();
   });
 });
 

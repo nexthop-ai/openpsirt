@@ -22,6 +22,7 @@ import { unwrap, whichOf } from "../api/queries";
 import { Empty } from "../ui/Empty";
 import { Failed } from "../ui/Failed";
 import { Exploited, Incident, Severity } from "../ui/Severity";
+import { Ecosystem } from "../ui/Ecosystem";
 
 import { PAGE, type Row, type SortWord } from "./list";
 import { useRowOpener } from "../ui/opens";
@@ -232,6 +233,12 @@ export function ByComponent({
                     <Link className="linkish id" title={`Open ${name}`} to={to}>
                       {name}
                     </Link>
+                    {row.ecosystem && (
+                      <>
+                        {" "}
+                        <Ecosystem type={row.ecosystem} />
+                      </>
+                    )}
                     {(row.exploited || row.incident) && (
                       <>
                         {" "}

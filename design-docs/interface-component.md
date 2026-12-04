@@ -41,6 +41,7 @@ carries) and the act hangs off it.
 | A deadline is absent where nothing is open, never zero | |
 | Per build, because the answer differs by build | A maintained older line and a moved-on branch are different work |
 | The package identifier travels with the row; the ecosystem and upstream address are read from it, stored nowhere, fetched from nowhere | |
+| The heading's package type chip and the tree's line for this package carry its label (`design-docs/interface-findings-list.md` § Package type labels), the chip the type itself on hover; a package with no type has neither | |
 | Where to read about the package is built from its identifier, an ecosystem with no address offering none; the name is encoded into the path | It came from a scan file |
 | Where it could go carries two counts: what a release fixed (open issues naming that exact version) and what reaching it closes (that plus everything fixed before) | Sorted on the first, the version worth taking sinks: on the demo kernel the release closing all 158 fixed 2 of its own, and the one fixing 49 led |
 | Furthest along first where versions order; unranked where any comparison refuses, the two counts then equal and the screen saying so | An ordering is per ecosystem |

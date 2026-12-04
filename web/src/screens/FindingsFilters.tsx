@@ -7,6 +7,7 @@ import type { VulnerabilityOutcome } from "../ui/outcomes";
 import { notACredential } from "../ui/noautofill";
 import { Choices } from "../ui/Choices";
 import { Words } from "../ui/Words";
+import { ecosystemCalled } from "../ui/ecosystems";
 import { Unread } from "../ui/Reading";
 import type { Readable } from "../ui/Count";
 import { called, identifiersIn, useWeaknessNames, useWeaknessSearch, type Named } from "../ui/cwe";
@@ -162,33 +163,9 @@ export const DEADLINES = [
   ["90", "Due within 90 days"],
 ] as const;
 
-// What a package kind is called, where the word the package identifier spells
-// is not the one somebody looks for: Rust is cargo and Python is pypi, and
-// somebody looking for one of those searches for the language. A kind this
-// does not name is called by its own word.
-//
-// Names only. Which kinds are offered is the server's answer about the scope
-// on screen, counted over what the reader may see.
-// eslint-disable-next-line no-restricted-syntax -- A package kind is whatever a package identifier spells.
-const KIND_NAMES: Record<string, string> = {
-  generic: "Generic",
-  golang: "Go (golang)",
-  deb: "Debian (deb)",
-  rpm: "RPM",
-  apk: "Alpine (apk)",
-  cargo: "Rust (cargo)",
-  pypi: "Python (pypi)",
-  gem: "Ruby (gem)",
-  oci: "Container image (oci)",
-  github: "GitHub",
-  maven: "Maven",
-};
-
-function kindCalled(kind: string): string {
-  return Object.hasOwn(KIND_NAMES, kind) ? (KIND_NAMES[kind] ?? kind) : kind;
-}
-
 // One kind the server reports present, and how many rows it would ask for.
+// Which kinds are offered is the server's answer about the scope on screen,
+// counted over what the reader may see.
 type KindPresent = { kind: string; open: number };
 
 // The kinds the filter offers: every kind the server reports, with its count,
@@ -197,10 +174,10 @@ type KindPresent = { kind: string; open: number };
 export function kindsOffered(present: readonly KindPresent[], chosen: readonly string[]): Pairs {
   const out: [string, string][] = present.map(({ kind, open }) => [
     kind,
-    `${kindCalled(kind)} · ${open.toLocaleString("en-US")}`,
+    `${ecosystemCalled(kind)} · ${open.toLocaleString("en-US")}`,
   ]);
   for (const kind of chosen) {
-    if (!present.some((each) => each.kind === kind)) out.push([kind, kindCalled(kind)]);
+    if (!present.some((each) => each.kind === kind)) out.push([kind, ecosystemCalled(kind)]);
   }
   return out;
 }
@@ -347,7 +324,7 @@ export function activeFilters(
     out.push({
       key: "ecosystem",
       label: "Package type",
-      value: kindCalled(kind),
+      value: ecosystemCalled(kind),
       clears: [["ecosystem", kind]],
     });
   }

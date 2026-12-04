@@ -178,3 +178,13 @@ describe("what a component is", () => {
     expect(lines().map((each) => each.textContent)).toEqual(["Netlink library"]);
   });
 });
+
+describe("the component heading", () => {
+  it("names the package type in plain words, with the type on hover", async () => {
+    serving([build("master", "broadcom", "1.5.89", [])]);
+    mount.render(screen(<Component />, "/products/sonic/components/libnl", PATTERN));
+    await settle();
+    const said = mount.host().querySelector(".screen-head .vchip[title='deb']");
+    expect(said?.textContent).toBe("Debian");
+  });
+});
