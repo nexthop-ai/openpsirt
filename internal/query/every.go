@@ -241,10 +241,13 @@ func (e *everyChecked) checkWhere(table *VirtualTable, where []Condition, lim Li
 			return refusal.Errorf("%s is filtered twice: send its values in one condition", f.Name)
 		}
 		seen[f.Name] = true
+		if c.Exclude && !f.Excludes {
+			return notLeftOut(f, table.Name, c.Values)
+		}
 	}
 	product := false
 	for _, c := range where {
-		if c.Field == fieldProduct && len(c.Values) == 1 {
+		if c.Field == fieldProduct && len(c.Values) == 1 && !c.Exclude {
 			product = true
 		}
 	}
@@ -280,10 +283,21 @@ func (e *everyChecked) checkWhere(table *VirtualTable, where []Condition, lim Li
 			if err != nil {
 				return err
 			}
+			if c.Exclude {
+				if err := keepsSomething(f, values); err != nil {
+					return err
+				}
+				values = complement(f, values)
+			}
 			for _, m := range f.Values {
 				if slices.Contains(values, any(m)) {
 					e.moves = append(e.moves, m)
 				}
+			}
+			continue
+		case !f.One && (f.Name == fieldComponent || f.Name == fieldPurl || f.Name == fieldEcosystem):
+			if err := e.packages(f, c, lim); err != nil {
+				return err
 			}
 			continue
 		}
@@ -324,6 +338,46 @@ func (e *everyChecked) checkWhere(table *VirtualTable, where []Condition, lim Li
 	return nil
 }
 
+// packages records a filter choosing packages by several names, prefixes or
+// ecosystems, kept or left out. An ecosystem is the prefix every identifier
+// of its type starts with, so it chooses as a prefix does.
+func (e *everyChecked) packages(f *Field, c Condition, lim Limits) error {
+	values, err := checkValues(f, c.Values, lim)
+	if err != nil {
+		return err
+	}
+	n := &e.narrowing
+	for _, v := range values {
+		value := v.(string)
+		if value == "" {
+			return refusal.Errorf("the condition on %s names an empty value: send a name, or leave the condition out", f.Name)
+		}
+		switch f.Name {
+		case fieldComponent:
+			n.Components = append(n.Components, value)
+		case fieldPurl:
+			prefix := graph.ParsePurlPrefix(value)
+			if prefix.Empty() {
+				return refusal.Errorf("purl is a package identifier prefix, such as pkg:github/sonic-net/ or pkg:deb/debian/curl")
+			}
+			n.Purls = append(n.Purls, prefix)
+		default:
+			// A component with no package identifier is chosen by name.
+			if value == database.NoPackageType {
+				return refusal.Errorf("ecosystem over time names a package type: a component with no package identifier " +
+					"is chosen by component or beneath")
+			}
+			n.Purls = append(n.Purls, graph.ParsePurlPrefix("pkg:"+value+"/"))
+		}
+	}
+	if f.Name == fieldComponent {
+		n.LeaveComponents = c.Exclude
+	} else {
+		n.LeavePurls = c.Exclude
+	}
+	return nil
+}
+
 // narrow records one filter's value in the selection.
 func (e *everyChecked) narrow(field, value string) error {
 	n := &e.narrowing
@@ -334,26 +388,10 @@ func (e *everyChecked) narrow(field, value string) error {
 		n.BranchOrTag = value
 	case fieldVariant:
 		n.Variant = value
-	case fieldEcosystem:
-		// An ecosystem is the type a package identifier names, so it is the
-		// prefix every identifier of that type starts with.
-		if value == database.NoPackageType {
-			return refusal.Errorf("ecosystem over time names a package type: a component with no package identifier " +
-				"is chosen by component or beneath")
-		}
-		if !packageType.MatchString(value) {
-			return refusal.Errorf("%q is not a package type: send a letter, then letters, digits, dots, pluses or dashes, "+
-				"64 at most", value)
-		}
-		n.Purl = graph.ParsePurlPrefix("pkg:" + value + "/")
 	case fieldComponent:
 		n.Component = value
 	case fieldComponentVersion:
 		n.ComponentVersion = value
-	case fieldPurl:
-		if n.Purl = graph.ParsePurlPrefix(value); n.Purl.Empty() {
-			return refusal.Errorf("purl is a package identifier prefix, such as pkg:github/sonic-net/ or pkg:deb/debian/curl")
-		}
 	case fieldBeneath:
 		n.Beneath = value
 	case fieldBeneathVersion:

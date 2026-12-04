@@ -126,9 +126,20 @@ func checkCountWhere(table measureTable, a MeasureAsked, lim Limits) ([]checkedC
 				a.Column(), f.Name)
 		}
 		seen[f.Name] = true
+		if c.Exclude && (f.Kind == Boolean || len(f.Values) == 0) {
+			return nil, notLeftOut(f, table.name, c.Values)
+		}
 		values, err := checkValues(f, c.Values, lim)
 		if err != nil {
 			return nil, err
+		}
+		// A counted field is closed, so the values it leaves out are the
+		// values it keeps of the rest: one form for every count to read.
+		if c.Exclude {
+			if err := keepsSomething(f, values); err != nil {
+				return nil, err
+			}
+			values = complement(f, values)
 		}
 		out = append(out, checkedCondition{field: f, values: values})
 	}

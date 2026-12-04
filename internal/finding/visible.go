@@ -8,6 +8,7 @@ import (
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/finding/kind"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
 
 // onlyReadable narrows a query to what one person may read: the products they
@@ -111,4 +112,33 @@ func (s *Store) OpenReadable(subject access.Subject) (*bun.SelectQuery, bool) {
 		Where(`"f"."closed_at" IS NULL`).
 		Where(kinds, kindArgs...)
 	return onlyReadable(q, subject, products, all), true
+}
+
+// OnComponentsNamed is the condition keeping the findings of a statement over
+// "finding" AS "f" that are on components of any of these names, at any
+// version, or leaving them out: by the name on the component row, or by one a
+// build in a product the subject reads stated it under, the meaning a trend's
+// and the findings list's component names have. The stated names are read
+// inside the condition, so the statement it sits in reads nothing before it.
+// Each half is one indexed lookup, joined by UNION: an OR across the two
+// loses the semijoin.
+func OnComponentsNamed(db bun.IDB, subject access.Subject, names []string, leave bool) (string, []any) {
+	folded := make([]string, 0, len(names))
+	for _, name := range names {
+		folded = append(folded, graph.Folded(name))
+	}
+	products, all := subject.Products()
+	builds := db.NewSelect().TableExpr(`"build" AS "sb"`).ColumnExpr(`"sb"."id"`)
+	if !all {
+		builds = builds.Join(`JOIN "branch_or_tag" AS "ss" ON "ss"."id" = "sb"."branch_or_tag_id"`).
+			Where(`"ss"."product_id" IN (?)`, bun.List(products))
+	}
+	in := "IN"
+	if leave {
+		in = "NOT IN"
+	}
+	return `"f"."component_id" ` + in + ` (SELECT "nc"."id" FROM "component" AS "nc" WHERE "nc"."name_folded" IN (?)` +
+			` UNION SELECT "nn"."component_id" FROM "graph_node" AS "nn"` +
+			` WHERE "nn"."build_id" IN (?) AND "nn"."name_folded" IN (?))`,
+		[]any{bun.List(folded), builds, bun.List(folded)}
 }

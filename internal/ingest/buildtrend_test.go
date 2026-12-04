@@ -321,7 +321,7 @@ func TestATrendByBuildDateCountsOnlyWhatTheNarrowingKeeps(t *testing.T) {
 			issue("CVE-2026-0001", "critical", kernelOld), issue("CVE-2026-0003", "high", curl))
 
 		points := builtTrend(t, w, reader(w), finding.Scope{ProductID: &w.Product.ID},
-			finding.Within{Component: "curl"})
+			finding.Within{Components: []string{"curl"}})
 		if len(points) != 1 || points[0].Open != 1 {
 			t.Fatalf("got %+v, want one point holding curl's one issue", points)
 		}

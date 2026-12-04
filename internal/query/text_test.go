@@ -127,6 +127,15 @@ func TestEachGrammarRuleWritesItsTree(t *testing.T) {
 				{Field: "held", Values: []any{false}},
 				{Field: "exploited", Values: []any{true, false}},
 				{Field: "severity", Values: []any{"low"}}}},
+		// NOT IN writes the values left out, one or several, in WHERE and in
+		// a count's own FILTER.
+		"SELECT COUNT(*) FROM open_findings WHERE component NOT IN ('linux') AND severity not in ('low', 'medium')": {
+			Measures: Counts("findings"), Where: []Condition{
+				{Field: "component", Values: []any{"linux"}, Exclude: true},
+				{Field: "severity", Values: []any{"low", "medium"}, Exclude: true}}},
+		"SELECT COUNT(*) FILTER (WHERE severity NOT IN ('low')) AS worse FROM open_findings": {
+			Measures: []MeasureAsked{{Name: "findings", As: "worse", Where: []Condition{
+				{Field: "severity", Values: []any{"low"}, Exclude: true}}}}},
 		// A doubled quote is one quote; anything else inside a string is kept.
 		"SELECT COUNT(*) FROM open_findings WHERE product = 'it''s -- not /* a */ comment; \"x\"'": {
 			Measures: Counts("findings"), Where: []Condition{
@@ -224,9 +233,10 @@ func TestEverySQLConstructNotOfferedIsRefusedByName(t *testing.T) {
 		says string
 	}{
 		{s + "WHERE severity = 'high' OR exploited = TRUE", 60, "OR is not offered"},
-		{s + "WHERE NOT exploited = TRUE", 42, "NOT is not offered"},
-		{s + "WHERE severity NOT IN ('high')", 51, "NOT is not offered"},
-		{s + "WHERE severity <> 'high'", 51, "the comparison <> is not offered"},
+		{s + "WHERE NOT exploited = TRUE", 42, "NOT is offered only as NOT IN after a column"},
+		{s + "WHERE severity NOT = 'high'", 51, "NOT is offered only as NOT IN"},
+		{s + "WHERE severity NOT LIKE 'h%'", 51, "NOT is offered only as NOT IN"},
+		{s + "WHERE severity <> 'high'", 51, "the comparison <> is not offered: leave values out with NOT IN"},
 		{s + "WHERE severity != 'high'", 51, "the comparison != is not offered"},
 		{s + "WHERE severity < 'high'", 51, "the comparison < is not offered"},
 		{s + "WHERE severity >= 'high'", 51, "the comparison >= is not offered"},
@@ -321,7 +331,7 @@ func TestATokenNotExpectedIsRefusedWithWhatWasExpected(t *testing.T) {
 		{"SELECT COUNT(*)", 16, `expected "," or FROM, found the end of the query`},
 		{"SELECT COUNT(*) FROM", 21, "expected open_findings, backlog, moves, code_findings, code_moves or code_releases, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE", 41, "expected a column name, found the end of the query"},
-		{"SELECT COUNT(*) FROM open_findings WHERE held", 46, "expected = or IN, found the end of the query"},
+		{"SELECT COUNT(*) FROM open_findings WHERE held", 46, "expected =, IN or NOT IN, found the end of the query"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held =", 48, "expected a string in single quotes, TRUE or FALSE"},
 		{"SELECT COUNT(*) FROM open_findings WHERE held = 1", 49, "a number is not a value any column takes"},
 		{"SELECT COUNT(*) FROM open_findings WHERE severity = high", 53, "expected a string in single quotes, TRUE or FALSE, found high"},

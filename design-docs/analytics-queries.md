@@ -65,7 +65,7 @@ which writes the same object.
 | `every` | The periods a time column is divided into: `column`, `unit`, and `since` or `last` (§ Tables over time); required on `backlog`, `moves`, `code_findings` and `code_moves`, and on `open_findings` dividing `opened_at` alone (§ Opened over time) | Nothing divided |
 | `measures` | One or more counts, each a measure's name or an object holding `measure`, its own `where` and `as` (§ Counts); each becomes a column after the breakdowns | Refused |
 | `by` | Breakdown names, in the order the answer's columns take | One row of totals |
-| `where` | Conditions, one per field: `field`, a filter name, and `values`, the values kept. A finding holding any value passes; every condition holds | Nothing filtered |
+| `where` | Conditions, one per field: `field`, a filter name, `values`, and `exclude`, true where the values are left out. A finding holding any value passes, or with `exclude` fails; every condition holds | Nothing filtered |
 | `sort` | `by`, a breakdown or measure of the same query, and `descending`, true for most first | A breakdown with an order of its own, `release`, in that order; otherwise the first measure, most first |
 | `limit` | The most groups answered, from 1 to the groups bound | The groups bound |
 | `project` | One count of a query over time projected at its recent pace: `measure`, `toward`, `pace` and `as` (§ Projection) | Nothing projected |
@@ -170,7 +170,7 @@ columns   = { name , "," } , count , { "," , count } ;
 count     = aggregate , [ "FILTER" , "(" , "WHERE" , condition , { "AND" , condition } , ")" ] ,
             [ "AS" , name ] ;
 aggregate = "COUNT" , "(" , ( "*" | "DISTINCT" , name , { "," , name } ) , ")" ;
-condition = name , ( "=" , literal | "IN" , "(" , literal , { "," , literal } , ")" ) ;
+condition = name , ( "=" , literal | [ "NOT" ] , "IN" , "(" , literal , { "," , literal } , ")" ) ;
 key       = name | aggregate ;
 project   = "PROJECT" , name , "TOWARD" , target , { "," , target } ,
             [ "PACE" , "LAST" , integer , ( "DAY" | "DAYS" | "WEEK" | "WEEKS" ) ] ,
@@ -210,7 +210,8 @@ reader would hold it.
 | `exploited`, `held` | Boolean | Select, group, filter, order |
 | `release` | Text: a tag of the product, in the order the tags went out | Select, group, filter, order, beside `product` filtered to exactly one value |
 | `opened_at` | Date: the day the finding opened | `EVERY` alone (§ Opened over time) |
-| `issue`, `component` | The issue and the component a row is at | Counted only |
+| `issue` | The issue a row is at | Counted only |
+| `component` | The component a row is at, by name | Counted, filter |
 
 An enumeration orders by its declared order, as a SQL enumerated type does.
 Text compares regardless of capitals, as under a case-insensitive collation.
@@ -228,6 +229,7 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | `AND` | Both conditions hold | Yes |
 | `=` | The column equals the literal | Yes |
 | `IN (…)` | The column equals one of the literals | Yes |
+| `NOT IN (…)` | The column equals none of the literals | Yes; every column a filter reads holds a value, so no NULL makes it keep nothing |
 | `GROUP BY` | One group per distinct combination of the named columns | Yes |
 | `COUNT(*)` | The rows in a group: findings, issues at components on `backlog`, moves on `moves`, code findings on `code_findings` and `code_releases`, their moves on `code_moves` | Yes |
 | `COUNT(DISTINCT issue)` | The distinct issues in a group | Yes |
@@ -277,7 +279,7 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | `COUNT(DISTINCT issue)` | `issues` |
 | `COUNT(DISTINCT component)` | `components` |
 | `COUNT(DISTINCT product, issue, component)` | `issues_at_components` |
-| `WHERE` conditions | `where`: one entry per column, `=` and `IN` both writing `values` |
+| `WHERE` conditions | `where`: one entry per column, `=`, `IN` and `NOT IN` writing `values`, `NOT IN` with `exclude` true |
 | `ORDER BY` key, `ASC` or `DESC` | `sort`: `by` the column or the aggregate's measure, `descending` for `DESC` |
 | `LIMIT n` | `limit` |
 | `EVERY column unit` | `every`: `column`, `unit` in lower case |
@@ -304,6 +306,16 @@ LIMIT 10
 
 ```sql
 SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product
+```
+
+Everything but the kernel, now and over time (§ Values left out):
+
+```sql
+SELECT severity, COUNT(*) FROM open_findings WHERE product = 'mine' AND component NOT IN ('linux') GROUP BY severity
+```
+
+```sql
+SELECT as_of, COUNT(*) FROM backlog WHERE product = 'mine' AND component NOT IN ('linux', 'linux-libc-dev') EVERY as_of WEEK LAST 12 WEEKS
 ```
 
 The burndown's backlog, and a quarter of weekly moves (§ Tables over time,
@@ -352,8 +364,8 @@ never accepted with another meaning or ignored. The query cannot name what
 
 | Construct | Example |
 |---|---|
-| `OR`, `NOT` | `severity = 'high' OR exploited = TRUE` |
-| Comparisons other than `=` and `IN` | `<>`, `<`, `LIKE`, `BETWEEN`, `IS NULL` |
+| `OR`, and `NOT` anywhere but in `NOT IN` | `severity = 'high' OR exploited = TRUE`, `NOT exploited = TRUE` |
+| Comparisons other than `=`, `IN` and `NOT IN` | `<>`, `!=`, `<`, `LIKE`, `BETWEEN`, `IS NULL` |
 | `JOIN`, a second table, a subquery, `WITH`, `UNION`, `INTERSECT`, `EXCEPT` | `FROM open_findings JOIN …` |
 | `COUNT(DISTINCT …)` on `backlog` or `moves` | `COUNT(DISTINCT issue) FROM backlog` |
 | `HAVING`, `OFFSET`, `NULLS FIRST`, `DISTINCT` outside `COUNT` | `HAVING COUNT(*) > 5` |
@@ -437,6 +449,7 @@ ecosystems is one group in each.
 | `exploited` | True or false | Yes | Yes |
 | `held` | True or false: whether a person or a team holds the finding | Yes | Yes |
 | `release` | The product's tags, oldest first by the day each went out, or was declared where nobody said | Beside a filter naming one product | Beside a filter naming one product |
+| `component` | Component names: the name a component holds, or one a build stated it under, at any version | No | Yes, one or several |
 
 | Rule | Reason |
 |---|---|
@@ -450,6 +463,36 @@ ecosystems is one group in each.
 | `release` holds tags alone; a finding on a branch is in no group of it, and a filter naming a branch keeps nothing | Release over release is a question about what went out (REQ-54) |
 | `release` sorts in the order the tags went out, by the day a person stated and the day it was declared otherwise, in both directions; the group answered is the tag's name | Releases read alphabetically put `v10.0` before `v9.0` |
 | A breakdown by `release` counts a component by its identifying name | Release over release is a trend, and a trend counts each issue at a component as one identity (REQ-54) |
+| `component` is a filter alone | One image holds more component names than an answer holds groups; `COUNT(DISTINCT component)` counts them |
+| A `component` filter matches the name on the component row, or one a build in a product the reader reads stated it under, as the findings list and the burndown match it | One meaning of a name across the list, the burndown and a chart |
+
+### Values left out
+
+A condition keeps its values, or, with `exclude` (`NOT IN` in the text), leaves
+them out and keeps the rest. The catalog marks each field `excludes` where a
+filter on it may leave values out.
+
+| Rule | Reason |
+|---|---|
+| A filter may leave its values out where the catalog marks the field `excludes` | One component can hold most of an image's findings |
+| A condition leaving values out is bounded, typed and checked against a closed field's values as one keeping them | One condition, read one way |
+| Leaving out every value of a closed field is refused | It keeps nothing |
+| A value left out that the reader cannot see leaves out nothing the reader reads | Visibility narrows first; a value left out names nothing the reader sees (REQ-42) |
+| A count's own condition may leave values out of any field it takes but a boolean, and keeps the field's other values | A counted field is closed, so the rest is a set of values |
+| `product` left out names no one product, so `branch_or_tag`, `variant` and `release` beside it are refused | A branch name means nothing across products |
+
+| Field | Left out |
+|---|---|
+| `severity` on `open_findings`, and in a count's own condition on any table | The other bands |
+| `severity` filtering `backlog` or `moves` | Refused, naming the bands to send: the filter keeps a band and every worse one |
+| `exploited`, `held`, `fix_released`, `dismissed` | Refused, naming the other value: a boolean with one value left out is the other kept |
+| `fix_state`, `product`, and `move` on `moves` | The field's other values |
+| `branch_or_tag`, `variant` | The product's other branches and tags, or variants, beside `product` kept to one |
+| `release` | The product's other tags; a finding on a branch is in no release, so neither form keeps it |
+| `ecosystem` on `open_findings` | The other ecosystems, `none` included; leaving out `none` keeps the components with an identifier |
+| `component` | Components holding none of the names, by the row's name and every name a build stated |
+| `purl` and `ecosystem` on `backlog` and `moves` | Components no prefix chooses; a component with no identifier is chosen by none, so it is kept. `none` is refused in either form |
+| `product`, `branch_or_tag`, `variant`, `beneath` and its refinements on a table over time, and every filter of a code finding table | Refused, saying to send the one value kept, or for `move` on `code_moves` the moves kept: each names the selection a computation reads |
 
 ## Counts
 
@@ -535,8 +578,8 @@ compute.
 | `product` | All four | The product, by name | Filter on one value; left out on a code finding table, every product whose security testing material the asker reads |
 | `branch_or_tag`, `variant` | All four | By name | Filter on one value, beside one product |
 | `component`, `component_version` | `code_findings`, `code_moves` | A source package, by name or by a binary built from it; its version | Filter on one value; the version beside the name |
-| `ecosystem` | `backlog`, `moves` | The type a package identifier names | Filter on one value |
-| `component`, `purl` | `backlog`, `moves` | A component's name; a package identifier prefix | Filter on one value |
+| `ecosystem` | `backlog`, `moves` | The type a package identifier names | Filter on one value or several, kept or left out |
+| `component`, `purl` | `backlog`, `moves` | A component's name; a package identifier prefix | Filter on one value or several, kept or left out |
 | `beneath` | All four | What sits at a component or under it | Filter on one value, beside one product, branch or tag and variant |
 | `beneath_purl` | `backlog`, `moves` | What sits at a package or under it | Filter on one value, beside one product, branch or tag and variant |
 | `beneath_version`, `beneath_ecosystem`, `beneath_namespace` | All four | Refines `beneath` | Filter on one value, beside `beneath` |
@@ -559,9 +602,10 @@ compute.
 | A severity filter keeps a band and every worse one; any other set is refused, naming the bands to send | The burndown narrows by its least band, which narrows its moves and floor alike |
 | A move's band is the one its issue held: on the snapshot after a move in, and before a move out | Each move is counted in the band it moved in |
 | `fix_released` and `dismissed` are booleans | The burndown holds whether a fixed version was out and whether a dismissal answered it, never the state of the rest |
-| Every filter but `severity` and `move` names one value | The computation reads one scope and one narrowing |
+| Every filter but `severity`, `move`, `component`, `purl` and `ecosystem` names one value | The computation reads one scope; a narrowing by package tests each component against every name or prefix |
+| A component or a prefix left out narrows which occurrences count as one kept does, and keeps the burndown's identity and dismissal rules | It chooses the issues at components the computation reads, before anything is counted |
 | The narrowings mean what the findings list's do (`design-docs/analytics-program.md` § Subtree trends) | One meaning of a subtree |
-| `ecosystem` is the identifier prefix `pkg:<type>/`; beside `purl`, or as `none`, it is refused | One prefix narrows a burndown, and a component with no identifier is chosen by name |
+| `ecosystem` is the identifier prefix `pkg:<type>/`; beside `purl`, or as `none`, it is refused | A prefix narrows a burndown, and a component with no identifier is chosen by name |
 | A name in `beneath` and its refinements is kept as typed, trimmed; every other value in lower case | A component's version and namespace are matched exactly |
 
 ### Build date
@@ -628,7 +672,7 @@ compute.
 | Note | When | Holds |
 |---|---|---|
 | `day_0` | Every answer over time | The day the first period starts, as used |
-| `chosen`, `more_chosen` | Every answer over `backlog` or `moves` | The packages a name or a prefix chose, at most 20, and whether it chose more |
+| `chosen`, `more_chosen` | Every answer over `backlog` or `moves` keeping a component, a prefix or an ecosystem | The packages the names or prefixes kept, at most 20, and whether they kept more; leaving packages out names none |
 | `analyzer_changes` | Every answer over `code_findings` or `code_moves` | The runs in the periods that changed what is compared, each naming its day, product, series, change and builds |
 | `no_longer_detected` | As `analyzer_changes` | How many code findings in the selection a comparable run did not see, now |
 
@@ -788,6 +832,8 @@ A query is checked against the catalog before anything is read. A refusal is
 | `since` and `last` together, a `since` that is no date or is after today, a `last` past its bound | One of them, a date, or the bound |
 | A breakdown the table does not group by, or a time column in `by` or `where`, `opened_at` included | The table's breakdowns, or that `every` groups and bounds it |
 | A filter the table does not take, more or fewer than one value in a selection field, a refinement of `beneath` without it, `ecosystem` beside `purl` or as `none` | The filters the table takes, or one value |
+| Values left out of a field the catalog does not mark `excludes` | The other value of a boolean, the bands to send, the closed values to keep, or the one value to keep (§ Values left out) |
+| Every value of a closed field left out | To leave out fewer |
 | A severity filter over time that is not a band and every worse one | The bands to send |
 | `sort` or `limit` over time, `opened_at` included | To leave them out |
 | A count's own `where` on a field it does not take, or naming a field twice; an `as` that is no name, repeats a column, or is shared | The fields it takes, or to name each once (§ Counts) |
@@ -813,6 +859,9 @@ catalog's own expressions.
 |---|---|
 | The findings are grouped on their own columns before anything else is joined | One issue sits at many occurrences (`design-docs/analytics.md` § Computed on demand) |
 | Every identifier is the catalog's and quoted; every value is a bound parameter | REQ-66 |
+| A condition leaving values out is `NOT IN` where its kept form is `IN`, at the same level | Every column a filter reads holds a value, so `NOT IN` drops nothing it should keep; it costs what no filter costs (`design-docs/analytics-measurements.md` § Values left out) |
+| `release` left out also keeps findings on tags alone | A release is a tag |
+| `component` is read at the first level against one subquery: the components holding the name, `UNION` the components a build of a product the reader reads stated under it | Each half is one indexed lookup, the stated names one build at a time |
 | An expression a statement groups by carries no placeholder | PostgreSQL matches a grouped expression to its select by its text |
 | The first level always keys on the product | A product's own rating decides a band, and the counting unit is per product |
 | A closed field sorts in its catalog order; `release` by the day each tag went out, carried to the third level as a column of its own; the rest by value; ties by every breakdown in turn | A chart reads severity worst first and releases in sequence, and two engines answer one order |
@@ -842,7 +891,12 @@ finding or an unseen product. Another asks for a product the reader cannot
 see and one never declared, alone and beside a branch or a variant, unbroken
 and by product and severity, and fails unless the two answers are the same in
 everything but the query each states, which is the asker's own words, and
-their files hold the same rows.
+their files hold the same rows. The first test also leaves a component out,
+and fails unless each role counts its own total less what that component holds
+in what it reads. Another leaves out a product the reader cannot see, and fails
+unless the answer is the reader's total. Another leaves out a name stated only
+in a product the reader cannot read, and fails unless the reader's answer is
+its total while a reader of that product loses the component.
 
 Over time, a test asks `backlog` by day and by week and `moves` by day as
 readers of each visibility, of one product, of every product and of nothing,
@@ -966,4 +1020,6 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | No projection by build date | A pace by `built_at` would be read across uploads at their build dates, which are no days of moves; unmeasured whether one would be honest |
 | No conditions on a code finding count | `code_findings` splits by one of tier, series and method at a time, so a count's own conditions on it would read two splits at once |
 | Retired catalog entries count | As in every count over findings, a retired product's open findings are in the answer |
+| One condition a field, joined by AND | A query keeps some values of a field or leaves some out, never both; `OR` and a negation of a whole condition are not offered |
+| A component's stated names from readable products only | A `component` filter matches a name a build stated only in the products the reader reads, so a name stated only in an unread product leaves nothing out |
 | The ecosystem is read per group from the component | A component's type is cut from its identifier on every query; nothing stores it |

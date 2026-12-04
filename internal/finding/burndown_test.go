@@ -331,7 +331,7 @@ func TestABurndownNarrowsBySeverityAndByPackageIdentifier(t *testing.T) {
 		if got := burnedOver(f.burndown(t, "high", finding.Within{})); got.left != 2 {
 			t.Errorf("high and worse left %d, want the two high issues", got.left)
 		}
-		chosen := f.burndown(t, "", finding.Within{Purl: graph.ParsePurlPrefix("pkg:deb/debian/libnl-3-200")})
+		chosen := f.burndown(t, "", finding.Within{Purls: []graph.PurlPrefix{graph.ParsePurlPrefix("pkg:deb/debian/libnl-3-200")}})
 		if got := burnedOver(chosen); got.left != 1 {
 			t.Errorf("chosen by identifier, %d left, want the one issue on libnl", got.left)
 		}
@@ -339,7 +339,7 @@ func TestABurndownNarrowsBySeverityAndByPackageIdentifier(t *testing.T) {
 			chosen.Chosen[0].Ecosystem != "deb" {
 			t.Errorf("chose %+v, want libnl's package in deb", chosen.Chosen)
 		}
-		if got := burnedOver(f.burndown(t, "", finding.Within{Purl: graph.ParsePurlPrefix("pkg:deb/debian/")})); got.left != 3 {
+		if got := burnedOver(f.burndown(t, "", finding.Within{Purls: []graph.PurlPrefix{graph.ParsePurlPrefix("pkg:deb/debian/")}})); got.left != 3 {
 			t.Errorf("everything under the path left %d, want all three", got.left)
 		}
 	})
@@ -417,7 +417,7 @@ func TestAChosenNameIsNamedWhereNothingOfItReachesTheSeverity(t *testing.T) {
 		low := found("CVE-2026-9", teamd)
 		low.Issue.Severity = "low"
 		f.scannedAt(t, twoConsumers(), ago(20), found("CVE-2026-1", libnl), low)
-		b := f.burndown(t, "critical", finding.Within{Component: "teamd"})
+		b := f.burndown(t, "critical", finding.Within{Components: []string{"teamd"}})
 		if got := burnedOver(b); got.left != 0 {
 			t.Errorf("critical on teamd left %d, want none", got.left)
 		}

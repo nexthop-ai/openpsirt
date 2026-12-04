@@ -57,11 +57,13 @@ export function columnOf(measure: Measure): string {
   return as || name;
 }
 
-// Conditions joined by AND, each as = for one value and IN for several.
+// Conditions joined by AND, each as = for one value and IN for several, or
+// NOT IN for the values left out, however many.
 function conditions(where: NonNullable<ChartQuery["where"]>): string {
   return where
     .map((condition) => {
       const values = condition.values ?? [];
+      if (condition.exclude) return `${condition.field} NOT IN (${values.map(literal).join(", ")})`;
       return values.length === 1
         ? `${condition.field} = ${literal(values[0])}`
         : `${condition.field} IN (${values.map(literal).join(", ")})`;

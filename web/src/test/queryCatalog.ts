@@ -40,13 +40,14 @@ export const CATALOG: QueryCatalog = {
     },
   ],
   fields: [
-    field("severity", { values: BANDS, counted: true }),
-    field("product"),
-    field("branch_or_tag", { needs_product: true }),
-    field("variant", { needs_product: true }),
-    field("ecosystem"),
-    field("release", { needs_product: true }),
+    field("severity", { values: BANDS, counted: true, excludes: true }),
+    field("product", { excludes: true }),
+    field("branch_or_tag", { needs_product: true, excludes: true }),
+    field("variant", { needs_product: true, excludes: true }),
+    field("ecosystem", { excludes: true }),
+    field("release", { needs_product: true, excludes: true }),
     field("exploited", { kind: "boolean" }),
+    field("component", { breakdown: false, excludes: true }),
   ],
   time: [
     {
@@ -80,6 +81,7 @@ export const CATALOG: QueryCatalog = {
         field("branch_or_tag", { breakdown: false, one: true, needs_product: true }),
         field("beneath", { breakdown: false, one: true }),
         field("beneath_version", { breakdown: false, one: true, needs: "beneath" }),
+        field("component", { breakdown: false, excludes: true }),
       ],
       one_breakdown: false,
       windowed: false,

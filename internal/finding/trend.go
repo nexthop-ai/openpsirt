@@ -6,6 +6,7 @@ package finding
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,25 +45,53 @@ func TrendWindow(step time.Duration, steps int) error {
 // it owns. These are the findings list's own narrowings, so a chart and a
 // list cannot disagree about what a subtree is.
 type Within struct {
-	// Component keeps what is open against components of this name, at any
-	// version.
-	Component string
+	// Components keeps what is open against components of these names, at
+	// any version, or leaves it out where LeaveComponents is set.
+	Components      []string
+	LeaveComponents bool
 	// Beneath is what sits at one of these components or anywhere under one,
 	// by the components' identifiers, resolved by the caller in the one build
 	// the scope holds. A subtree is a walk over one build's edges, so it is
 	// answerable only where the selection names exactly one build. Empty is no
 	// narrowing.
 	Beneath []int64
-	// Purl keeps what is open against components whose package identifier
-	// the prefix chooses, at any version. Tested on each row read, never
+	// Purls keeps what is open against components whose package identifier
+	// one of the prefixes chooses, at any version, or leaves it out where
+	// LeavePurls is set. A component with no identifier is chosen by no
+	// prefix, so leaving prefixes out keeps it. Tested on each row read, never
 	// placed in a statement.
-	Purl graph.PurlPrefix
+	Purls      []graph.PurlPrefix
+	LeavePurls bool
 }
 
 // keeps says whether a row read is on a component the narrowing chooses by its
 // identifier.
 func (w Within) keeps(purl string) bool {
-	return w.Purl.Empty() || w.Purl.Matches(purl)
+	if len(w.Purls) == 0 {
+		return true
+	}
+	matched := slices.ContainsFunc(w.Purls, func(p graph.PurlPrefix) bool { return p.Matches(purl) })
+	return matched != w.LeavePurls
+}
+
+// byPurl is whether the narrowing tests each row's identifier.
+func (w Within) byPurl() bool { return len(w.Purls) > 0 }
+
+// chooses is whether the narrowing keeps packages by name or identifier,
+// which a chart names: leaving packages out chooses none to name.
+func (w Within) chooses() bool {
+	return len(w.Components) > 0 && !w.LeaveComponents || len(w.Purls) > 0 && !w.LeavePurls
+}
+
+// componentNames is the names asked for, trimmed and folded.
+func (w Within) componentNames() []string {
+	out := make([]string, 0, len(w.Components))
+	for _, name := range w.Components {
+		if name = strings.TrimSpace(name); name != "" {
+			out = append(out, graph.Folded(name))
+		}
+	}
+	return out
 }
 
 // Point is one step of a trend: what was open at its end, and what moved in it.
@@ -193,10 +222,11 @@ func (s *Store) trendNarrowing(ctx context.Context, subject access.Subject, prod
 	// the chart names a component as its build stated it, and the row can
 	// hold another product's name.
 	var stated []int64
-	if name := strings.TrimSpace(within.Component); name != "" && (all || len(products) > 0) {
+	names := within.componentNames()
+	if len(names) > 0 && (all || len(products) > 0) {
 		var err error
-		if stated, err = statedAs(ctx, s.db, products, all, `"n"."name_folded" = ?`,
-			graph.Folded(name)); err != nil {
+		if stated, err = statedAs(ctx, s.db, products, all, `"n"."name_folded" IN (?)`,
+			bun.List(names)); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -213,10 +243,19 @@ func (s *Store) trendNarrowing(ctx context.Context, subject access.Subject, prod
 		// applies before the occurrences are reduced.
 		q = scope.Narrow(onlyReadable(q, subject, products, all))
 		// A component name is matched at any version: a chart of one version
-		// of one package is a chart of a moment.
-		if name := strings.TrimSpace(within.Component); name != "" {
+		// of one package is a chart of a moment. Left out, the row's name and
+		// every stated one are left out apart, as the findings list leaves
+		// them out.
+		if len(names) > 0 && !within.LeaveComponents {
 			q = q.Where(`"f"."component_id" IN (?)`, namedOrStated(q, stated,
-				`"c"."name_folded" = ?`, graph.Folded(name)))
+				`"c"."name_folded" IN (?)`, bun.List(names)))
+		}
+		if len(names) > 0 && within.LeaveComponents {
+			q = q.Where(`"f"."component_id" NOT IN (?)`,
+				componentsWhere(q, `"c"."name_folded" IN (?)`, bun.List(names)))
+			if len(stated) > 0 {
+				q = q.Where(`"f"."component_id" NOT IN (?)`, bun.List(stated))
+			}
 		}
 		if len(within.Beneath) > 0 {
 			// Only the replaced components holding a finding in the range read.
@@ -463,7 +502,7 @@ func (s *Store) nameComponents(ctx context.Context, rows []trendRow) error {
 
 // chosen is the rows on components the narrowing chooses by identifier.
 func chosen(rows []trendRow, within Within) []trendRow {
-	if within.Purl.Empty() {
+	if !within.byPurl() {
 		return rows
 	}
 	out := rows[:0]

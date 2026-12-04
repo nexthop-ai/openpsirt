@@ -596,7 +596,7 @@ func Moves(points []BurnPoint) (done, added []int) {
 // them by name or identifier, with the ecosystem each is in, at most
 // mostMatched, and whether there were more.
 func chosenPackages(rows []trendRow, within Within) ([]ChosenPackage, bool) {
-	if within.Component == "" && within.Purl.Empty() {
+	if !within.chooses() {
 		return nil, false
 	}
 	seen := map[string]bool{}
@@ -645,14 +645,14 @@ func (s *Store) firstOpened(ctx context.Context, narrow trendNarrowing, within W
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
 		ColumnExpr(`MIN("f"."opened_at") AS "opened"`)
-	if !within.Purl.Empty() {
+	if within.byPurl() {
 		q = q.ColumnExpr(`"f"."component_id" AS "component_id"`).GroupExpr(`"f"."component_id"`)
 	}
 	q, err := narrow(ctx, q, `"f"."opened_at" IS NOT NULL AND `+when, args...)
 	if err != nil {
 		return nil, err
 	}
-	if !within.Purl.Empty() {
+	if within.byPurl() {
 		// By identifier, which is tested here rather than in the statement.
 		q = s.db.NewSelect().TableExpr(`(?) AS "g"`, q).
 			Join(`JOIN "component" AS "pc" ON "pc"."id" = "g"."component_id"`).
@@ -663,7 +663,7 @@ func (s *Store) firstOpened(ctx context.Context, narrow trendNarrowing, within W
 	}
 	var first *time.Time
 	for _, r := range read {
-		if r.Opened.IsZero() || !within.keeps(r.Purl) && !within.Purl.Empty() {
+		if r.Opened.IsZero() || !within.keeps(r.Purl) {
 			continue
 		}
 		if first == nil || r.Opened.Before(*first) {

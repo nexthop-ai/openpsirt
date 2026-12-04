@@ -92,7 +92,7 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 		}
 		return out, nil
 	}
-	second := s.levels(q, first, nil)
+	second := s.levels(q, subject, first, nil)
 	third := s.db.NewSelect().TableExpr(`(?) AS "answer"`, second)
 	for _, f := range q.by {
 		third = third.ColumnExpr(`"answer"."` + breakdownColumn(f) + `"`)
@@ -140,7 +140,7 @@ func (s *Store) labelReleases(ctx context.Context, q Checked, out *Table) error 
 	at := slices.IndexFunc(out.Columns, func(c Column) bool { return c.Name == fieldRelease && c.Kind != Count })
 	var product string
 	for _, c := range q.where {
-		if c.field.Name == fieldProduct && len(c.values) == 1 {
+		if c.field.Name == fieldProduct && len(c.values) == 1 && !c.exclude {
 			product, _ = c.values[0].(string)
 		}
 	}
@@ -192,7 +192,8 @@ func (s *Store) labelReleases(ctx context.Context, q Checked, out *Table) error 
 // one release is one issue at a component (REQ-54 and REQ-89). A field read
 // from the component row is then carried from the first level, because no
 // one row stands for the name.
-func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *bun.SelectQuery {
+func (s *Store) levels(q Checked, subject access.Subject, first *bun.SelectQuery,
+	over *openedPeriods) *bun.SelectQuery {
 	identity := q.byIdentity()
 	// fromRow is a field the first level carries in a trend: one whose value
 	// reads the component row.
@@ -220,10 +221,22 @@ func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *
 	}
 	for _, c := range q.where {
 		switch {
+		case c.field.components:
+			names := make([]string, 0, len(c.values))
+			for _, v := range c.values {
+				names = append(names, v.(string))
+			}
+			condition, args := finding.OnComponentsNamed(s.db, subject, names, c.exclude)
+			first = first.Where(condition, args...)
 		case c.field.named != nil:
-			first = first.Where(c.field.named.filter(), bun.List(c.values))
+			first = first.Where(c.field.named.filter(c.exclude), bun.List(c.values))
+			// A release is a tag, so leaving releases out keeps the other
+			// tags, never a branch.
+			if c.exclude && c.field.Name == fieldRelease {
+				first = first.Where(`"st"."kind" = ?`, catalog.Tag)
+			}
 		case carriedOf(c.field) != "":
-			first = first.Where(carriedOf(c.field)+` IN (?)`, bun.List(c.values))
+			first = first.Where(in(carriedOf(c.field), c.exclude), bun.List(c.values))
 		}
 	}
 	first = first.
@@ -284,9 +297,9 @@ func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *
 		}
 	}
 	for _, c := range q.where {
-		if c.field.carried == "" && c.field.named == nil && !fromRow(c.field) {
+		if c.field.carried == "" && c.field.named == nil && !c.field.components && !fromRow(c.field) {
 			joinFor(c.field)
-			second = second.Where(c.field.value(s.db)+` IN (?)`, bun.List(c.values))
+			second = second.Where(in(c.field.value(s.db), c.exclude), bun.List(c.values))
 		}
 	}
 	for _, m := range q.measures {
@@ -307,6 +320,17 @@ func (s *Store) levels(q Checked, first *bun.SelectQuery, over *openedPeriods) *
 	}
 
 	return second
+}
+
+// in is the condition keeping the rows whose expression holds one of a bound
+// list, or leaving them out. Every field a filter reads holds a value on every
+// row, an unrated issue a band and a component with no identifier none, so NOT
+// IN drops no row it should keep.
+func in(expr string, exclude bool) string {
+	if exclude {
+		return expr + ` NOT IN (?)`
+	}
+	return expr + ` IN (?)`
 }
 
 // columnsOf is the columns of a query's answer: each breakdown, then each

@@ -375,24 +375,31 @@ func TestAQueryCountsOnlyWhatTheAskerMayRead(t *testing.T) {
 		const total = `{"measures":["findings","issues"]}`
 		const critical = `{"measures":["findings","issues"],"where":[{"field":"severity","values":["critical"]}]}`
 		const byProduct = `{"measures":["findings"],"by":["product","severity"]}`
+		// The module holds the one undisclosed issue alone, so leaving it out
+		// changes nothing for a reader of disclosed work.
+		const withoutModule = `{"measures":["findings","issues"],"where":[` +
+			`{"field":"component","values":["example.com/socket"],"exclude":true}]}`
 		for _, c := range []struct {
-			who             string
-			total, critical string
-			byProduct       []string
+			who                    string
+			total, critical, other string
+			byProduct              []string
 		}{
-			{"private", "7 3", "1 1", []string{"mine high 3", "mine low 3", "mine critical 1"}},
-			{"admin-reader", "7 3", "1 1", []string{"mine high 3", "mine low 3", "mine critical 1"}},
-			{"reader", "6 2", "0 0", []string{"mine high 3", "mine low 3"}},
-			{"embargo-reader", "1 1", "1 1", []string{"mine critical 1"}},
-			{"outsider", "1 1", "0 0", []string{"theirs high 1"}},
-			{"estate-reader", "7 2", "0 0", []string{"mine high 3", "mine low 3", "theirs high 1"}},
+			{"private", "7 3", "1 1", "6 2", []string{"mine high 3", "mine low 3", "mine critical 1"}},
+			{"admin-reader", "7 3", "1 1", "6 2", []string{"mine high 3", "mine low 3", "mine critical 1"}},
+			{"reader", "6 2", "0 0", "6 2", []string{"mine high 3", "mine low 3"}},
+			{"embargo-reader", "1 1", "1 1", "0 0", []string{"mine critical 1"}},
+			{"outsider", "1 1", "0 0", "1 1", []string{"theirs high 1"}},
+			{"estate-reader", "7 2", "0 0", "7 2", []string{"mine high 3", "mine low 3", "theirs high 1"}},
 			// Administering reads nothing, and neither does security testing
 			// reading alone.
-			{"admin", "0 0", "0 0", nil},
-			{"security-testing-reader", "0 0", "0 0", nil},
+			{"admin", "0 0", "0 0", "0 0", nil},
+			{"security-testing-reader", "0 0", "0 0", "0 0", nil},
 		} {
 			if got := ask(t, r, c.who, total).rowsAsText(); !slices.Equal(got, []string{c.total}) {
 				t.Errorf("%s was told the totals %v, want %s", c.who, got, c.total)
+			}
+			if got := ask(t, r, c.who, withoutModule).rowsAsText(); !slices.Equal(got, []string{c.other}) {
+				t.Errorf("%s was told %v without the module, want %s", c.who, got, c.other)
 			}
 			if got := ask(t, r, c.who, critical).rowsAsText(); !slices.Equal(got, []string{c.critical}) {
 				t.Errorf("%s was told the criticals %v, want %s", c.who, got, c.critical)
@@ -752,6 +759,11 @@ GROUP BY severity, fix_released`: `{"from": "backlog", "measures": ["issues_at_c
 			  "where": [{"field": "product", "values": ["mine"]}], "sort": {"by": "release", "descending": true}, "limit": 12}`,
 			"SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at WEEK LAST 12 WEEKS GROUP BY severity": `{"measures": ["findings"], "by": ["severity"],
 			  "every": {"column": "opened_at", "unit": "week", "last": 12}}`,
+			"SELECT severity, COUNT(*) FROM open_findings WHERE product = 'mine' AND component NOT IN ('linux') GROUP BY severity": `{"measures": ["findings"], "by": ["severity"],
+			  "where": [{"field": "product", "values": ["mine"]}, {"field": "component", "values": ["linux"], "exclude": true}]}`,
+			"SELECT as_of, COUNT(*) FROM backlog WHERE product = 'mine' AND component NOT IN ('linux', 'linux-libc-dev') EVERY as_of WEEK LAST 12 WEEKS": `{"from": "backlog", "measures": ["issues_at_components"],
+			  "where": [{"field": "product", "values": ["mine"]}, {"field": "component", "values": ["linux", "linux-libc-dev"], "exclude": true}],
+			  "every": {"column": "as_of", "unit": "week", "last": 12}}`,
 		} {
 			asJSON := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", body)
 			asText := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", textBody(text))

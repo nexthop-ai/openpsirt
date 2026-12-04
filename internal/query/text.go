@@ -187,6 +187,9 @@ func unexpected(rest string, r rune) string {
 		return "a quoted identifier is not offered: write the name bare"
 	case strings.HasPrefix(rest, "<>"), strings.HasPrefix(rest, "!="),
 		strings.HasPrefix(rest, "<="), strings.HasPrefix(rest, ">="):
+		if strings.HasPrefix(rest, "<>") || strings.HasPrefix(rest, "!=") {
+			return "the comparison " + rest[:2] + " is not offered: leave values out with NOT IN (…)"
+		}
 		return "the comparison " + rest[:2] + " is not offered: compare a column with = or IN"
 	case r == '<', r == '>':
 		return "the comparison " + string(r) + " is not offered: compare a column with = or IN"
@@ -249,7 +252,7 @@ var units = map[string]string{"DAY": "DAYS", "WEEK": "WEEKS", "MONTH": "MONTHS"}
 var notOffered = func() map[string]string {
 	out := map[string]string{
 		"OR":  "OR is not offered: join conditions with AND, and name several values of one column with IN",
-		"NOT": "NOT is not offered: name the values kept, with = or IN",
+		"NOT": "NOT is offered only as NOT IN after a column: name the values kept with = or IN, or those left out with NOT IN",
 	}
 	for reason, words := range map[string][]string{
 		"is not offered: compare a column with = or IN": {"LIKE", "BETWEEN", "IS", "NULL", "REGEXP", "RLIKE",
@@ -914,8 +917,8 @@ func distinct(named map[string]bool) string {
 	return ""
 }
 
-// condition reads one WHERE condition: a column equal to one value, or in a
-// list of them.
+// condition reads one WHERE condition: a column equal to one value, in a
+// list of them, or not in a list of them.
 func (p *parser) condition() (Condition, error) {
 	if p.isMark("(") {
 		return Condition{}, &SyntaxError{p.peek().pos, "parentheses around a condition are not offered: " +
@@ -933,13 +936,21 @@ func (p *parser) condition() (Condition, error) {
 			return Condition{}, err
 		}
 		return Condition{Field: n.name, Values: []any{v}}, nil
-	case p.isWord("IN"):
+	case p.isWord("IN"), p.isWord("NOT"):
+		c := Condition{Field: n.name}
+		if p.isWord("NOT") {
+			p.at++
+			if !p.isWord("IN") {
+				return Condition{}, &SyntaxError{p.tokens[p.at-1].pos,
+					"NOT is offered only as NOT IN: write the values left out as NOT IN (…)"}
+			}
+			c.Exclude = true
+		}
 		p.at++
 		if !p.isMark("(") {
 			return Condition{}, p.fail(`"("`)
 		}
 		p.at++
-		c := Condition{Field: n.name}
 		for {
 			v, err := p.literal()
 			if err != nil {
@@ -957,7 +968,7 @@ func (p *parser) condition() (Condition, error) {
 		p.at++
 		return c, nil
 	}
-	return Condition{}, p.fail("= or IN")
+	return Condition{}, p.fail("=, IN or NOT IN")
 }
 
 // literal reads a value: text in single quotes, TRUE or FALSE.

@@ -19,6 +19,7 @@ Benchmark runs behind the analytics rules.
 - [A twenty-two build estate](#a-twenty-two-build-estate)
 - [Many products](#many-products)
 - [Charts against v0.15.0](#charts-against-v0150)
+- [Values left out](#values-left-out)
 
 ## Early grouping
 
@@ -799,3 +800,29 @@ as a running server takes them. Each cell is v0.15.0, then this release.
 | A screen drawing several charts | The screen asks its chart queries in one request, and a burndown, a trend by build date or a release line they share is read once |
 | Open now, Home and component history | Open now and component history are each a burndown where v0.15.0 drew a trend, and Home holds open now. The statements they share take the same time; the burndown sends more small statements, for first scans, earlier presence and dismissals, and works out each issue's state. Alone on a quiet host, three rounds: component history on PostgreSQL 208 / 223, open now across the estate on MariaDB 360 / 383 |
 | Code findings by release on PostgreSQL | The decided set reaches a rule's code findings through the rule alone, once per decision. Read as a distinct set of the scope's open code findings, the request took 41 ms against 62, and v0.15.0 36; MySQL 8.4 and MariaDB 11.4 materialize that set before the decisions, and on 5 builds holding 36,000 open code findings under 200 standing decisions the set took 122 ms against 15 on MariaDB and 150 against 10 on MySQL. The decisions stay outermost |
+
+## Values left out
+
+Justifies a condition leaving values out read as `NOT IN` where its kept form
+is `IN`, at the same level (`design-docs/analytics-queries.md` § Values left
+out).
+
+The estate of § Charts against v0.15.0 on PostgreSQL 16 alone, one product,
+the kernel as the component: 193,309 open findings, 10,000 of them the
+kernel's. Each request is sent through the handler once unmeasured and five
+times measured, by `TestMeasureTheChartRequests` with a requests file naming
+each twin. Each figure is a median in milliseconds, after a warm run.
+
+| Query | No filter | Kept | Left out |
+|---|--:|--:|--:|
+| Open findings by severity, `component` | 31 | 21 | 34 |
+| Open findings by severity, `ecosystem` `deb` | 31 | 40 | 41 |
+| `backlog` by severity, 12 weeks, `component` | 657 | 124 | 737 |
+| `moves` by move, 12 weeks, `component` | 672 | 125 | 736 |
+
+| Reading | Detail |
+|---|---|
+| Left out against no filter | Leaving the kernel out reads every other component, so it costs what no filter costs and 10 to 12 percent more over time, for the narrowing's test of each occurrence |
+| Kept against left out | Keeping the kernel reads its 10,000 open findings alone; the gap is the rows read |
+| No filter and kept, against v0.16.0 | Run interleaved with v0.16.0 on the same database, two rounds: every answer byte for byte the same, and each median within 8 ms of v0.16.0's |
+| Sums | Each kept and left-out pair sums to the unfiltered total: 10,000 and 183,309 of 193,309 open now |

@@ -264,7 +264,7 @@ func TestANameTypedIntoAFilterMatchesTheNameTheBuildStated(t *testing.T) {
 			t.Errorf("the component chooser finds nothing under the name the build stated")
 		}
 
-		points, err := backlogSteps(ctx, f.store, who, f.wholeProduct(), time.Time{}, finding.Within{Component: libnl.Name})
+		points, err := backlogSteps(ctx, f.store, who, f.wholeProduct(), time.Time{}, finding.Within{Components: []string{libnl.Name}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -445,7 +445,7 @@ func TestATypedComponentNameIsOneConditionOnTheFinding(t *testing.T) {
 		if _, _, err := f.store.Groups(ctx, who, f.scope, 50, 0, finding.Filter{Under: swss.Name}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := backlogSteps(ctx, f.store, who, f.scope, time.Now().Add(-time.Hour), finding.Within{Component: libnl.Name}); err != nil {
+		if _, err := backlogSteps(ctx, f.store, who, f.scope, time.Now().Add(-time.Hour), finding.Within{Components: []string{libnl.Name}}); err != nil {
 			t.Fatal(err)
 		}
 		seen.mu.Lock()

@@ -108,7 +108,7 @@ func TestChosenPackagesSaysWhetherItChoseMore(t *testing.T) {
 		for i := range rows {
 			rows[i].Component = string(rune('a' + i))
 		}
-		chosen, more := chosenPackages(rows, Within{Component: "x"})
+		chosen, more := chosenPackages(rows, Within{Components: []string{"x"}})
 		if len(chosen) != min(c.packages, mostMatched) || more != c.more {
 			t.Errorf("%d packages chose %d, more %v; want %d, more %v",
 				c.packages, len(chosen), more, min(c.packages, mostMatched), c.more)

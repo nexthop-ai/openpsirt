@@ -90,7 +90,11 @@ export function Counts({
                   const first = valuesOf(
                     fields.find((each) => each.name === event.target.value),
                   )[0];
-                  set(at, { field: event.target.value, values: first ? [first] : [] });
+                  set(at, {
+                    field: event.target.value,
+                    values: first ? [first] : [],
+                    exclude: false,
+                  });
                 }}
               >
                 <option value="">Everything</option>
@@ -109,17 +113,17 @@ export function Counts({
                   className="chip"
                   aria-pressed
                   aria-label={`Count ${at + 1} value ${value}`}
-                  title="Stop counting this value"
+                  title={count.exclude ? "Count this value again" : "Stop counting this value"}
                   onClick={() => set(at, { values: count.values.filter((each) => each !== value) })}
                 >
-                  {labelOf(field, value)}
+                  {count.exclude ? `not ${labelOf(field, value)}` : labelOf(field, value)}
                   <span aria-hidden>&times;</span>
                 </button>
               ))}
             {field && valuesOf(field).some((value) => !count.values.includes(value)) && (
               <select
                 aria-label={`Count ${at + 1} add a value`}
-                title="Count this value as well"
+                title={count.exclude ? "Leave this value out as well" : "Count this value as well"}
                 value=""
                 onChange={(event) =>
                   event.target.value && set(at, { values: [...count.values, event.target.value] })

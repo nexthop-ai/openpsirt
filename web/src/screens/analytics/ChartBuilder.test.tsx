@@ -195,6 +195,53 @@ describe("the chart builder", () => {
     );
   });
 
+  it("adds several components in a row and leaves them out, the link following", async () => {
+    const one = { ...BY_SEVERITY, where: [{ field: "component", values: ["linux"] }] };
+    const two = {
+      ...BY_SEVERITY,
+      where: [{ field: "component", values: ["linux", "linux-libc-dev"] }],
+    };
+    const out = {
+      ...BY_SEVERITY,
+      where: [{ field: "component", values: ["linux", "linux-libc-dev"], exclude: true }],
+    };
+    const sent = server(BY_SEVERITY, one, two, out);
+    mount.render(
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "" }])),
+      ),
+    );
+    await settle();
+    change(
+      mount.host().querySelector<HTMLSelectElement>('select[aria-label="Add a filter"]'),
+      "component",
+    );
+    const typed = () =>
+      mount.host().querySelector<HTMLInputElement>('input[aria-label="component"]');
+    for (const name of ["linux", "linux-libc-dev"]) {
+      change(typed(), name);
+      await press(mount.host(), "Add");
+      await settle();
+    }
+    expect(typed()).not.toBeNull();
+    expect(chipsSaid()).toEqual(["severity", "component: linux", "component: linux-libc-dev"]);
+    await press(mount.host(), "Not");
+    await settle();
+    expect(textarea().value).toBe(queryText(out));
+    expect(textarea().value).toContain("component NOT IN ('linux', 'linux-libc-dev')");
+    expect(sentTexts(sent)).toContain(queryText(out));
+    expect(location()).toBe(chartBuilderAt(linkOf([{ text: queryText(out), show: "" }])));
+    expect(chipsSaid()).toEqual([
+      "severity",
+      "component: not linux",
+      "component: not linux-libc-dev",
+    ]);
+    expect(mount.host().querySelectorAll('button[aria-label="Leave out component"]')).toHaveLength(
+      1,
+    );
+  });
+
   it("shows the server's own refusal and keeps the form it had", async () => {
     serve((path) => (path === "/v1/query/catalog" ? { data: CATALOG } : undefined));
     accept((_, init) => {
