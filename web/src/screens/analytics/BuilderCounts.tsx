@@ -113,7 +113,7 @@ export function Counts({
                   className="chip"
                   aria-pressed
                   aria-label={`Count ${at + 1} value ${value}`}
-                  title="Stop counting this value"
+                  title={count.exclude ? "Count this value again" : "Stop counting this value"}
                   onClick={() => set(at, { values: count.values.filter((each) => each !== value) })}
                 >
                   {count.exclude ? `not ${labelOf(field, value)}` : labelOf(field, value)}
@@ -123,7 +123,7 @@ export function Counts({
             {field && valuesOf(field).some((value) => !count.values.includes(value)) && (
               <select
                 aria-label={`Count ${at + 1} add a value`}
-                title="Count this value as well"
+                title={count.exclude ? "Leave this value out as well" : "Count this value as well"}
                 value=""
                 onChange={(event) =>
                   event.target.value && set(at, { values: [...count.values, event.target.value] })
