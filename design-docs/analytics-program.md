@@ -307,6 +307,7 @@ The catalog's findings burndown page draws its three panels for the scope picked
 | The three panels are one chart on one time axis, zoomed and hovered together, the zoom reset by a control | |
 | The day the dotted line reaches its target is written under the axis where it falls inside the chart | |
 | A legend entry switches a line, a flow, the dotted line or the marks off and on | |
+| Each panel's legend sits just above it: the left panel's names the total, the bands, the no-fix floor, the dotted line and the marks; the flows panel's each flow; the third's the two running totals | `design-docs/interface-look.md` § Charts drawn with ECharts |
 | A dotted line runs from today's count toward the target at the rate and ends there; the chart widens by as much again as is drawn at most, and past that the line ends at the edge at the count it would reach there | Two years of history and a ten-year date on one axis flatten the history |
 | The added and done panel spans the left panel's days, the dotted line's included | A day sits at one place in both, so the two are read against each other |
 | Every panel runs half the closest gap between days past day 0 and past the last day, or to the dotted line's end where that is further | The bars at either end stay whole (`design-docs/interface-look.md` § Charts) |

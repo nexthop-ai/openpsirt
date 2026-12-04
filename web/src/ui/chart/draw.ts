@@ -217,11 +217,13 @@ function markName(marked: Drawn[]): string {
   return marked.map((each, i) => (i === 0 ? each.label : each.label.toLowerCase())).join(" or ");
 }
 
-// The geometry of a chart of panels over time: room above for the legend,
-// each panel's height and the gap between them, a titled panel's room for its
-// title, and where the slider sits beneath the last.
+// The geometry of a chart of panels over time: room above the first panel for
+// its legend, room above each later one for its own, each panel's height and
+// the gap between them, a titled panel's room for its title, and where the
+// slider sits beneath the last.
 const ROOM = {
   top: 36,
+  legend: 28,
   alone: 220,
   first: 180,
   flows: 70,
@@ -230,9 +232,10 @@ const ROOM = {
   title: 34,
 } as const;
 
-type Placed = { top: number; height: number };
+type Placed = { top: number; height: number; legend: number };
 
-// Where each panel sits, and where the slider sits beneath them.
+// Where each panel and its legend sit, and where the slider sits beneath
+// them. A panel's title sits above its legend, its legend above the panel.
 function placed(
   kinds: ("flows" | "plain")[],
   titled: boolean[],
@@ -241,9 +244,12 @@ function placed(
   slider: number;
   height: number;
 } {
-  let top = ROOM.top;
+  let top = 0;
   const panels = kinds.map((kind, i) => {
-    if (i > 0) top += ROOM.gap + (titled[i] ? ROOM.title : 0);
+    if (i > 0) top += ROOM.gap;
+    if (titled[i]) top += ROOM.title;
+    const legend = top;
+    top += i === 0 ? ROOM.top : ROOM.legend;
     const height =
       kind === "flows"
         ? ROOM.flows
@@ -252,7 +258,7 @@ function placed(
           : i === 0
             ? ROOM.first
             : ROOM.panel;
-    const at = { top, height };
+    const at = { top, height, legend };
     top += height;
     return at;
   });
@@ -592,7 +598,7 @@ function timeOption(
       each.title && room.panels[i]
         ? {
             text: each.title,
-            top: room.panels[i].top - 26,
+            top: room.panels[i].legend - 26,
             left: 0,
             textStyle: { fontSize: 12, fontWeight: 600 as const, color: paint("var(--ink)") },
           }
@@ -605,21 +611,44 @@ function timeOption(
     ? datesClear(days, span.min, max)
     : datesWritten(days, besides);
   const right = EDGES.right + 48 * Math.max(0, axes.length - count);
-  const base = frame(paint, ROOM.top, paper, (day) => said.get(Number(day)) ?? [], placing);
-  return {
-    ...base,
-    ...(changed.size > 0
+  const base = frame(
+    paint,
+    room.panels[0]?.top ?? ROOM.top,
+    paper,
+    (day) => said.get(Number(day)) ?? [],
+    placing,
+  );
+  // The changes' entry says on hover what a change is.
+  const told =
+    changed.size > 0
       ? {
-          legend: {
-            ...(base.legend as object),
-            tooltip: {
-              show: true,
-              formatter: (entry: { name?: string }) =>
-                encoded(entry.name === CHANGED ? CHANGED_SAID : (entry.name ?? "")),
-            },
+          tooltip: {
+            show: true,
+            formatter: (entry: { name?: string }) =>
+              encoded(entry.name === CHANGED ? CHANGED_SAID : (entry.name ?? "")),
           },
         }
-      : {}),
+      : {};
+  // Each panel of several has its own legend, one line just above it holding
+  // that panel's series and marks; toggling an entry hides its series in
+  // whichever legend it sits.
+  const legend =
+    count > 1
+      ? room.panels.map((panel, i) => ({
+          ...(base.legend as object),
+          orient: "horizontal" as const,
+          top: panel.legend,
+          data: [
+            ...new Set(
+              series.filter((each) => each.xAxisIndex === i).map((each) => String(each.name ?? "")),
+            ),
+          ],
+          ...told,
+        }))
+      : { ...(base.legend as object), ...told };
+  return {
+    ...base,
+    legend,
     ...(titles && titles.length > 0 ? { title: titles.length === 1 ? titles[0] : titles } : {}),
     grid: room.panels.map((panel) => ({
       top: panel.top,

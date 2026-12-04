@@ -235,6 +235,7 @@ to change: the change nearest its shape, as one or two steps joined by "and".
 |---|---|
 | Small multiples draw 12 panels at most, and say the table and its files hold the rest | A product breakdown can run to the groups bound; the table shows its first 500 rows |
 | A value keeps one color in every panel, and its legend entry switches it in all of them | |
+| Small multiples share one legend; panels of layers each have their own, just above the panel, of its series and marks | A small multiple draws the same values in every panel, and a layer's panel draws its own (`design-docs/interface-look.md` § Charts drawn with ECharts) |
 | The table beneath small multiples lists the answer's own rows, each breakdown its own column | A table of one column per panel and value is wider than a page |
 | The severity bands and the moves take their own colors; any other value takes the series tokens in the order the answer gives them | `design-docs/interface-look.md` § Charts |
 | A layer after the first takes the series tokens no earlier layer drew, never its values' own colors | A move shares its color with a band: "new" is drawn as high |
@@ -400,7 +401,8 @@ descriptions define names for the API and are never a hover here.
 | `TestTheQueryCatalogListsEveryTableOverTime` | A label and summary for every table, a summary of open findings, and `over_time` |
 | "a layer over the first query" | Each refusal |
 | "a chart's link" | The definition written and read back; a missing type and panel; a display edited by hand keeping only what the form offers; the bound in characters |
-| "the burndown written as a query and a display" | The burndown drawn from its definition in every projection case, with the series names its query gives |
+| "the burndown written as a query and a display" | The burndown drawn from its definition in every projection case, with the series names its query gives, where its legends, panels, titles and slider sit set aside |
+| "a chart of several panels over time" | In every burndown projection case: each panel's legend lists exactly that panel's series and marks, every series in one legend, each legend one scrolling line clear of every panel and above its own, and a panel's title above its legend |
 | "draws the trend, severity over time and the ring in their places", "keeps the trend in its place at a product with releases, and adds a panel of the releases" | Each home panel by its heading and place: the table, the time column and window or the breakdown, and each series drawn with its kind; the trend at a product with releases, and the release panel there alone |
 | "a chart's link" keys and bound | A series key or a value of any spelling read as the display's own, a trailing space kept, and the bound a link holds |
 | "keeps a count's further conditions through an edit of another count" | A count's conditions past the first, kept |

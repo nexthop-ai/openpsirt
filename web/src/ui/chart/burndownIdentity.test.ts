@@ -8,8 +8,9 @@ import { burndownChart } from "./builtins";
 import { optionOf } from "./draw";
 import { said } from "./recorded";
 
-// The words the burndown's query names that it named otherwise before:
-// every other part of the drawing is what it was.
+// The words the burndown's query names that it named otherwise before, and
+// the layout of a legend for each panel: every other part of the drawing is
+// what it was.
 const RENAMED: Record<string, string> = {
   Left: "Open",
   "No fix": "No fix yet",
@@ -29,13 +30,33 @@ function renamed(value: unknown): unknown {
   return value;
 }
 
+// A drawing without where its legends, panels, titles and slider sit, which
+// a legend for each panel moves; the tests of the drawing pin that layout.
+function unplaced(drawn: unknown): unknown {
+  const placed = new Set(["legend", "grid", "title"]);
+  return Object.fromEntries(
+    Object.entries(drawn as Record<string, unknown>)
+      .filter(([key]) => !placed.has(key))
+      .map(([key, value]) =>
+        key === "dataZoom"
+          ? [
+              key,
+              (value as Record<string, unknown>[]).map((zoom) =>
+                Object.fromEntries(Object.entries(zoom).filter(([field]) => field !== "top")),
+              ),
+            ]
+          : [key, value],
+      ),
+  );
+}
+
 describe("the burndown written as a query and a display", () => {
   const recorded = before as Record<string, unknown>;
   for (const [name, answers] of Object.entries(namedBurnAnswers(BURN_DAYS))) {
     it(`draws what the bespoke burndown drew, projection ${name}`, () => {
       const definition = burndownChart([], "", name !== "zero");
       const drawn = said(optionOf(definition, [answers.backlog, answers.moves], (t) => t) ?? {});
-      expect(drawn).toEqual(renamed(recorded[name]));
+      expect(unplaced(drawn)).toEqual(unplaced(renamed(recorded[name])));
     });
   }
 });

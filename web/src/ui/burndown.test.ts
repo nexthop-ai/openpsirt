@@ -427,7 +427,9 @@ describe("the burndown chart", () => {
   it("prints with no controls and its legend whole", () => {
     const option = drawn([point("2026-10-01", 9)], pace({}), [], true);
     expect(option.toolbox).toMatchObject({ show: false });
-    expect(option.legend).toMatchObject({ type: "plain" });
+    const legends = option.legend as object[];
+    expect(legends.length).toBeGreaterThan(1);
+    for (const legend of legends) expect(legend).toMatchObject({ type: "plain" });
     expect((option.dataZoom as object[])[1]).toMatchObject({ type: "slider", show: false });
   });
 });

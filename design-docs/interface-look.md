@@ -250,11 +250,13 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | The wheel zooms inside the plot only with Ctrl held, as a trackpad pinch sends it; a drag inside the plot pans, and a swipe there still scrolls the page; a slider beneath sets the span; a control resets it | A plain wheel or a swipe scrolls the page, which a tall chart would otherwise trap, on a phone as well |
 | A daily axis writes its dates by the rules above, as MM-DD, and a day past the last step only where the chart names it | The library's own labels mix levels and overprint, as "Oct 6 8" |
 | Panels on one time axis zoom and hover together | A day sits at one place in every panel |
+| Each of several panels on one time axis has its own legend, in room reserved just above the panel and beneath its title, listing that panel's series and marks alone | A key reads beside what it names |
+| On screen a legend is one line that scrolls where its entries run wider than the chart | A second line would need room the panel beneath holds |
 | A legend entry switches its series off and on | |
 | A control saves the chart as an SVG image, on the page's surface color | |
 | The chart is one image to a screen reader, labeled with what it shows | The drawing's parts are not read |
 | The chart takes its container's width, follows it as it changes, building its option again at a new width, and is released when it leaves the page | A chart laid out from its width, as the ring is, keeps its layout |
-| On paper the chart is drawn at a width the page holds, over its whole span with every series, a whole legend and no controls; the reader's zoom and switched-off series come back with the screen | It keeps the pixel width it was drawn at, its controls are drawn inside it where the print stylesheet cannot reach, and the printed header names the whole span (`design-docs/analytics-catalog.md` § The analytics catalog) |
+| On paper the chart is drawn at a width the page holds, over its whole span with every series, each legend whole and no controls; the reader's zoom and switched-off series come back with the screen | It keeps the pixel width it was drawn at, its controls are drawn inside it where the print stylesheet cannot reach, and the printed header names the whole span (`design-docs/analytics-catalog.md` § The analytics catalog) |
 | The library is imported module by module | `design-docs/interface.md` § The initial load |
 | A chart's result is rebuilt only when what the screen hands it changes in content | A screen maps its rows afresh on each render, and a new result redraws the chart, dropping its zoom |
 | The parts every chart shares, the frame, the zoom and the axes, are built in one place | A second copy drifts from the first |
