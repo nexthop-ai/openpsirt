@@ -37,6 +37,7 @@ import {
   withBy,
   withEvery,
   withTable,
+  withExclude,
   withValue,
   withoutValue,
 } from "./builderForm";
@@ -152,12 +153,69 @@ describe("the builder's form", () => {
     });
   });
 
+  it("leaves a filter's values out and back in, through every value added or removed", () => {
+    const kernel = withValue(CATALOG, openNow({ product: "sonic" }), "component", "linux");
+    const out = withExclude(CATALOG, kernel, "component", true);
+    expect(out.where?.at(-1)).toEqual({ field: "component", values: ["linux"], exclude: true });
+    const two = withValue(CATALOG, out, "component", "linux-libc-dev");
+    expect(two.where?.at(-1)).toEqual({
+      field: "component",
+      values: ["linux", "linux-libc-dev"],
+      exclude: true,
+    });
+    expect(withoutValue(CATALOG, two, "component", "linux").where?.at(-1)).toEqual({
+      field: "component",
+      values: ["linux-libc-dev"],
+      exclude: true,
+    });
+    expect(
+      chips(CATALOG, two)
+        .filter((chip) => chip.field === "component")
+        .map((chip) => [chip.said, chip.exclude, chip.excludes]),
+    ).toEqual([
+      ["not linux", true, true],
+      ["not linux-libc-dev", true, true],
+    ]);
+    expect(withExclude(CATALOG, two, "component", false).where?.at(-1)).toEqual({
+      field: "component",
+      values: ["linux", "linux-libc-dev"],
+    });
+    expect(queryText(two)).toContain("component NOT IN ('linux', 'linux-libc-dev')");
+  });
+
+  it("offers no Not on a field that only keeps, and drops a value left out there", () => {
+    const yes = withValue(CATALOG, openNow({}), "exploited", true);
+    expect(chips(CATALOG, yes).at(-1)?.excludes).toBe(false);
+    const backlog = withTable(CATALOG, openNow({ product: "sonic" }), "backlog");
+    expect(chips(CATALOG, backlog)[0]?.excludes).toBe(false);
+    const left = {
+      ...backlog,
+      where: [{ field: "product", values: ["sonic"], exclude: true }],
+    };
+    expect(withValue(CATALOG, left, "severity", "high").where).toEqual([
+      { field: "severity", values: BANDS.slice(0, 2) },
+    ]);
+  });
+
+  it("takes a product left out as no one product for a branch", () => {
+    const tree = openNow({ product: "sonic", branch_or_tag: "master" });
+    const out = withExclude(CATALOG, tree, "product", true);
+    expect(out.where).toEqual([{ field: "product", values: ["sonic"], exclude: true }]);
+  });
+
   it("keeps a band and every worse one where the table filters so", () => {
     const backlog = withTable(CATALOG, openNow({}), "backlog");
     const high = withValue(CATALOG, backlog, "severity", "high");
     expect(high.where).toEqual([{ field: "severity", values: BANDS.slice(0, 2) }]);
     expect(chips(CATALOG, high)).toEqual([
-      { field: "severity", label: "severity", value: "high", said: "high and worse" },
+      {
+        field: "severity",
+        label: "severity",
+        value: "high",
+        said: "high and worse",
+        exclude: false,
+        excludes: false,
+      },
     ]);
     expect(withoutValue(CATALOG, high, "severity", "high").where).toBeUndefined();
   });
@@ -550,6 +608,29 @@ describe("the counts and the projection", () => {
     ]);
     expect(withCounts(CATALOG, moves, [{ ...added, values: ["returned"] }]).measures).toEqual([
       { measure: "moves", where: [{ field: "move", values: ["returned"] }], as: "added" },
+    ]);
+  });
+
+  it("keeps a count's condition leaving values out through an edit of its values", () => {
+    const worse: ChartQuery = {
+      ...backlog,
+      measures: [
+        {
+          measure: "issues_at_components",
+          where: [{ field: "severity", values: ["low"], exclude: true }],
+          as: "worse",
+        },
+      ],
+    };
+    const [count] = countsOf(worse);
+    if (!count) throw new Error("no count read");
+    expect(count.exclude).toBe(true);
+    expect(withCounts(CATALOG, worse, [{ ...count, values: BANDS.slice(2) }]).measures).toEqual([
+      {
+        measure: "issues_at_components",
+        where: [{ field: "severity", values: BANDS.slice(2), exclude: true }],
+        as: "worse",
+      },
     ]);
   });
 

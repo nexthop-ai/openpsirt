@@ -90,7 +90,11 @@ export function Counts({
                   const first = valuesOf(
                     fields.find((each) => each.name === event.target.value),
                   )[0];
-                  set(at, { field: event.target.value, values: first ? [first] : [] });
+                  set(at, {
+                    field: event.target.value,
+                    values: first ? [first] : [],
+                    exclude: false,
+                  });
                 }}
               >
                 <option value="">Everything</option>
@@ -112,7 +116,7 @@ export function Counts({
                   title="Stop counting this value"
                   onClick={() => set(at, { values: count.values.filter((each) => each !== value) })}
                 >
-                  {labelOf(field, value)}
+                  {count.exclude ? `not ${labelOf(field, value)}` : labelOf(field, value)}
                   <span aria-hidden>&times;</span>
                 </button>
               ))}

@@ -28,8 +28,9 @@ type writtenTree struct {
 	Measures []writtenMeasure `json:"measures"`
 	By       []string         `json:"by"`
 	Where    []struct {
-		Field  string `json:"field"`
-		Values []any  `json:"values"`
+		Field   string `json:"field"`
+		Values  []any  `json:"values"`
+		Exclude bool   `json:"exclude"`
 	} `json:"where"`
 	Sort *struct {
 		By         string `json:"by"`
@@ -61,8 +62,9 @@ func (m *writtenMeasure) UnmarshalJSON(raw []byte) error {
 	var asked struct {
 		Measure string `json:"measure"`
 		Where   []struct {
-			Field  string `json:"field"`
-			Values []any  `json:"values"`
+			Field   string `json:"field"`
+			Values  []any  `json:"values"`
+			Exclude bool   `json:"exclude"`
 		} `json:"where"`
 		As string `json:"as"`
 	}
@@ -71,7 +73,7 @@ func (m *writtenMeasure) UnmarshalJSON(raw []byte) error {
 	}
 	m.Name, m.As = asked.Measure, asked.As
 	for _, c := range asked.Where {
-		m.Where = append(m.Where, Condition{Field: c.Field, Values: c.Values})
+		m.Where = append(m.Where, Condition{Field: c.Field, Values: c.Values, Exclude: c.Exclude})
 	}
 	return nil
 }
@@ -94,7 +96,7 @@ func (w writtenTree) tree() Tree {
 		out.Every = &Every{Column: e.Column, Unit: e.Unit, Since: e.Since, Last: e.Last}
 	}
 	for _, c := range w.Where {
-		out.Where = append(out.Where, Condition{Field: c.Field, Values: c.Values})
+		out.Where = append(out.Where, Condition{Field: c.Field, Values: c.Values, Exclude: c.Exclude})
 	}
 	if s := w.Sort; s != nil {
 		out.Sort = &Sort{By: s.By, Descending: s.Descending}

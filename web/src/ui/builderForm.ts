@@ -98,11 +98,12 @@ function lacked(catalog: QueryCatalog, tree: ChartQuery): string[] {
   return offered(catalog, tree.from).time.find((time) => time.name === column)?.lacks ?? [];
 }
 
-// Whether a tree names exactly one product, which a field whose values repeat
-// across products needs beside it.
+// Whether a tree keeps exactly one product, which a field whose values repeat
+// across products needs beside it. A product left out names none.
 function oneProduct(tree: ChartQuery): boolean {
   return (tree.where ?? []).some(
-    (condition) => condition.field === "product" && (condition.values ?? []).length === 1,
+    (condition) =>
+      condition.field === "product" && !condition.exclude && (condition.values ?? []).length === 1,
   );
 }
 
@@ -163,7 +164,11 @@ function kept(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
   const named = new Set((tree.where ?? []).map((condition) => condition.field));
   const keptWhere = (tree.where ?? []).filter((condition) => {
     const field = filtered.get(condition.field);
-    return allowed(field) && (!field?.needs || named.has(field.needs));
+    return (
+      allowed(field) &&
+      (!field?.needs || named.has(field.needs)) &&
+      (!condition.exclude || !!field?.excludes)
+    );
   });
   if (keptBy.length > 0) out.by = keptBy;
   else delete out.by;
@@ -381,8 +386,26 @@ export function withValue(
     values = held.includes(value) ? held : [...held, value];
   }
   const condition: Condition = { field, values };
+  if (at >= 0 && where[at]?.exclude) condition.exclude = true;
   if (at < 0) where.push(condition);
   else where[at] = condition;
+  return kept(catalog, { ...tree, where });
+}
+
+// A tree whose filter on a field keeps its values, or leaves them out and
+// keeps the rest.
+export function withExclude(
+  catalog: QueryCatalog,
+  tree: ChartQuery,
+  field: string,
+  exclude: boolean,
+): ChartQuery {
+  const where = (tree.where ?? []).map((condition) => {
+    if (condition.field !== field) return condition;
+    const next: Condition = { field, values: condition.values };
+    if (exclude) next.exclude = true;
+    return next;
+  });
   return kept(catalog, { ...tree, where });
 }
 
@@ -399,17 +422,26 @@ export function withoutValue(
     if (condition.field !== field) return [condition];
     if (offeredField?.and_worse) return [];
     const values = (condition.values ?? []).filter((each) => each !== value);
-    return values.length > 0 ? [{ field, values }] : [];
+    if (values.length === 0) return [];
+    return [condition.exclude ? { field, values, exclude: true } : { field, values }];
   });
   return kept(catalog, { ...tree, where });
 }
 
 // The chips a tree's filters are drawn as: one per value, or one per filter
-// keeping a band and every worse one.
+// keeping a band and every worse one. A value left out is said with "not",
+// and a chip of a field that may leave values out offers to.
 export function chips(
   catalog: QueryCatalog,
   tree: ChartQuery,
-): { field: string; label: string; value: unknown; said: string }[] {
+): {
+  field: string;
+  label: string;
+  value: unknown;
+  said: string;
+  exclude: boolean;
+  excludes: boolean;
+}[] {
   const fields = offered(catalog, tree.from).fields;
   return (tree.where ?? []).flatMap((condition) => {
     const field = fields.find((each) => each.name === condition.field);
@@ -422,14 +454,29 @@ export function chips(
       const least =
         (field.values ?? []).filter((band) => held.includes(band)).at(-1) ??
         String(values.at(-1) ?? "");
-      return [{ field: condition.field, label, value: least, said: `${least} and worse` }];
+      return [
+        {
+          field: condition.field,
+          label,
+          value: least,
+          said: `${least} and worse`,
+          exclude: false,
+          excludes: false,
+        },
+      ];
     }
-    return values.map((value) => ({
-      field: condition.field,
-      label,
-      value,
-      said: value === true ? "Yes" : value === false ? "No" : String(value),
-    }));
+    const exclude = !!condition.exclude;
+    return values.map((value) => {
+      const said = value === true ? "Yes" : value === false ? "No" : String(value);
+      return {
+        field: condition.field,
+        label,
+        value,
+        said: exclude ? `not ${said}` : said,
+        exclude,
+        excludes: !!field?.excludes,
+      };
+    });
   });
 }
 
@@ -489,11 +536,13 @@ export function nextLayer(catalog: QueryCatalog, first: ChartQuery): ChartQuery 
 // "true" and "false".
 // The form edits a count's first condition; rest is any further one the text
 // gave, carried through every edit untouched.
+// Exclude is a condition leaving its values out, as the text wrote it.
 export type CountForm = {
   measure: string;
   field: string;
   values: string[];
   as: string;
+  exclude?: boolean;
   rest?: NonNullable<ChartQuery["where"]>;
 };
 
@@ -507,6 +556,7 @@ export function countsOf(tree: ChartQuery): CountForm[] {
       field: condition?.field ?? "",
       values: (condition?.values ?? []).map(String),
       as,
+      ...(condition?.exclude ? { exclude: true } : {}),
       ...(where.length > 1 ? { rest: where.slice(1) } : {}),
     };
   });
@@ -535,7 +585,11 @@ export function withCounts(
   const measures = counts.map((count) => {
     const where = [
       ...(count.field && count.values.length > 0
-        ? [{ field: count.field, values: valuesOf(count) }]
+        ? [
+            count.exclude
+              ? { field: count.field, values: valuesOf(count), exclude: true }
+              : { field: count.field, values: valuesOf(count) },
+          ]
         : []),
       ...(count.rest ?? []).filter((condition) => condition.field !== count.field),
     ];

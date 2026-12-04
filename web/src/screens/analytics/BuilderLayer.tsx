@@ -38,6 +38,7 @@ import {
   withFrom,
   withNow,
   withPeriod,
+  withExclude,
   withValue,
   withoutValue,
 } from "../../ui/builderForm";
@@ -439,7 +440,10 @@ function daysAgo(days: number): string {
 }
 
 // The filters a query is narrowed by, a chip per value, each removed on its
-// own; and the one being added, its field and then its value.
+// own, with Not before a field's first chip where it may leave its values
+// out; and the one being added, its field and then its value. A typed field
+// taking several values stays open after each, so several names are added in
+// a row.
 function Where({
   catalog,
   tree,
@@ -455,24 +459,38 @@ function Where({
   const field = offeredFilters.find((each) => each.name === adding);
   const add = (value: string | boolean) => {
     onTree(withValue(catalog, tree, adding, value));
-    setAdding("");
+    const several = field && !field.one && !field.values?.length && field.kind !== "boolean";
+    if (!several) setAdding("");
     setTyped("");
   };
   return (
     <div className="controls builder-row">
       <RowName row="Where" />
-      {chips(catalog, tree).map((chip) => (
-        <button
-          key={`${chip.field} ${String(chip.value)}`}
-          type="button"
-          className="chip"
-          aria-pressed
-          title="Remove this filter"
-          onClick={() => onTree(withoutValue(catalog, tree, chip.field, chip.value))}
-        >
-          <span className="l">{chip.label}:</span> {chip.said}
-          <span aria-hidden>&times;</span>
-        </button>
+      {chips(catalog, tree).map((chip, at, all) => (
+        <span key={`${chip.field} ${String(chip.value)}`} className="builder-filter">
+          {chip.excludes && all[at - 1]?.field !== chip.field && (
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={chip.exclude}
+              aria-label={`Leave out ${chip.label}`}
+              title={chip.exclude ? "Count only these" : "Count everything but these"}
+              onClick={() => onTree(withExclude(catalog, tree, chip.field, !chip.exclude))}
+            >
+              Not
+            </button>
+          )}
+          <button
+            type="button"
+            className="chip"
+            aria-pressed
+            title="Remove this filter"
+            onClick={() => onTree(withoutValue(catalog, tree, chip.field, chip.value))}
+          >
+            <span className="l">{chip.label}:</span> {chip.said}
+            <span aria-hidden>&times;</span>
+          </button>
+        </span>
       ))}
       <select
         aria-label="Add a filter"

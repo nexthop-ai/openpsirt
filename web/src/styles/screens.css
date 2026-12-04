@@ -443,3 +443,10 @@
 .builder-measure input {
   width: 8rem;
 }
+/* One filter's chips: Not, which leaves the field's values out, before the
+   first of them. */
+.builder-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
