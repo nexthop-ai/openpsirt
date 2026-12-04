@@ -14060,9 +14060,11 @@ export interface components {
             name: string;
         };
         QueryCondition: {
-            /** @description The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one */
+            /** @description Whether the values are left out and every other value kept, as NOT IN writes it. Only on a field whose catalog entry says excludes */
+            exclude?: boolean;
+            /** @description The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one kept */
             field: string;
-            /** @description The values kept: text for a text field, true or false for a boolean one. A finding holding any of them is kept */
+            /** @description The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out */
             values: unknown[] | null;
         };
         QueryCount: {
@@ -14070,7 +14072,7 @@ export interface components {
             as?: string;
             /** @description The measure counted, by its catalog name */
             measure: string;
-            /** @description The conditions this count alone holds to, on top of the query's where, each on a different field the table's catalog marks counted. A severity condition here keeps the bands named, never a band and every worse one */
+            /** @description The conditions this count alone holds to, on top of the query's where, each on a different field the table's catalog marks counted. A severity condition here keeps the bands named, or leaves them out, never a band and every worse one. A true or false field is never left out */
             where?: components["schemas"]["QueryCondition"][] | null;
         };
         QueryEvery: {
@@ -14095,6 +14097,8 @@ export interface components {
             counted?: boolean;
             /** @description What it holds */
             description: string;
+            /** @description Whether a filter on it may leave its values out and keep the rest, with exclude */
+            excludes?: boolean;
             /** @description Whether a query may filter on it */
             filter: boolean;
             /**

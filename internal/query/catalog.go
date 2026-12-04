@@ -102,6 +102,11 @@ type Field struct {
 	// One is a filter naming exactly one value, as a selection over time
 	// takes it.
 	One bool
+	// Excludes is a filter that may leave its values out, keeping the rest.
+	Excludes bool
+	// components is a filter on component names, which reads the names
+	// builds stated as well as the component rows'.
+	components bool
 	// Typed is a filter value kept as typed, trimmed, where the name it is
 	// resolved by is matched exactly.
 	Typed bool
@@ -149,14 +154,20 @@ type named struct {
 }
 
 // filter is the first level's condition keeping rows whose entry carries one
-// of the bound names. A name nothing holds, and one held only in a product
-// the reader cannot read, keep nothing alike.
-func (n named) filter() string {
+// of the bound names, or leaving them out. A name nothing holds, and one held
+// only in a product the reader cannot read, keep nothing alike, and leave
+// nothing out alike. The key and the entry's identifier are never null, so
+// NOT IN drops no row it should keep.
+func (n named) filter(exclude bool) string {
 	only := ""
 	if n.only != "" {
 		only = " AND " + n.only
 	}
-	return n.key + ` IN (SELECT "n"."id" FROM "` + n.table + `" AS "n" WHERE "n"."name" IN (?)` + only + `)`
+	in := ` IN `
+	if exclude {
+		in = ` NOT IN `
+	}
+	return n.key + in + `(SELECT "n"."id" FROM "` + n.table + `" AS "n" WHERE "n"."name" IN (?)` + only + `)`
 }
 
 // join is a table joined to the first level's rows, named by its alias so
@@ -312,20 +323,20 @@ func Current() Catalog {
 		{
 			Name: fieldSeverity, Label: "Severity", Kind: Text,
 			Description: "The band of the rating in force: the product's own where it states one, the published one otherwise. An issue no rating names counts as medium",
-			Values:      finding.Bands(), Breakdown: true, Filter: true, Counted: true, Labels: bandLabels(),
+			Values:      finding.Bands(), Breakdown: true, Filter: true, Excludes: true, Counted: true, Labels: bandLabels(),
 			value: fixedValue(rating.BandExpr), joins: []join{joinIssue, joinRating},
 		},
 		{
 			Name: fieldProduct, Label: "Product", Kind: Text,
 			Description: "The product the finding's build belongs to, by name. A product you cannot read holds nothing, as one never declared",
-			Breakdown:   true, Filter: true,
+			Breakdown:   true, Filter: true, Excludes: true,
 			named: &named{key: `"st"."product_id"`, table: "product"},
 			value: fixedValue(`"p"."name"`), joins: []join{joinProduct},
 		},
 		{
 			Name: fieldBranchOrTag, Label: "Branch or tag", Kind: Text,
 			Description: "The branch or tag the finding's build belongs to, by name. Broken down or filtered on only beside a filter naming one product",
-			Breakdown:   true, Filter: true, NeedsProduct: true,
+			Breakdown:   true, Filter: true, Excludes: true, NeedsProduct: true,
 			carried: `"b"."branch_or_tag_id"`,
 			named:   &named{key: `"b"."branch_or_tag_id"`, table: "branch_or_tag"},
 			value:   fixedValue(`"bt"."name"`), joins: []join{joinBranchOrTag},
@@ -333,7 +344,7 @@ func Current() Catalog {
 		{
 			Name: fieldVariant, Label: "Variant", Kind: Text,
 			Description: "The variant the finding's build belongs to, by name. Broken down or filtered on only beside a filter naming one product",
-			Breakdown:   true, Filter: true, NeedsProduct: true,
+			Breakdown:   true, Filter: true, Excludes: true, NeedsProduct: true,
 			carried: `"b"."variant_id"`,
 			named:   &named{key: `"b"."variant_id"`, table: "variant"},
 			value:   fixedValue(`"va"."name"`), joins: []join{joinVariant},
@@ -343,8 +354,8 @@ func Current() Catalog {
 			Description: "The tagged release the finding's build belongs to, by name. A finding on a branch has none, so a breakdown " +
 				"by release or a filter on it keeps the findings on tags alone. Releases are ordered by the day each went out, " +
 				"where somebody said, and the day it was declared otherwise. Broken down or filtered on only beside a filter " +
-				"naming one product",
-			Breakdown: true, Filter: true, NeedsProduct: true,
+				"naming one product. Leaving releases out keeps the product's other tags, never a branch",
+			Breakdown: true, Filter: true, Excludes: true, NeedsProduct: true,
 			carried: `"b"."branch_or_tag_id"`,
 			named: &named{key: `"b"."branch_or_tag_id"`, table: "branch_or_tag",
 				only: `"n"."kind" = '` + string(catalog.Tag) + `'`},
@@ -354,16 +365,23 @@ func Current() Catalog {
 		{
 			Name: fieldEcosystem, Label: "Ecosystem", Kind: Text,
 			Description: "The type the component's package identifier names, such as deb, golang or pypi, in lower case. A component with no package identifier is none",
-			Breakdown:   true, Filter: true,
+			Breakdown:   true, Filter: true, Excludes: true,
 			value: func(db bun.IDB) string {
 				return database.PackageType(db, database.Composed(`"c"."purl"`))
 			},
 			joins: []join{joinComponent},
 		},
 		{
+			Name: fieldComponent, Label: "Component", Kind: Text,
+			Description: "Components of this name, at any version: the name a component holds, or one a build " +
+				"stated it under. Filtered on only, since one image holds more component names than an answer " +
+				"holds groups",
+			Filter: true, Excludes: true, components: true,
+		},
+		{
 			Name: fieldFixState, Label: "Fix", Kind: Text,
 			Description: "What upstream has done: fixed is a fixed version released, none is no fix released, unscheduled is no fix planned, unknown is nobody said, as for a flaw recorded here",
-			Values:      fixStates, Breakdown: true, Filter: true, Labels: fixStateLabels,
+			Values:      fixStates, Breakdown: true, Filter: true, Excludes: true, Labels: fixStateLabels,
 			carried: `"f"."fix_state"`, value: carriedValue(fieldFixState),
 		},
 		{

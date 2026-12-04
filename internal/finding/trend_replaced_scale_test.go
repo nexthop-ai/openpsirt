@@ -286,7 +286,7 @@ func measureBeneathMoved(t *testing.T, rescans int) {
 			}
 			within := finding.Within{Beneath: []int64{beneath}}
 			if at.byName {
-				within = finding.Within{Component: at.component.Name}
+				within = finding.Within{Components: []string{at.component.Name}}
 			}
 			var points []finding.Point
 			trendTook := timed(func() (err error) {

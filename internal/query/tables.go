@@ -196,19 +196,22 @@ func selection() []Field {
 			Description: "The variant, by name, beside a filter naming one product",
 		},
 		{
-			Name: fieldEcosystem, Label: "Ecosystem", Kind: Text, Filter: true, One: true,
+			Name: fieldEcosystem, Label: "Ecosystem", Kind: Text, Filter: true, Excludes: true,
 			Description: "The type the component's package identifier names, such as deb, golang or pypi. " +
-				"A component with no package identifier is in no ecosystem this filter names",
+				"A component with no package identifier is in no ecosystem this filter names, so leaving " +
+				"ecosystems out keeps it",
 		},
 		{
-			Name: fieldComponent, Label: "Component", Kind: Text, Filter: true, One: true,
-			Description: "Components of this name, at any version",
+			Name: fieldComponent, Label: "Component", Kind: Text, Filter: true, Excludes: true,
+			Description: "Components of these names, at any version: the name a component holds, or one a build " +
+				"stated it under",
 		},
 		{
-			Name: fieldPurl, Label: "Package identifier prefix", Kind: Text, Filter: true, One: true,
-			Description: "Components whose package identifier this prefix chooses, at any version and qualifiers: " +
-				"a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending in a slash. " +
-				"Matched without regard to capitals",
+			Name: fieldPurl, Label: "Package identifier prefix", Kind: Text, Filter: true, Excludes: true,
+			Description: "Components whose package identifier one of these prefixes chooses, at any version and " +
+				"qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending " +
+				"in a slash. Matched without regard to capitals. A component with no package identifier is chosen " +
+				"by no prefix, so leaving prefixes out keeps it",
 		},
 		{
 			Name: fieldBeneath, Label: "At or under", Kind: Text, Filter: true, One: true, Typed: true,
@@ -336,14 +339,20 @@ func Tables() []VirtualTable {
 // in the catalog of products and in one build's tree.
 type Narrowing struct {
 	Product, BranchOrTag, Variant string
-	Component                     string
-	ComponentVersion              string
-	Purl                          graph.PurlPrefix
-	Beneath                       string
-	BeneathVersion                string
-	BeneathEcosystem              string
-	BeneathNamespace              string
-	BeneathPurl                   string
+	// Component is the one source package a code finding table names.
+	Component        string
+	ComponentVersion string
+	// Components and Purls are the names and prefixes backlog and moves
+	// choose packages by, kept or left out.
+	Components       []string
+	LeaveComponents  bool
+	Purls            []graph.PurlPrefix
+	LeavePurls       bool
+	Beneath          string
+	BeneathVersion   string
+	BeneathEcosystem string
+	BeneathNamespace string
+	BeneathPurl      string
 }
 
 // Every is the selection a query over a table read over time names, and

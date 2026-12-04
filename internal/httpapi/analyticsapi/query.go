@@ -27,8 +27,9 @@ import (
 
 // QueryCondition is one filter of a query.
 type QueryCondition struct {
-	Field  string `json:"field" doc:"The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one"`
-	Values []any  `json:"values" doc:"The values kept: text for a text field, true or false for a boolean one. A finding holding any of them is kept"`
+	Field   string `json:"field" doc:"The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one kept"`
+	Values  []any  `json:"values" doc:"The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out"`
+	Exclude bool   `json:"exclude,omitempty" doc:"Whether the values are left out and every other value kept, as NOT IN writes it. Only on a field whose catalog entry says excludes"`
 }
 
 // QuerySort is the order of a query's groups.
@@ -57,7 +58,7 @@ type QueryMeasure struct {
 // queryCount is a count sent as an object.
 type queryCount struct {
 	Measure string           `json:"measure" doc:"The measure counted, by its catalog name"`
-	Where   []QueryCondition `json:"where,omitempty" doc:"The conditions this count alone holds to, on top of the query's where, each on a different field the table's catalog marks counted. A severity condition here keeps the bands named, never a band and every worse one"`
+	Where   []QueryCondition `json:"where,omitempty" doc:"The conditions this count alone holds to, on top of the query's where, each on a different field the table's catalog marks counted. A severity condition here keeps the bands named, or leaves them out, never a band and every worse one. A true or false field is never left out"`
 	As      string           `json:"as,omitempty" doc:"The name of the count's column: a lower-case letter, then lower-case letters, digits and underscores, 60 at most. A screen heads the column with it, its underscores as spaces and its first letter in capitals. Absent, the measure's name"`
 }
 
@@ -238,6 +239,7 @@ type QueryFieldBody struct {
 	Filter       bool              `json:"filter" doc:"Whether a query may filter on it"`
 	NeedsProduct bool              `json:"needs_product,omitempty" doc:"Whether breaking down by it or filtering on it needs a filter on product naming exactly one, since two products may use one name"`
 	One          bool              `json:"one,omitempty" doc:"Whether a filter on it names exactly one value"`
+	Excludes     bool              `json:"excludes,omitempty" doc:"Whether a filter on it may leave its values out and keep the rest, with exclude"`
 	Needs        string            `json:"needs,omitempty" doc:"The field a filter on it refines, which the query also filters on"`
 	AndWorse     bool              `json:"and_worse,omitempty" doc:"Whether a filter on it keeps a band and every worse one, its values the bands from critical down to the least kept"`
 	Counted      bool              `json:"counted,omitempty" doc:"Whether a count's own where may name it"`
@@ -413,7 +415,7 @@ func (b QueryBody) tree() (query.Tree, error) {
 	for _, m := range b.Measures {
 		asked := query.MeasureAsked{Name: m.Measure, As: m.As}
 		for _, c := range m.Where {
-			asked.Where = append(asked.Where, query.Condition{Field: c.Field, Values: c.Values})
+			asked.Where = append(asked.Where, query.Condition{Field: c.Field, Values: c.Values, Exclude: c.Exclude})
 		}
 		tree.Measures = append(tree.Measures, asked)
 	}
@@ -430,7 +432,7 @@ func (b QueryBody) tree() (query.Tree, error) {
 		tree.Every = &query.Every{Column: b.Every.Column, Unit: b.Every.Unit, Since: b.Every.Since, Last: b.Every.Last}
 	}
 	for _, c := range b.Where {
-		tree.Where = append(tree.Where, query.Condition{Field: c.Field, Values: c.Values})
+		tree.Where = append(tree.Where, query.Condition{Field: c.Field, Values: c.Values, Exclude: c.Exclude})
 	}
 	if b.Sort != nil {
 		tree.Sort = &query.Sort{By: b.Sort.By, Descending: b.Sort.Descending}
@@ -444,7 +446,7 @@ func membersOf(tree query.Tree) QueryBody {
 	for _, m := range tree.Measures {
 		each := QueryMeasure{Measure: m.Name, As: m.As}
 		for _, c := range m.Where {
-			each.Where = append(each.Where, QueryCondition{Field: c.Field, Values: c.Values})
+			each.Where = append(each.Where, QueryCondition{Field: c.Field, Values: c.Values, Exclude: c.Exclude})
 		}
 		out.Measures = append(out.Measures, each)
 	}
@@ -461,7 +463,7 @@ func membersOf(tree query.Tree) QueryBody {
 		out.Every = &QueryEvery{Column: e.Column, Unit: e.Unit, Since: e.Since, Last: e.Last}
 	}
 	for _, c := range tree.Where {
-		out.Where = append(out.Where, QueryCondition{Field: c.Field, Values: c.Values})
+		out.Where = append(out.Where, QueryCondition{Field: c.Field, Values: c.Values, Exclude: c.Exclude})
 	}
 	if tree.Sort != nil {
 		out.Sort = &QuerySort{By: tree.Sort.By, Descending: tree.Sort.Descending}
@@ -551,7 +553,10 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 		return query.Table{}, err
 	}
 	table, err := store.RunEvery(ctx, a.subject, a.checked, scope,
-		finding.Within{Component: narrowing.Component, Purl: narrowing.Purl, Beneath: beneath})
+		finding.Within{
+			Components: narrowing.Components, LeaveComponents: narrowing.LeaveComponents,
+			Purls: narrowing.Purls, LeavePurls: narrowing.LeavePurls, Beneath: beneath,
+		})
 	if err != nil {
 		return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
 	}
@@ -931,7 +936,7 @@ func fieldsBody(fields []query.Field) []QueryFieldBody {
 		out = append(out, QueryFieldBody{
 			Name: f.Name, Label: f.Label, Description: f.Description, Kind: core.QueryValue(f.Kind),
 			Values: f.Values, Breakdown: f.Breakdown, Filter: f.Filter, NeedsProduct: f.NeedsProduct,
-			One: f.One, Needs: f.Needs, AndWorse: f.AndWorse, Counted: f.Counted, Leads: f.Leads, Labels: f.Labels,
+			One: f.One, Excludes: f.Excludes, Needs: f.Needs, AndWorse: f.AndWorse, Counted: f.Counted, Leads: f.Leads, Labels: f.Labels,
 		})
 	}
 	return out

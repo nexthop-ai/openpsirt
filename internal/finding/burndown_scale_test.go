@@ -235,8 +235,8 @@ func TestMeasureTheBurndownAndTheRepositoryList(t *testing.T) {
 		}{
 			{"the product", f.scope, "", finding.Within{}},
 			{"the product, high and worse", f.scope, "high", finding.Within{}},
-			{"the kernel by its name", f.scope, "", finding.Within{Component: packages[kernel].Name}},
-			{"pkg:deb/ as a prefix", f.scope, "", finding.Within{Purl: mustPrefix(t, "pkg:deb/")}},
+			{"the kernel by its name", f.scope, "", finding.Within{Components: []string{packages[kernel].Name}}},
+			{"pkg:deb/ as a prefix", f.scope, "", finding.Within{Purls: []graph.PurlPrefix{mustPrefix(t, "pkg:deb/")}}},
 			{"beneath the root", build, "", finding.Within{Beneath: []int64{rootID}}},
 			{"beneath the kernel", build, "", finding.Within{Beneath: []int64{kernelID}}},
 			{"beneath the widest repository's every commit", build, "", finding.Within{Beneath: widest}},

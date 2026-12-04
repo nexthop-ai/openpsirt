@@ -40,16 +40,20 @@ type Tree struct {
 func (t Tree) oneProduct() bool {
 	for _, c := range t.Where {
 		if c.Field == fieldProduct {
-			return len(c.Values) == 1
+			return len(c.Values) == 1 && !c.Exclude
 		}
 	}
 	return false
 }
 
-// Condition keeps findings whose field holds one of the values.
+// Condition keeps findings whose field holds one of the values, or, where
+// Exclude is set, leaves them out.
 type Condition struct {
 	Field  string
 	Values []any
+	// Exclude leaves out the findings holding one of the values and keeps
+	// the rest, a finding whose field holds nothing included.
+	Exclude bool
 }
 
 // Sort names a breakdown or a measure of the query to order by.
@@ -116,6 +120,8 @@ func (c Checked) OverTime() bool { return c.every != nil || c.opened != nil }
 type checkedCondition struct {
 	field  *Field
 	values []any
+	// exclude leaves the values out rather than keeping them.
+	exclude bool
 }
 
 // packageType is what an ecosystem filter value must look like: the type a
@@ -210,11 +216,19 @@ func Check(cat Catalog, t Tree, lim Limits) (Checked, error) {
 			return out, refusal.Errorf("%s is filtered twice: send its values in one condition", f.Name)
 		}
 		seen[f.Name] = true
+		if c.Exclude && !f.Excludes {
+			return out, notLeftOut(f, OpenFindings, c.Values)
+		}
 		values, err := checkValues(f, c.Values, lim)
 		if err != nil {
 			return out, err
 		}
-		out.where = append(out.where, checkedCondition{field: f, values: values})
+		if c.Exclude {
+			if err := keepsSomething(f, values); err != nil {
+				return out, err
+			}
+		}
+		out.where = append(out.where, checkedCondition{field: f, values: values, exclude: c.Exclude})
 	}
 
 	if out.opened != nil {
@@ -323,6 +337,75 @@ func checkValues(f *Field, values []any, lim Limits) ([]any, error) {
 		out = append(out, value)
 	}
 	return out, nil
+}
+
+// keepsSomething refuses a condition leaving out every value of a closed
+// field, which keeps nothing.
+func keepsSomething(f *Field, values []any) error {
+	if len(f.Values) > 0 && len(values) == len(f.Values) {
+		return refusal.Errorf("the condition on %s leaves out every value it takes, so it keeps nothing: "+
+			"leave out fewer, or leave the condition out", f.Name)
+	}
+	return nil
+}
+
+// complement is the values of a closed field a condition leaving out these
+// keeps, in the catalog's order.
+func complement(f *Field, values []any) []any {
+	var out []any
+	for _, v := range f.Values {
+		if !slices.Contains(values, any(v)) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// notLeftOut refuses a condition leaving values out of a field that only
+// keeps them, saying what to send instead.
+func notLeftOut(f *Field, table string, values []any) error {
+	switch {
+	case f.Kind == Boolean:
+		if len(values) == 1 {
+			if b, ok := values[0].(bool); ok {
+				return refusal.Errorf("%s is true or false, so leaving one out keeps the other: send %s = %s",
+					f.Name, f.Name, strings.ToUpper(fmt.Sprint(!b)))
+			}
+		}
+		return refusal.Errorf("%s is true or false, and is kept, never left out: send %s = TRUE or %s = FALSE",
+			f.Name, f.Name, f.Name)
+	case f.AndWorse:
+		var named []string
+		for _, v := range values {
+			if s, ok := v.(string); ok {
+				named = append(named, strings.ToLower(strings.TrimSpace(s)))
+			}
+		}
+		var kept []string
+		for _, band := range f.Values {
+			if !slices.Contains(named, band) {
+				kept = append(kept, band)
+			}
+		}
+		least := len(kept) > 0 && slices.Equal(kept, f.Values[:len(kept)])
+		if least {
+			return refusal.Errorf("%s on %s keeps a band and every worse one, never leaves one out: send %s IN (%s)",
+				f.Name, table, f.Name, quotedList(kept))
+		}
+		return refusal.Errorf("%s on %s keeps a band and every worse one, never leaves one out: "+
+			"send the bands kept, from %s down to the least", f.Name, table, f.Values[0])
+	}
+	return refusal.Errorf("%s on %s names what is read, and leaves nothing out: send the one %s kept with =",
+		f.Name, table, f.Name)
+}
+
+// quotedList is values as the text writes a list of them.
+func quotedList(values []string) string {
+	quoted := make([]string, 0, len(values))
+	for _, v := range values {
+		quoted = append(quoted, "'"+v+"'")
+	}
+	return strings.Join(quoted, ", ")
 }
 
 // admits refuses a text value its field does not take.

@@ -188,7 +188,7 @@ func TestATrendCanBeAskedForOnePartOfTheTree(t *testing.T) {
 			t.Errorf("%d open beneath teamd, want the one on it and the one under it", got)
 		}
 		// A name is the component itself at any version, not its subtree.
-		if got := last(t, finding.Within{Component: "libnl-3-200"}).Open; got != 1 {
+		if got := last(t, finding.Within{Components: []string{"libnl-3-200"}}).Open; got != 1 {
 			t.Errorf("%d open against libnl-3-200 by name, want the one filed there", got)
 		}
 	})
