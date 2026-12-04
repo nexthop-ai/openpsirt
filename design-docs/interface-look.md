@@ -216,6 +216,7 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | The count axes of severity over time, the splits and the release bars are labeled briefly, as 5.0k; the flows and the burndown write whole numbers | Counts run to five figures, and a short label keeps the axis's width steady |
 | The ring has no zoom control | It has no axis |
 | The ring is laid out from the width it is drawn at, at full size where there is room; narrower, the ring shrinks first and then the name column, so every count stays in view in the narrowest panel of a fitted grid. Its image control sits in the top left corner the ring leaves empty | The counts are what the legend is for, and a layout in fixed pixels runs past a 280 pixel panel |
+| Narrower than 240 pixels, the legend sits under a small ring, every name and count whole | Beside the ring, Home's ring panel of about 170 pixels cuts each name to a few letters |
 | A series that is no band and no move takes the next series token, each look its own set, none equal to a band, a move, ink or muted | A breakdown by product or ecosystem has no color of its own, and severity colors on it would read as severity |
 
 ### Chart library

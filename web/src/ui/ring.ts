@@ -31,25 +31,63 @@ const COUNT = 56;
 // The legend's width less its name column.
 const LEGEND_REST = LEGEND_PAD + MARK + MARK_GAP + COUNT + LEGEND_PAD;
 
+// Narrower than this, the legend sits under the ring: beside it, the ring
+// and the name column would both be cut down.
+const STACKED_BELOW = 240;
+// Stacked, the ring's outer radius, its center from the top, the gap above
+// the legend, and the gap between entries, which fit the chart's 150 pixels.
+const STACKED_RADIUS = 26;
+const STACKED_TOP = 30;
+const STACKED_GAP = 6;
+const STACKED_ITEM_GAP = 4;
+
 type RingLayout = {
-  // The ring's center from the left and its outer radius.
+  // The ring's center from the left and from the top, and its outer radius.
   center: number;
+  middle: number | string;
   radius: number;
-  // Where the legend starts, and the widths of its name and count columns.
+  // Where the legend starts from the left and from the top, the widths of
+  // its name and count columns, and the gap between its entries.
   legend: number;
+  top: number | string;
   band: number;
   count: number;
+  itemGap: number;
 };
 
 // The ring and its legend laid out across a width. The counts are what the
-// legend is for, so the ring shrinks first, then the name column; with no
-// width given, everything is drawn at its full size.
+// legend is for, so beside the ring, the ring shrinks first, then the name
+// column; in a panel narrower than STACKED_BELOW the legend goes under a
+// small ring, names and counts whole. With no width given, everything is
+// drawn at its full size.
 function ringLayout(width = Infinity): RingLayout {
+  if (width < STACKED_BELOW) {
+    const band = Math.max(0, Math.min(BAND, width - LEGEND_REST));
+    return {
+      center: Math.round(width / 2),
+      middle: STACKED_TOP,
+      radius: STACKED_RADIUS,
+      legend: Math.max(0, Math.floor((width - band - LEGEND_REST) / 2)),
+      top: STACKED_TOP + STACKED_RADIUS + STACKED_GAP,
+      band,
+      count: COUNT,
+      itemGap: STACKED_ITEM_GAP,
+    };
+  }
   const spare = Math.floor((width - EDGE - RING_GAP - BAND - LEGEND_REST) / 2);
   const radius = Math.max(RING_LEAST, Math.min(RING_MOST, spare));
   const legend = EDGE + 2 * radius + RING_GAP;
   const band = Math.max(0, Math.min(BAND, width - legend - LEGEND_REST));
-  return { center: EDGE + radius, radius, legend, band, count: COUNT };
+  return {
+    center: EDGE + radius,
+    middle: "50%",
+    radius,
+    legend,
+    top: "middle",
+    band,
+    count: COUNT,
+    itemGap: 8,
+  };
 }
 
 // A name as the legend's rich text takes it, cut to its column. Braces and
@@ -69,7 +107,8 @@ type Hovered = { marker?: unknown; name?: string; value?: unknown; percent?: num
 
 // The chart's option, from the result, the page's token values, whether it is
 // drawn for paper, the parts it draws and the width it is drawn at: the ring
-// at the left, the legend with each part's count beside it. The parts are the
+// at the left, or above in a narrow panel, the legend with each part's count
+// beside it. The parts are the
 // severity bands unless the caller names others.
 export function ringOption(
   ring: RingResult,
@@ -100,11 +139,11 @@ export function ringOption(
       ...(base.legend as object),
       type: bands.length > 5 ? "scroll" : "plain",
       orient: "vertical",
-      top: "middle",
+      top: at.top,
       left: at.legend,
       padding: LEGEND_PAD,
       itemWidth: MARK,
-      itemGap: 8,
+      itemGap: at.itemGap,
       textStyle: {
         ...text,
         rich: {
@@ -129,7 +168,7 @@ export function ringOption(
       {
         type: "pie",
         name: "Open",
-        center: [at.center, "50%"],
+        center: [at.center, at.middle],
         radius: [Math.round(at.radius * HOLE), at.radius],
         padAngle: 1,
         label: { show: false },

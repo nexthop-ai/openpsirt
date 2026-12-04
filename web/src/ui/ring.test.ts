@@ -119,6 +119,45 @@ describe("the ring laid out from its width", () => {
     });
   }
 
+  it("puts the legend under the ring in a 170 pixel panel, every name and count whole", () => {
+    // The ring panel on Home just above the wide layout's breakpoint.
+    const width = 170;
+    const height = 150;
+    const option = ringOption(
+      ringResult({ critical: 1_234_567, high: 2_494, medium: 5_287, low: 612 }),
+      paint,
+      false,
+      SEVERITY_PARTS,
+      width,
+    ) as unknown as Laid & {
+      legend: { top: number; itemGap: number; formatter: (band: string) => string };
+      series: { center: [number, number] }[];
+    };
+    const { legend, toolbox } = option;
+    const rich = legend.textStyle.rich;
+    // Every name the ring draws at the full column, so none is cut.
+    const drawn = (option.series[0] as unknown as { data: { name: string }[] }).data;
+    expect(drawn).toHaveLength(4);
+    for (const { name } of drawn) {
+      expect(legend.formatter(name)).toContain(`{band|${name}}`);
+    }
+    expect(rich.band.width).toBe(70);
+    const countsEnd =
+      legend.left + legend.padding + legend.itemWidth + MARK_GAP + rich.band.width + rich.n.width;
+    expect(countsEnd).toBeLessThanOrEqual(width);
+    // The ring sits above the legend, clear of the image control.
+    const ring = option.series[0];
+    if (!ring) throw new Error("no ring was drawn");
+    const [x, y] = ring.center;
+    expect(y + ring.radius[1]).toBeLessThanOrEqual(legend.top);
+    expect(toolbox.left + 2 * BOX_PAD + toolbox.itemSize).toBeLessThan(x - ring.radius[1]);
+    // Four entries of one line each, at most fourteen pixels, fit the chart.
+    const entries = 4;
+    expect(
+      legend.top + 2 * legend.padding + entries * 14 + (entries - 1) * legend.itemGap,
+    ).toBeLessThanOrEqual(height);
+  });
+
   it("draws the ring whole where there is room, and smaller where there is not", () => {
     const radius = (width: number) =>
       (ringOption(ringResult({ high: 1 }), paint, false, SEVERITY_PARTS, width) as unknown as Laid)
