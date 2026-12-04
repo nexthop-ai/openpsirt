@@ -215,6 +215,7 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | On a chart of one count per release, a release with nothing in it draws a sliver; stacked by severity, an empty build draws nothing above its name | It is visibly there |
 | The count axes of severity over time, the splits and the release bars are labeled briefly, as 5.0k; the flows and the burndown write whole numbers | Counts run to five figures, and a short label keeps the axis's width steady |
 | The ring has no zoom control | It has no axis |
+| The ring is laid out from the width it is drawn at, at full size where there is room; narrower, the ring shrinks first and then the name column, so every count stays in view in the narrowest panel of a fitted grid. Its image control sits in the top left corner the ring leaves empty | The counts are what the legend is for, and a layout in fixed pixels runs past a 280 pixel panel |
 | A series that is no band and no move takes the next series token, each look its own set, none equal to a band, a move, ink or muted | A breakdown by product or ecosystem has no color of its own, and severity colors on it would read as severity |
 
 ### Chart library
@@ -252,7 +253,7 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | A legend entry switches its series off and on | |
 | A control saves the chart as an SVG image, on the page's surface color | |
 | The chart is one image to a screen reader, labeled with what it shows | The drawing's parts are not read |
-| The chart takes its container's width, follows it as it changes, and is released when it leaves the page | |
+| The chart takes its container's width, follows it as it changes, building its option again at a new width, and is released when it leaves the page | A chart laid out from its width, as the ring is, keeps its layout |
 | On paper the chart is drawn at a width the page holds, over its whole span with every series, a whole legend and no controls; the reader's zoom and switched-off series come back with the screen | It keeps the pixel width it was drawn at, its controls are drawn inside it where the print stylesheet cannot reach, and the printed header names the whole span (`design-docs/analytics-catalog.md` § The analytics catalog) |
 | The library is imported module by module | `design-docs/interface.md` § The initial load |
 | A chart's result is rebuilt only when what the screen hands it changes in content | A screen maps its rows afresh on each render, and a new result redraws the chart, dropping its zoom |

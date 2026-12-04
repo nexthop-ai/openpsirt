@@ -71,3 +71,59 @@ describe("the ring on paper", () => {
     expect(legend.formatter("a-very-long-component-name")).toContain("a-very-lon…");
   });
 });
+
+// The narrowest a panel in a fitted grid draws its chart: the grid's 280
+// pixel column, less the panel's 16 pixel padding and 1 pixel border a side.
+const NARROWEST_PANEL = 280 - 2 * 16 - 2 * 1;
+
+// The library's own measures: a box's padding, and the gap between a legend
+// entry's mark and its words.
+const BOX_PAD = 5;
+const MARK_GAP = 5;
+
+type Laid = {
+  legend: {
+    left: number;
+    padding: number;
+    itemWidth: number;
+    textStyle: { rich: { band: { width: number }; n: { width: number } } };
+  };
+  toolbox: { left: number; right: string; itemSize: number };
+  series: { center: [number, string]; radius: [number, number] }[];
+};
+
+describe("the ring laid out from its width", () => {
+  for (const width of [NARROWEST_PANEL, 600]) {
+    it(`keeps every count inside ${width} pixels and the image control clear of them`, () => {
+      const option = ringOption(
+        ringResult({ critical: 1_234_567, high: 2, medium: 3, low: 4 }),
+        paint,
+        false,
+        SEVERITY_PARTS,
+        width,
+      ) as unknown as Laid;
+      const { legend, toolbox } = option;
+      const counts = legend.left + legend.padding + legend.itemWidth + MARK_GAP;
+      const rich = legend.textStyle.rich;
+      const countsEnd = counts + rich.band.width + rich.n.width;
+      expect(rich.band.width).toBeGreaterThan(0);
+      expect(countsEnd).toBeLessThanOrEqual(width);
+      // The control is a column down the left edge, ending before the legend.
+      expect(toolbox.left).toBe(0);
+      expect(toolbox.right).toBe("auto");
+      expect(toolbox.left + 2 * BOX_PAD + toolbox.itemSize).toBeLessThanOrEqual(legend.left);
+      // The ring ends before the legend starts.
+      const ring = option.series[0];
+      if (!ring) throw new Error("no ring was drawn");
+      expect(ring.center[0] + ring.radius[1]).toBeLessThan(legend.left);
+    });
+  }
+
+  it("draws the ring whole where there is room, and smaller where there is not", () => {
+    const radius = (width: number) =>
+      (ringOption(ringResult({ high: 1 }), paint, false, SEVERITY_PARTS, width) as unknown as Laid)
+        .series[0]?.radius[1];
+    expect(radius(600)).toBe(66);
+    expect(radius(NARROWEST_PANEL)).toBeLessThan(66);
+  });
+});

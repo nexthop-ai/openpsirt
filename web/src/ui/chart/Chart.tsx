@@ -69,7 +69,8 @@ export function DefinedChart({
   answers: Answer[];
 }) {
   const build = useCallback(
-    (paint: Paint, paper: boolean) => optionOf(definition, answers, paint, paper) ?? {},
+    (paint: Paint, paper: boolean, width: number) =>
+      optionOf(definition, answers, paint, paper, width) ?? {},
     [definition, answers],
   );
   const first = answers[0];

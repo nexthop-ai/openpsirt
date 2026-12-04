@@ -113,10 +113,10 @@ export function EChart({
   label,
   height,
 }: {
-  // The option, from the page's token values, for the screen or for paper.
-  // Its identity says when the data changed, so a caller keeps it stable
-  // between draws of the same data.
-  build: (paint: Paint, paper: boolean) => ChartOption;
+  // The option, from the page's token values, for the screen or for paper,
+  // at the width drawn. Its identity says when the data changed, so a caller
+  // keeps it stable between draws of the same data.
+  build: (paint: Paint, paper: boolean, width: number) => ChartOption;
   // What the chart shows, for a screen reader.
   label: string;
   height: number;
@@ -130,7 +130,8 @@ export function EChart({
     if (!at) return;
     let paper: Reading | null = null;
     const size = () => ({ width: paper ? PAPER_WIDTH : at.clientWidth || UNMEASURED, height });
-    const draw = () => built.current(painter(document.documentElement), paper !== null);
+    const draw = () =>
+      built.current(painter(document.documentElement), paper !== null, size().width);
     const drawn = init(at, null, { renderer: "svg", ...size() });
     chart.current = drawn;
     // A change of look keeps the zoom and the series switched off: the
@@ -157,7 +158,13 @@ export function EChart({
     );
     let resized: ResizeObserver | undefined;
     if (typeof ResizeObserver !== "undefined") {
-      resized = new ResizeObserver(() => drawn.resize(size()));
+      // A new width builds the option again, merged as for a change of look,
+      // so a chart laid out from its width, as the ring is, follows it.
+      resized = new ResizeObserver(() => {
+        const was = drawn.getWidth();
+        drawn.resize(size());
+        if (drawn.getWidth() !== was) drawn.setOption(draw());
+      });
       resized.observe(at);
     }
     return () => {
@@ -173,7 +180,10 @@ export function EChart({
     built.current = build;
     // New data replaces what was drawn whole, so a series no longer present
     // is not left behind.
-    chart.current?.setOption(build(painter(document.documentElement), false), { notMerge: true });
+    const drawn = chart.current;
+    drawn?.setOption(build(painter(document.documentElement), false, drawn.getWidth()), {
+      notMerge: true,
+    });
   }, [build, height]);
 
   return <div ref={host} className="echart" role="img" aria-label={label} style={{ height }} />;

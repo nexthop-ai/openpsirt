@@ -849,13 +849,14 @@ export function kindOf(show: ChartType | "", answer: Answer): Kind {
   return "bars";
 }
 
-// The option a definition draws over its answers, nothing for numbers and a
-// table alone.
+// The option a definition draws over its answers at a width, nothing for
+// numbers and a table alone. Only the ring is laid out from the width.
 export function optionOf(
   definition: Definition,
   answers: Answer[],
   paint: Paint,
   paper = false,
+  width?: number,
 ): ChartOption | null {
   const first = answers[0];
   if (!first) return null;
@@ -869,7 +870,7 @@ export function optionOf(
       return barsOption(barsOf(first, definition.display), paint, paper, show === "bars");
     case "ring": {
       const { ring, parts } = ringOf(first, definition.display);
-      return ringOption(ring, paint, paper, parts);
+      return ringOption(ring, paint, paper, parts, width);
     }
     case "heatmap":
       return heatOption(first, paint, paper);
