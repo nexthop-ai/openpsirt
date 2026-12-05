@@ -20,6 +20,7 @@ Benchmark runs behind the analytics rules.
 - [Many products](#many-products)
 - [Charts against v0.15.0](#charts-against-v0150)
 - [Values left out](#values-left-out)
+- [Names by their start](#names-by-their-start)
 
 ## Early grouping
 
@@ -826,3 +827,50 @@ each twin. Each figure is a median in milliseconds, after a warm run.
 | Kept against left out | Keeping the kernel reads its 10,000 open findings alone; the gap is the rows read |
 | No filter and kept, against v0.16.0 | Run interleaved with v0.16.0 on the same database, two rounds: every answer byte for byte the same, and each median within 8 ms of v0.16.0's |
 | Sums | Each kept and left-out pair sums to the unfiltered total: 10,000 and 183,309 of 193,309 open now |
+
+## Names by their start
+
+Justifies a `component` start matched by `LIKE` on the stored fold with no
+index of its own, and the name subquery read as a derived table
+(`design-docs/analytics-queries.md` § Names by their start).
+
+The estate of § Charts against v0.15.0, product `sonic`, seeded on each engine
+alone into a disk-backed server of its own: PostgreSQL 16 with 1 GB of shared
+buffers, MySQL 8.4 and MariaDB 11.4 with a 1 GB buffer pool, and a SQLite file.
+`TestMeasureTheChartRequests` sends each request once unmeasured and five times
+measured, with a requests file naming each form. The kernel is one component
+name, `linux-image-6.12.41+deb13-sonic-amd64-unsigned`, holding 10,000 open
+findings; `lib*` starts 360 of the estate's names. Which findings sit on the
+`lib` packages differs by engine, since the seed spreads them by identifier, so
+its counts differ by engine; every kernel answer is the same on all four, and a
+start's answer the same as its whole name's. Each figure is a median in
+milliseconds.
+
+| Query | Engine | None | Kernel kept | `linux-image-*` kept | Kernel left out | `linux-image-*` left out | `lib*` kept | `lib*` left out |
+|---|---|--:|--:|--:|--:|--:|--:|--:|
+| Open now by severity | SQLite | 157 | 52 | 128 | 176 | 254 | 129 | 264 |
+| | PostgreSQL 16 | 35 | 27 | 53 | 38 | 75 | 102 | 104 |
+| | MySQL 8.4 | 63 | 47 | 93 | 73 | 119 | 95 | 123 |
+| | MariaDB 11.4 | 72 | 54 | 307 | 72 | 325 | 310 | 337 |
+| `backlog`, 12 weeks | SQLite | 1,218 | 258 | 335 | 1,292 | 1,295 | 306 | 1,416 |
+| | PostgreSQL 16 | 700 | 169 | 178 | 821 | 716 | 321 | 976 |
+| | MySQL 8.4 | 1,416 | 468 | 422 | 1,423 | 1,508 | 519 | 1,688 |
+| | MariaDB 11.4 | 1,511 | 377 | 645 | 1,538 | 1,845 | 783 | 1,898 |
+| `moves`, 12 weeks | SQLite | 1,312 | 258 | 350 | 1,248 | 1,392 | 332 | 1,445 |
+| | PostgreSQL 16 | 979 | 200 | 214 | 1,309 | 837 | 373 | 996 |
+| | MySQL 8.4 | 1,364 | 467 | 521 | 1,415 | 1,475 | 503 | 1,640 |
+| | MariaDB 11.4 | 1,504 | 393 | 668 | 1,636 | 1,838 | 782 | 1,858 |
+
+| `purl` `pkg:deb/debian/lib*` on `backlog` | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
+|---|--:|--:|--:|--:|
+| Kept | 588 | 350 | 667 | 661 |
+| Left out | 1,226 | 1,023 | 1,401 | 1,548 |
+
+| Reading | Detail |
+|---|---|
+| A start against its whole name | Open now costs tens of milliseconds more, and 250 ms more on MariaDB; over time it costs little more but on MariaDB, where it costs up to 71 percent more kept |
+| A start left out against no filter | At most 26 percent more than no filter costs |
+| The shortest start | `lib*` costs what `linux-image-*` costs open now; over time it reads more rows kept and the same left out |
+| The name subquery as a derived table | MySQL 8.4 ran the `UNION` directly under `IN` again for each finding: 4,291 ms for the kernel kept open now and 4,328 left out, any start or whole name alike, against 47 and 73 read as a derived table. On PostgreSQL the two forms measured within noise of each other; MariaDB and SQLite were measured in the derived form alone |
+| No index | Every start answers within the time no filter takes but MariaDB open now, at a third of a second |
+

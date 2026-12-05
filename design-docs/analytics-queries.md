@@ -892,7 +892,7 @@ catalog's own expressions.
 | Every identifier is the catalog's and quoted; every value is a bound parameter | REQ-66 |
 | A condition leaving values out is `NOT IN` where its kept form is `IN`, at the same level | Every column a filter reads holds a value, so `NOT IN` drops nothing it should keep; it costs what no filter costs (`design-docs/analytics-measurements.md` § Values left out) |
 | `release` left out also keeps findings on tags alone | A release is a tag |
-| `component` is read at the first level against one subquery: the components holding the name, `UNION` the components a build of a product the reader reads stated under it | Each half is one indexed lookup, the stated names one build at a time |
+| `component` is read at the first level against one subquery: the components holding the name, `UNION` the components a build of a product the reader reads stated under it, read as a derived table | Each half is one indexed lookup, the stated names one build at a time; MySQL runs a `UNION` directly under `IN` again for each finding (`design-docs/analytics-measurements.md` § Names by their start) |
 | A `component` start is `LIKE` with the text escaped, `%` appended and `ESCAPE '#'` stated, the pattern a bound value | Every engine takes that clause; a backslash escape does not parse on MySQL and MariaDB, and SQLite has no default escape (`design-docs/database-queries.md` § Pattern matching) |
 | An expression a statement groups by carries no placeholder | PostgreSQL matches a grouped expression to its select by its text |
 | The first level always keys on the product | A product's own rating decides a band, and the counting unit is per product |

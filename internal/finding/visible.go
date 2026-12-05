@@ -125,7 +125,9 @@ func (s *Store) OpenReadable(subject access.Subject) (*bun.SelectQuery, bool) {
 // every name starting with the text before it. The stated names are read
 // inside the condition, so the statement it sits in reads nothing before it.
 // Each half is one indexed lookup, joined by UNION: an OR across the two
-// loses the semijoin.
+// loses the semijoin. The UNION is read as a derived table, which every engine
+// reads once: MySQL 8.4 runs a UNION directly under IN again for each
+// finding, 4.4 s against 0.1 s over the chart estate's 193,309 open findings.
 func OnComponentsNamed(db bun.IDB, subject access.Subject, names []string, leave bool) (string, []any) {
 	products, all := subject.Products()
 	builds := db.NewSelect().TableExpr(`"build" AS "sb"`).ColumnExpr(`"sb"."id"`)
@@ -140,9 +142,9 @@ func OnComponentsNamed(db bun.IDB, subject access.Subject, names []string, leave
 	held, heldArgs := namesWhere(`"nc"."name_folded"`, names)
 	stated, statedArgs := namesWhere(`"nn"."name_folded"`, names)
 	args := append(append(heldArgs, builds), statedArgs...)
-	return `"f"."component_id" ` + in + ` (SELECT "nc"."id" FROM "component" AS "nc" WHERE ` + held +
-		` UNION SELECT "nn"."component_id" FROM "graph_node" AS "nn"` +
-		` WHERE "nn"."build_id" IN (?) AND ` + stated + `)`, args
+	return `"f"."component_id" ` + in + ` (SELECT "named"."id" FROM (SELECT "nc"."id" FROM "component" AS "nc"` +
+		` WHERE ` + held + ` UNION SELECT "nn"."component_id" FROM "graph_node" AS "nn"` +
+		` WHERE "nn"."build_id" IN (?) AND ` + stated + `) AS "named")`, args
 }
 
 // namesWhere is the condition on a column of folded names holding one of the
