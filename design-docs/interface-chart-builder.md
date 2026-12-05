@@ -84,7 +84,7 @@ for the table chosen.
 | Project | On the first query, where it is read by scan date with no breakdown on a table that projects: the count projected, the targets in order as chips, zero or another count, the pace from the last 7, 14 or 28 days or 4 or 13 weeks, and the line's name |
 | Over | Now on open findings, and each unit the table's time columns divide by, by the catalog's unit labels; over a period, the time column where more than one counts it, then Last so many periods up to the unit's most, Since a day, or From the start where the table is not read over a window only |
 | By | A chip per breakdown, and the breakdowns every measure asked supports, up to the catalog's bound, or one on a table split one way |
-| Where | A chip per value kept or left out, Not before a field's first chip where the catalog marks it `excludes`, and every field the table filters on that the form keeps on adding it; a closed field offers its values, a boolean Yes and No, an open field a typed value |
+| Where | A chip per value kept or left out, Not before a field's first chip where the catalog marks it `excludes`, and every field the table filters on that the form keeps on adding it; a closed field offers its values, a boolean Yes and No, an open field a typed value, its hover saying a `*` at the end chooses everything starting with it where the catalog marks it `wildcard` |
 | Show | Every chart type, those the query's shape cannot draw dimmed (§ Chart types) |
 
 | Over, on | Now | A period |
@@ -377,6 +377,7 @@ descriptions define names for the API and are never a hover here.
 | Not | Before a filter's first chip, pressed while it leaves its values out |
 | not … | A chip of a value left out |
 | Count everything but these, Count only these | On hover over Not |
+| End with * for everything starting with it | On hover over a typed value the catalog marks `wildcard` |
 | Run | Running the text |
 | + Add a layer, Copy link | Below the queries |
 | Open in builder | On each chart drawn from chart queries |
@@ -418,6 +419,7 @@ descriptions define names for the API and are never a hover here.
 | "the burndown chart" | The panels, axes, flows, running totals, marks, readout, dates and paper of the burndown drawn by the renderer |
 | "small multiples", "an answer over time", "an answer without time" | Small multiples moving pointer, zoom and date range together; series named as the query names them; layers on their own axes and in their own panels; no two series of a layered chart in one color in either look; the projection drawn through the server's points; a null as a gap and a dash; each display setting; one period read as now |
 | "leaves a filter's values out and back in, through every value added or removed", "offers no Not on a field that only keeps, and drops a value left out there", "takes a product left out as no one product for a branch", "keeps a count's condition leaving values out through an edit of its values" | A filter's values left out through every edit, `NOT IN` written, Not offered by the catalog, and a product left out naming no product |
+| "offers a start ending in * where the catalog takes one, and leaves it out" | The hover on a typed value the catalog marks `wildcard` and on no other, and a start added and left out, written `NOT IN` |
 | "adds several components in a row and leaves them out, the link following" | Typed names added in a row, Not once per filter, and the text, the run and the link carrying `NOT IN` |
 | "the counts and the projection" | A count's condition and name read and written, every value of a condition held, added and removed, a bare count held as its measure, the fields offered, where a query may project, and a projection dropped with its count or a breakdown |
 | "the chart builder" | Opening on the scope, names and the period bound from the catalog, the form writing the text, Run filling the form, a refusal, layers, blank text, the bound with no run, file or link; Over moving to a period and back with the summary under From; no option's hover a catalog description or summary; hover help on every row and the guide's link; an example replacing every query; Show listing every type, a dimmed one's note, and the one-press Over change; no one-press change whose query would not draw the type; one period widened to its first window for Lines; the form kept after an example already on screen; the left-out note gone once another query is on screen; no Now on a table of moves, and its ring's note; the burndown example's counts, values and projection in the form; its added and done edited value by value in the form, the text following |
