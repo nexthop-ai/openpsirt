@@ -370,6 +370,7 @@ const CHECKED: Record<string, (value: string) => boolean> = {
   opened_before: (value) => day(value) !== undefined,
   proposed_after: (value) => day(value) !== undefined,
   closed_after: (value) => day(value) !== undefined,
+  closed_before: (value) => day(value) !== undefined,
   open_on: (value) => day(value) !== undefined,
   hide: (value) => value.trim() !== "",
 };
@@ -472,6 +473,7 @@ export function listQuery(params: URLSearchParams) {
   const openedBefore = day(params.get("opened_before"));
   const proposedAfter = day(params.get("proposed_after"));
   const closedAfter = day(params.get("closed_after"));
+  const closedBefore = day(params.get("closed_before"));
   const openOn = day(params.get("open_on"));
   return {
     limit: pageSize(params),
@@ -493,6 +495,7 @@ export function listQuery(params: URLSearchParams) {
       : {}),
     ...(proposedAfter ? { proposed_after: proposedAfter } : {}),
     ...(closedAfter ? { closed_after: closedAfter } : {}),
+    ...(closedBefore ? { closed_before: closedBefore } : {}),
     ...(openOn ? { open_on: openOn } : {}),
     ...(params.get("q") ? { q: params.get("q") ?? "" } : {}),
     ...(ecosystems.length > 0 ? { ecosystem: ecosystems } : {}),

@@ -363,13 +363,15 @@ type Filter struct {
 	// carries the build's workaround, so this is how those are found together.
 	BuildSays []string
 	// OpenedAfter, ClosedAfter and ProposedAfter keep only what happened
-	// after a moment. An operational convenience with no compliance claim
+	// after a moment, and ClosedBefore only what had closed before one, every
+	// occurrence of it. An operational convenience with no compliance claim
 	// attached, which is the honest description of it: it is what the
 	// `as_of` register the disposition register refuses was really being
 	// reached for, at a fraction of the cost and without pretending to
 	// reconstruct a day.
 	OpenedAfter   *time.Time
 	ClosedAfter   *time.Time
+	ClosedBefore  *time.Time
 	ProposedAfter *time.Time
 	// OpenOn keeps what was open at any moment of a day, in UTC, closed since
 	// or not, in place of what is open now. Decisions, assignment and
@@ -425,7 +427,7 @@ func (f Filter) asksOfGroups() bool {
 	return f.Exploited || f.HasFix || f.Unconfirmed ||
 		len(trimmed(f.States)) > 0 || len(trimmed(f.Outcomes)) > 0 || f.Planned != PlannedEither ||
 		len(trimmed(f.Assigned)) > 0 || len(f.fixStates()) > 0 ||
-		f.OpenedAfter != nil || f.OpenedBefore != nil || f.ClosedAfter != nil ||
+		f.OpenedAfter != nil || f.OpenedBefore != nil || f.ClosedAfter != nil || f.ClosedBefore != nil ||
 		f.Overdue || f.DueBefore != nil || f.DiffersBetweenBuilds
 }
 
@@ -435,7 +437,7 @@ func (f Filter) ofRows() Filter {
 	f.Exploited, f.HasFix, f.Unconfirmed = false, false, false
 	f.States, f.Outcomes, f.Planned = nil, nil, PlannedEither
 	f.Assigned, f.FixStates = nil, nil
-	f.OpenedAfter, f.OpenedBefore, f.ClosedAfter = nil, nil, nil
+	f.OpenedAfter, f.OpenedBefore, f.ClosedAfter, f.ClosedBefore = nil, nil, nil, nil
 	f.Overdue, f.DueBefore, f.DiffersBetweenBuilds = false, nil, false
 	return f
 }
@@ -929,6 +931,11 @@ func (f Filter) narrowGroups(q *bun.SelectQuery, g grain) *bun.SelectQuery {
 		// one filter that changes what the list is about rather than
 		// narrowing it. The caller says so by asking for it.
 		q = q.Having(`MAX("f"."closed_at") > ?`, *f.ClosedAfter)
+	}
+	if f.ClosedBefore != nil {
+		// Closed is every occurrence closed: a group with one still open has
+		// not left, whenever its others closed.
+		q = q.Having(`MAX("f"."closed_at") < ? AND `+g.stillOpen()+` = 0`, *f.ClosedBefore)
 	}
 	if f.OpenedBefore != nil {
 		// The oldest occurrence decides: a group open here for a month with one

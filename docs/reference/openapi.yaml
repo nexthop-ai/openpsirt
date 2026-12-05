@@ -20276,6 +20276,13 @@ paths:
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
             type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+            type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
           in: query
@@ -20815,6 +20822,13 @@ paths:
           name: closed_after
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
+            type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
             type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
@@ -29307,6 +29321,13 @@ paths:
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
             type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+            type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
           in: query
@@ -29969,6 +29990,13 @@ paths:
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
             type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+            type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
           in: query
@@ -30546,6 +30574,13 @@ paths:
           name: closed_after
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
+            type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
             type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
@@ -31138,6 +31173,13 @@ paths:
           name: closed_after
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
+            type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
             type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
@@ -31740,6 +31782,13 @@ paths:
           name: closed_after
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
+            type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
             type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false

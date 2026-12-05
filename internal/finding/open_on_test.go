@@ -253,3 +253,54 @@ func TestTheHiddenCountAndTheBumpsOnADayHoldWhatWasOpenThatDay(t *testing.T) {
 		}
 	})
 }
+
+func TestClosedBeforeKeepsWhatHadLeftByThatDay(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		f.shipped(t, through(libnl))
+		f.applied(t, found("CVE-2026-1", libnl), found("CVE-2026-2", libnl))
+		// The next scan no longer reports CVE-2026-2, closing it.
+		f.applied(t, found("CVE-2026-1", libnl))
+		day := func(n int) time.Time {
+			return time.Now().UTC().Truncate(24 * time.Hour).Add(time.Duration(n) * 24 * time.Hour)
+		}
+		if _, err := f.db.NewUpdate().Table("finding").Set(`"opened_at" = ?`, day(-5).Add(6*time.Hour)).
+			Where(`"build_id" = ?`, f.build).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.db.NewUpdate().Table("finding").Set(`"closed_at" = ?`, day(-3).Add(6*time.Hour)).
+			Where(`"build_id" = ?`, f.build).Where(`"closed_at" IS NOT NULL`).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		who := f.holding(t, access.PublicTriage)
+		for _, asked := range []struct {
+			name          string
+			after, before *time.Time
+			want          int
+		}{
+			// CVE-2026-1 is open still, so it closed before no day.
+			{"before the day after it closed", nil, new(day(-2)), 1},
+			{"before the day it closed", nil, new(day(-3)), 0},
+			{"between the day it was open and the day after", new(day(-4)), new(day(-2)), 1},
+			{"between the day it closed and the day after", new(day(-3).Add(12 * time.Hour)), new(day(-2)), 0},
+		} {
+			filter := finding.Filter{OpenOn: new(day(-4)), ClosedAfter: asked.after, ClosedBefore: asked.before}
+			groups, total, err := f.store.Groups(ctx, who, f.wholeProduct(), 50, 0, filter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if total != asked.want || len(groups) != asked.want {
+				t.Errorf("%s: a total of %d and a page of %d, want %d", asked.name, total, len(groups), asked.want)
+			}
+			// The view by component reads the same condition over the
+			// partial groups.
+			components, err := f.store.CountComponentGroups(ctx, who, f.wholeProduct(), filter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if components != asked.want {
+				t.Errorf("%s: %d components, want %d", asked.name, components, asked.want)
+			}
+		}
+	})
+}

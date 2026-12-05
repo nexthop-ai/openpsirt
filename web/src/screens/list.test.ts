@@ -440,13 +440,14 @@ describe("a date filter the address carries", () => {
   it("is sent only where it is a day the server takes", () => {
     const query = listQuery(
       new URLSearchParams(
-        "opened_after=yesterday&opened_before=2026-02-30&proposed_after=2026-3-1&closed_after=2026-01-01",
+        "opened_after=yesterday&opened_before=2026-02-30&proposed_after=2026-3-1&closed_after=2026-01-01" +
+          "&closed_before=2026-02-01",
       ),
     );
     expect(query).not.toHaveProperty("opened_after");
     expect(query).not.toHaveProperty("opened_before");
     expect(query).not.toHaveProperty("proposed_after");
-    expect(query).toMatchObject({ closed_after: "2026-01-01" });
+    expect(query).toMatchObject({ closed_after: "2026-01-01", closed_before: "2026-02-01" });
   });
 
   it("sends the day the list is read on", () => {

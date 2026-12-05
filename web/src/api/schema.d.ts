@@ -19334,6 +19334,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -19454,6 +19456,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -24357,6 +24361,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -24530,6 +24536,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -24665,6 +24673,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -24805,6 +24815,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -24943,6 +24955,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */

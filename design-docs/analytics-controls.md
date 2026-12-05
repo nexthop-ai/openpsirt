@@ -43,11 +43,17 @@ it was met. A page of the catalog's own (`design-docs/analytics-catalog.md`
 | Current state, with no `as_of` | Rows carry their timestamps, and past deadlines are not recoverable |
 
 Findings and decisions filter instead on opened after, opened before, closed
-after, proposed after, and an age in days from either side; an age and a date on
-one side keep the tighter. Closed after reaches nothing on a findings list of
-open rows, and reaches what closed since on one read on a day; the filter panel
-does not offer it, and an address carrying it shows it among the filters in
-force, removable.
+after, closed before, proposed after, and an age in days from either side; an age
+and a date on one side keep the tighter. Closed after and closed before reach
+nothing on a findings list of open rows, and reach what closed since on one read
+on a day; the filter panel offers them beside a day picked under Open on, and an
+address carrying either shows it among the filters in force, removable.
+
+| Closing filter | Rule |
+|---|---|
+| Closed after a day | The group's latest closure is after the day's start |
+| Closed before a day | Every occurrence of the group is closed, the latest before the day's start; one still open has not left |
+| Both | What was open on one day and left between two others: open on A, closed after A, closed before B |
 
 | Open on a day | Rule |
 |---|---|

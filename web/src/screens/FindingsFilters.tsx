@@ -372,6 +372,7 @@ export function activeFilters(
   );
   add("proposed_after", "Decided after", at("proposed_after"));
   add("closed_after", "Closed after", at("closed_after"));
+  add("closed_before", "Closed before", at("closed_before"));
   for (const id of all("weakness")) {
     const named = weaknesses?.get(id);
     out.push({
@@ -771,6 +772,24 @@ export function Filters({
             onChange={(event) => set("open_on", event.target.value)}
           />
         </Field>
+        {at("open_on") && (
+          <>
+            <Field label="Closed after" hint="Of what was open that day">
+              <input
+                type="date"
+                value={at("closed_after")}
+                onChange={(event) => set("closed_after", event.target.value)}
+              />
+            </Field>
+            <Field label="Closed before" hint="Every occurrence closed; the day itself left out">
+              <input
+                type="date"
+                value={at("closed_before")}
+                onChange={(event) => set("closed_before", event.target.value)}
+              />
+            </Field>
+          </>
+        )}
         <Field label="Decided after">
           <input
             type="date"
