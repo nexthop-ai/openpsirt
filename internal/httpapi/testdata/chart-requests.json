@@ -789,5 +789,98 @@
   "body": {
    "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'critical') AS new_critical, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'high') AS new_high, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'medium') AS new_medium, COUNT(*) FILTER (WHERE move = 'new' AND severity = 'low') AS new_low, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move = 'fixed') AS corrected, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'critical') AS corrected_critical, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'high') AS corrected_high, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'medium') AS corrected_medium, COUNT(*) FILTER (WHERE move = 'fixed' AND severity = 'low') AS corrected_low, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND beneath = 'linux-image-6.12.41+deb13-sonic-amd64-unsigned' EVERY moved_at DAY LAST 30 DAYS"
   }
+ },
+ {
+  "screen": "counted",
+  "name": "moves chart",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'sonic' EVERY moved_at DAY LAST 90 DAYS GROUP BY move"
+  }
+ },
+ {
+  "screen": "counted",
+  "name": "moves of 60 days, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+moved_at%2C+move%2C+COUNT%28%2A%29+FROM+moves+WHERE+product+%3D+%27sonic%27+EVERY+moved_at+DAY+LAST+90+DAYS+GROUP+BY+move&from={today-30}&through={today}&limit=50"
+ },
+ {
+  "screen": "counted",
+  "name": "fixes of one day, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+moved_at%2C+move%2C+COUNT%28%2A%29+FROM+moves+WHERE+product+%3D+%27sonic%27+EVERY+moved_at+DAY+LAST+90+DAYS+GROUP+BY+move&from={today-30}&value=move:fixed&limit=50"
+ },
+ {
+  "screen": "counted",
+  "name": "backlog chart",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'sonic' EVERY as_of DAY LAST 90 DAYS GROUP BY severity"
+  }
+ },
+ {
+  "screen": "counted",
+  "name": "backlog high at a snapshot, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+as_of%2C+severity%2C+COUNT%28%2A%29+FROM+backlog+WHERE+product+%3D+%27sonic%27+EVERY+as_of+DAY+LAST+90+DAYS+GROUP+BY+severity&from={today-30}&value=severity:high&limit=50"
+ },
+ {
+  "screen": "counted",
+  "name": "backlog high at a snapshot, file",
+  "method": "GET",
+  "path": "/v1/query/counted.csv?text=SELECT+as_of%2C+severity%2C+COUNT%28%2A%29+FROM+backlog+WHERE+product+%3D+%27sonic%27+EVERY+as_of+DAY+LAST+90+DAYS+GROUP+BY+severity&from={today-30}&value=severity:high"
+ },
+ {
+  "screen": "counted",
+  "name": "open chart",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT severity, COUNT(*) FROM open_findings WHERE product = 'sonic' GROUP BY severity"
+  }
+ },
+ {
+  "screen": "counted",
+  "name": "open critical, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+severity%2C+COUNT%28%2A%29+FROM+open_findings+WHERE+product+%3D+%27sonic%27+GROUP+BY+severity&value=severity:critical&limit=50"
+ },
+ {
+  "screen": "counted",
+  "name": "open critical, file",
+  "method": "GET",
+  "path": "/v1/query/counted.csv?text=SELECT+severity%2C+COUNT%28%2A%29+FROM+open_findings+WHERE+product+%3D+%27sonic%27+GROUP+BY+severity&value=severity:critical"
+ },
+ {
+  "screen": "counted",
+  "name": "moves by build date chart",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT built_at, move, COUNT(*) FROM moves WHERE product = 'sonic' EVERY built_at DAY LAST 90 DAYS GROUP BY move"
+  }
+ },
+ {
+  "screen": "counted",
+  "name": "moves by build date of 30 days, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+built_at%2C+move%2C+COUNT%28*%29+FROM+moves+WHERE+product+%3D+%27sonic%27+EVERY+built_at+DAY+LAST+90+DAYS+GROUP+BY+move&from={today-30}&through={today}&limit=50"
+ },
+ {
+  "screen": "counted",
+  "name": "backlog by build date chart",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT built_at, severity, COUNT(*) FROM backlog WHERE product = 'sonic' EVERY built_at DAY LAST 90 DAYS GROUP BY severity"
+  }
+ },
+ {
+  "screen": "counted",
+  "name": "backlog by build date high today, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+built_at%2C+severity%2C+COUNT%28*%29+FROM+backlog+WHERE+product+%3D+%27sonic%27+EVERY+built_at+DAY+LAST+90+DAYS+GROUP+BY+severity&from={today}&value=severity:high&limit=50"
  }
 ]

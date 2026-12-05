@@ -71,9 +71,14 @@ type Evidence struct {
 // A live node is asked as a closing scan of nought, which no index on the
 // closing scan answers: with statistics as loaded MySQL 8.4 read every live
 // node of the deployment through that index for each row, 0.48 s for the
-// page's rows against 3 ms.
+// page's rows against 3 ms. Both values of the root flag are named, as
+// graph.BuildName names them, so PostgreSQL answers the version through the
+// index led by the build, the flag and the component: without them it read
+// every node of the build for each row, 0.6 ms a row and 2 s for a list of
+// 3,600 code findings over the security testing figures' hub.
 var placedOn = graph.BuildName(`"f"."build_id"`, `"f"."component_id"`, "co") + ` AS "component", ` +
 	`COALESCE((SELECT ` + graph.NodeVersion("gv", "co") + ` FROM "graph_node" AS "gv" WHERE "gv"."build_id" = "f"."build_id" ` +
+	`AND "gv"."is_root" IN (FALSE, TRUE) ` +
 	`AND "gv"."component_id" = "f"."component_id" AND COALESCE("gv"."closed_scan_id", 0) = 0), '') AS "component_version", ` +
 	`CASE WHEN ` + wasRoot(`"f"."build_id"`, `"f"."component_id"`) + ` THEN 1 ELSE 0 END AS "on_build"`
 

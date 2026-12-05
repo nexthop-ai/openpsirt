@@ -21,6 +21,7 @@ Benchmark runs behind the analytics rules.
 - [Charts against v0.15.0](#charts-against-v0150)
 - [Values left out](#values-left-out)
 - [Names by their start](#names-by-their-start)
+- [Lists behind a count](#lists-behind-a-count)
 
 ## Early grouping
 
@@ -874,4 +875,51 @@ milliseconds.
 | The shortest start | `lib*` costs what `linux-image-*` costs open now; over time it reads more rows kept and the same left out |
 | The name subquery as a derived table | MySQL 8.4 ran the `UNION` directly under `IN` again for each finding: 4,291 ms for the kernel kept open now and 4,328 left out, any start or whole name alike, against 47 and 73 read as a derived table. On PostgreSQL the two forms measured within noise of each other; MariaDB and SQLite were measured in the derived form alone |
 | No index | Open now, every start answers within 0.35 s; over time, kept within what no filter costs and left out within one and a half times it |
+
+## Lists behind a count
+
+Justifies a list read by working out again the computation its count was read
+by, with nothing kept between the chart's request and the list's
+(`design-docs/analytics-counted.md` § Rows of each table).
+
+The estate of § Charts against v0.15.0, seeded by `TestMeasureTheChartRequests`
+under the screen `counted` of `testdata/chart-requests.json`, one product, the
+last 90 days by day. The code finding tables over the hub of
+`TestMeasureTheSecurityTestingFigures`, by `TestMeasureTheCodeFindingCharts`
+under the screens `code-counted` and `release-code`, the last 30 days by day.
+Engines as in § Charts against v0.15.0, each on a disk-backed volume, one at a
+time. Each figure is a median in milliseconds of five requests after one
+unmeasured; a page is 50 rows.
+
+| Read | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
+|---|--:|--:|--:|--:|
+| `moves` by move, the chart | 1,295 | 665 | 1,459 | 1,516 |
+| Moves of 60 days, a page | 1,341 | 809 | 1,488 | 1,630 |
+| Fixes of one day, a page | 1,218 | 822 | 1,479 | 1,644 |
+| `backlog` by severity, the chart | 1,212 | 814 | 1,384 | 1,571 |
+| High at one snapshot, a page | 1,322 | 720 | 1,499 | 1,585 |
+| High at one snapshot, the file | 1,548 | 911 | 1,766 | 2,012 |
+| `moves` by build date, the chart | 389 | 257 | 409 | 366 |
+| Moves by build date of 30 days, a page | 404 | 297 | 426 | 403 |
+| `backlog` by build date, the chart | 384 | 283 | 422 | 440 |
+| High by build date today, a page | 400 | 288 | 435 | 406 |
+| `open_findings` by severity, the chart | 155 | 32 | 64 | 68 |
+| Open critical, a page | 317 | 74 | 141 | 136 |
+| Open critical, the file | 534 | 205 | 530 | 483 |
+| `code_findings`, the chart | 10 | 18 | 26 | 23 |
+| Not fixed today, a page | 16 | 26 | 31 | 32 |
+| Not fixed today, the file | 55 | 93 | 94 | 88 |
+| Everything else today, a page | 19 | 23 | 35 | 33 |
+| `code_moves` by move, the chart | 11 | 18 | 26 | 23 |
+| Opened in the window, a page | 14 | 19 | 28 | 26 |
+| `code_releases` by release, the chart | 13 | 59 | 32 | 46 |
+| One release, a page | 19 | 70 | 37 | 58 |
+| One release's open, a page | 19 | 73 | 37 | 58 |
+
+| Reading | Detail |
+|---|---|
+| A list over time against its chart | The burndown or trend is worked out again, so a page costs its chart and up to a quarter more for telling each issue; the walk is the cost, never the page. A code finding page costs its chart and at most 15 ms more |
+| A file against a page | The file names every row in pages of 500, a quarter more than a page here |
+| `open_findings` against its chart | The list ungroups the chart's statement and names its page, so it costs two to three times the chart's tens of milliseconds; the file, naming every row, up to eight times |
+| A code finding's version | Read with both values of the root flag named, as its name is, so PostgreSQL answers it through the index led by the build, the flag and the component. Without them the file of 3,600 code findings took 2,045 ms on PostgreSQL, against 93 |
 
