@@ -48,7 +48,6 @@ and the flows are the burndown's `moves` (§ Burndown).
 | Corrected | `fixed` |
 | Returned after a gap, a mark | `returned_after_gap` |
 | First scan, a mark | `baseline` |
-| Left, not done, a mark | `left_not_done` |
 
 ### Counts by identity
 
@@ -268,9 +267,10 @@ where the reader turns the floor off.
 | Where what is left is at the target, no date is given; with the floor on the screen says nothing with a fix is left | The floor is never above what is left, so at it everything with a fix is done |
 | Where the rate is zero or below, there is no date; the screen says it is not converging and how many a day the backlog grows by | A line drawn to a date that never comes reads as a plan |
 | An issue moving onto or off the floor is no move of the rate | A fix published upstream is not work done here |
-| First scans and returns after a gap are out of the rate: what they brought into the line in the window is added back to its fall | The inventory arriving or put right is not work |
+| First scans are out of the rate, and so is a return after a gap whose departure was before the window: what they brought into the line in the window is added back to its fall | The inventory arriving or put right is not work |
+| A return after a gap whose departure was inside the window stays in the rate | The departure is in it too, so a removal put right inside the window nets to nothing |
 | A departure left, not done is in the rate | The line it lowers stays lower, and the date follows the line |
-| The answer states the window's days, the count at its start and today, and what first scans and returns after a gap brought in | A reader checks the rate against the line drawn |
+| The answer states the window's days, the count at its start and today, and what the marks taken out brought in | A reader checks the rate against the line drawn |
 
 ### Narrowing
 
@@ -474,6 +474,8 @@ deferral counts for the part that ran, and overlapping stretches count once.
 | Limit | Detail |
 |---|---|
 | An issue rated differently in two products counts once, in the strictest band | Trends, aging buckets and fixes agree on one screen |
+| A removal before the pace's window put right inside it reads as no change in the pace, and one never put right as progress | The pace reads the line; only the return is a mark it can take out, and the departure before the window is already in the line it starts from |
+| A band's change in level when one product's rating of an issue stops being its strictest open one is no move or mark | The band an issue counts in follows its strictest open rating; the total is held to its moves and marks, each band only where products agree |
 | By build date, a replaced upload is read as of its last scan, never against today's vulnerability data | An issue published after it was replaced never counts against it, so an old upload can read cleaner than it was; a tag is rescanned daily and is the way to compare releases against today's data |
 | By build date, a point moves when a later scan of an inventory it reads runs, and an upload replaced the moment it arrived is passed over | Each is what was known of it; nothing is stored |
 | By build date, builds released in one week share a period however far apart they arrived | The axis is the date an inventory states, and Home's period is a week |

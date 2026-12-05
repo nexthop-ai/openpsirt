@@ -17,7 +17,9 @@ import (
 // reconciled is how many days of a burndown it examined, each held to move
 // the line by its moves and marks: what is left at a day's end, in total and
 // in each band, is what was left the day before, plus new, returned, restored
-// and baseline, less fixed, dismissed and departed.
+// and baseline, less fixed, dismissed and departed. The bands hold only
+// where every product rates an issue alike, as in every shape here: an issue
+// whose strictest open rating changes moves between bands with no move.
 func reconciled(b *finding.Burndown) (int, error) {
 	was, wasBySeverity := b.Start, b.StartBySeverity
 	for i, p := range b.Points {

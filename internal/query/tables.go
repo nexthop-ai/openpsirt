@@ -314,7 +314,7 @@ func Tables() []VirtualTable {
 					"having been in, a dismissal that lapsed or was withdrawn included; fixed is out by a fix; dismissed is " +
 					"out by a dismissal or a statement that it is not affected; baseline is in through a build's first scan; " +
 					"returned_after_gap is back after an upload that removed a sharp share of its build's inventory; " +
-					"left_not_done is out by a closure that is no fix, or out and since back. Unknown by build date",
+					"left_not_done is out by a closure that is no progress, or out and since back. Refused by build date",
 			},
 			severityOf(true, "when it moved: on the way in, at the day's end; on the way out, at the day before's"),
 		}, selection()...),
@@ -439,6 +439,14 @@ func (s *Store) runBuilt(ctx context.Context, subject access.Subject, q Checked,
 	}
 	day0 := trended.Since
 	out.Notes = Notes{DayZero: &day0}
+	// A departure not done is no flow between snapshots by build date, so
+	// it is no move here: naming it is refused, and a count keeping it
+	// through an exclusion reads the other moves.
+	built := *e
+	if len(e.moves) == 0 {
+		built.moves = moveValues
+	}
+	built.moves = slices.DeleteFunc(slices.Clone(built.moves), func(m string) bool { return m == moveLeftNotDone })
 	for i, p := range trended.Points {
 		at := lastDay(p.At)
 		if e.table.Name == Backlog {
@@ -454,13 +462,11 @@ func (s *Store) runBuilt(ctx context.Context, subject access.Subject, q Checked,
 		}
 		// The first period has no snapshot before it, so only what a first
 		// scan brought is compared; the rest are unknown, never zero.
-		// A departure not done is no flow between snapshots by build date,
-		// so it is unknown at every period.
-		unknown := []string{moveLeftNotDone}
+		var unknown []string
 		if i == 0 {
-			unknown = append(unknown, moveNew, moveReturned, moveFixed, moveDismissed, moveReturnedAfterGap)
+			unknown = []string{moveNew, moveReturned, moveFixed, moveDismissed, moveReturnedAfterGap}
 		}
-		out.Rows = append(out.Rows, e.moveRows(q.measures, at, []finding.BurnPoint{{Moved: moved}}, unknown)...)
+		out.Rows = append(out.Rows, built.moveRows(q.measures, at, []finding.BurnPoint{{Moved: moved}}, unknown)...)
 	}
 	return out, nil
 }

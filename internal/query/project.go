@@ -211,18 +211,14 @@ func (p *projectChecked) ofBacklog(e *everyChecked, measures []checkedMeasure, b
 		n := int(start.count(measures[i], kept))
 		return &n
 	}
-	// The projected count's own line, from day 0's start, and the marks in
-	// the bands it keeps.
+	// The projected count's own line, from day 0's start, and its marks. A
+	// severity floor narrowed the burndown, so its marks are the floor's.
 	levels := make([]int, 0, len(b.Points)+1)
 	levels = append(levels, *then(p.measure))
-	marks := make([]int, len(b.Points))
-	bands := kept[fieldSeverity]
 	for i := range b.Points {
 		levels = append(levels, int(snapshotOf(b.Points[i]).count(measures[p.measure], kept)))
-		marks[i] = b.Points[i].Marked(func(band string) bool {
-			return slices.Contains(bands, any(band))
-		})
 	}
+	marks := b.PaceMarks(p.days)
 	return p.project(e, measures, today, then, levels, marks, b.Since, b.Now)
 }
 
@@ -243,11 +239,11 @@ func (p *projectChecked) ofCodeFindings(e *everyChecked, measures []checkedMeasu
 
 // project is the projection of the count at p.measure from what each count
 // holds today and at day 0's start, the projected count's level at day 0's
-// start and each day's end, and what first scans and returns after a gap
-// brought into it each day. The line runs from today toward the first
-// target at the pace, a point at each period's end, to the day it reaches
-// it, or to the chart's edge where that is later: as far past today as day
-// 0 is before it, a period at least.
+// start and each day's end, and what the marks a pace leaves out brought
+// into it each day. The line runs from today toward the first target at
+// the pace, a point at each period's end, to the day it reaches it, or to
+// the chart's edge where that is later: as far past today as day 0 is
+// before it, a period at least.
 func (p *projectChecked) project(e *everyChecked, measures []checkedMeasure, today func(int) int,
 	then func(int) *int, levels, marks []int, since, now time.Time) *Projected {
 	left := today(p.measure)

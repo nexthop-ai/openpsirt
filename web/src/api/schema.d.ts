@@ -6521,7 +6521,7 @@ export interface paths {
          *
          *     A count may hold conditions of its own and a name: `{"measure":"issues_at_components","where":[{"field":"fix_released","values":[false]}],"as":"no_fix_yet"}`, in text `COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet`. A screen heads each column with its name.
          *
-         *     `project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward one or more targets, each another count or a number, and answers `projection`: the pace, the day each target is reached, and the projected line's points. The pace is the count's own fall over the latest days, less what first scans and returns after a gap moved it by. On `backlog` the query keeps `dismissed` false and holds no `fix_released` filter, since a published fix moves that line with no work done.
+         *     `project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward one or more targets, each another count or a number, and answers `projection`: the pace, the day each target is reached, and the projected line's points. The pace is the count's own fall over the latest days, less what first scans, and returns after a gap from before those days, brought in. On `backlog` the query keeps `dismissed` false and holds no `fix_released` filter, since a published fix moves that line with no work done.
          *
          *     Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown or filter on branch or tag, or on variant, needs a filter on product naming exactly one.
          *
@@ -14185,7 +14185,7 @@ export interface components {
             unit: string;
         };
         QueryPaceBody: {
-            /** @description Whether the count fell over those days, first scans and returns after a gap taken out */
+            /** @description Whether the count fell over those days, the marks taken out */
             converging: boolean;
             /**
              * Format: int64
@@ -14199,12 +14199,12 @@ export interface components {
             from: number;
             /**
              * Format: int64
-             * @description What first scans and returns after a gap moved the count by over those days, the marks the pace leaves out. Zero on code_findings
+             * @description What first scans, and returns after a gap whose departure was before those days, brought into the count over them: the marks the pace leaves out. Zero on code_findings
              */
             marks: number;
             /**
              * Format: double
-             * @description How far the count falls a day, first scans and returns after a gap taken out: from less to, plus marks, over the days. Zero or below is a level not converging
+             * @description How far the count falls a day, the marks taken out: from less to, plus marks, over the days. Zero or below is a level not converging
              */
             per_day: number;
             /**

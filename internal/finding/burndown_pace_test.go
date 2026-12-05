@@ -103,3 +103,41 @@ func TestThePaceIsTheLinesOwnFallOverTheWindow(t *testing.T) {
 		})
 	}
 }
+
+func TestAnInventoryPutRightInsideTheWindowNetsToNothingInThePace(t *testing.T) {
+	// Twelve issues on libnl from a first scan forty days back. A sharp
+	// upload drops libnl, and a later one puts it back with all twelve.
+	for name, c := range map[string]struct {
+		removed, restored time.Time
+		from, to, marks   int
+	}{
+		// Both inside the window: the line is flat, the departure and the
+		// return are both in the pace, and nothing is taken out.
+		"removed and restored inside": {ago(5), ago(4), 12, 12, 0},
+		// Removed before the window and restored inside it: the line rises
+		// by twelve, all of it the return, which is taken out.
+		"removed before, restored inside": {ago(20), ago(4), 0, 12, 12},
+	} {
+		t.Run(name, func(t *testing.T) {
+			each(t, func(t *testing.T, f *fixture) {
+				var reported []finding.Reported
+				for i := range 12 {
+					reported = append(reported, found(fmt.Sprintf("CVE-2026-%d", 100+i), libnl))
+				}
+				f.scannedAt(t, widened(), ago(40), reported...)
+				f.scannedAt(t, rootOnly(), c.removed)
+				f.scannedAt(t, widened(), c.restored, reported...)
+				b := f.burndown(t, "", finding.Within{})
+				if p := pointOn(t, b, c.restored); p.Restored != 12 {
+					t.Fatalf("the day libnl came back counted %d restored, want twelve", p.Restored)
+				}
+				ahead := projectedFrom(b, 0)
+				if ahead.From != c.from || ahead.To != c.to || ahead.Marks != c.marks || ahead.PerDay != 0 ||
+					ahead.Converging || ahead.ReachedOn != nil {
+					t.Errorf("projected %+v, want %d to %d, %+d by marks, no pace and no date",
+						ahead, c.from, c.to, c.marks)
+				}
+			})
+		})
+	}
+}

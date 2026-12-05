@@ -32,19 +32,25 @@ const MostBurndownDays = 730
 // years. A date further out says nothing anybody plans by.
 const mostProjectionDays = 10 * 365
 
-// Marked is what a day's marks a pace leaves out moved the level by in the
-// bands kept: a first scan and an inventory put right, both in. A departure
-// not done is in the pace, since the line it lowers stays lower.
-func (p *BurnPoint) Marked(kept func(band string) bool) int {
-	n := 0
-	for _, name := range []string{MovedBaseline, MovedRestored} {
-		for word, m := range p.Moved[name] {
-			if kept(Band(word)) {
-				n += m
+// PaceMarks is what the marks a pace over the latest days leaves out
+// brought into the level each day: a first scan, and an inventory put right
+// whose departure was before those days. A severity floor narrows the
+// burndown itself, so every band held is counted. A departure
+// not done is in the pace, since the line it lowers stays lower; one put
+// right inside the window is in it as well, so the pair nets to nothing.
+func (b *Burndown) PaceMarks(days int) []int {
+	start := max(0, len(b.Points)-days)
+	out := make([]int, len(b.Points))
+	for i := range b.Points {
+		p := &b.Points[i]
+		out[i] = p.Baseline
+		for _, left := range p.restoredLeft {
+			if left < start {
+				out[i]++
 			}
 		}
 	}
-	return n
+	return out
 }
 
 // BurnPoint is one day of a burndown: what was left at its end, and what moved
@@ -91,6 +97,9 @@ type BurnPoint struct {
 	Baseline   int
 	FirstScans int
 	Departed   int
+	// restoredLeft is the day each of Restored departed on, -1 where that was
+	// before the first day.
+	restoredLeft []int
 	// Moved splits each move by the severity its issue held: a move in at
 	// the day's end, a move out at the day before's. It is keyed by the
 	// move's own field name, New, Returned, Fixed, Dismissed, Restored,
@@ -125,8 +134,8 @@ type Projection struct {
 	// fewer are held.
 	Days int
 	// From and To are the level at the start of those days and at the end
-	// of the last, and Marks what the first scans and the returns after a
-	// gap moved it by over them, the marks a pace leaves out.
+	// of the last, and Marks what the marks a pace leaves out brought into
+	// it over them (Burndown.PaceMarks).
 	From, To, Marks int
 	// PerDay is the line's own fall a day, those marks taken out: From less
 	// To, plus Marks, over Days. Converging is whether it is above zero, and
@@ -353,6 +362,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 		day      int
 		severity string
 		closure  *trendRow
+		left     int
 	}
 	var absent []comeBack
 	counts := newDayCounts(days)
@@ -438,6 +448,8 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 			return st
 		}
 		var was burnState
+		// The day the issue last departed on, -1 before the first day.
+		left := -1
 		for c, from := range cuts {
 			if from > days {
 				break
@@ -472,7 +484,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 					// put right; anything else back is returned, a dismissal
 					// that stopped standing included.
 					if !was.present {
-						absent = append(absent, comeBack{k, is.held, lastClosure(group, before[one.id], bound(k))})
+						absent = append(absent, comeBack{k, is.held, lastClosure(group, before[one.id], bound(k)), left})
 					} else {
 						points[k].Returned++
 						points[k].move(MovedReturned, is.held)
@@ -485,6 +497,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 					points[k].move(MovedNew, is.held)
 				}
 			case was.left && !is.left:
+				left = k
 				// Done only where it has stayed done through now; every other
 				// departure is the mark out, so the line's every move down is
 				// a move or a mark.
@@ -525,6 +538,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 		if sharp[r.closure] {
 			points[r.day].Restored++
 			points[r.day].move(MovedRestored, r.severity)
+			points[r.day].restoredLeft = append(points[r.day].restoredLeft, r.left)
 		} else {
 			points[r.day].Returned++
 			points[r.day].move(MovedReturned, r.severity)
@@ -611,9 +625,8 @@ func openAcross(rows []trendRow, closed int) bool {
 // out at, whose day the date is counted from.
 //
 // The pace is the drawn line's own slope over the window, so a lump of work
-// inside it shows at the size the line falls by. A first scan and an
-// inventory put right are taken out of it, as no work; a departure not done
-// stays in, since the line it lowers stays lower.
+// inside it shows at the size the line falls by. The marks given are taken
+// out of it, as no work (Burndown.PaceMarks).
 func Projected(levels, marks []int, days, target int, now time.Time) Projection {
 	n := len(marks)
 	start := max(0, n-days)

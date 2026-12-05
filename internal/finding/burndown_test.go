@@ -188,12 +188,10 @@ func projectedFrom(b *finding.Burndown, target int) finding.Projection {
 // projectedOver is projectedFrom over a window of days.
 func projectedOver(b *finding.Burndown, days, target int) finding.Projection {
 	levels := []int{b.Start}
-	marks := make([]int, len(b.Points))
 	for i := range b.Points {
 		levels = append(levels, b.Points[i].Left)
-		marks[i] = b.Points[i].Marked(func(string) bool { return true })
 	}
-	return finding.Projected(levels, marks, days, target, b.Now)
+	return finding.Projected(levels, b.PaceMarks(days), days, target, b.Now)
 }
 
 func TestABurndownCountsAFixAndADismissalInForceAsDoneAndAWaitingOneAsLeft(t *testing.T) {

@@ -186,6 +186,31 @@ func TestADropLeftNotDoneMovesTheProjectedDate(t *testing.T) {
 	})
 }
 
+func TestAFirstScanInsideTheWindowIsTakenOutOfThePaceInTheBandsKept(t *testing.T) {
+	// Two issues open ten days back, one high and one low; today a second
+	// variant's first scan brings one high and one low more. The line rises
+	// by what the first scan brought, which is all taken out, in the bands
+	// the count keeps.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		openedTenDaysBack(t, r)
+		r.AlsoIn(t, "mellanox")
+		since := time.Now().UTC().AddDate(0, 0, -3).Format(time.DateOnly)
+		for bands, want := range map[string][3]int{
+			"":                                      {2, 4, 2},
+			"AND severity IN ('critical', 'high') ": {1, 2, 1},
+		} {
+			p := askOver(t, r, "private", `{"text":"SELECT as_of, COUNT(*) AS open FROM backlog WHERE product = 'mine' `+
+				`AND dismissed = FALSE `+bands+`EVERY as_of DAY SINCE DATE '`+since+`' PROJECT open TOWARD 0"}`).Projection
+			if p == nil || p.Pace.From != want[0] || p.Pace.To != want[1] || p.Pace.Marks != want[2] ||
+				p.Pace.PerDay != 0 || p.Pace.Converging {
+				t.Errorf("the projection %qanswered %+v, want %d to %d, %+d by first scans, and no pace",
+					bands, p, want[0], want[1], want[2])
+			}
+		}
+	})
+}
+
 // undisclosed makes one issue's findings undisclosed.
 func undisclosed(t *testing.T, r *httpapitest.Reach, identifier string) {
 	t.Helper()
@@ -445,40 +470,42 @@ func TestAQueryOverTimeIsRefusedWhatItsTableCannotCompute(t *testing.T) {
 		const backlog = `{"from":"backlog","measures":["issues_at_components"],`
 		mine := `{"field":"product","values":["mine"]}`
 		for body, says := range map[string]string{
-			`{"from":"weather","measures":["open"]}`:                                                                   "no table is called",
-			`{"from":"backlog","measures":["issues_at_components"]}`:                                                   "backlog is read only over time",
-			`{"measures":["findings"],` + day + `}`:                                                                    `"as_of\" is none: send opened_at`,
-			backlog + `"every":{"column":"moved_at","unit":"day"}}`:                                                    "is none: send as_of",
-			backlog + `"every":{"column":"as_of","unit":"release"}}`:                                                   "as_of is divided by day, week or month",
-			backlog + `"every":{"column":"as_of","unit":"year"}}`:                                                      "as_of is divided by day, week or month",
-			backlog + `"every":{"column":"as_of","unit":"day","last":731}}`:                                            "from 1 to 730 periods of a day",
-			backlog + `"every":{"column":"as_of","unit":"week","last":0}}`:                                             "from 1 to 104 periods of a week",
-			backlog + `"every":{"column":"as_of","unit":"day","last":3,"since":"2026-01-01"}}`:                         "SINCE and LAST both bound",
-			backlog + `"every":{"column":"as_of","unit":"day","since":"2999-01-01"}}`:                                  "today or earlier",
-			backlog + `"every":{"column":"as_of","unit":"day","since":"2026-02-30"}}`:                                  "SINCE takes a date",
-			`{"from":"backlog","measures":["moves"],` + day + `}`:                                                      "on backlog: send one of issues_at_components",
-			`{"from":"backlog","measures":[],` + day + `}`:                                                             "names no measure",
-			backlog + `"by":["product"],` + day + `}`:                                                                  "breaks down by severity, fix_released, dismissed alone",
-			backlog + `"by":["as_of"],` + day + `}`:                                                                    "as_of is a time column",
-			`{"from":"moves","measures":["moves"],"by":["product"],"every":{"column":"moved_at","unit":"day"}}`:        "moves breaks down by move, severity alone",
-			backlog + `"by":["dismissed"],"every":{"column":"built_at","unit":"day"}}`:                                 "dismissed over built_at is not offered",
-			backlog + `"where":[{"field":"fix_released","values":[true]}],"every":{"column":"built_at","unit":"day"}}`: "fix_released over built_at is not offered",
-			`{"from":"moves","measures":["moves"],"by":["severity"],"every":{"column":"built_at","unit":"week"}}`:      "severity over built_at is not offered",
-			`{"measures":["findings"],"every":{"column":"opened_at","unit":"day"},"limit":3}`:                          "leave the limit out",
-			`{"measures":["findings"],"every":{"column":"opened_at","unit":"day"},"sort":{"by":"findings"}}`:           "leave the sort out",
-			`{"measures":["findings"],"by":["opened_at"],"every":{"column":"opened_at","unit":"day"}}`:                 "opened_at is a time column",
-			`{"measures":["findings"],"where":[{"field":"opened_at","values":["2026-01-01"]}]}`:                        "opened_at is bounded by EVERY's SINCE or LAST",
-			backlog + `"where":[{"field":"product","values":["a","b"]}],` + day + `}`:                                  "exactly one value",
-			backlog + `"where":[{"field":"variant","values":["x"]}],` + day + `}`:                                      "needs exactly one product",
-			backlog + `"where":[` + mine + `,{"field":"beneath_version","values":["1"]}],` + day + `}`:                 "add a condition on beneath",
-			backlog + `"where":[{"field":"severity","values":["high"]}],` + day + `}`:                                  "critical, high",
-			backlog + `"where":[{"field":"severity","values":["urgent"]}],` + day + `}`:                                "is not a value of severity",
-			backlog + `"where":[{"field":"purl","values":["sonic-swss"]}],` + day + `}`:                                "package identifier prefix",
-			backlog + `"where":[{"field":"fix_released","values":["no"]}],` + day + `}`:                                "takes true or false",
-			backlog + `"where":[{"field":"as_of","values":["2026-01-01"]}],` + day + `}`:                               "bounded by EVERY's SINCE or LAST",
-			backlog + `"where":[{"field":"exploited","values":[true]}],` + day + `}`:                                   "backlog takes no filter called",
-			backlog + `"sort":{"by":"issues_at_components"},` + day + `}`:                                              "leave the sort out",
-			backlog + `"limit":3,` + day + `}`:                                                                         "leave the limit out",
+			`{"from":"weather","measures":["open"]}`:                                                                                                          "no table is called",
+			`{"from":"backlog","measures":["issues_at_components"]}`:                                                                                          "backlog is read only over time",
+			`{"measures":["findings"],` + day + `}`:                                                                                                           `"as_of\" is none: send opened_at`,
+			backlog + `"every":{"column":"moved_at","unit":"day"}}`:                                                                                           "is none: send as_of",
+			backlog + `"every":{"column":"as_of","unit":"release"}}`:                                                                                          "as_of is divided by day, week or month",
+			backlog + `"every":{"column":"as_of","unit":"year"}}`:                                                                                             "as_of is divided by day, week or month",
+			backlog + `"every":{"column":"as_of","unit":"day","last":731}}`:                                                                                   "from 1 to 730 periods of a day",
+			backlog + `"every":{"column":"as_of","unit":"week","last":0}}`:                                                                                    "from 1 to 104 periods of a week",
+			backlog + `"every":{"column":"as_of","unit":"day","last":3,"since":"2026-01-01"}}`:                                                                "SINCE and LAST both bound",
+			backlog + `"every":{"column":"as_of","unit":"day","since":"2999-01-01"}}`:                                                                         "today or earlier",
+			backlog + `"every":{"column":"as_of","unit":"day","since":"2026-02-30"}}`:                                                                         "SINCE takes a date",
+			`{"from":"backlog","measures":["moves"],` + day + `}`:                                                                                             "on backlog: send one of issues_at_components",
+			`{"from":"backlog","measures":[],` + day + `}`:                                                                                                    "names no measure",
+			backlog + `"by":["product"],` + day + `}`:                                                                                                         "breaks down by severity, fix_released, dismissed alone",
+			backlog + `"by":["as_of"],` + day + `}`:                                                                                                           "as_of is a time column",
+			`{"from":"moves","measures":["moves"],"by":["product"],"every":{"column":"moved_at","unit":"day"}}`:                                               "moves breaks down by move, severity alone",
+			backlog + `"by":["dismissed"],"every":{"column":"built_at","unit":"day"}}`:                                                                        "dismissed over built_at is not offered",
+			backlog + `"where":[{"field":"fix_released","values":[true]}],"every":{"column":"built_at","unit":"day"}}`:                                        "fix_released over built_at is not offered",
+			`{"from":"moves","measures":["moves"],"by":["severity"],"every":{"column":"built_at","unit":"week"}}`:                                             "severity over built_at is not offered",
+			`{"text":"SELECT built_at, COUNT(*) FILTER (WHERE move = 'left_not_done') FROM moves EVERY built_at WEEK"}`:                                       "left_not_done over built_at is not offered",
+			`{"from":"moves","measures":["moves"],"where":[{"field":"move","values":["fixed","left_not_done"]}],"every":{"column":"built_at","unit":"week"}}`: "left_not_done over built_at is not offered",
+			`{"measures":["findings"],"every":{"column":"opened_at","unit":"day"},"limit":3}`:                                                                 "leave the limit out",
+			`{"measures":["findings"],"every":{"column":"opened_at","unit":"day"},"sort":{"by":"findings"}}`:                                                  "leave the sort out",
+			`{"measures":["findings"],"by":["opened_at"],"every":{"column":"opened_at","unit":"day"}}`:                                                        "opened_at is a time column",
+			`{"measures":["findings"],"where":[{"field":"opened_at","values":["2026-01-01"]}]}`:                                                               "opened_at is bounded by EVERY's SINCE or LAST",
+			backlog + `"where":[{"field":"product","values":["a","b"]}],` + day + `}`:                                                                         "exactly one value",
+			backlog + `"where":[{"field":"variant","values":["x"]}],` + day + `}`:                                                                             "needs exactly one product",
+			backlog + `"where":[` + mine + `,{"field":"beneath_version","values":["1"]}],` + day + `}`:                                                        "add a condition on beneath",
+			backlog + `"where":[{"field":"severity","values":["high"]}],` + day + `}`:                                                                         "critical, high",
+			backlog + `"where":[{"field":"severity","values":["urgent"]}],` + day + `}`:                                                                       "is not a value of severity",
+			backlog + `"where":[{"field":"purl","values":["sonic-swss"]}],` + day + `}`:                                                                       "package identifier prefix",
+			backlog + `"where":[{"field":"fix_released","values":["no"]}],` + day + `}`:                                                                       "takes true or false",
+			backlog + `"where":[{"field":"as_of","values":["2026-01-01"]}],` + day + `}`:                                                                      "bounded by EVERY's SINCE or LAST",
+			backlog + `"where":[{"field":"exploited","values":[true]}],` + day + `}`:                                                                          "backlog takes no filter called",
+			backlog + `"sort":{"by":"issues_at_components"},` + day + `}`:                                                                                     "leave the sort out",
+			backlog + `"limit":3,` + day + `}`:                                                                                                                "leave the limit out",
 		} {
 			asked := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/query", body)
 			file := exported(t, r, "triager", "csv", body)
