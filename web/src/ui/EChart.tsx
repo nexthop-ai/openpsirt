@@ -97,12 +97,21 @@ function readingOf(drawn: ECharts): Reading {
   return {
     start: option.dataZoom?.[0]?.start,
     end: option.dataZoom?.[0]?.end,
-    selected: option.legend?.[0]?.selected,
+    // A chart of several panels has a legend each, so what is switched off
+    // is read from all of them.
+    selected: option.legend?.some((legend) => legend.selected)
+      ? Object.assign({}, ...(option.legend ?? []).map((legend) => legend.selected ?? {}))
+      : undefined,
   };
 }
 
 function restore(drawn: ECharts, reading: Reading) {
-  if (reading.selected) drawn.setOption({ legend: { selected: reading.selected } });
+  if (reading.selected) {
+    const legends = (drawn.getOption() as { legend?: unknown[] }).legend?.length || 1;
+    drawn.setOption({
+      legend: Array.from({ length: legends }, () => ({ selected: reading.selected })),
+    });
+  }
   if (reading.start !== undefined && reading.end !== undefined) {
     drawn.dispatchAction({ type: "dataZoom", start: reading.start, end: reading.end });
   }

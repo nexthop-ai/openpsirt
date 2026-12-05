@@ -242,7 +242,7 @@ describe("which component a finding is about", () => {
       "/?from=state%3Dopen&version=3.7&ecosystem=deb&namespace=debian",
       "/?from=state%3Dopen&version=3.8",
     ]);
-    expect(mount.host().textContent).toContain("deb/debian");
+    expect(mount.host().textContent).toContain("Debian/debian");
   });
 });
 

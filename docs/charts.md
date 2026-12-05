@@ -668,7 +668,7 @@ EVERY moved_at DAY SINCE DATE '2026-11-01'
 | The pace | The line's own fall over the latest 14 days, less what first scans, and returns after a gap from before those days, brought in |
 | The day the floor is reached | `projection.targets[0].reached_on` |
 | New and returned above a zero line, fixed and dismissed below it | The second query's columns, the display setting fixed and dismissed below zero |
-| First scan, Returned after a gap and Left, not done as dashed rules | The display marking `first_scan`, `returned_after_a_gap` and `left_not_done` |
+| First scan, Returned after a gap and Left not done as dashed rules | The display marking `first_scan`, `returned_after_a_gap` and `left_not_done` |
 | Added and done since day 0 | The display drawing `added` and `done` as running totals in a third panel |
 
 Turning "Stop at no fix" off sends the first query with `TOWARD 0` alone.

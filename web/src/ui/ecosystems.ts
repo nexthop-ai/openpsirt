@@ -6,8 +6,8 @@
 // and somebody looking for one of those searches for the language. A type this
 // does not name is called by its own word, and no type is called nothing.
 //
-// The one place a type is named: the findings list, the by-package view, the
-// component heading and the package type filter all read it.
+// The one place a type is named: every screen showing a package's type
+// reads it.
 // eslint-disable-next-line no-restricted-syntax -- A package type is whatever a package identifier spells.
 const CALLED: Record<string, string> = {
   pypi: "Python",

@@ -503,6 +503,15 @@ describe("a chart of several panels over time", () => {
     });
   }
 
+  it("sets a lone panel's title above its legend, and the legend just above the panel", () => {
+    const option = optionOf(chart(["lines"], { panels: [{ title: "Open" }] }), [backlog], paint);
+    const legend = option?.legend as Legend;
+    const title = option?.title as { top: number };
+    const grid = (option?.grid as Grid[])[0];
+    expect(title.top + TITLE_LINE).toBeLessThanOrEqual(legend.top ?? 0);
+    expect(grid && (legend.top ?? 0) + LEGEND_LINE).toBeLessThanOrEqual(grid?.top ?? 0);
+  });
+
   it("sets a panel's title above its legend", () => {
     const option = BURNDOWNS[0]?.option ?? null;
     const title = option?.title as { top: number } | undefined;

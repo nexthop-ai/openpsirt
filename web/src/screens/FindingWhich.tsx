@@ -3,6 +3,7 @@
 
 import { Link } from "react-router-dom";
 import type { Choice } from "../api/queries";
+import { ecosystemCalled } from "../ui/ecosystems";
 
 // pickedFrom is this page's address with one choice made, keeping the list it
 // was opened from.
@@ -39,8 +40,10 @@ export function FindingWhich({
               {choice.version}
             </Link>
             {choice.ecosystem && (
-              <span className="hint">
-                {choice.namespace ? `${choice.ecosystem}/${choice.namespace}` : choice.ecosystem}
+              <span className="hint" title={choice.ecosystem}>
+                {choice.namespace
+                  ? `${ecosystemCalled(choice.ecosystem)}/${choice.namespace}`
+                  : ecosystemCalled(choice.ecosystem)}
               </span>
             )}
           </li>

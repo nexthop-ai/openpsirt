@@ -645,7 +645,7 @@ function timeOption(
           ],
           ...told,
         }))
-      : { ...(base.legend as object), ...told };
+      : { ...(base.legend as object), top: room.panels[0]?.legend ?? 0, ...told };
   return {
     ...base,
     legend,

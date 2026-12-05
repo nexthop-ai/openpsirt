@@ -597,9 +597,9 @@ describe("the findings burndown", () => {
     );
     mount.render(screen(<Burndown />, "/analytics/findings-burndown?component=swss"));
     await settle();
-    expect(text()).toContain("pkg:deb/debian/swss (deb)");
+    expect(text()).toContain("pkg:deb/debian/swss (Debian)");
     expect(text()).toContain("pkg:github/sonic-net/sonic-swss (github)");
-    expect(text()).not.toContain("(cargo)");
+    expect(text()).not.toContain("(Rust)");
   });
 
   it.each([false, true])("says there are more only where the answer says so: %s", async (more) => {

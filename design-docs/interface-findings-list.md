@@ -60,9 +60,11 @@ bounded by the graph above the page however edges loop
 ### Package type labels
 
 The type a package identifier spells is shown as the language or distribution
-somebody searches for. The findings list, the by-component view, the component
-screen's heading and the package type filter (`design-docs/interface-filters.md` § Filters)
-read the one mapping.
+somebody searches for. Every screen showing a package's type reads the one
+mapping: the findings list, the by-component view, the component screen's
+heading and its version choices, the package type filter
+(`design-docs/interface-filters.md` § Filters), the dependencies by ecosystem
+and the burndown's matched packages. The type itself shows on hover.
 
 | Type | Label |
 |---|---|
