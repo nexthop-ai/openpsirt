@@ -11,6 +11,7 @@ import { Failed } from "../ui/Failed";
 import { Loading } from "../ui/Loading";
 import { Shape } from "../ui/Shape";
 import { Wide } from "../ui/Wide";
+import { ecosystemCalled } from "../ui/ecosystems";
 
 // A build's components listed by repository or by ecosystem instead of as a
 // tree. Grouping is presentation: every count is the tree's unit, once per
@@ -115,7 +116,8 @@ export function ComponentGroups({
     <>
       {packages && (
         <p className="hint" style={{ marginTop: 0 }}>
-          <Link to={dependenciesAt(at, { list: "ecosystem" })}>Every ecosystem</Link> · {ecosystem}
+          <Link to={dependenciesAt(at, { list: "ecosystem" })}>Every ecosystem</Link> ·{" "}
+          <span title={ecosystem}>{ecosystemCalled(ecosystem) || ecosystem}</span>
         </p>
       )}
       <Wide>
@@ -142,8 +144,11 @@ export function ComponentGroups({
                 <tr key={row.key}>
                   <td className="id">
                     {by === "ecosystem" && !packages ? (
-                      <Link to={dependenciesAt(at, { list: "ecosystem", ecosystem: row.key })}>
-                        {row.key}
+                      <Link
+                        to={dependenciesAt(at, { list: "ecosystem", ecosystem: row.key })}
+                        title={row.key}
+                      >
+                        {ecosystemCalled(row.key) || row.key}
                       </Link>
                     ) : (
                       row.key

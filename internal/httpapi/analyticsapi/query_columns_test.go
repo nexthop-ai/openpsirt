@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -129,6 +130,24 @@ func TestTheBacklogByBuildDateReadsEachPeriodAtItsNewestBuild(t *testing.T) {
 			day(0) + " returned 2", day(0) + " fixed 0",
 		}; !slices.Equal(moved.cells(), want) {
 			t.Errorf("a fix and a return by build date answered %v, want %v", moved.cells(), want)
+		}
+		// A count reading every move, or every move but one, is unknown only
+		// in the first period: a departure not done is no move by build date.
+		for _, text := range []string{
+			`SELECT built_at, COUNT(*) FROM moves EVERY built_at DAY LAST 3 DAYS`,
+			`SELECT built_at, COUNT(*) FILTER (WHERE move NOT IN ('baseline')) FROM moves EVERY built_at DAY LAST 3 DAYS`,
+		} {
+			every := askOver(t, r, "private", `{"text":"`+text+`"}`)
+			if want := []string{day(2) + " <nil>", day(1) + " 2", day(0) + " 2"}; !slices.Equal(every.cells(), want) {
+				t.Errorf("%s answered %v, want %v", text, every.cells(), want)
+			}
+		}
+		split := askOver(t, r, "private", `{"from":"moves","measures":["moves"],"by":["move"],`+
+			`"every":{"column":"built_at","unit":"day","last":1}}`)
+		for _, row := range split.cells() {
+			if strings.Contains(row, "left_not_done") {
+				t.Errorf("moves by build date split by move answered %v, holding a departure not done", split.cells())
+			}
 		}
 	})
 }

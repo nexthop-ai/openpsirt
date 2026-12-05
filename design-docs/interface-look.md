@@ -215,6 +215,8 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | On a chart of one count per release, a release with nothing in it draws a sliver; stacked by severity, an empty build draws nothing above its name | It is visibly there |
 | The count axes of severity over time, the splits and the release bars are labeled briefly, as 5.0k; the flows and the burndown write whole numbers | Counts run to five figures, and a short label keeps the axis's width steady |
 | The ring has no zoom control | It has no axis |
+| The ring is laid out from the width it is drawn at, at full size where there is room; narrower, the ring shrinks first and then the name column, so every count stays in view in the narrowest panel of a fitted grid. Its image control sits in the top left corner the ring leaves empty | The counts are what the legend is for, and a layout in fixed pixels runs past a 280 pixel panel |
+| Narrower than 240 pixels, the legend sits under a small ring, every name and count whole | Beside the ring, Home's ring panel of about 170 pixels cuts each name to a few letters |
 | A series that is no band and no move takes the next series token, each look its own set, none equal to a band, a move, ink or muted | A breakdown by product or ecosystem has no color of its own, and severity colors on it would read as severity |
 
 ### Chart library
@@ -249,11 +251,13 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | The wheel zooms inside the plot only with Ctrl held, as a trackpad pinch sends it; a drag inside the plot pans, and a swipe there still scrolls the page; a slider beneath sets the span; a control resets it | A plain wheel or a swipe scrolls the page, which a tall chart would otherwise trap, on a phone as well |
 | A daily axis writes its dates by the rules above, as MM-DD, and a day past the last step only where the chart names it | The library's own labels mix levels and overprint, as "Oct 6 8" |
 | Panels on one time axis zoom and hover together | A day sits at one place in every panel |
+| Each of several panels on one time axis has its own legend, in room reserved just above the panel and beneath its title, listing that panel's series and marks alone | A key reads beside what it names |
+| On screen a legend is one line that scrolls where its entries run wider than the chart | A second line would need room the panel beneath holds |
 | A legend entry switches its series off and on | |
 | A control saves the chart as an SVG image, on the page's surface color | |
 | The chart is one image to a screen reader, labeled with what it shows | The drawing's parts are not read |
-| The chart takes its container's width, follows it as it changes, and is released when it leaves the page | |
-| On paper the chart is drawn at a width the page holds, over its whole span with every series, a whole legend and no controls; the reader's zoom and switched-off series come back with the screen | It keeps the pixel width it was drawn at, its controls are drawn inside it where the print stylesheet cannot reach, and the printed header names the whole span (`design-docs/analytics-catalog.md` § The analytics catalog) |
+| The chart takes its container's width, follows it as it changes, building its option again at a new width, and is released when it leaves the page | A chart laid out from its width, as the ring is, keeps its layout |
+| On paper the chart is drawn at a width the page holds, over its whole span with every series, each legend whole and no controls; the reader's zoom and switched-off series come back with the screen | It keeps the pixel width it was drawn at, its controls are drawn inside it where the print stylesheet cannot reach, and the printed header names the whole span (`design-docs/analytics-catalog.md` § The analytics catalog) |
 | The library is imported module by module | `design-docs/interface.md` § The initial load |
 | A chart's result is rebuilt only when what the screen hands it changes in content | A screen maps its rows afresh on each render, and a new result redraws the chart, dropping its zoom |
 | The parts every chart shares, the frame, the zoom and the axes, are built in one place | A second copy drifts from the first |

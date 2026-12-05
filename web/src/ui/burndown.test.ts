@@ -71,8 +71,9 @@ function answers(
       label: "At this pace",
       pace: {
         days: projection.days,
-        done: projection.done,
-        added: projection.added,
+        from: projection.from,
+        to: projection.to,
+        marks: projection.marks,
         per_day: projection.per_day,
         converging: projection.converging,
       },
@@ -122,8 +123,9 @@ const pace = (of: Partial<Projection>): Projection => ({
   to_floor: true,
   target: 0,
   days: 14,
-  done: 0,
-  added: 0,
+  from: 0,
+  to: 0,
+  marks: 0,
   per_day: 0,
   converging: false,
   ...of,
@@ -195,8 +197,8 @@ describe("the projection's words", () => {
     );
   });
 
-  it("says added keeps pace where the net is zero", () => {
-    expect(paceWords(pace({ per_day: 0 }), 40)).toBe("not converging: added keeps pace with done");
+  it("says the backlog is not falling where the line is flat", () => {
+    expect(paceWords(pace({ per_day: 0 }), 40)).toBe("not converging: the backlog isn't falling");
   });
 });
 
@@ -289,6 +291,7 @@ describe("the burndown chart", () => {
         "COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, " +
         "COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, " +
         "COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, " +
+        "COUNT(*) FILTER (WHERE move = 'left_not_done') AS left_not_done, " +
         "COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, " +
         "COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done " +
         "FROM moves WHERE product = 'sonic' EVERY moved_at DAY SINCE DATE '2026-10-01'",
@@ -424,7 +427,9 @@ describe("the burndown chart", () => {
   it("prints with no controls and its legend whole", () => {
     const option = drawn([point("2026-10-01", 9)], pace({}), [], true);
     expect(option.toolbox).toMatchObject({ show: false });
-    expect(option.legend).toMatchObject({ type: "plain" });
+    const legends = option.legend as object[];
+    expect(legends.length).toBeGreaterThan(1);
+    for (const legend of legends) expect(legend).toMatchObject({ type: "plain" });
     expect((option.dataZoom as object[])[1]).toMatchObject({ type: "slider", show: false });
   });
 });

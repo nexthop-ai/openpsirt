@@ -71,3 +71,98 @@ describe("the ring on paper", () => {
     expect(legend.formatter("a-very-long-component-name")).toContain("a-very-lon…");
   });
 });
+
+// The narrowest a panel in a fitted grid draws its chart: the grid's 280
+// pixel column, less the panel's 16 pixel padding and 1 pixel border a side.
+const NARROWEST_PANEL = 280 - 2 * 16 - 2 * 1;
+
+// The library's own measures: a box's padding, and the gap between a legend
+// entry's mark and its words.
+const BOX_PAD = 5;
+const MARK_GAP = 5;
+
+type Laid = {
+  legend: {
+    left: number;
+    padding: number;
+    itemWidth: number;
+    textStyle: { rich: { band: { width: number }; n: { width: number } } };
+  };
+  toolbox: { left: number; right: string; itemSize: number };
+  series: { center: [number, string]; radius: [number, number] }[];
+};
+
+describe("the ring laid out from its width", () => {
+  for (const width of [NARROWEST_PANEL, 600]) {
+    it(`keeps every count inside ${width} pixels and the image control clear of them`, () => {
+      const option = ringOption(
+        ringResult({ critical: 1_234_567, high: 2, medium: 3, low: 4 }),
+        paint,
+        false,
+        SEVERITY_PARTS,
+        width,
+      ) as unknown as Laid;
+      const { legend, toolbox } = option;
+      const counts = legend.left + legend.padding + legend.itemWidth + MARK_GAP;
+      const rich = legend.textStyle.rich;
+      const countsEnd = counts + rich.band.width + rich.n.width;
+      expect(rich.band.width).toBeGreaterThan(0);
+      expect(countsEnd).toBeLessThanOrEqual(width);
+      // The control is a column down the left edge, ending before the legend.
+      expect(toolbox.left).toBe(0);
+      expect(toolbox.right).toBe("auto");
+      expect(toolbox.left + 2 * BOX_PAD + toolbox.itemSize).toBeLessThanOrEqual(legend.left);
+      // The ring ends before the legend starts.
+      const ring = option.series[0];
+      if (!ring) throw new Error("no ring was drawn");
+      expect(ring.center[0] + ring.radius[1]).toBeLessThan(legend.left);
+    });
+  }
+
+  it("puts the legend under the ring in a 170 pixel panel, every name and count whole", () => {
+    // The ring panel on Home just above the wide layout's breakpoint.
+    const width = 170;
+    const height = 150;
+    const option = ringOption(
+      ringResult({ critical: 1_234_567, high: 2_494, medium: 5_287, low: 612 }),
+      paint,
+      false,
+      SEVERITY_PARTS,
+      width,
+    ) as unknown as Laid & {
+      legend: { top: number; itemGap: number; formatter: (band: string) => string };
+      series: { center: [number, number] }[];
+    };
+    const { legend, toolbox } = option;
+    const rich = legend.textStyle.rich;
+    // Every name the ring draws at the full column, so none is cut.
+    const drawn = (option.series[0] as unknown as { data: { name: string }[] }).data;
+    expect(drawn).toHaveLength(4);
+    for (const { name } of drawn) {
+      expect(legend.formatter(name)).toContain(`{band|${name}}`);
+    }
+    expect(rich.band.width).toBe(70);
+    const countsEnd =
+      legend.left + legend.padding + legend.itemWidth + MARK_GAP + rich.band.width + rich.n.width;
+    expect(countsEnd).toBeLessThanOrEqual(width);
+    // The ring sits above the legend, clear of the image control.
+    const ring = option.series[0];
+    if (!ring) throw new Error("no ring was drawn");
+    const [x, y] = ring.center;
+    expect(y + ring.radius[1]).toBeLessThanOrEqual(legend.top);
+    expect(toolbox.left + 2 * BOX_PAD + toolbox.itemSize).toBeLessThan(x - ring.radius[1]);
+    // Four entries of one line each, at most fourteen pixels, fit the chart.
+    const entries = 4;
+    expect(
+      legend.top + 2 * legend.padding + entries * 14 + (entries - 1) * legend.itemGap,
+    ).toBeLessThanOrEqual(height);
+  });
+
+  it("draws the ring whole where there is room, and smaller where there is not", () => {
+    const radius = (width: number) =>
+      (ringOption(ringResult({ high: 1 }), paint, false, SEVERITY_PARTS, width) as unknown as Laid)
+        .series[0]?.radius[1];
+    expect(radius(600)).toBe(66);
+    expect(radius(NARROWEST_PANEL)).toBeLessThan(66);
+  });
+});

@@ -22,6 +22,7 @@ import { Sheet } from "./Sheet";
 import { scopeWords } from "./catalog";
 import { Downloads } from "../../ui/Downloads";
 import { NeedsOneBuild } from "../../ui/NeedsOneBuild";
+import { ecosystemCalled } from "../../ui/ecosystems";
 
 // What is left from a day 0, and whether the pace reaches what has no fix,
 // or zero with that turned off.
@@ -300,7 +301,8 @@ function ChosenLine({ chosen, more, asked }: { chosen: Chosen[]; more: boolean; 
         <span key={`${each.package} ${each.ecosystem ?? ""}`}>
           {i > 0 && ", "}
           <span className="id">{each.package}</span>
-          {(names.get(each.name)?.size ?? 0) > 1 && ` (${each.ecosystem || "no ecosystem"})`}
+          {(names.get(each.name)?.size ?? 0) > 1 &&
+            ` (${ecosystemCalled(each.ecosystem) || "no ecosystem"})`}
         </span>
       ))}
       {more && " and more"}

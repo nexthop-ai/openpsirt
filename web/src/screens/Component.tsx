@@ -24,6 +24,7 @@ import {
 } from "../ui/Charts";
 import { ROLLED } from "../ui/severities";
 import { Incident, Severity } from "../ui/Severity";
+import { ecosystemCalled } from "../ui/ecosystems";
 import { Shape } from "../ui/Shape";
 import { settled } from "../ui/trend";
 import { stepsRead, whereOf } from "../ui/trendSteps";
@@ -208,7 +209,11 @@ export function Component() {
             source
           </span>
           <span className="vchip id">{here.version}</span>
-          {here.ecosystem && <span className="vchip">{here.ecosystem}</span>}
+          {here.ecosystem && (
+            <span className="vchip" title={here.ecosystem}>
+              {ecosystemCalled(here.ecosystem)}
+            </span>
+          )}
           {counts && !action && <span className="vchip ok">no dependency findings open</span>}
           <Incident when={here.incident} />
           {here.exploited && <span className="vchip bad">known exploited</span>}
@@ -654,7 +659,7 @@ function Sits({
 
           <li className="here">
             <span className="eyebrow">
-              This package{here.ecosystem ? ` · ${here.ecosystem}` : ""}
+              This package{here.ecosystem ? ` · ${ecosystemCalled(here.ecosystem)}` : ""}
             </span>
             <span className="nm id">
               {component} <span className="hint">{pkg.version}</span>

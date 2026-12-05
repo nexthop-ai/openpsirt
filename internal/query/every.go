@@ -138,6 +138,9 @@ func checkEvery(table *VirtualTable, t Tree, lim Limits) (Checked, error) {
 			}
 		}
 	}
+	if err := builtNamesNoDeparture(e.column, t); err != nil {
+		return out, err
+	}
 	for _, name := range t.By {
 		if err := lacked(name); err != nil {
 			return out, err
@@ -499,4 +502,28 @@ func unitNames(column *TimeColumn) string {
 		return strings.Join(units, "")
 	}
 	return strings.Join(units[:len(units)-1], ", ") + " or " + units[len(units)-1]
+}
+
+// builtNamesNoDeparture refuses a moves query by build date that keeps
+// left_not_done by name: a departure not done is no flow between two
+// snapshots by build date, so no count of it is known. A count that keeps
+// it through an exclusion reads the other moves.
+func builtNamesNoDeparture(column *TimeColumn, t Tree) error {
+	if column.Name != fieldBuiltAt {
+		return nil
+	}
+	named := func(c Condition) bool {
+		return c.Field == fieldMove && !c.Exclude && slices.Contains(c.Values, any(moveLeftNotDone))
+	}
+	conditions := slices.Clone(t.Where)
+	for _, m := range t.Measures {
+		conditions = append(conditions, m.Where...)
+	}
+	for _, c := range conditions {
+		if named(c) {
+			return refusal.Errorf("%s over %s is not offered: a departure not done is no flow between snapshots "+
+				"by build date. Leave it out, or read EVERY %s", moveLeftNotDone, fieldBuiltAt, fieldMovedAt)
+		}
+	}
+	return nil
 }

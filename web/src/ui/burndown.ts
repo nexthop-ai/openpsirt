@@ -12,8 +12,9 @@ export type Projection = {
   to_floor: boolean;
   target: number;
   days: number;
-  done: number;
-  added: number;
+  from: number;
+  to: number;
+  marks: number;
   per_day: number;
   converging: boolean;
   reached_on?: string;
@@ -29,8 +30,9 @@ export function projectionOf(answer: Answer): Projection {
     to_floor: !!first?.measure,
     target: first?.count ?? 0,
     days: pace?.days ?? 0,
-    done: pace?.done ?? 0,
-    added: pace?.added ?? 0,
+    from: pace?.from ?? 0,
+    to: pace?.to ?? 0,
+    marks: pace?.marks ?? 0,
     per_day: pace?.per_day ?? 0,
     converging: pace?.converging ?? false,
     ...(first?.reached_on ? { reached_on: first.reached_on } : {}),
@@ -50,7 +52,7 @@ export function paceWords(ahead: Projection, left = 1): string {
       : `more than ten years to ${ahead.target > 0 ? "the no-fix floor" : "zero"} at this pace`;
   }
   const growing = -ahead.per_day;
-  if (growing <= 0) return "not converging: added keeps pace with done";
+  if (growing <= 0) return "not converging: the backlog isn't falling";
   const about = growing >= 10 ? Math.round(growing) : Math.round(growing * 10) / 10;
   return `not converging: backlog growing about ${about.toLocaleString()} a day`;
 }

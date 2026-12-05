@@ -146,3 +146,75 @@ describe("a chart a reader has set", () => {
     expect(state(chart).dataZoom[0]).toMatchObject({ start: 20, end: 60 });
   });
 });
+
+describe("a chart of several panels a reader has set", () => {
+  // Two panels, each with a legend of its own series.
+  const panels = () => ({
+    animation: false,
+    legend: [{ data: ["Left"] }, { data: ["Other"], top: 100 }],
+    grid: [{ height: 60 }, { top: 120, height: 60 }],
+    xAxis: [
+      { type: "category" as const, data: ["a", "b"], gridIndex: 0 },
+      { type: "category" as const, data: ["a", "b"], gridIndex: 1 },
+    ],
+    yAxis: [
+      { type: "value" as const, gridIndex: 0 },
+      { type: "value" as const, gridIndex: 1 },
+    ],
+    series: [
+      { type: "line" as const, name: "Left", data: [3, 1], xAxisIndex: 0, yAxisIndex: 0 },
+      { type: "line" as const, name: "Other", data: [1, 3], xAxisIndex: 1, yAxisIndex: 1 },
+    ],
+  });
+
+  it("comes back from paper with a series switched off in a later panel's legend still off", () => {
+    mount.render(<EChart build={panels} label="Two panels" height={200} />);
+    const host = mount.host().querySelector<HTMLElement>(".echart");
+    const chart = host && getInstanceByDom(host);
+    if (!chart) throw new Error("no chart was drawn");
+    act(() => void chart.dispatchAction({ type: "legendUnSelect", name: "Other" }));
+    act(() => void window.dispatchEvent(new Event("beforeprint")));
+    act(() => void window.dispatchEvent(new Event("afterprint")));
+    const legends = (chart.getOption() as unknown as Drawn).legend;
+    expect(legends).toHaveLength(2);
+    for (const legend of legends) expect(legend.selected.Other).toBe(false);
+  });
+});
+
+describe("a chart laid out from its width", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("is built at the width it is drawn at, and again when that width changes", () => {
+    let width = 300;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+    let observed: (() => void) | undefined;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observed = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const widths: number[] = [];
+    const sized = vi.fn((_: Paint, __: boolean, at: number) => {
+      widths.push(at);
+      return build();
+    });
+    mount.render(<EChart build={sized} label="Left" height={200} />);
+    expect(widths.at(-1)).toBe(300);
+
+    width = 170;
+    act(() => observed?.());
+    expect(widths.at(-1)).toBe(170);
+    const calls = widths.length;
+    // The same width again builds nothing.
+    act(() => observed?.());
+    expect(widths).toHaveLength(calls);
+  });
+});

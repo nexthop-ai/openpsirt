@@ -276,7 +276,8 @@ describe("the components listed by repository and by ecosystem", () => {
     expect(link("Burndown")).toEqual([
       "/analytics/findings-burndown?branch_or_tag=master&variant=arm&purl=pkg%3Acargo%2F",
     ]);
-    expect(link("cargo")[0]).toContain("list=ecosystem&ecosystem=cargo");
+    // An ecosystem is named in plain words, its type on hover.
+    expect(link("Rust")[0]).toContain("list=ecosystem&ecosystem=cargo");
     // An ecosystem opens its findings by kind; components with no identifier
     // have no kind to name.
     expect(link("Findings")).toEqual([
@@ -284,7 +285,7 @@ describe("the components listed by repository and by ecosystem", () => {
     ]);
     await act(async () =>
       Array.from(mount.host().querySelectorAll("a"))
-        .find((a) => a.textContent === "cargo")
+        .find((a) => a.textContent === "Rust")
         ?.click(),
     );
     await settle();

@@ -85,7 +85,14 @@ function projection(days: BurnDay[], pace: Pace): NonNullable<Answer["projection
     name: "at_this_pace",
     label: "At this pace",
     start: 130,
-    pace: { days: 14, done: 60, added: 30, per_day: pace.perDay, converging: pace.converging },
+    pace: {
+      days: 14,
+      from: 160,
+      to: 130,
+      marks: 0,
+      per_day: pace.perDay,
+      converging: pace.converging,
+    },
     targets: [
       {
         ...(floor ? { measure: "no_fix_yet", start: 20 } : {}),

@@ -91,3 +91,18 @@ describe("a row whose issue has no known date", () => {
     expect(said.match(/publication date unknown/g)).toHaveLength(1);
   });
 });
+
+describe("a row's package type", () => {
+  const typeOf = () => mount.host().querySelector(".compline .hint");
+
+  it("is named after the package in plain words, with the type on hover", async () => {
+    await draw([{ ...row("CVE-2026-1"), ecosystem: "pypi" } as Row], decided("none", null));
+    expect(typeOf()?.textContent).toBe("Python");
+    expect(typeOf()?.getAttribute("title")).toBe("pypi");
+  });
+
+  it("is absent where the package identifier names no type", async () => {
+    await draw([row("CVE-2026-1")], decided("none", null));
+    expect(typeOf()).toBeNull();
+  });
+});

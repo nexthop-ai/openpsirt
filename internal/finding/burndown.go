@@ -32,6 +32,27 @@ const MostBurndownDays = 730
 // years. A date further out says nothing anybody plans by.
 const mostProjectionDays = 10 * 365
 
+// PaceMarks is what the marks a pace over the latest days leaves out
+// brought into the level each day: a first scan, and an inventory put right
+// whose departure was before those days. A severity floor narrows the
+// burndown itself, so every band held is counted. A departure
+// not done is in the pace, since the line it lowers stays lower; one put
+// right inside the window is in it as well, so the pair nets to nothing.
+func (b *Burndown) PaceMarks(days int) []int {
+	start := max(0, len(b.Points)-days)
+	out := make([]int, len(b.Points))
+	for i := range b.Points {
+		p := &b.Points[i]
+		out[i] = p.Baseline
+		for _, left := range p.restoredLeft {
+			if left < start {
+				out[i]++
+			}
+		}
+	}
+	return out
+}
+
 // BurnPoint is one day of a burndown: what was left at its end, and what moved
 // in it.
 //
@@ -67,14 +88,22 @@ type BurnPoint struct {
 	Dismissed int
 	// Restored, Baseline and FirstScans are marks, never moves: an inventory
 	// a sharp removal broke put right, what a build's first scan brought, and
-	// how many builds were first scanned that day.
+	// how many builds were first scanned that day. Departed is the mark out:
+	// left the backlog and not done, by a closure that is no progress or by
+	// one it has since come back from. Every departure is fixed, dismissed or
+	// departed, so a day's change in Left is its moves and marks in less its
+	// moves and marks out.
 	Restored   int
 	Baseline   int
 	FirstScans int
+	Departed   int
+	// restoredLeft is the day each of Restored departed on, -1 where that was
+	// before the first day.
+	restoredLeft []int
 	// Moved splits each move by the severity its issue held: a move in at
 	// the day's end, a move out at the day before's. It is keyed by the
-	// move's own field name, New, Returned, Fixed, Dismissed, Restored and
-	// Baseline, then by severity.
+	// move's own field name, New, Returned, Fixed, Dismissed, Restored,
+	// Baseline and Departed, then by severity.
 	Moved map[string]map[string]int
 }
 
@@ -86,6 +115,7 @@ const (
 	MovedDismissed = "Dismissed"
 	MovedRestored  = "Restored"
 	MovedBaseline  = "Baseline"
+	MovedDeparted  = "Departed"
 )
 
 // move counts one move on a day at the severity its issue held.
@@ -103,12 +133,14 @@ type Projection struct {
 	// Days is how many days the pace was read over, fewer than asked where
 	// fewer are held.
 	Days int
-	// Done and Added are the totals over those days: what left the level,
-	// and what joined it.
-	Done, Added int
-	// PerDay is the net pace, done less added, a day. Converging is whether
-	// it is above zero, and ReachedOn the day the line reaches the target at
-	// that pace, where it does and is above it today.
+	// From and To are the level at the start of those days and at the end
+	// of the last, and Marks what the marks a pace leaves out brought into
+	// it over them (Burndown.PaceMarks).
+	From, To, Marks int
+	// PerDay is the line's own fall a day, those marks taken out: From less
+	// To, plus Marks, over Days. Converging is whether it is above zero, and
+	// ReachedOn the day the line reaches the target at that pace, where it
+	// does and is above it today.
 	PerDay     float64
 	Converging bool
 	ReachedOn  *time.Time
@@ -330,6 +362,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 		day      int
 		severity string
 		closure  *trendRow
+		left     int
 	}
 	var absent []comeBack
 	counts := newDayCounts(days)
@@ -415,6 +448,8 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 			return st
 		}
 		var was burnState
+		// The day the issue last departed on, -1 before the first day.
+		left := -1
 		for c, from := range cuts {
 			if from > days {
 				break
@@ -449,7 +484,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 					// put right; anything else back is returned, a dismissal
 					// that stopped standing included.
 					if !was.present {
-						absent = append(absent, comeBack{k, is.held, lastClosure(group, before[one.id], bound(k))})
+						absent = append(absent, comeBack{k, is.held, lastClosure(group, before[one.id], bound(k)), left})
 					} else {
 						points[k].Returned++
 						points[k].move(MovedReturned, is.held)
@@ -462,22 +497,29 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 					points[k].move(MovedNew, is.held)
 				}
 			case was.left && !is.left:
-				// Done only where it has stayed done through now.
-				if lastLeft.After(bound(k + 1)) {
-					break
-				}
-				if is.present {
+				left = k
+				// Done only where it has stayed done through now; every other
+				// departure is the mark out, so the line's every move down is
+				// a move or a mark.
+				switch {
+				case lastLeft.After(bound(k + 1)):
+					points[k].Departed++
+					points[k].move(MovedDeparted, was.held)
+				case is.present:
 					points[k].Dismissed++
 					points[k].move(MovedDismissed, was.held)
-					break
-				}
-				switch leftBy(group, bound(k), bound(k+1)) {
-				case byFix:
-					points[k].Fixed++
-					points[k].move(MovedFixed, was.held)
-				case byStatement:
-					points[k].Dismissed++
-					points[k].move(MovedDismissed, was.held)
+				default:
+					switch leftBy(group, bound(k), bound(k+1)) {
+					case byFix:
+						points[k].Fixed++
+						points[k].move(MovedFixed, was.held)
+					case byStatement:
+						points[k].Dismissed++
+						points[k].move(MovedDismissed, was.held)
+					default:
+						points[k].Departed++
+						points[k].move(MovedDeparted, was.held)
+					}
 				}
 			}
 			was = is
@@ -496,6 +538,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 		if sharp[r.closure] {
 			points[r.day].Restored++
 			points[r.day].move(MovedRestored, r.severity)
+			points[r.day].restoredLeft = append(points[r.day].restoredLeft, r.left)
 		} else {
 			points[r.day].Returned++
 			points[r.day].move(MovedReturned, r.severity)
@@ -528,12 +571,17 @@ const (
 	byStatement
 )
 
-// departed reads the closures of an issue's rows in the interval after one
+// leftBy reads the closures of an issue's rows in the interval after one
 // moment through another: a fix where every closure resolves or is a
 // statement and one resolves, a statement where every one is a statement.
+//
+// A closure that is no progress, with another row of the issue open across
+// it, is passed over: the issue stayed in the backlog through it, so it took
+// nothing out. A version bump carrying the issue and a fix later the same day
+// is a supersession then an upgrade, and the upgrade is how it left.
 func leftBy(rows []trendRow, after, through time.Time) leaving {
 	fixed, stated := false, false
-	for _, row := range rows {
+	for i, row := range rows {
 		if row.ClosedAt == nil || !row.ClosedAt.After(after) || row.ClosedAt.After(through) {
 			continue
 		}
@@ -542,6 +590,7 @@ func leftBy(rows []trendRow, after, through time.Time) leaving {
 			fixed = true
 		case reason == Disclaimed:
 			stated = true
+		case openAcross(rows, i):
 		default:
 			return byNothing
 		}
@@ -555,24 +604,43 @@ func leftBy(rows []trendRow, after, through time.Time) leaving {
 	return byNothing
 }
 
+// openAcross is whether another of an issue's rows was open at the moment
+// one of them closed: opened at or before it, and closed after it or not at
+// all.
+func openAcross(rows []trendRow, closed int) bool {
+	at := *rows[closed].ClosedAt
+	for i, row := range rows {
+		if i != closed && !row.OpenedAt.After(at) && (row.ClosedAt == nil || row.ClosedAt.After(at)) {
+			return true
+		}
+	}
+	return false
+}
+
 // Projected is the pace of the latest days of a level, and the day it
-// reaches a target from what it holds on the last day: done and added are
-// what left and joined it each day, and days how many of the latest are
-// read, every one where fewer are held. Now is the moment the days were
-// worked out at, whose day the date is counted from.
-func Projected(left int, done, added []int, days, target int, now time.Time) Projection {
-	from := max(0, len(done)-days)
-	out := Projection{Days: len(done) - from, Target: target}
-	if out.Days == 0 {
+// reaches a target from what it holds on the last day. Levels is the level at
+// the start of the first day, then at the end of each; marks is what the
+// marks a pace leaves out moved it by each day; days is how many of the latest are
+// read, every one where fewer are held. Now is the moment the days were worked
+// out at, whose day the date is counted from.
+//
+// The pace is the drawn line's own slope over the window, so a lump of work
+// inside it shows at the size the line falls by. The marks given are taken
+// out of it, as no work (Burndown.PaceMarks).
+func Projected(levels, marks []int, days, target int, now time.Time) Projection {
+	n := len(marks)
+	start := max(0, n-days)
+	out := Projection{Days: n - start, Target: target}
+	if out.Days == 0 || len(levels) != n+1 {
 		return out
 	}
-	for i := from; i < len(done); i++ {
-		out.Done += done[i]
-		out.Added += added[i]
+	out.From, out.To = levels[start], levels[n]
+	for _, m := range marks[start:] {
+		out.Marks += m
 	}
-	out.PerDay = float64(out.Done-out.Added) / float64(out.Days)
+	out.PerDay = float64(out.From-out.To+out.Marks) / float64(out.Days)
 	out.Converging = out.PerDay > 0
-	if above := left - out.Target; out.Converging && above > 0 {
+	if above := out.To - out.Target; out.Converging && above > 0 {
 		ahead := float64(above) / out.PerDay
 		if ahead <= mostProjectionDays {
 			reached := now.Truncate(24 * time.Hour).Add(time.Duration(ahead*24) * time.Hour)
@@ -580,16 +648,6 @@ func Projected(left int, done, added []int, days, target int, now time.Time) Pro
 		}
 	}
 	return out
-}
-
-// Moves is each day's done, fixed and dismissed, and added, new and
-// returned, the moves a burndown's pace is read from. Marks are out of both.
-func Moves(points []BurnPoint) (done, added []int) {
-	done, added = make([]int, len(points)), make([]int, len(points))
-	for i, p := range points {
-		done[i], added[i] = p.Fixed+p.Dismissed, p.New+p.Returned
-	}
-	return done, added
 }
 
 // chosenPackages is the packages the rows sit on where the narrowing chose

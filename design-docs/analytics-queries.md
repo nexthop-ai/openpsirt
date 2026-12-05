@@ -571,7 +571,7 @@ compute.
 | `severity` | `backlog`, `moves` | The band the issue at the component held, unrated as medium | Group; filter on both, a band and every worse one |
 | `fix_released` | `backlog` | Whether an open finding of it held a fixed version at the snapshot | Group; filter on one value |
 | `dismissed` | `backlog` | Whether a dismissal in force, or a statement that it is not affected, answered it at the snapshot | Group; filter on one value |
-| `move` | `moves` | `new`, `returned`, `fixed`, `dismissed`, `baseline`, `returned_after_gap` | Group; filter on any of them |
+| `move` | `moves` | `new`, `returned`, `fixed`, `dismissed`, `baseline`, `returned_after_gap`, `left_not_done` | Group; filter on any of them |
 | `move` | `code_moves` | `opened`, `fixed` | Group; filter on either |
 | `tier` | `code_findings` | The tier of the rule's weaknesses as rated now | Group |
 | `series`, `method` | `code_findings`, `code_moves` | The analyzer series, by name; the testing method | Group on `code_findings`; filter on one value |
@@ -592,12 +592,14 @@ compute.
 | `returned_after_gap` | In | Back after an upload that removed a sharp share of its build's inventory |
 | `fixed` | Out | Out by a fix, and out ever since |
 | `dismissed` | Out | Out by a dismissal in force or a statement that it is not affected, and out ever since |
+| `left_not_done` | Out | Out by a closure that is no progress, or out and since back; refused by build date |
 
 | Rule | Reason |
 |---|---|
 | `backlog` holds every open issue at a component; `dismissed` false is the burndown's backlog, and no filter is every open one, as the trend charts count | One table answers both, so the burndown and the trend agree on what is open |
 | `moves` are the moves of the backlog `dismissed` false keeps | A dismissal is a move out of the burndown's backlog and no move of what is open |
-| A first scan's baseline and a return after a gap are moves of their own, counted in no other | `new` and `returned` keep the burndown's meaning, and the moves in count each arrival once |
+| A first scan's baseline, a return after a gap and a departure not done are moves of their own, counted in no other | `new`, `returned`, `fixed` and `dismissed` keep the burndown's meaning, and the moves count each arrival and departure once |
+| Each day's change in the backlog `dismissed` false keeps is its moves in less its moves out | Every departure is a move, so the bars and marks reconcile with the line (`design-docs/analytics-program.md` § Counts by identity) |
 | A count of builds first scanned is no row of either table | A move is an issue at a component; a chart marks a first scan where it brought something |
 | A severity filter keeps a band and every worse one; any other set is refused, naming the bands to send | The burndown narrows by its least band, which narrows its moves and floor alike |
 | A move's band is the one its issue held: on the snapshot after a move in, and before a move out | Each move is counted in the band it moved in |
@@ -617,6 +619,7 @@ compute.
 | Each upload's findings are its own, recorded when it was scanned; a replaced upload is counted as of its last scan | An upload replaced is never scanned again |
 | `fix_released` and `dismissed` over `built_at` are refused, naming them | An upload's own findings hold neither at its build date |
 | `severity` over `moves.built_at` is refused | By build date, new, returned and fixed carry a band and baseline and a return after a gap carry none |
+| `left_not_done` over `moves.built_at` is refused where a condition names it; a count keeping it through an exclusion, or none, reads the other moves | A departure not done is no flow between two snapshots by build date |
 | Moves by `built_at` count arrivals and fixes across the whole open set: `fixed` is an issue at a component the next upload no longer holds, and `dismissed` is always zero | An upload's findings are its scan's, dismissed or not |
 | With neither `since` nor `last`, the first period starts on the day of the earliest build date in the selection | Day 0 of the axis is the first build |
 
@@ -712,8 +715,8 @@ PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
 
 | Projected | Pace read from |
 |---|---|
-| `backlog` by `as_of`, `dismissed` false | Fixed and dismissed against new and returned: the moves of that backlog |
-| `code_findings` by `as_of` | Fixes against code findings opened |
+| `backlog` by `as_of`, `dismissed` false | The projected count's fall over the window, less what `baseline`, and `returned_after_gap` whose departure was before the window, brought in, in its bands; `left_not_done` stays in |
+| `code_findings` by `as_of` | The projected count's fall over the window; the table has no marks, and its first day's count is the earliest start |
 
 | Refused | Says |
 |---|---|
@@ -730,7 +733,9 @@ PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
 
 | Rule | Reason |
 |---|---|
-| The pace is read over the whole selection, never one count's part of it | The burndown's moves are the selection's; a part's moves are no column of `moves` |
+| The pace is the count's own fall over the window, less the marks taken out: the count at the window's start less today's, plus what first scans and returns after a gap from before the window brought in, over the days in it | The date follows the line drawn (`design-docs/analytics-program.md` § The projection) |
+| The pace is read over the whole selection, never one count's part of it | The marks are counted by band alone; a part's marks are no column of `moves` |
+| The answer's pace names the days read, the count at their start and at their end, and what the marks taken out brought in | A reader checks the rate against the line |
 | A target is what its count holds on the last day | The burndown aims at today's floor |
 | Each target is answered with the day the pace reaches it, where that is within ten years | A file and a screen say when, whichever target the line runs to |
 | The line runs from today to the day the pace reaches the first target, or, where that is later, as far past today as the first period starts before it, a day at least | The chart widens by as much again as it draws, at most |
@@ -743,7 +748,7 @@ PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
 |---|---|
 | `measure`, `name`, `label` | The count projected; the line's name, and the name made readable |
 | `start` | On `backlog`, the count at the start of the first period |
-| `pace` | The days read, what left and what joined the level over them, the pace a day, and whether it converges |
+| `pace` | The days read, the count at their start and at their end, what the marks taken out brought in, the pace a day, and whether it converges |
 | `targets` | Each target in order: its count's name, its value today, its start on `backlog`, and the day it is reached |
 | `points` | The line, a day and a count each, from today |
 

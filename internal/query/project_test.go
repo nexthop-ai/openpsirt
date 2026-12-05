@@ -183,15 +183,18 @@ func TestTheProjectedLineRunsFromTodayToTheFirstTarget(t *testing.T) {
 	}
 	now := time.Date(2026, 11, 20, 15, 0, 0, 0, time.UTC)
 	today := now.Truncate(24 * time.Hour)
-	// Two done a day over fourteen, thirty left, ten with no fix: ten days
-	// to the floor, inside the edge twenty days out.
-	done, added := make([]int, 14), make([]int, 14)
-	for i := range done {
-		done[i] = 2
+	// The line falling by two a day over fourteen to thirty, ten with no
+	// fix: ten days to the floor, inside the edge twenty days out.
+	falling := func(perDay, end int) (levels, marks []int) {
+		for i := range 15 {
+			levels = append(levels, end+(14-i)*perDay)
+		}
+		return levels, make([]int, 14)
 	}
+	levels, marks := falling(2, 30)
 	counts := map[int]int{0: 30, 1: 10}
 	got := q.project.project(q.every, q.measures, func(i int) int { return counts[i] },
-		func(int) *int { return nil }, done, added, today.AddDate(0, 0, -20), now)
+		func(int) *int { return nil }, levels, marks, today.AddDate(0, 0, -20), now)
 	if len(got.Targets) != 2 || got.Targets[0].Measure != "no_fix_yet" || got.Targets[0].Count != 10 ||
 		got.Targets[0].ReachedOn == nil || !got.Targets[0].ReachedOn.Equal(today.AddDate(0, 0, 10)) ||
 		got.Targets[1].ReachedOn == nil || !got.Targets[1].ReachedOn.Equal(today.AddDate(0, 0, 15)) {
@@ -205,14 +208,16 @@ func TestTheProjectedLineRunsFromTodayToTheFirstTarget(t *testing.T) {
 	// Far from the floor, the line stops at the edge: as far past today as
 	// day 0 is before it.
 	counts[0] = 100
+	levels, marks = falling(2, 100)
 	far := q.project.project(q.every, q.measures, func(i int) int { return counts[i] },
-		func(int) *int { return nil }, done, added, today.AddDate(0, 0, -5), now)
+		func(int) *int { return nil }, levels, marks, today.AddDate(0, 0, -5), now)
 	if last := far.Points[len(far.Points)-1]; last.At != today.AddDate(0, 0, 5).Format(time.DateOnly) || last.Count != 90 {
 		t.Errorf("the line ends at %+v, want 90 five days out", last)
 	}
 	// Not converging, no line.
+	levels, marks = falling(-2, 100)
 	stuck := q.project.project(q.every, q.measures, func(i int) int { return counts[i] },
-		func(int) *int { return nil }, added, done, today.AddDate(0, 0, -5), now)
+		func(int) *int { return nil }, levels, marks, today.AddDate(0, 0, -5), now)
 	if len(stuck.Points) != 0 || stuck.Pace.Converging {
 		t.Errorf("a level gaining drew %+v", stuck)
 	}
