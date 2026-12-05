@@ -95,3 +95,56 @@ export function runText(text: string): Promise<Answer> {
 export function textFile(text: string, format: "csv" | "json"): string {
   return fileAt("/v1/query.{format}", format, { query: new URLSearchParams({ text }) });
 }
+
+// One count of a query's answer, as a link names it: the query's text, the
+// count's column, the period or range it sits in, and the breakdown values
+// of its series as field:value.
+export type CountedAsked = {
+  text: string;
+  count?: string;
+  from?: string;
+  through?: string;
+  value?: string[];
+};
+
+// What one count counted, a page of it.
+export type Counted = Body<"CountedBody">;
+export type CountedRow = Body<"CountedRowBody">;
+
+// The parameters a count is asked by, empty ones left out.
+export function countedParams(asked: CountedAsked): URLSearchParams {
+  const out = new URLSearchParams({ text: asked.text });
+  if (asked.count) out.set("count", asked.count);
+  if (asked.from) out.set("from", asked.from);
+  if (asked.through) out.set("through", asked.through);
+  for (const each of asked.value ?? []) out.append("value", each);
+  return out;
+}
+
+// A page of what one count counted, with the reader's own visibility.
+export async function countedOf(
+  asked: CountedAsked,
+  limit: number,
+  offset: number,
+): Promise<Counted> {
+  return unwrap(
+    await api.GET("/v1/query/counted", {
+      params: {
+        query: {
+          text: asked.text,
+          count: asked.count,
+          from: asked.from,
+          through: asked.through,
+          value: asked.value,
+          limit,
+          offset,
+        },
+      },
+    }),
+  );
+}
+
+// The link what one count counted is fetched from as a file.
+export function countedFile(asked: CountedAsked, format: "csv" | "json"): string {
+  return fileAt("/v1/query/counted.{format}", format, { query: countedParams(asked) });
+}

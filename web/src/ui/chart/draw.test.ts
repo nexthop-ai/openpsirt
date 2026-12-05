@@ -642,8 +642,8 @@ describe("an answer without time", () => {
       [[7, 3]],
     );
     expect(numbersOf(totals)).toEqual([
-      { label: "Findings", value: 7 },
-      { label: "Issues", value: 3 },
+      { label: "Findings", column: "findings", value: 7 },
+      { label: "Issues", column: "issues", value: 3 },
     ]);
   });
 });

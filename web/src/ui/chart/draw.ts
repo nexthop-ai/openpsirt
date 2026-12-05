@@ -89,6 +89,11 @@ export type Drawn = {
   values: (number | null)[];
 };
 
+// The id a drawn series is given on the chart, which a click names it by.
+export function seriesIdOf(drawn: Pick<Drawn, "layer" | "key">): string {
+  return `${drawn.layer}:${drawn.key}`;
+}
+
 type Column = NonNullable<Answer["columns"]>[number];
 
 // A cell as the words a legend and an axis name it by.
@@ -457,6 +462,7 @@ function timeOption(
           kinds[panel] === "flows"
             ? {
                 type: "bar",
+                id: seriesIdOf(drawn),
                 name: drawn.label,
                 ...placedOn,
                 stack: style.below ? "out" : "in",
@@ -467,6 +473,7 @@ function timeOption(
               }
             : {
                 type: "bar",
+                id: seriesIdOf(drawn),
                 name: drawn.label,
                 ...placedOn,
                 ...(show === "stacked" ? { stack: `layer${drawn.layer}` } : {}),
@@ -508,6 +515,10 @@ function timeOption(
             };
       series.push({
         type: "line",
+        id: seriesIdOf(drawn),
+        // A click on the line or its area opens what it counts, as one on a
+        // point does.
+        triggerEvent: true,
         showSymbol: drawn.periods.length === 1,
         symbolSize: 5,
         color,
@@ -743,6 +754,19 @@ function timeHeight(definition: Definition, answers: Answer[]): number {
 // An answer without periods as bars: a bar a value of the first breakdown, a
 // part a value of the second or a count, in the colors the display names.
 function barsOf(answer: Answer, display: Display): BarResult {
+  return barsLaid(answer, display).bars;
+}
+
+// What a bar of a step and part counts: the values of the breakdowns naming
+// its step, and the count and value of the breakdown naming its part.
+type BarCells = {
+  steps: Record<string, string>[];
+  parts: { column: string; field?: string; value: string | null }[];
+};
+
+// Bars over an answer, with what each step and part counts, in the order
+// they are drawn.
+export function barsLaid(answer: Answer, display: Display): { bars: BarResult } & BarCells {
   const columns = answer.columns ?? [];
   const measures = columns.flatMap((column, i) => (column.kind === "count" ? [i] : []));
   const breakdowns = columns.flatMap((column, i) =>
@@ -754,11 +778,17 @@ function barsOf(answer: Answer, display: Display): BarResult {
   const first = stepBy[0];
   const second = breakdowns.length > 1 ? breakdowns.at(-1) : undefined;
   const steps: string[] = [];
-  const parts: (StackPart & { name: string })[] = [];
+  const stepValues: Record<string, string>[] = [];
+  const parts: (StackPart & { name: string; column: string; value: string | null })[] = [];
   const cells = new Map<string, number>();
   for (const row of answer.rows ?? []) {
     const step = stepBy.map((at) => valueLabel(columns[at], words(row?.[at]))).join(" · ");
-    if (!steps.includes(step)) steps.push(step);
+    if (!steps.includes(step)) {
+      steps.push(step);
+      stepValues.push(
+        Object.fromEntries(stepBy.map((at) => [columns[at]?.name ?? "", words(row?.[at])])),
+      );
+    }
     for (const m of measures) {
       const column = columns[m];
       // A count the display keeps to the table is no part of the bars.
@@ -786,6 +816,8 @@ function barsOf(answer: Answer, display: Display): BarResult {
           name: label,
           label,
           color: colorOf(drawn, styleOf(display, key), parts.length),
+          column: column?.name ?? "",
+          value,
         });
       }
       const cell = `${step}\u0000${label}`;
@@ -793,20 +825,28 @@ function barsOf(answer: Answer, display: Display): BarResult {
       cells.set(cell, (cells.get(cell) ?? 0) + (typeof n === "number" ? n : 0));
     }
   }
-  return result(
-    [{ name: columns[first ?? -1]?.name ?? "step", type: "text" }],
-    parts.map((part) => ({ name: part.key, type: "count" as const })),
-    steps.map((step) => [
-      step,
-      ...parts.map((part) => cells.get(`${step}\u0000${part.name}`) ?? 0),
-    ]),
-    { parts },
-  );
+  return {
+    bars: result(
+      [{ name: columns[first ?? -1]?.name ?? "step", type: "text" }],
+      parts.map((part) => ({ name: part.key, type: "count" as const })),
+      steps.map((step) => [
+        step,
+        ...parts.map((part) => cells.get(`${step}\u0000${part.name}`) ?? 0),
+      ]),
+      { parts: parts.map(({ key, label, color }) => ({ key, label, color })) },
+    ),
+    steps: stepValues,
+    parts: parts.map((part) => ({
+      column: part.column,
+      field: second === undefined ? undefined : columns[second]?.name,
+      value: part.value,
+    })),
+  };
 }
 
 // An answer with one breakdown as a ring: a slice a value holding anything,
 // of the first count, labeled as the answer labels it.
-function ringOf(answer: Answer, display: Display): { ring: RingResult; parts: StackPart[] } {
+export function ringOf(answer: Answer, display: Display): { ring: RingResult; parts: StackPart[] } {
   const columns = answer.columns ?? [];
   // One period is read as what is open now: its date is no breakdown.
   const by = columns.findIndex(
@@ -846,7 +886,9 @@ function ringOf(answer: Answer, display: Display): { ring: RingResult; parts: St
 }
 
 // The totals an answer without breakdowns holds, by count.
-export function numbersOf(answer: Answer): { label: string; value: number | null }[] {
+export function numbersOf(
+  answer: Answer,
+): { label: string; column: string; value: number | null }[] {
   const columns = answer.columns ?? [];
   const row = answer.rows?.at(-1) ?? [];
   return columns.flatMap((column, i) =>
@@ -854,6 +896,7 @@ export function numbersOf(answer: Answer): { label: string; value: number | null
       ? [
           {
             label: column.label || column.name,
+            column: column.name,
             value: typeof row[i] === "number" ? (row[i] as number) : null,
           },
         ]

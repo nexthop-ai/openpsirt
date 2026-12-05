@@ -134,6 +134,7 @@ Every screen works on a phone (REQ-55).
 | Text on a severity color reads the token that flips with the look | Dark-look severity tokens are light tints; white on one is 2.54:1 |
 | A focused control keeps Enter: on the review sheet Enter confirms only where no button, link or field has focus | |
 | One contrast ratio for one meaning: a disabled chip and a disabled button match | |
+| A chart whose counts open takes focus, its points stepped through by arrow keys and opened by Enter (`design-docs/interface-chart-builder.md` § Counts opened from a chart) | A count reached only by pointer is no count a keyboard reaches |
 
 ## The ordering signals
 
@@ -248,14 +249,14 @@ three such panels (`design-docs/analytics-program.md` § Burndown sheet).
 | Days are UTC days on the axis, under the crosshair and in the readout, the crosshair naming the day, a whole count, or a category as written | In local time a day's start falls on the evening before, west of UTC |
 | A flow drawn below zero reads as its count | |
 | The readout writes every name and mark in it, a release, a build, a series or an analyzer's words, as the characters it is | The library sets the readout as markup, and the names come from uploads (REQ-66) |
-| The wheel zooms inside the plot only with Ctrl held, as a trackpad pinch sends it; a drag inside the plot pans, and a swipe there still scrolls the page; a slider beneath sets the span; a control resets it | A plain wheel or a swipe scrolls the page, which a tall chart would otherwise trap, on a phone as well |
+| The wheel zooms inside the plot only with Ctrl held, as a trackpad pinch sends it; a drag inside the plot pans, but on a chart of moves, where it picks a range (`design-docs/interface-chart-builder.md` § Counts opened from a chart), and a swipe there still scrolls the page; a slider beneath sets the span; a control resets it | A plain wheel or a swipe scrolls the page, which a tall chart would otherwise trap, on a phone as well |
 | A daily axis writes its dates by the rules above, as MM-DD, and a day past the last step only where the chart names it | The library's own labels mix levels and overprint, as "Oct 6 8" |
 | Panels on one time axis zoom and hover together | A day sits at one place in every panel |
 | Each of several panels on one time axis has its own legend, in room reserved just above the panel and beneath its title, listing that panel's series and marks alone | A key reads beside what it names |
 | On screen a legend is one line that scrolls where its entries run wider than the chart | A second line would need room the panel beneath holds |
 | A legend entry switches its series off and on | |
 | A control saves the chart as an SVG image, on the page's surface color | |
-| The chart is one image to a screen reader, labeled with what it shows | The drawing's parts are not read |
+| The chart is one image to a screen reader, labeled with what it shows; one whose counts open is focusable and stepped through by key | The drawing's parts are not read |
 | The chart takes its container's width, follows it as it changes, building its option again at a new width, and is released when it leaves the page | A chart laid out from its width, as the ring is, keeps its layout |
 | On paper the chart is drawn at a width the page holds, over its whole span with every series, each legend whole and no controls; the reader's zoom and switched-off series come back with the screen | It keeps the pixel width it was drawn at, its controls are drawn inside it where the print stylesheet cannot reach, and the printed header names the whole span (`design-docs/analytics-catalog.md` § The analytics catalog) |
 | The library is imported module by module | `design-docs/interface.md` § The initial load |

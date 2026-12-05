@@ -31,6 +31,7 @@ REQ-50: the list exports as a file, read the same way.
 - [Refusals](#refusals)
 - [Visibility](#visibility)
 - [The file](#the-file)
+- [The screen](#the-screen)
 - [Tests](#tests)
 - [Limits](#limits)
 
@@ -123,6 +124,26 @@ byte, as `design-docs/analytics-exports.md` describes. It states the query, its
 text where sent as text, the count, the period or range, the values, and the
 count the rows make.
 
+## The screen
+
+Behind the count, at `/analytics/counted`, carries the link's parameters in its
+address and lists a page of 50, with the file's links beside its heading.
+A chart reaches it as `design-docs/interface-chart-builder.md` § Counts opened from a chart
+describes.
+
+| Column | Table |
+|---|---|
+| Day, or As of | `moves`, `backlog` |
+| Move | `moves` |
+| Issue, opening its finding | Every table |
+| Component and version, its purl on hover | Every table |
+| Severity | Every table |
+| Product · branch or tag · variant | Every table |
+| Fix released, Dismissed | `backlog` |
+| Findings | `open_findings` |
+| Opened by: the run and its upload | Every table |
+| Closed by, Why: the run, its upload, the closure reason and the decision | `moves` |
+
 ## Tests
 
 | Test | Pins |
@@ -131,6 +152,7 @@ count the rows make.
 | `TestARangeOfMovesHoldsEveryMoveOfItsPeriods` | A range lists every move of its periods, each fix with its reason, each dismissal with its decision, in the list and its file |
 | `TestACountOpensOnlyWhatTheReaderMaySee` | Each role lists the issues its own count holds, in the list, its count and its file; an unseen product and an undeclared one list alike; nobody signed in is refused |
 | `TestACountNamingNoListIsRefusedSayingWhatToRead` | Each refusal above |
+| "what a count counted" | The screen's rows and links, its file, a page moved in the address, and a refusal |
 | `listedAsCounted`, inside the burndown tests | On every day of every burndown shape, the moves and states the burndown tells are its counts, by move, band and fixed version |
 
 ## Limits

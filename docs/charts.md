@@ -558,6 +558,35 @@ curl -G "$OPENPSIRT/v1/query.csv" \
   -o findings-by-severity.csv
 ```
 
+## The list behind a count
+
+Click a bar, point, slice or cell of a chart drawn from chart queries, or a
+count in its table, and the list behind that count opens: each move with the
+issue, component, build, run and upload that moved it, why it closed and which
+dismissal answered it; each issue at a component on the backlog at that
+snapshot; or each one open now. On a chart of moves, drag across days to list
+every move in them. A focused chart steps through its points with the arrow
+keys, and Enter opens one.
+
+`GET /v1/query/counted` answers the same list a page at a time, and
+`GET /v1/query/counted.csv` and `.json` as a file. It takes the query as
+`text` or `query`, the count's column as `count`, the period the answer writes
+as `from`, a last period of a range of moves as `through`, and each breakdown
+value of the series as `value`, `field:value`. The list's `count` is the
+chart's number for the same cell, worked out by the same computation.
+
+```bash
+curl -G "$OPENPSIRT/v1/query/counted" \
+  -H "Authorization: Bearer $OPENPSIRT_TOKEN" \
+  --data-urlencode 'text=SELECT moved_at, move, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS GROUP BY move' \
+  --data-urlencode 'from=2026-03-02' \
+  --data-urlencode 'value=move:fixed'
+```
+
+A count by `built_at`, and a count of a code finding table, is refused, saying
+what to read instead: the moves by build date are differences between
+snapshots, and the security testing screens list code findings.
+
 ## Worked examples
 
 Each answer is from a small estate of two products, `mine` and `theirs`, read

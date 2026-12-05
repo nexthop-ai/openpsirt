@@ -1,11 +1,12 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
 import { BarChart, HeatmapChart, LineChart, PieChart } from "echarts/charts";
 import {
   DataZoomInsideComponent,
   DataZoomSliderComponent,
+  GraphicComponent,
   GridComponent,
   LegendScrollComponent,
   MarkLineComponent,
@@ -17,6 +18,7 @@ import {
 import { init, use as register, type ECharts } from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 import type { ChartOption, Paint } from "./chartbase";
+import type { Hit } from "./chart/counted";
 
 // A chart drawn by ECharts from an option built by a pure function.
 //
@@ -27,6 +29,7 @@ register([
   BarChart,
   DataZoomInsideComponent,
   DataZoomSliderComponent,
+  GraphicComponent,
   GridComponent,
   HeatmapChart,
   LegendScrollComponent,
@@ -117,10 +120,86 @@ function restore(drawn: ECharts, reading: Reading) {
   }
 }
 
+// A series' points as the chart holds them, by its place.
+type Held = { id?: string; type?: string; data?: unknown[] };
+
+function heldSeries(drawn: ECharts): Held[] {
+  return ((drawn.getOption() as { series?: Held[] }).series ?? []).map((each) => each ?? {});
+}
+
+// A series' points, none where it draws none.
+function pointsOf(series: Held | undefined): unknown[] {
+  return series?.data === undefined ? [] : series.data;
+}
+
+// The x a point sits at, where it is an [x, y] pair.
+function xOf(point: unknown): number | undefined {
+  return Array.isArray(point) && typeof point[0] === "number" ? point[0] : undefined;
+}
+
+// The point of a series nearest an x, for a click on a line between points.
+function nearest(series: Held | undefined, x: number): number {
+  let best = -1;
+  let gap = Infinity;
+  pointsOf(series).forEach((point, i) => {
+    const at = xOf(point);
+    if (at !== undefined && Math.abs(at - x) < gap) {
+      gap = Math.abs(at - x);
+      best = i;
+    }
+  });
+  return best;
+}
+
+// The series a key steps through: those drawing points a count each.
+function steppable(drawn: ECharts): number[] {
+  return heldSeries(drawn).flatMap((each, i) =>
+    (each.data?.length ?? 0) > 0 &&
+    (each.id ||
+      each.type === "pie" ||
+      each.type === "heatmap" ||
+      each.type === "bar" ||
+      each.type === "line")
+      ? [i]
+      : [],
+  );
+}
+
+// Lets a range be dragged across the x axis rather than panning it.
+function draggable(drawn: ECharts) {
+  drawn.setOption({ dataZoom: [{ moveOnMouseMove: false }] });
+}
+
+// How far the pointer moves, in pixels, before a press is a drag.
+const DRAG = 6;
+
+// The band a drag shades between two x positions, or none.
+function shade(drawn: ECharts, between?: [number, number]) {
+  if (!between) {
+    drawn.setOption({ graphic: [{ id: "range", $action: "remove" }] });
+    return;
+  }
+  const [a, b] = between;
+  drawn.setOption({
+    graphic: [
+      {
+        id: "range",
+        type: "rect",
+        silent: true,
+        z: 100,
+        shape: { x: Math.min(a, b), y: 0, width: Math.abs(b - a), height: drawn.getHeight() },
+        style: { fill: painter(document.documentElement)("var(--accent)"), opacity: 0.12 },
+      },
+    ],
+  });
+}
+
 export function EChart({
   build,
   label,
   height,
+  onPick,
+  onRange,
 }: {
   // The option, from the page's token values, for the screen or for paper,
   // at the width drawn. Its identity says when the data changed, so a caller
@@ -129,10 +208,24 @@ export function EChart({
   // What the chart shows, for a screen reader.
   label: string;
   height: number;
+  // Called with the point clicked, or chosen by key and Enter. Absent, the
+  // chart is no control.
+  onPick?: (hit: Hit) => void;
+  // Called with the points of every series inside a range dragged across
+  // the x axis. Absent, a drag pans.
+  onRange?: (hits: Hit[]) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<ECharts | null>(null);
   const built = useRef(build);
+  const picked = useRef(onPick);
+  const ranged = useRef(onRange);
+  // The point a key last moved to, by series and index.
+  const cursor = useRef<{ series: number; index: number } | null>(null);
+  useEffect(() => {
+    picked.current = onPick;
+    ranged.current = onRange;
+  }, [onPick, onRange]);
 
   useEffect(() => {
     const at = host.current;
@@ -143,6 +236,61 @@ export function EChart({
       built.current(painter(document.documentElement), paper !== null, size().width);
     const drawn = init(at, null, { renderer: "svg", ...size() });
     chart.current = drawn;
+    drawn.on("click", (params) => {
+      const hit = params as {
+        seriesIndex?: number;
+        seriesId?: string;
+        dataIndex?: number;
+        event?: { offsetX?: number; offsetY?: number };
+      };
+      if (dragged || !picked.current || hit.seriesIndex === undefined) return;
+      let index = hit.dataIndex ?? -1;
+      // A click on a line or its area between points names the nearest.
+      if (index < 0 && hit.event?.offsetX !== undefined) {
+        const [x] = drawn.convertFromPixel({ seriesIndex: hit.seriesIndex }, [
+          hit.event.offsetX,
+          hit.event.offsetY ?? 0,
+        ]) as number[];
+        if (x !== undefined) index = nearest(heldSeries(drawn)[hit.seriesIndex], x);
+      }
+      if (index < 0) return;
+      picked.current({ seriesIndex: hit.seriesIndex, seriesId: hit.seriesId, dataIndex: index });
+    });
+    // A drag across the plot: where it started, and whether it went far
+    // enough to be one, which the click its release sends then ignores.
+    let pressed: number | null = null;
+    let dragged = false;
+    const zr = drawn.getZr();
+    zr.on("mousedown", (event) => {
+      dragged = false;
+      pressed = ranged.current ? event.offsetX : null;
+    });
+    zr.on("mousemove", (event) => {
+      if (pressed === null || Math.abs(event.offsetX - pressed) < DRAG) return;
+      dragged = true;
+      shade(drawn, [pressed, event.offsetX]);
+    });
+    zr.on("mouseup", (event) => {
+      const start = pressed;
+      pressed = null;
+      if (start === null || !dragged) return;
+      shade(drawn);
+      const [from, to] = [start, event.offsetX].map(
+        (x) => drawn.convertFromPixel({ xAxisIndex: 0 }, x) as number,
+      );
+      if (!ranged.current || from === undefined || to === undefined) return;
+      const hits = heldSeries(drawn).flatMap((series, seriesIndex) =>
+        series.id
+          ? pointsOf(series).flatMap((point, dataIndex) => {
+              const x = xOf(point);
+              return x !== undefined && x >= Math.min(from, to) && x <= Math.max(from, to)
+                ? [{ seriesIndex, seriesId: series.id, dataIndex }]
+                : [];
+            })
+          : [],
+      );
+      if (hits.length > 0) ranged.current(hits);
+    });
     // A change of look keeps the zoom and the series switched off: the
     // option is merged into what is drawn, and only its colors differ.
     const unwatchLook = watchLook(() => drawn.setOption(draw()));
@@ -162,6 +310,7 @@ export function EChart({
         paper = null;
         drawn.resize(size());
         drawn.setOption(draw(), { notMerge: true });
+        if (ranged.current) draggable(drawn);
         restore(drawn, reading);
       },
     );
@@ -193,7 +342,79 @@ export function EChart({
     drawn?.setOption(build(painter(document.documentElement), false, drawn.getWidth()), {
       notMerge: true,
     });
+    cursor.current = null;
+    if (drawn && ranged.current) draggable(drawn);
   }, [build, height]);
 
-  return <div ref={host} className="echart" role="img" aria-label={label} style={{ height }} />;
+  // A key moves along a series and between series, showing each point's
+  // readout, and Enter opens the point as a click does.
+  const stepped = (event: KeyboardEvent<HTMLDivElement>) => {
+    const drawn = chart.current;
+    if (!drawn || !picked.current) return;
+    const all = steppable(drawn);
+    if (all.length === 0) return;
+    const held = heldSeries(drawn);
+    const was = cursor.current ?? {
+      series: all[0] ?? 0,
+      index: Math.max(0, (held[all[0] ?? 0]?.data?.length ?? 1) - 1),
+    };
+    const place = Math.max(0, all.indexOf(was.series));
+    let next: { series: number; index: number };
+    switch (event.key) {
+      case "ArrowLeft":
+        next = { ...was, index: Math.max(0, was.index - 1) };
+        break;
+      case "ArrowRight":
+        next = {
+          ...was,
+          index: Math.min((held[was.series]?.data?.length ?? 1) - 1, was.index + 1),
+        };
+        break;
+      case "ArrowUp":
+      case "ArrowDown": {
+        const series =
+          all[Math.min(all.length - 1, Math.max(0, place + (event.key === "ArrowUp" ? -1 : 1)))] ??
+          was.series;
+        next = { series, index: Math.min((held[series]?.data?.length ?? 1) - 1, was.index) };
+        break;
+      }
+      case "Enter":
+      case " ":
+        event.preventDefault();
+        if (cursor.current) {
+          picked.current({
+            seriesIndex: was.series,
+            seriesId: held[was.series]?.id,
+            dataIndex: was.index,
+          });
+        }
+        return;
+      default:
+        return;
+    }
+    event.preventDefault();
+    cursor.current = next;
+    drawn.dispatchAction({ type: "showTip", seriesIndex: next.series, dataIndex: next.index });
+  };
+
+  return (
+    <div
+      ref={host}
+      className={onPick ? "echart picks" : "echart"}
+      role="img"
+      aria-label={label}
+      style={{ height }}
+      {...(onPick
+        ? {
+            tabIndex: 0,
+            "aria-keyshortcuts": "ArrowLeft ArrowRight ArrowUp ArrowDown Enter",
+            onKeyDown: stepped,
+            onBlur: () => {
+              cursor.current = null;
+              chart.current?.dispatchAction({ type: "hideTip" });
+            },
+          }
+        : {})}
+    />
+  );
 }

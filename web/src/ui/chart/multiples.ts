@@ -42,11 +42,11 @@ type Line = { name: string; key: string; values: (number | null)[] };
 
 // A panel of lines over the periods, named by the value of the second
 // breakdown it holds.
-type Panel = { name: string; lines: Line[] };
+type Panel = { name: string; value: string; lines: Line[] };
 
 // An answer over time broken down twice as panels: a line a value of the
 // first breakdown, a panel a value of the second, each named by its label.
-function panelsOf(answer: Answer): { periods: string[]; panels: Panel[] } {
+export function panelsOf(answer: Answer): { periods: string[]; panels: Panel[] } {
   const columns = answer.columns ?? [];
   const [, first, second] = columns.map((_, i) => i).filter((i) => columns[i]?.kind !== "count");
   const measure = columns.findIndex((column) => column.kind === "count");
@@ -73,6 +73,7 @@ function panelsOf(answer: Answer): { periods: string[]; panels: Panel[] } {
     periods,
     panels: [...panels.entries()].map(([name, lines]) => ({
       name: labelOf(columns[second ?? -1], name),
+      value: name,
       lines: [...lines.values()],
     })),
   };

@@ -111,6 +111,10 @@ const SAMPLES: Record<string, () => string[]> = {
       display: { title: odd, series: { open: { color: "accent" } } },
     }),
   ],
+  countedAt: () => [
+    routes.countedAt({ text: odd }),
+    routes.countedAt({ text: odd, count: odd, from: odd, through: odd, value: [odd, odd] }),
+  ],
   analyticsReportAt: () => [
     routes.analyticsReportAt(odd),
     routes.analyticsReportAt(odd, { branch_or_tag: "", variant: odd, series: odd, beneath: odd }),

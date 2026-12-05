@@ -18,3 +18,26 @@
 .echart {
   width: 100%;
 }
+
+/* A chart whose marks open what they count: a pointer over it, and a ring
+   where a key has moved to it. */
+.echart.picks {
+  cursor: pointer;
+}
+
+.echart.picks:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The line under a chart's readout saying what a click does. */
+.tip-hint {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+/* A day and an issue's name on the list behind a count stay on one line. */
+.counted .whole {
+  white-space: nowrap;
+}

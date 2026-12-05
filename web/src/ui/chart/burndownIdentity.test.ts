@@ -31,21 +31,33 @@ function renamed(value: unknown): unknown {
 }
 
 // A drawing without where its legends, panels, titles and slider sit, which
-// a legend for each panel moves; the tests of the drawing pin that layout.
+// a legend for each panel moves, and without the id and click target a series
+// opens its counts by; the tests of the drawing pin both.
 function unplaced(drawn: unknown): unknown {
   const placed = new Set(["legend", "grid", "title"]);
   return Object.fromEntries(
     Object.entries(drawn as Record<string, unknown>)
       .filter(([key]) => !placed.has(key))
       .map(([key, value]) =>
-        key === "dataZoom"
+        key === "series"
           ? [
               key,
-              (value as Record<string, unknown>[]).map((zoom) =>
-                Object.fromEntries(Object.entries(zoom).filter(([field]) => field !== "top")),
+              (value as Record<string, unknown>[]).map((series) =>
+                Object.fromEntries(
+                  Object.entries(series).filter(
+                    ([field]) => field !== "id" && field !== "triggerEvent",
+                  ),
+                ),
               ),
             ]
-          : [key, value],
+          : key === "dataZoom"
+            ? [
+                key,
+                (value as Record<string, unknown>[]).map((zoom) =>
+                  Object.fromEntries(Object.entries(zoom).filter(([field]) => field !== "top")),
+                ),
+              ]
+            : [key, value],
       ),
   );
 }
