@@ -20,6 +20,9 @@ over release is open findings grouped by `release`. The burndown's floor is a
 count with a condition of its own (§ Counts), and its projection is the
 `PROJECT` clause (§ Projection): both are written in the query a chart sends.
 
+Each count of an answer opens as the list of what it counted, read by the same
+computation (`design-docs/analytics-counted.md`).
+
 ## Contents
 
 - [The query tree](#the-query-tree)

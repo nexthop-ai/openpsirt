@@ -65,7 +65,7 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 			}
 			return database.PeriodEnd(database.Composed(day), last, step.Days)
 		}}
-		second := s.levels(q, subject, readable, over)
+		second := s.levels(q, subject, readable, over, nil)
 		third := s.db.NewSelect().TableExpr(`(?) AS "answer"`, second).
 			ColumnExpr(`"answer"."period"`).ColumnExpr(`"answer"."first_day"`)
 		for _, f := range q.by {

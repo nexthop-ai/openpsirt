@@ -1,0 +1,307 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package analyticsapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/httpapi/core"
+	"github.com/nexthop-ai/openpsirt/internal/query"
+	"github.com/nexthop-ai/openpsirt/internal/refusal"
+)
+
+// CountedQuery is a count of a chart query's answer, named in a link: the
+// query, the count's column, its period or range of periods, and the values
+// of the breakdowns its series names.
+type CountedQuery struct {
+	Query   string   `query:"query" example:"{\"from\":\"moves\",\"measures\":[\"moves\"],\"by\":[\"move\"],\"every\":{\"column\":\"moved_at\",\"unit\":\"day\",\"last\":30}}" doc:"The query, as the JSON a query takes, URL-encoded. Send this or text"`
+	Text    string   `query:"text" example:"SELECT moved_at, move, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS GROUP BY move" doc:"The query written as text, URL-encoded. Send this or query"`
+	Count   string   `query:"count" maxLength:"64" doc:"The count's column, by its name: its as, or its measure's name. Absent, the first count"`
+	From    string   `query:"from" format:"date" doc:"Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise"`
+	Through string   `query:"through" format:"date" doc:"Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves and on open_findings by opened_at alone; absent, from alone"`
+	Value   []string `query:"value,explode" maxItems:"8" maxLength:"512" doc:"A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it"`
+}
+
+// cell is the count a link names, its values read as field:value.
+func (c CountedQuery) cell() (query.Cell, error) {
+	out := query.Cell{Measure: c.Count, From: c.From, Through: c.Through, Values: map[string]string{}}
+	for _, each := range c.Value {
+		field, value, ok := strings.Cut(each, ":")
+		if !ok || field == "" {
+			return out, huma.Error422UnprocessableEntity("value is field:value, such as move:fixed")
+		}
+		if _, twice := out.Values[field]; twice {
+			return out, huma.Error422UnprocessableEntity("value names " + field + " twice: send one value of it")
+		}
+		out.Values[field] = value
+	}
+	return out, nil
+}
+
+// CountedRowBody is one row behind a count.
+type CountedRowBody struct {
+	Day           string               `json:"day,omitempty" format:"date" doc:"On moves the day it moved, on backlog the snapshot's day, and on open_findings by opened_at the day its earliest open finding opened"`
+	Move          string               `json:"move,omitempty" doc:"On moves, the move, as the catalog's move field names it"`
+	Severity      string               `json:"severity" doc:"The severity band it was counted at"`
+	FixReleased   *bool                `json:"fix_released,omitempty" doc:"On backlog, whether an open finding of it held a fixed version at the snapshot"`
+	Dismissed     *bool                `json:"dismissed,omitempty" doc:"On backlog, whether a dismissal in force answered every open finding of it at the snapshot"`
+	Issue         string               `json:"issue" doc:"The issue's identifier"`
+	Component     string               `json:"component" doc:"The component's name, or on open_findings by release or opened_at its identifying name"`
+	Version       string               `json:"version,omitempty" doc:"The component's version"`
+	Purl          string               `json:"purl,omitempty" doc:"The component's package identifier"`
+	Product       string               `json:"product,omitempty" doc:"The product of the finding the row names. Absent where none is read"`
+	BranchOrTag   string               `json:"branch_or_tag,omitempty" doc:"The branch or tag of that finding"`
+	Variant       string               `json:"variant,omitempty" doc:"The variant of that finding"`
+	Finding       *int64               `json:"finding,omitempty" doc:"One finding of the row, by its identifier: on moves, one the move was read from"`
+	OpenedRun     *int64               `json:"opened_run,omitempty" doc:"The run that opened that finding, absent for one a person recorded"`
+	OpenedUpload  *int64               `json:"opened_upload,omitempty" doc:"The upload the opening run read: the newest of its build received by the time it started"`
+	ClosedRun     *int64               `json:"closed_run,omitempty" doc:"The run that closed that finding, absent while it is open or where a person closed it"`
+	ClosedUpload  *int64               `json:"closed_upload,omitempty" doc:"The upload the closing run read"`
+	ClosedBecause string               `json:"closed_because,omitempty" doc:"Why that finding closed, as the findings list's closure reasons name it"`
+	Decision      *CountedDecisionBody `json:"decision,omitempty" doc:"On moves, the dismissal that started or stopped answering it that day"`
+	Occurrences   int64                `json:"occurrences,omitempty" doc:"On open_findings, how many open findings it holds"`
+}
+
+// CountedDecisionBody is a dismissal a row names.
+type CountedDecisionBody struct {
+	ID      int64  `json:"id" doc:"The decision's identifier"`
+	Outcome string `json:"outcome" doc:"Its outcome"`
+}
+
+// CountedBody is the rows behind a count.
+type CountedBody struct {
+	Query  QueryBody        `json:"query" doc:"The query whose count was opened, as members: what its text wrote where it was sent as text"`
+	Table  string           `json:"table" doc:"The table the count was read from: open_findings, backlog or moves"`
+	Count  int64            `json:"count" doc:"The count, worked out from the rows: the number the chart draws for this cell"`
+	Total  int              `json:"total" doc:"How many rows the list holds: the count, but for a count of distinct issues or components, whose rows are issues at components"`
+	Limit  int              `json:"limit" doc:"The page size asked"`
+	Offset int              `json:"offset" doc:"The rows skipped"`
+	Rows   []CountedRowBody `json:"rows" doc:"A page of the rows, ordered by day, move, severity worst first, then issue"`
+}
+
+// countedRead is a count opened: the query read, and the rows behind it.
+func countedRead(ctx context.Context, in core.Deps, link CountedQuery, limit, offset int) (*queryAsked,
+	query.Counted, error) {
+	body, err := linked(link.Query, link.Text)
+	if err != nil {
+		return nil, query.Counted{}, err
+	}
+	cell, err := link.cell()
+	if err != nil {
+		return nil, query.Counted{}, err
+	}
+	asked, err := body.read(ctx, in)
+	if err != nil {
+		return nil, query.Counted{}, err
+	}
+	var scope finding.Scope
+	var within finding.Within
+	narrowing, every := asked.checked.Every()
+	_, _, code := asked.checked.CodeFindingsAsked()
+	if every && !code {
+		var found bool
+		if scope, within, found, err = selected(ctx, in, asked.subject, narrowing); err != nil {
+			return nil, query.Counted{}, err
+		}
+		if !found {
+			counted, err := query.NothingCounted(asked.checked, cell)
+			if err != nil {
+				return nil, query.Counted{}, countRefused(in, err)
+			}
+			return asked, counted, nil
+		}
+	}
+	counted, err := query.NewStore(in.DB.DB).RunCounted(ctx, asked.subject, asked.checked, scope, within, cell,
+		limit, offset)
+	if err != nil {
+		return nil, query.Counted{}, countRefused(in, err)
+	}
+	return asked, counted, nil
+}
+
+// countRefused is a count that could not be opened as the API answers it: a
+// refusal saying what to send instead with 422, anything else as Refused.
+func countRefused(in core.Deps, err error) error {
+	if refusal.In(err) {
+		return huma.Error422UnprocessableEntity(err.Error())
+	}
+	return core.Refused(in.Log(), err, "the count could not be opened")
+}
+
+// countedRows names the rows read, as the API sends them. Each is named
+// through what the asker may read.
+func countedRows(ctx context.Context, in core.Deps, asked *queryAsked, rows []query.CountedRow) ([]CountedRowBody,
+	error) {
+	moments := make([]finding.BurnMoment, len(rows))
+	decisions := make([]int64, len(rows))
+	for i, r := range rows {
+		moments[i], decisions[i] = r.Moment, r.Decision
+	}
+	named, err := finding.NewStore(in.DB.DB).NameMoments(ctx, asked.subject, moments, decisions)
+	if err != nil {
+		return nil, core.WentWrong(in.Log(), "the rows behind the count could not be named", err)
+	}
+	out := make([]CountedRowBody, 0, len(rows))
+	for i, r := range rows {
+		n := named[i]
+		each := CountedRowBody{
+			Day: r.Day, Move: r.Move, Severity: r.Band, FixReleased: r.FixReleased, Dismissed: r.Dismissed,
+			Issue: n.Issue, Component: n.Component, Version: n.Version, Purl: n.Purl,
+			Product: n.Product, BranchOrTag: n.BranchOrTag, Variant: n.Variant,
+			OpenedRun: n.OpenedRun, OpenedUpload: n.OpenedUpload, Occurrences: r.Occurrences,
+		}
+		// A move out names how it left; a move in, and an issue still open,
+		// left by nothing yet.
+		if query.MovedOut(r.Move) {
+			each.ClosedRun, each.ClosedUpload, each.ClosedBecause = n.ClosedRun, n.ClosedUpload, r.Moment.ClosedBecause
+		}
+		if n.FindingID != 0 {
+			id := n.FindingID
+			each.Finding = &id
+		}
+		if r.Decision != 0 && n.Decision != "" {
+			each.Decision = &CountedDecisionBody{ID: r.Decision, Outcome: n.Decision}
+		}
+		out = append(out, each)
+	}
+	return out, nil
+}
+
+// countedPage is how many rows a file names in one read.
+const countedPage = 500
+
+// registerCounted opens a count of a chart query as the list of what it
+// counted, and as a file.
+func registerCounted(api huma.API, in core.Deps) {
+	huma.Register(api, core.Requiring(huma.Operation{
+		OperationID: "list-query-counted", Method: http.MethodGet, Path: "/v1/query/counted",
+		Summary: "List what a chart query's count counted",
+		Description: "The rows behind one count of a chart query's answer, so the count a chart draws can be " +
+			"opened as the list of what it counted. The link names the query as `GET /v1/query.{format}` takes " +
+			"it, the count's column in `count`, its period in `from` over time, and the value of each breakdown its " +
+			"series sits at in `value`.\n\n" +
+			"On `moves`, a row a move: the issue at a component, the day it moved, the finding it was read from, " +
+			"the runs and uploads that opened and closed that finding, why it closed, and the dismissal that " +
+			"answered it. `through` opens the moves of every period from `from` through it, as a dragged range. " +
+			"On `backlog`, a row an issue at a component at the period's snapshot, once however many builds hold " +
+			"it. On `open_findings`, a row an issue at a component in a product, with its open findings counted.\n\n" +
+			"The list is read the way the answer is, under the same filters, exclusions and count conditions, so " +
+			"`count` is the number the chart draws for the cell. On `backlog` and `moves` the rows are the " +
+			"burndown's own, told by the walk that counts. `total` is the rows: the count, but for a count of " +
+			"distinct issues or components on `open_findings`.\n\n" +
+			"A count by `built_at`, and one of `code_findings`, `code_moves` or `code_releases`, opens no list " +
+			"and is refused with 422 naming what to read instead. A value of a field the query does not break " +
+			"down by, and a period on a count of what is open now, are refused with 422.\n\n" +
+			"Read with your own visibility, so two people opening one count may get different lists.",
+		Tags: []string{"Analytics"},
+	}, core.AnyPerson, "Lists only what you may see."), func(ctx context.Context, input *struct {
+		CountedQuery
+		core.Paging
+	}) (*struct{ Body CountedBody }, error) {
+		in := core.Of(ctx, in)
+		asked, counted, err := countedRead(ctx, in, input.CountedQuery, input.Limit, input.Offset)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := countedRows(ctx, in, asked, counted.Rows)
+		if err != nil {
+			return nil, err
+		}
+		return &struct{ Body CountedBody }{Body: CountedBody{
+			Query: asked.tree, Table: counted.Table, Count: counted.Count, Total: counted.Total,
+			Limit: input.Limit, Offset: input.Offset, Rows: rows,
+		}}, nil
+	})
+
+	huma.Register(api, core.Requiring(huma.Operation{
+		OperationID: "export-query-counted", Method: http.MethodGet, Path: "/v1/query/counted.{format}",
+		Summary: "Export what a chart query's count counted",
+		Description: "Every row behind one count of a chart query's answer, as a file: the list " +
+			"`GET /v1/query/counted` pages, read the same way. A plain link fetches it. The file states " +
+			"the query, the count, its period and values, and how many rows it holds.\n\n" +
+			"Read with your own visibility, so two people opening one count may get different files.",
+		Tags: []string{"Analytics"},
+	}, core.AnyPerson, "Exports only what you may see."), func(ctx context.Context, input *struct {
+		Format string `path:"format" enum:"csv,json"`
+		CountedQuery
+	}) (*huma.StreamResponse, error) {
+		in := core.Of(ctx, in)
+		asked, counted, err := countedRead(ctx, in, input.CountedQuery, 0, 0)
+		if err != nil {
+			return nil, err
+		}
+		header := []string{"day", "move", "severity", "fix_released", "dismissed", "issue", "component", "version",
+			"purl", "product", core.BranchOrTagColumn, "variant", "finding", "opened_run", "opened_upload",
+			"closed_run", "closed_upload", "closed_because", "decision", "decision_outcome", "occurrences"}
+		held := make([][]string, 0, len(counted.Rows))
+		for start := 0; start < len(counted.Rows); start += countedPage {
+			rows, err := countedRows(ctx, in, asked, counted.Rows[start:min(start+countedPage, len(counted.Rows))])
+			if err != nil {
+				return nil, err
+			}
+			for _, r := range rows {
+				decision, outcome := "", ""
+				if r.Decision != nil {
+					decision, outcome = strconv.FormatInt(r.Decision.ID, 10), r.Decision.Outcome
+				}
+				occurrences := ""
+				if counted.Table == query.OpenFindings {
+					occurrences = strconv.FormatInt(r.Occurrences, 10)
+				}
+				held = append(held, []string{r.Day, r.Move, r.Severity, said(r.FixReleased), said(r.Dismissed),
+					r.Issue, r.Component, r.Version, r.Purl, r.Product, r.BranchOrTag, r.Variant, number(r.Finding),
+					number(r.OpenedRun), number(r.OpenedUpload), number(r.ClosedRun), number(r.ClosedUpload),
+					r.ClosedBecause, decision, outcome, occurrences})
+			}
+		}
+		stated, err := json.Marshal(asked.tree)
+		if err != nil {
+			return nil, core.WentWrong(in.Log(), "the query could not be stated", err)
+		}
+		about := []core.Stated{{Label: "query", Value: string(stated)}}
+		if asked.text != nil {
+			about = append(about, core.Stated{Label: "text", Value: *asked.text})
+		}
+		if input.Count != "" {
+			about = append(about, core.Stated{Label: "count", Value: input.Count})
+		}
+		if input.From != "" {
+			period := input.From
+			if input.Through != "" && input.Through != input.From {
+				period += " through " + input.Through
+			}
+			about = append(about, core.Stated{Label: "period", Value: period})
+		}
+		if len(input.Value) > 0 {
+			about = append(about, core.Stated{Label: "values", Value: strings.Join(input.Value, " ")})
+		}
+		about = append(about, core.Stated{Label: "counted", Value: strconv.FormatInt(counted.Count, 10)})
+		return core.Export(in, input.Format, "counted", core.Exporting{
+			What: "what a chart query's count counted", About: about, Header: header, Held: held,
+		})
+	})
+}
+
+// said is a true or false a row may hold, empty where it holds none.
+func said(b *bool) string {
+	if b == nil {
+		return ""
+	}
+	return strconv.FormatBool(*b)
+}
+
+// number is an identifier a row may hold, empty where it holds none.
+func number(n *int64) string {
+	if n == nil {
+		return ""
+	}
+	return strconv.FormatInt(*n, 10)
+}

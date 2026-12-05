@@ -20,6 +20,7 @@ Satisfies REQ-30, REQ-33, REQ-74.
 | `design-docs/analytics-releases.md` | Build comparison, the release note, readiness, inheritance, one issue across the estate |
 | `design-docs/analytics-controls.md` | The disposition register, the exception report, approval quality, dismissals, last uploads |
 | `design-docs/analytics-exports.md` | Files |
+| `design-docs/analytics-counted.md` | The list behind a chart's count |
 | `design-docs/analytics-measurements.md` | Benchmark runs |
 
 ## The counting unit

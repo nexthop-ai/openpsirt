@@ -92,7 +92,7 @@ func (s *Store) Run(ctx context.Context, subject access.Subject, q Checked) (Tab
 		}
 		return out, nil
 	}
-	second := s.levels(q, subject, first, nil)
+	second := s.levels(q, subject, first, nil, nil)
 	third := s.db.NewSelect().TableExpr(`(?) AS "answer"`, second)
 	for _, f := range q.by {
 		third = third.ColumnExpr(`"answer"."` + breakdownColumn(f) + `"`)
@@ -192,8 +192,12 @@ func (s *Store) labelReleases(ctx context.Context, q Checked, out *Table) error 
 // one release is one issue at a component (REQ-54 and REQ-89). A field read
 // from the component row is then carried from the first level, because no
 // one row stands for the name.
+//
+// Given a cell, the second level is the first level's rows the cell counts
+// instead: each one holding the cell's breakdown values, in its periods, kept
+// to its count's own conditions, ungrouped.
 func (s *Store) levels(q Checked, subject access.Subject, first *bun.SelectQuery,
-	over *openedPeriods) *bun.SelectQuery {
+	over *openedPeriods, cell *cellRows) *bun.SelectQuery {
 	identity := q.byIdentity()
 	// fromRow is a field the first level carries in a trend: one whose value
 	// reads the component row.
@@ -270,7 +274,7 @@ func (s *Store) levels(q Checked, subject access.Subject, first *bun.SelectQuery
 			Having(`MIN(`+over.day+`) >= ?`, over.from)
 	}
 	second := s.db.NewSelect().TableExpr(`(?) AS "grouped"`, first)
-	if over != nil {
+	if over != nil && cell == nil {
 		period := over.period(`"grouped"."first_day"`)
 		second = second.
 			ColumnExpr(period + ` AS "period"`).GroupExpr(period).
@@ -291,6 +295,12 @@ func (s *Store) levels(q Checked, subject access.Subject, first *bun.SelectQuery
 			joinFor(f)
 			value = f.value(s.db)
 		}
+		if cell != nil {
+			if v, ok := cell.values[f.Name]; ok {
+				second = second.Where(value+` = ?`, v)
+			}
+			continue
+		}
 		second = second.ColumnExpr(value + ` AS "` + breakdownColumn(f) + `"`).GroupExpr(value)
 		if f.order != "" {
 			second = second.ColumnExpr(f.order + ` AS "` + orderColumn(f) + `"`).GroupExpr(f.order)
@@ -301,6 +311,9 @@ func (s *Store) levels(q Checked, subject access.Subject, first *bun.SelectQuery
 			joinFor(c.field)
 			second = second.Where(in(c.field.value(s.db), c.exclude), bun.List(c.values))
 		}
+	}
+	if cell != nil {
+		return s.cellRows(second, q, cell, over, identity, joinFor)
 	}
 	for _, m := range q.measures {
 		if len(m.where) == 0 {

@@ -191,6 +191,13 @@ const mostMatched = 20
 // drawn, today included.
 func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
 	least string, within Within, floor bool) (*Burndown, error) {
+	return s.burndown(ctx, subject, scope, since, least, within, floor, nil)
+}
+
+// burndown is Burndown, telling rec each issue at a component it counts
+// where rec is set.
+func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
+	least string, within Within, floor bool, rec *burnRecorder) (*Burndown, error) {
 
 	if subject.Kind != access.Person {
 		return nil, access.Denied("read how the backlog is burning down")
@@ -363,6 +370,8 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 		severity string
 		closure  *trendRow
 		left     int
+		id       trendKey
+		row      *trendRow
 	}
 	var absent []comeBack
 	counts := newDayCounts(days)
@@ -432,7 +441,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 				}
 				row := &group[i]
 				if rank := Ranks(row.Severity); !st.present || rank > st.rankedOpen {
-					st.heldOpen, st.rankedOpen = row.Severity, rank
+					st.heldOpen, st.rankedOpen, st.openRow = row.Severity, rank, row
 				}
 				st.present = true
 				if !st.fixed && row.fixedAt(at) {
@@ -441,7 +450,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 				if answered[row.moment()].covered(at) < row.Findings {
 					rank := Ranks(row.Severity)
 					if !st.left || rank > st.ranked {
-						st.left, st.held, st.ranked = true, row.Severity, rank
+						st.left, st.held, st.ranked, st.leftRow = true, row.Severity, rank, row
 					}
 				}
 			}
@@ -471,6 +480,7 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 			}
 			// Boundary j closes day j-1.
 			counts.hold(max(from, 1)-1, to-1, is)
+			rec.held(max(from, 1)-1, to-1, is, one.id)
 			if from == 0 {
 				was = is
 				continue
@@ -484,41 +494,53 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 					// put right; anything else back is returned, a dismissal
 					// that stopped standing included.
 					if !was.present {
-						absent = append(absent, comeBack{k, is.held, lastClosure(group, before[one.id], bound(k)), left})
+						absent = append(absent, comeBack{k, is.held, lastClosure(group, before[one.id], bound(k)), left,
+							one.id, is.leftRow})
 					} else {
 						points[k].Returned++
 						points[k].move(MovedReturned, is.held)
+						rec.moved(k, MovedReturned, is.held, one.id, is.leftRow,
+							rec.ending(group, answered, bound(k), bound(k+1)))
 					}
 				case baseline[k]:
 					points[k].Baseline++
 					points[k].move(MovedBaseline, is.held)
+					rec.moved(k, MovedBaseline, is.held, one.id, is.leftRow, 0)
 				default:
 					points[k].New++
 					points[k].move(MovedNew, is.held)
+					rec.moved(k, MovedNew, is.held, one.id, is.leftRow, 0)
 				}
 			case was.left && !is.left:
 				left = k
 				// Done only where it has stayed done through now; every other
 				// departure is the mark out, so the line's every move down is
 				// a move or a mark.
+				closed := rec.closedIn(group, bound(k), bound(k+1), was.leftRow)
 				switch {
 				case lastLeft.After(bound(k + 1)):
 					points[k].Departed++
 					points[k].move(MovedDeparted, was.held)
+					rec.moved(k, MovedDeparted, was.held, one.id, closed, rec.starting(group, answered, bound(k), bound(k+1)))
 				case is.present:
 					points[k].Dismissed++
 					points[k].move(MovedDismissed, was.held)
+					rec.moved(k, MovedDismissed, was.held, one.id, was.leftRow,
+						rec.starting(group, answered, bound(k), bound(k+1)))
 				default:
 					switch leftBy(group, bound(k), bound(k+1)) {
 					case byFix:
 						points[k].Fixed++
 						points[k].move(MovedFixed, was.held)
+						rec.moved(k, MovedFixed, was.held, one.id, closed, 0)
 					case byStatement:
 						points[k].Dismissed++
 						points[k].move(MovedDismissed, was.held)
+						rec.moved(k, MovedDismissed, was.held, one.id, closed, 0)
 					default:
 						points[k].Departed++
 						points[k].move(MovedDeparted, was.held)
+						rec.moved(k, MovedDeparted, was.held, one.id, closed, 0)
 					}
 				}
 			}
@@ -539,9 +561,11 @@ func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scop
 			points[r.day].Restored++
 			points[r.day].move(MovedRestored, r.severity)
 			points[r.day].restoredLeft = append(points[r.day].restoredLeft, r.left)
+			rec.moved(r.day, MovedRestored, r.severity, r.id, r.row, 0)
 		} else {
 			points[r.day].Returned++
 			points[r.day].move(MovedReturned, r.severity)
+			rec.moved(r.day, MovedReturned, r.severity, r.id, r.row, 0)
 		}
 	}
 	out.Points = points
@@ -768,6 +792,9 @@ type heldSpan struct {
 	from     time.Time
 	to       *time.Time
 	findings int
+	// decision is the dismissal holding them, zero for a span of a
+	// consumer's edges.
+	decision int64
 }
 
 // heldSpans is the spans dismissals held one moment's findings over.
@@ -992,7 +1019,7 @@ func (r dismissalRow) spans(agreed []heldSpan, now time.Time) []heldSpan {
 		if from.After(now) {
 			continue
 		}
-		out = append(out, heldSpan{from: from, to: to, findings: r.Findings})
+		out = append(out, heldSpan{from: from, to: to, findings: r.Findings, decision: r.DecisionID})
 	}
 	return out
 }
@@ -1011,7 +1038,7 @@ func (a heldSpan) within(b heldSpan) (heldSpan, bool) {
 	if to != nil && !to.After(from) {
 		return heldSpan{}, false
 	}
-	return heldSpan{from: from, to: to, findings: a.findings}, true
+	return heldSpan{from: from, to: to, findings: a.findings, decision: a.decision}, true
 }
 
 // dismissals reads the groups of findings dismissals matched under a

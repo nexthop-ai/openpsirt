@@ -14,6 +14,70 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
 
+// listedAsCounted holds the issues a burndown tells it counted to its counts:
+// on every day, the moves told of each move and severity are the day's moves,
+// and the issues told held on the backlog, or answered, at each severity, with
+// and without a fixed version, are the day's counts.
+func listedAsCounted(b *finding.Burndown, rows *finding.BurnRows) error {
+	type key struct {
+		day        int
+		what, band string
+		fixed      bool
+	}
+	told := map[key]int{}
+	for _, m := range rows.Moves {
+		told[key{day: m.Day, what: m.Move, band: m.Severity}]++
+		if m.Moment.VulnerabilityID == 0 || m.Moment.Identifying == "" {
+			return fmt.Errorf("a %s move on day %d names no issue at a component", m.Move, m.Day)
+		}
+	}
+	for _, h := range rows.Held {
+		for day := h.From; day < h.To; day++ {
+			what := "answered"
+			if h.Left {
+				what = "left"
+			}
+			told[key{day: day, what: what, band: h.Severity}]++
+			if !h.Fixed {
+				told[key{day: day, what: what, band: h.Severity, fixed: true}]++
+			}
+		}
+	}
+	for i, p := range b.Points {
+		counted := map[key]int{}
+		for move, bands := range p.Moved {
+			for band, n := range bands {
+				counted[key{day: i, what: move, band: band}] = n
+			}
+		}
+		for band, n := range p.BySeverity {
+			counted[key{day: i, what: "left", band: band}] = n
+		}
+		for band, n := range p.NoFixBySeverity {
+			counted[key{day: i, what: "left", band: band, fixed: true}] = n
+		}
+		for band, n := range p.AnsweredBySeverity {
+			counted[key{day: i, what: "answered", band: band}] = n
+		}
+		for band, n := range p.AnsweredNoFixBySeverity {
+			counted[key{day: i, what: "answered", band: band, fixed: true}] = n
+		}
+		for k, n := range counted {
+			if told[k] != n {
+				return fmt.Errorf("on %s the burndown counts %d %s at %q (no fix: %v), and tells %d",
+					p.At.Format(time.DateOnly), n, k.what, k.band, k.fixed, told[k])
+			}
+		}
+		for k, n := range told {
+			if k.day == i && counted[k] != n {
+				return fmt.Errorf("on %s the burndown tells %d %s at %q (no fix: %v), and counts %d",
+					p.At.Format(time.DateOnly), n, k.what, k.band, k.fixed, counted[k])
+			}
+		}
+	}
+	return nil
+}
+
 // reconciled is how many days of a burndown it examined, each held to move
 // the line by its moves and marks: what is left at a day's end, in total and
 // in each band, is what was left the day before, plus new, returned, restored
@@ -213,13 +277,16 @@ func TestEveryBurndownDayMovesTheLineByItsMovesAndMarks(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				each(t, func(t *testing.T, f *fixture) {
 					shape(t, f)
-					b, err := f.store.Burndown(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
+					b, rows, err := f.store.BurndownRows(t.Context(), f.holding(t, access.PublicTriage), finding.Scope{},
 						time.Time{}, "", finding.Within{}, true)
 					if err != nil {
 						t.Fatal(err)
 					}
 					days, err := reconciled(b)
 					if err != nil {
+						t.Error(err)
+					}
+					if err := listedAsCounted(b, rows); err != nil {
 						t.Error(err)
 					}
 					examined.Add(int64(days))

@@ -168,11 +168,14 @@ func (f *fixture) burndownSince(t *testing.T, since time.Time, least string, wit
 func (f *fixture) burndownBy(t *testing.T, who access.Subject, since time.Time, least string,
 	within finding.Within) *finding.Burndown {
 	t.Helper()
-	b, err := f.store.Burndown(t.Context(), who, finding.Scope{}, since, least, within, true)
+	b, rows, err := f.store.BurndownRows(t.Context(), who, finding.Scope{}, since, least, within, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := reconciled(b); err != nil {
+		t.Error(err)
+	}
+	if err := listedAsCounted(b, rows); err != nil {
 		t.Error(err)
 	}
 	return b
