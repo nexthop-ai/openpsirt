@@ -109,14 +109,22 @@ describe("a click on a chart over time", () => {
     expect(opened.filter((each) => each?.value?.[0] === "move:new")).toHaveLength(3);
   });
 
-  it("opens nothing on a chart by build date or of code findings", () => {
+  it("opens a chart by build date or of code findings as any other", () => {
     const built = { ...moves, query: { ...moves.query, every: { ...daily, column: "built_at" } } };
     const code = { ...moves, query: { ...moves.query, from: "code_moves" } };
     for (const answer of [built, code]) {
-      expect(chartListable(chart(["bars"]), [answer])).toBe(false);
-      expect(countedOfHit(chart(["bars"]), [answer], { seriesIndex: 0, dataIndex: 0 })).toBe(
-        undefined,
+      expect(chartListable(chart(["bars"]), [answer])).toBe(true);
+      expect(rangeListable(chart(["bars"]), [answer])).toBe(true);
+      const definition = chart(["bars"]);
+      const opened = hitsOf(definition, [answer]).map((hit) =>
+        countedOfHit(definition, [answer], hit),
       );
+      expect(opened[0]).toEqual({
+        text: "q0",
+        count: "moves",
+        from: "2026-03-01",
+        value: ["move:fixed"],
+      });
     }
   });
 });

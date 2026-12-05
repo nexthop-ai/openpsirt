@@ -564,9 +564,11 @@ Click a bar, point, slice or cell of a chart drawn from chart queries, or a
 count in its table, and the list behind that count opens: each move with the
 issue, component, build, run and upload that moved it, why it closed and which
 dismissal answered it; each issue at a component on the backlog at that
-snapshot; or each one open now. On a chart of moves, drag across days to list
-every move in them. A focused chart steps through its points with the arrow
-keys, and Enter opens one.
+snapshot; each one open now; or each code finding, with its rule, file and
+line. By build date, a move is an issue in one period's snapshot and not the
+one before, or the reverse. On a chart of moves, drag across days to list every
+move in them. A focused chart steps through its points with the arrow keys, and
+Enter opens one.
 
 `GET /v1/query/counted` answers the same list a page at a time, and
 `GET /v1/query/counted.csv` and `.json` as a file. It takes the query as
@@ -583,9 +585,10 @@ curl -G "$OPENPSIRT/v1/query/counted" \
   --data-urlencode 'value=move:fixed'
 ```
 
-A count by `built_at`, and a count of a code finding table, is refused, saying
-what to read instead: the moves by build date are differences between
-snapshots, and the security testing screens list code findings.
+A count of a code finding table needs the security testing material it counts:
+a product named whose material you do not read is refused with 403. A range of
+`backlog` or `code_findings` is refused, because each count there is one
+snapshot.
 
 ## Worked examples
 

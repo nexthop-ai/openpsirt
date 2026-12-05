@@ -16,6 +16,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/ingest"
 	"github.com/nexthop-ai/openpsirt/internal/rating"
 	"github.com/nexthop-ai/openpsirt/internal/refusal"
 )
@@ -63,6 +64,9 @@ type CountedRow struct {
 	Decision int64
 	// Occurrences is how many open findings it holds, on open_findings.
 	Occurrences int64
+	// Code is the code finding counted, on a code finding table alone, where
+	// Moment is empty.
+	Code *CodeCounted
 }
 
 // movesOf is the catalog's move for each move a burndown records.
@@ -89,11 +93,18 @@ func (s *Store) RunCounted(ctx context.Context, subject access.Subject, q Checke
 	if err != nil {
 		return Counted{}, err
 	}
+	if q.releases != nil || (q.every != nil && q.every.table.codeFindings) {
+		return Counted{}, errCode
+	}
 	if q.every != nil {
 		return s.countedOverTime(ctx, subject, q, scope, within, cell, m, values, limit, offset)
 	}
 	return s.countedOpen(ctx, subject, q, cell, m, values, limit, offset)
 }
+
+// errCode is a count of a code finding table asked of RunCounted, which reads
+// a dependency finding scope: RunCountedCode answers it.
+var errCode = fmt.Errorf("a count of a code finding table is answered by RunCountedCode")
 
 // NothingCounted is what a count of a query over a table read over time
 // counted where its selection names nothing the asker reads: no rows, after
@@ -107,6 +118,9 @@ func NothingCounted(q Checked, cell Cell) (Counted, error) {
 
 // table is the name of the table a query reads.
 func (c Checked) table() string {
+	if c.releases != nil {
+		return CodeReleases
+	}
 	if c.every != nil {
 		return c.every.table.Name
 	}
@@ -121,14 +135,6 @@ func (c Checked) counting(cell Cell) (checkedMeasure, map[string]any, error) {
 		return checkedMeasure{}, nil, fmt.Errorf("answer a query that was never checked")
 	}
 	switch {
-	case c.releases != nil:
-		return checkedMeasure{}, nil, refusal.Errorf("a count of code_releases opens the code findings list: follow its link")
-	case c.every != nil && c.every.table.codeFindings:
-		return checkedMeasure{}, nil, refusal.Errorf("a count of %s opens no list: read the security testing screen",
-			c.every.table.Name)
-	case c.every != nil && c.every.column.Name == fieldBuiltAt:
-		return checkedMeasure{}, nil, refusal.Errorf("a count by %s opens no list, since its moves are differences between "+
-			"snapshots: read EVERY %s or %s", fieldBuiltAt, fieldMovedAt, fieldAsOf)
 	case c.OverTime() && cell.From == "":
 		return checkedMeasure{}, nil, refusal.Errorf("a count over time sits in a period: send from, the period's date")
 	case !c.OverTime() && (cell.From != "" || cell.Through != ""):
@@ -147,8 +153,10 @@ func (c Checked) counting(cell Cell) (checkedMeasure, map[string]any, error) {
 			if through.Before(from) {
 				return checkedMeasure{}, nil, refusal.Errorf("through is the last period, on or after from")
 			}
-			if c.every != nil && c.every.table.Name == Backlog && !through.Equal(from) {
-				return checkedMeasure{}, nil, refusal.Errorf("a backlog count is one snapshot: send from alone")
+			if c.every != nil && (c.every.table.Name == Backlog || c.every.table.Name == CodeFindings) &&
+				!through.Equal(from) {
+				return checkedMeasure{}, nil, refusal.Errorf("a count of %s is one snapshot: send from alone",
+					c.every.table.Name)
 			}
 		}
 	}
@@ -230,8 +238,7 @@ func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q C
 	within finding.Within, cell Cell, m checkedMeasure, values map[string]any, limit, offset int) (Counted, error) {
 	e := q.every
 	out := Counted{Table: e.table.Name, Rows: []CountedRow{}}
-	b, rows, err := finding.NewStore(s.db).BurndownRows(ctx, subject, scope, e.since, e.least, within,
-		e.splitsFix(q.measures))
+	rows, dated, spans, err := s.toldOverTime(ctx, subject, q, scope, within)
 	if err != nil {
 		return Counted{}, err
 	}
@@ -239,14 +246,10 @@ func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q C
 	if through == "" {
 		through = cell.From
 	}
-	ends := make([]time.Time, len(b.Points))
-	for i, p := range b.Points {
-		ends[i] = p.At
-	}
 	// The days of each period dated inside the range.
 	var days []span
-	for _, period := range periods(ends, unitSteps[e.unit]) {
-		at := lastDay(b.Points[period.to-1].At)
+	for _, period := range spans {
+		at := dated[period.to-1]
 		if at >= cell.From && at <= through {
 			days = append(days, period)
 		}
@@ -273,6 +276,11 @@ func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q C
 		if len(moves) == 0 {
 			moves = moveValues
 		}
+		if e.column.Name == fieldBuiltAt {
+			// A departure not done is no move between snapshots by build
+			// date, as the answer counts them.
+			moves = slices.DeleteFunc(slices.Clone(moves), func(m string) bool { return m == moveLeftNotDone })
+		}
 		for _, each := range moves {
 			chosen[fieldMove] = append(chosen[fieldMove], each)
 		}
@@ -281,13 +289,19 @@ func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q C
 		}
 		for _, each := range rows.Moves {
 			move, band := movesOf[each.Move], finding.Band(each.Severity)
-			if !kept(fieldMove, move, chosen[fieldMove]) || !kept(fieldSeverity, band, chosen[fieldSeverity]) {
+			// By build date a move is counted under no band, as the answer
+			// counts it, and listed at the band the issue was open at.
+			counted := band
+			if e.column.Name == fieldBuiltAt {
+				counted = finding.Band("")
+			}
+			if !kept(fieldMove, move, chosen[fieldMove]) || !kept(fieldSeverity, counted, chosen[fieldSeverity]) {
 				continue
 			}
 			if !inDays(each.Day) {
 				continue
 			}
-			listed = append(listed, CountedRow{Day: lastDay(b.Points[each.Day].At), Move: move, Band: band,
+			listed = append(listed, CountedRow{Day: dated[each.Day], Move: move, Band: band,
 				Moment: each.Moment, Decision: each.Decision})
 		}
 	} else {
@@ -302,7 +316,7 @@ func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q C
 				!kept(fieldDismissed, dismissed, chosen[fieldDismissed]) {
 				continue
 			}
-			listed = append(listed, CountedRow{Day: lastDay(b.Points[snapshot].At), Band: band,
+			listed = append(listed, CountedRow{Day: dated[snapshot], Band: band,
 				FixReleased: &fixed, Dismissed: &dismissed, Moment: each.Moment})
 		}
 	}
@@ -322,6 +336,49 @@ func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q C
 	out.Count, out.Total = int64(len(listed)), len(listed)
 	out.Rows = paged(listed, limit, offset)
 	return out, nil
+}
+
+// toldOverTime is every issue at a component a query over time counts, told
+// by the walk its answer reads: the burndown, or the trend by build date. With
+// them come the date each point is written as, and the points each period
+// holds.
+func (s *Store) toldOverTime(ctx context.Context, subject access.Subject, q Checked, scope finding.Scope,
+	within finding.Within) (*finding.BurnRows, []string, []span, error) {
+	e := q.every
+	var ends []time.Time
+	var rows *finding.BurnRows
+	var spans []span
+	if e.column.Name == fieldBuiltAt {
+		trended, err := ingest.NewStore(s.db).BuiltTrendRows(ctx, subject, scope, within, unitSteps[e.unit], e.since)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		rows = trended.Rows
+		// A point a period, as the answer reads them.
+		for i, p := range trended.Points {
+			ends = append(ends, p.At)
+			spans = append(spans, span{from: i, to: i + 1})
+		}
+	} else {
+		b, told, err := finding.NewStore(s.db).BurndownRows(ctx, subject, scope, e.since, e.least, within,
+			e.splitsFix(q.measures))
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		rows = told
+		for _, p := range b.Points {
+			ends = append(ends, p.At)
+		}
+		spans = periods(ends, unitSteps[e.unit])
+	}
+	if rows == nil {
+		rows = &finding.BurnRows{}
+	}
+	dated := make([]string, len(ends))
+	for i, end := range ends {
+		dated[i] = lastDay(end)
+	}
+	return rows, dated, spans, nil
 }
 
 // paged is the rows from offset, limit of them where limit is above zero.

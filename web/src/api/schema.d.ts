@@ -6603,7 +6603,9 @@ export interface paths {
          *
          *     The list is read the way the answer is, under the same filters, exclusions and count conditions, so `count` is the number the chart draws for the cell. On `backlog` and `moves` the rows are the burndown's own, told by the walk that counts. `total` is the rows: the count, but for a count of distinct issues or components on `open_findings`.
          *
-         *     A count by `built_at`, and one of `code_findings`, `code_moves` or `code_releases`, opens no list and is refused with 422 naming what to read instead. A value of a field the query does not break down by, and a period on a count of what is open now, are refused with 422.
+         *     By `built_at`, a move is the difference between a period's snapshot and the one before, read by the trend by build date's own pass. On `code_findings`, a row a code finding not fixed at the period's snapshot; on `code_moves`, one opened or fixed in the period; on `code_releases`, one a release counts, with every state it stands in there. A code finding table is read only by a reader of security testing material, and a product named whose material you do not read is refused with 403.
+         *
+         *     A range on `backlog` or `code_findings`, whose counts are snapshots, a value of a field the query does not break down by, and a period on a count of what is open now, are refused with 422.
          *
          *     Read with your own visibility, so two people opening one count may get different lists.
          *
@@ -9960,7 +9962,7 @@ export interface components {
             query: components["schemas"]["QueryBody"];
             /** @description A page of the rows, ordered by day, move, severity worst first, then issue */
             rows: components["schemas"]["CountedRowBody"][] | null;
-            /** @description The table the count was read from: open_findings, backlog or moves */
+            /** @description The table the count was read from: open_findings, backlog, moves, code_findings, code_moves or code_releases */
             table: string;
             /**
              * Format: int64
@@ -10066,10 +10068,19 @@ export interface components {
             finding?: number;
             /** @description On backlog, whether an open finding of it held a fixed version at the snapshot */
             fix_released?: boolean;
-            /** @description The issue's identifier */
+            /** @description The issue's identifier; on a code finding table, the rule's */
             issue: string;
+            /**
+             * Format: int64
+             * @description On a code finding table, the line it starts at, where the analyzer said
+             */
+            line?: number;
+            /** @description On code_findings and code_moves, the testing method that reported it */
+            method?: string;
             /** @description On moves, the move, as the catalog's move field names it */
             move?: string;
+            /** @description On a code finding table, the code finding's occurrence, which addresses its evidence on a build */
+            occurrence?: string;
             /**
              * Format: int64
              * @description On open_findings, how many open findings it holds
@@ -10085,12 +10096,22 @@ export interface components {
              * @description The upload the opening run read: the newest of its build received by the time it started
              */
             opened_upload?: number;
+            /** @description On a code finding table, the file the code finding is in */
+            path?: string;
             /** @description The product of the finding the row names. Absent where none is read */
             product?: string;
             /** @description The component's package identifier */
             purl?: string;
-            /** @description The severity band it was counted at */
-            severity: string;
+            /** @description On code_releases, the release counting it */
+            release?: string;
+            /** @description On code_findings and code_moves, the analyzer series that reported it */
+            series?: string;
+            /** @description The severity band it was counted at. Absent on a code finding table */
+            severity?: string;
+            /** @description On code_releases, every state it stands in on a build of the release */
+            states?: string[] | null;
+            /** @description On a code finding table, the tier of the rule's weaknesses as rated now */
+            tier?: string;
             /** @description The variant of that finding */
             variant?: string;
             /** @description The component's version */
@@ -27968,7 +27989,7 @@ export interface operations {
                 count?: string;
                 /** @description Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise */
                 from?: string;
-                /** @description Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves and on open_findings by opened_at alone; absent, from alone */
+                /** @description Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves, code_moves and open_findings by opened_at alone; absent, from alone */
                 through?: string;
                 /** @description A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it */
                 value?: string[] | null;
@@ -28014,7 +28035,7 @@ export interface operations {
                 count?: string;
                 /** @description Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise */
                 from?: string;
-                /** @description Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves and on open_findings by opened_at alone; absent, from alone */
+                /** @description Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves, code_moves and open_findings by opened_at alone; absent, from alone */
                 through?: string;
                 /** @description A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it */
                 value?: string[] | null;

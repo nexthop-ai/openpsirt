@@ -12,6 +12,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/nexthop-ai/openpsirt/internal/analysis"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/core"
 	"github.com/nexthop-ai/openpsirt/internal/query"
@@ -26,7 +27,7 @@ type CountedQuery struct {
 	Text    string   `query:"text" example:"SELECT moved_at, move, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS GROUP BY move" doc:"The query written as text, URL-encoded. Send this or query"`
 	Count   string   `query:"count" maxLength:"64" doc:"The count's column, by its name: its as, or its measure's name. Absent, the first count"`
 	From    string   `query:"from" format:"date" doc:"Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise"`
-	Through string   `query:"through" format:"date" doc:"Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves and on open_findings by opened_at alone; absent, from alone"`
+	Through string   `query:"through" format:"date" doc:"Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves, code_moves and open_findings by opened_at alone; absent, from alone"`
 	Value   []string `query:"value,explode" maxItems:"8" maxLength:"512" doc:"A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it"`
 }
 
@@ -50,10 +51,10 @@ func (c CountedQuery) cell() (query.Cell, error) {
 type CountedRowBody struct {
 	Day           string               `json:"day,omitempty" format:"date" doc:"On moves the day it moved, on backlog the snapshot's day, and on open_findings by opened_at the day its earliest open finding opened"`
 	Move          string               `json:"move,omitempty" doc:"On moves, the move, as the catalog's move field names it"`
-	Severity      string               `json:"severity" doc:"The severity band it was counted at"`
+	Severity      string               `json:"severity,omitempty" doc:"The severity band it was counted at. Absent on a code finding table"`
 	FixReleased   *bool                `json:"fix_released,omitempty" doc:"On backlog, whether an open finding of it held a fixed version at the snapshot"`
 	Dismissed     *bool                `json:"dismissed,omitempty" doc:"On backlog, whether a dismissal in force answered every open finding of it at the snapshot"`
-	Issue         string               `json:"issue" doc:"The issue's identifier"`
+	Issue         string               `json:"issue" doc:"The issue's identifier; on a code finding table, the rule's"`
 	Component     string               `json:"component" doc:"The component's name, or on open_findings by release or opened_at its identifying name"`
 	Version       string               `json:"version,omitempty" doc:"The component's version"`
 	Purl          string               `json:"purl,omitempty" doc:"The component's package identifier"`
@@ -68,6 +69,14 @@ type CountedRowBody struct {
 	ClosedBecause string               `json:"closed_because,omitempty" doc:"Why that finding closed, as the findings list's closure reasons name it"`
 	Decision      *CountedDecisionBody `json:"decision,omitempty" doc:"On moves, the dismissal that started or stopped answering it that day"`
 	Occurrences   int64                `json:"occurrences,omitempty" doc:"On open_findings, how many open findings it holds"`
+	Occurrence    string               `json:"occurrence,omitempty" doc:"On a code finding table, the code finding's occurrence, which addresses its evidence on a build"`
+	Path          string               `json:"path,omitempty" doc:"On a code finding table, the file the code finding is in"`
+	Line          *int                 `json:"line,omitempty" doc:"On a code finding table, the line it starts at, where the analyzer said"`
+	Tier          string               `json:"tier,omitempty" doc:"On a code finding table, the tier of the rule's weaknesses as rated now"`
+	Series        string               `json:"series,omitempty" doc:"On code_findings and code_moves, the analyzer series that reported it"`
+	Method        string               `json:"method,omitempty" doc:"On code_findings and code_moves, the testing method that reported it"`
+	Release       string               `json:"release,omitempty" doc:"On code_releases, the release counting it"`
+	States        []string             `json:"states,omitempty" doc:"On code_releases, every state it stands in on a build of the release"`
 }
 
 // CountedDecisionBody is a dismissal a row names.
@@ -79,7 +88,7 @@ type CountedDecisionBody struct {
 // CountedBody is the rows behind a count.
 type CountedBody struct {
 	Query  QueryBody        `json:"query" doc:"The query whose count was opened, as members: what its text wrote where it was sent as text"`
-	Table  string           `json:"table" doc:"The table the count was read from: open_findings, backlog or moves"`
+	Table  string           `json:"table" doc:"The table the count was read from: open_findings, backlog, moves, code_findings, code_moves or code_releases"`
 	Count  int64            `json:"count" doc:"The count, worked out from the rows: the number the chart draws for this cell"`
 	Total  int              `json:"total" doc:"How many rows the list holds: the count, but for a count of distinct issues or components, whose rows are issues at components"`
 	Limit  int              `json:"limit" doc:"The page size asked"`
@@ -87,7 +96,9 @@ type CountedBody struct {
 	Rows   []CountedRowBody `json:"rows" doc:"A page of the rows, ordered by day, move, severity worst first, then issue"`
 }
 
-// countedRead is a count opened: the query read, and the rows behind it.
+// countedRead is a count opened: the query read, and the rows behind it. A
+// count of a code finding table keeps its resolved scope in the query read,
+// for the rows to be named in.
 func countedRead(ctx context.Context, in core.Deps, link CountedQuery, limit, offset int) (*queryAsked,
 	query.Counted, error) {
 	body, err := linked(link.Query, link.Text)
@@ -102,11 +113,16 @@ func countedRead(ctx context.Context, in core.Deps, link CountedQuery, limit, of
 	if err != nil {
 		return nil, query.Counted{}, err
 	}
+	if n, series, method, ok := asked.checked.Releases(); ok {
+		return countedCode(ctx, in, asked, cell, n, series, method, limit, offset)
+	}
 	var scope finding.Scope
 	var within finding.Within
 	narrowing, every := asked.checked.Every()
-	_, _, code := asked.checked.CodeFindingsAsked()
-	if every && !code {
+	if series, method, code := asked.checked.CodeFindingsAsked(); code {
+		return countedCode(ctx, in, asked, cell, narrowing, series, method, limit, offset)
+	}
+	if every {
 		var found bool
 		if scope, within, found, err = selected(ctx, in, asked.subject, narrowing); err != nil {
 			return nil, query.Counted{}, err
@@ -127,6 +143,31 @@ func countedRead(ctx context.Context, in core.Deps, link CountedQuery, limit, of
 	return asked, counted, nil
 }
 
+// countedCode is a count of a code finding table opened: its selection
+// resolved and its security testing material checked as the answer's is, so
+// a product named whose material the asker does not read is refused with 403.
+func countedCode(ctx context.Context, in core.Deps, asked *queryAsked, cell query.Cell, n query.Narrowing,
+	series, method string, limit, offset int) (*queryAsked, query.Counted, error) {
+	scope, found, err := asked.codeScope(ctx, in, n, series, method)
+	if err != nil {
+		return nil, query.Counted{}, err
+	}
+	if !found {
+		counted, err := query.NothingCounted(asked.checked, cell)
+		if err != nil {
+			return nil, query.Counted{}, countRefused(in, err)
+		}
+		return asked, counted, nil
+	}
+	asked.counting = &scope
+	counted, err := query.NewStore(in.DB.DB).RunCountedCode(ctx, asked.subject, asked.checked, scope, cell,
+		limit, offset)
+	if err != nil {
+		return nil, query.Counted{}, countRefused(in, err)
+	}
+	return asked, counted, nil
+}
+
 // countRefused is a count that could not be opened as the API answers it: a
 // refusal saying what to send instead with 422, anything else as Refused.
 func countRefused(in core.Deps, err error) error {
@@ -140,6 +181,9 @@ func countRefused(in core.Deps, err error) error {
 // through what the asker may read.
 func countedRows(ctx context.Context, in core.Deps, asked *queryAsked, rows []query.CountedRow) ([]CountedRowBody,
 	error) {
+	if asked.counting != nil {
+		return countedCodeRows(ctx, in, asked, rows)
+	}
 	moments := make([]finding.BurnMoment, len(rows))
 	decisions := make([]int64, len(rows))
 	for i, r := range rows {
@@ -175,6 +219,36 @@ func countedRows(ctx context.Context, in core.Deps, asked *queryAsked, rows []qu
 	return out, nil
 }
 
+// countedCodeRows names the rows behind a count of a code finding table, each
+// by the finding it was read by, through what the asker reads.
+func countedCodeRows(ctx context.Context, in core.Deps, asked *queryAsked, rows []query.CountedRow) (
+	[]CountedRowBody, error) {
+	ids := make([]int64, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.Code.Finding)
+	}
+	named, err := analysis.NameCodeFindings(ctx, in.DB.DB, asked.subject, *asked.counting, ids)
+	if err != nil {
+		return nil, core.Refused(in.Log(), err, "the rows behind the count could not be named")
+	}
+	out := make([]CountedRowBody, 0, len(rows))
+	for _, r := range rows {
+		n := named[r.Code.Finding]
+		each := CountedRowBody{
+			Day: r.Day, Move: r.Move, Issue: n.Rule, Component: n.Component, Version: n.Version,
+			Product: n.Product, BranchOrTag: n.BranchOrTag, Variant: n.Variant,
+			Occurrence: r.Code.Occurrence, Path: n.Path, Line: n.Line, Tier: r.Code.Tier, Series: r.Code.Series,
+			Method: r.Code.Method, Release: r.Code.Release, States: r.Code.States,
+		}
+		if n.ID != 0 {
+			id := n.ID
+			each.Finding = &id
+		}
+		out = append(out, each)
+	}
+	return out, nil
+}
+
 // countedPage is how many rows a file names in one read.
 const countedPage = 500
 
@@ -197,9 +271,14 @@ func registerCounted(api huma.API, in core.Deps) {
 			"`count` is the number the chart draws for the cell. On `backlog` and `moves` the rows are the " +
 			"burndown's own, told by the walk that counts. `total` is the rows: the count, but for a count of " +
 			"distinct issues or components on `open_findings`.\n\n" +
-			"A count by `built_at`, and one of `code_findings`, `code_moves` or `code_releases`, opens no list " +
-			"and is refused with 422 naming what to read instead. A value of a field the query does not break " +
-			"down by, and a period on a count of what is open now, are refused with 422.\n\n" +
+			"By `built_at`, a move is the difference between a period's snapshot and the one before, read by " +
+			"the trend by build date's own pass. On `code_findings`, a row a code finding not fixed at the " +
+			"period's snapshot; on `code_moves`, one opened or fixed in the period; on `code_releases`, one a " +
+			"release counts, with every state it stands in there. A code finding table is read only by a reader " +
+			"of security testing material, and a product named whose material you do not read is refused with " +
+			"403.\n\n" +
+			"A range on `backlog` or `code_findings`, whose counts are snapshots, a value of a field the query " +
+			"does not break down by, and a period on a count of what is open now, are refused with 422.\n\n" +
 			"Read with your own visibility, so two people opening one count may get different lists.",
 		Tags: []string{"Analytics"},
 	}, core.AnyPerson, "Lists only what you may see."), func(ctx context.Context, input *struct {
@@ -240,7 +319,8 @@ func registerCounted(api huma.API, in core.Deps) {
 		}
 		header := []string{"day", "move", "severity", "fix_released", "dismissed", "issue", "component", "version",
 			"purl", "product", core.BranchOrTagColumn, "variant", "finding", "opened_run", "opened_upload",
-			"closed_run", "closed_upload", "closed_because", "decision", "decision_outcome", "occurrences"}
+			"closed_run", "closed_upload", "closed_because", "decision", "decision_outcome", "occurrences",
+			"occurrence", "path", "line", "tier", "series", "method", "release", "states"}
 		held := make([][]string, 0, len(counted.Rows))
 		for start := 0; start < len(counted.Rows); start += countedPage {
 			rows, err := countedRows(ctx, in, asked, counted.Rows[start:min(start+countedPage, len(counted.Rows))])
@@ -259,7 +339,8 @@ func registerCounted(api huma.API, in core.Deps) {
 				held = append(held, []string{r.Day, r.Move, r.Severity, said(r.FixReleased), said(r.Dismissed),
 					r.Issue, r.Component, r.Version, r.Purl, r.Product, r.BranchOrTag, r.Variant, number(r.Finding),
 					number(r.OpenedRun), number(r.OpenedUpload), number(r.ClosedRun), number(r.ClosedUpload),
-					r.ClosedBecause, decision, outcome, occurrences})
+					r.ClosedBecause, decision, outcome, occurrences, r.Occurrence, r.Path, line(r.Line), r.Tier,
+					r.Series, r.Method, r.Release, strings.Join(r.States, " ")})
 			}
 		}
 		stated, err := json.Marshal(asked.tree)
@@ -296,6 +377,14 @@ func said(b *bool) string {
 		return ""
 	}
 	return strconv.FormatBool(*b)
+}
+
+// line is a line number a row may hold, empty where it holds none.
+func line(n *int) string {
+	if n == nil {
+		return ""
+	}
+	return strconv.Itoa(*n)
 }
 
 // number is an identifier a row may hold, empty where it holds none.

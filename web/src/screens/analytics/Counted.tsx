@@ -4,7 +4,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { type CountedAsked, type CountedRow, countedFile, countedOf } from "../../api/chartQuery";
-import { type Build, decisionAt, findingOf, inventoryChangesAt, runAt } from "../../app/routes";
+import {
+  type Build,
+  codeFindingAt,
+  decisionAt,
+  findingOf,
+  inventoryChangesAt,
+  runAt,
+} from "../../app/routes";
 import { Downloads } from "../../ui/Downloads";
 import { Empty } from "../../ui/Empty";
 import { Failed } from "../../ui/Failed";
@@ -13,6 +20,7 @@ import { Paged } from "../../ui/Paged";
 import { usePageMove } from "../../ui/paging";
 import { Severity } from "../../ui/Severity";
 import { Wide } from "../../ui/Wide";
+import { TIERS } from "../codeTrend";
 
 // The list behind one count of a chart: what moved, what was on the backlog,
 // or what is open, as the chart counted it.
@@ -104,6 +112,66 @@ function Where({ row }: { row: CountedRow }) {
   return <>{buildOf(row) ? `${row.product} · ${row.branch_or_tag} · ${row.variant}` : "—"}</>;
 }
 
+// The tables of code findings, whose rows are code findings rather than
+// issues at components.
+const CODE = new Set(["code_findings", "code_moves", "code_releases"]);
+
+// The rule a code finding row names, opening its evidence on the build.
+function Rule({ row }: { row: CountedRow }) {
+  const build = buildOf(row);
+  if (!build || !row.occurrence) return <>{row.issue}</>;
+  return <Link to={codeFindingAt(build, row.occurrence)}>{row.issue}</Link>;
+}
+
+// The code findings behind a count of a code finding table.
+function CodeRows({ table, rows, offset }: { table?: string; rows: CountedRow[]; offset: number }) {
+  const releases = table === "code_releases";
+  return (
+    <table className="counted" aria-label="Behind the count">
+      <thead>
+        <tr>
+          {!releases && <th>{table === "code_moves" ? "Day" : "As of"}</th>}
+          {table === "code_moves" && <th>Move</th>}
+          {releases && <th>Release</th>}
+          <th>Rule</th>
+          <th>Where</th>
+          <th>Component</th>
+          <th>Tier</th>
+          {!releases && <th>Series</th>}
+          {releases && <th>Stands</th>}
+          <th>Product · branch or tag · variant</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, i) => (
+          <tr key={`${offset + i}`}>
+            {!releases && <td className="whole">{row.day}</td>}
+            {table === "code_moves" && <td>{said(row.move)}</td>}
+            {releases && <td className="whole">{row.release}</td>}
+            <td className="whole">
+              <Rule row={row} />
+            </td>
+            <td>
+              {row.path ?? "—"}
+              {row.line !== undefined ? `:${row.line}` : ""}
+            </td>
+            <td>
+              {row.component}
+              {row.version ? ` ${row.version}` : ""}
+            </td>
+            <td>{TIERS[row.tier ?? ""] ?? row.tier}</td>
+            {!releases && <td>{row.series}</td>}
+            {releases && <td>{(row.states ?? []).map(said).join(", ")}</td>}
+            <td>
+              <Where row={row} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function Counted() {
   const [params, setParams] = useSearchParams();
   const asked = askedOf(params);
@@ -150,68 +218,74 @@ export function Counted() {
         <section className="panel">
           <div className="kpis">
             <div className="kpi">
-              <span className="l">{counted?.table === "moves" ? "Moves" : "Counted"}</span>
+              <span className="l">
+                {table === "moves" || table === "code_moves" ? "Moves" : "Counted"}
+              </span>
               <span className="n">{(counted?.count ?? 0).toLocaleString()}</span>
             </div>
           </div>
           <Wide>
-            <table className="counted" aria-label="Behind the count">
-              <thead>
-                <tr>
-                  {table !== "open_findings" && <th>{table === "moves" ? "Day" : "As of"}</th>}
-                  {table === "moves" && <th>Move</th>}
-                  <th>Issue</th>
-                  <th>Component</th>
-                  <th>Severity</th>
-                  <th>Product · branch or tag · variant</th>
-                  {table === "backlog" && <th>Fix released</th>}
-                  {table === "backlog" && <th>Dismissed</th>}
-                  {table === "open_findings" && <th className="num">Findings</th>}
-                  <th>Opened by</th>
-                  {table === "moves" && <th>Closed by</th>}
-                  {table === "moves" && <th>Why</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, i) => (
-                  <tr key={`${offset + i}`}>
-                    {table !== "open_findings" && <td className="whole">{row.day}</td>}
-                    {table === "moves" && <td>{said(row.move)}</td>}
-                    <td className="whole">
-                      <Issue row={row} />
-                    </td>
-                    <td title={row.purl}>
-                      {row.component}
-                      {row.version ? ` ${row.version}` : ""}
-                    </td>
-                    <td>
-                      <Severity word={row.severity} />
-                    </td>
-                    <td>
-                      <Where row={row} />
-                    </td>
-                    {table === "backlog" && <td>{row.fix_released ? "Yes" : "No"}</td>}
-                    {table === "backlog" && <td>{row.dismissed ? "Yes" : "No"}</td>}
-                    {table === "open_findings" && (
-                      <td className="num">{(row.occurrences ?? 0).toLocaleString()}</td>
-                    )}
-                    <td>
-                      <Moved row={row} closed={false} />
-                    </td>
-                    {table === "moves" && (
-                      <td>
-                        <Moved row={row} closed />
-                      </td>
-                    )}
-                    {table === "moves" && (
-                      <td>
-                        <Why row={row} />
-                      </td>
-                    )}
+            {CODE.has(table ?? "") ? (
+              <CodeRows table={table} rows={rows} offset={offset} />
+            ) : (
+              <table className="counted" aria-label="Behind the count">
+                <thead>
+                  <tr>
+                    {table !== "open_findings" && <th>{table === "moves" ? "Day" : "As of"}</th>}
+                    {table === "moves" && <th>Move</th>}
+                    <th>Issue</th>
+                    <th>Component</th>
+                    <th>Severity</th>
+                    <th>Product · branch or tag · variant</th>
+                    {table === "backlog" && <th>Fix released</th>}
+                    {table === "backlog" && <th>Dismissed</th>}
+                    {table === "open_findings" && <th className="num">Findings</th>}
+                    <th>Opened by</th>
+                    {table === "moves" && <th>Closed by</th>}
+                    {table === "moves" && <th>Why</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((row, i) => (
+                    <tr key={`${offset + i}`}>
+                      {table !== "open_findings" && <td className="whole">{row.day}</td>}
+                      {table === "moves" && <td>{said(row.move)}</td>}
+                      <td className="whole">
+                        <Issue row={row} />
+                      </td>
+                      <td title={row.purl}>
+                        {row.component}
+                        {row.version ? ` ${row.version}` : ""}
+                      </td>
+                      <td>
+                        <Severity word={row.severity} />
+                      </td>
+                      <td>
+                        <Where row={row} />
+                      </td>
+                      {table === "backlog" && <td>{row.fix_released ? "Yes" : "No"}</td>}
+                      {table === "backlog" && <td>{row.dismissed ? "Yes" : "No"}</td>}
+                      {table === "open_findings" && (
+                        <td className="num">{(row.occurrences ?? 0).toLocaleString()}</td>
+                      )}
+                      <td>
+                        <Moved row={row} closed={false} />
+                      </td>
+                      {table === "moves" && (
+                        <td>
+                          <Moved row={row} closed />
+                        </td>
+                      )}
+                      {table === "moves" && (
+                        <td>
+                          <Why row={row} />
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </Wide>
           <Paged
             shown={rows.length}

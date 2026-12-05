@@ -207,6 +207,18 @@ func TestEverySecurityTestingFigureRefusesAReaderOfDependencyWorkAlone(t *testin
 			_, _, err := ByRelease(t.Context(), nil, reader, scope, 1)
 			return err
 		},
+		"ByReleaseRows": func() error {
+			_, _, err := ByReleaseRows(t.Context(), nil, reader, scope, 1)
+			return err
+		},
+		"TrendRows": func() error {
+			_, _, err := TrendRows(t.Context(), nil, reader, scope, now, time.Hour, 1)
+			return err
+		},
+		"NameCodeFindings": func() error {
+			_, err := NameCodeFindings(t.Context(), nil, reader, scope, []int64{1})
+			return err
+		},
 		"CountsBySeries": func() error {
 			_, err := CountsBySeries(t.Context(), nil, reader, 7)
 			return err
@@ -312,6 +324,18 @@ func TestEverySecurityTestingFigureAcrossProductsRefusesAProductNotReadAtSecurit
 			_, _, err := ByRelease(t.Context(), nil, reader, scope, 1)
 			return err
 		},
+		"ByReleaseRows": func() error {
+			_, _, err := ByReleaseRows(t.Context(), nil, reader, scope, 1)
+			return err
+		},
+		"TrendRows": func() error {
+			_, _, err := TrendRows(t.Context(), nil, reader, scope, now, time.Hour, 1)
+			return err
+		},
+		"NameCodeFindings": func() error {
+			_, err := NameCodeFindings(t.Context(), nil, reader, scope, []int64{1})
+			return err
+		},
 		"CountsOfComponent": func() error {
 			_, err := CountsOfComponent(t.Context(), nil, reader, scope)
 			return err
@@ -348,6 +372,10 @@ func TestAFigureOfOneProductRefusesAScopeAcrossProductsToAReaderOfEveryProduct(t
 		},
 		"ByRelease": func() error {
 			_, _, err := ByRelease(t.Context(), nil, reader, scope, 1)
+			return err
+		},
+		"ByReleaseRows": func() error {
+			_, _, err := ByReleaseRows(t.Context(), nil, reader, scope, 1)
 			return err
 		},
 		"CountsOfComponent": func() error {

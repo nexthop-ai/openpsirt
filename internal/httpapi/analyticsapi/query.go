@@ -18,6 +18,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/analysis"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/core"
 	"github.com/nexthop-ai/openpsirt/internal/query"
@@ -378,6 +379,9 @@ type queryAsked struct {
 	// shared is the work this query has in common with the others of its
 	// request, nil where it is asked alone.
 	shared *query.Shared
+	// counting is the resolved scope of a count of a code finding table
+	// opened, which its rows are named in; nil on any other.
+	counting *analysis.Scope
 }
 
 // store is the store a query is answered through, sharing the work of its

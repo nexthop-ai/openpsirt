@@ -56,14 +56,14 @@ const asked = {
   through: "2026-03-07",
 };
 
-function served(rows: CountedRow[], total: number) {
+function served(rows: CountedRow[], total: number, table = "moves") {
   return serve((path, init) => {
     if (path !== "/v1/query/counted") return undefined;
     const query = (init as { params: { query: { offset: number; limit: number } } }).params.query;
     return {
       data: {
         query: {},
-        table: "moves",
+        table,
         count: total,
         total,
         limit: query.limit,
@@ -100,6 +100,34 @@ describe("what a count counted", () => {
     );
     expect(files[0]).toContain("/v1/query/counted.csv?");
     expect(files[0]).toContain("through=2026-03-07");
+  });
+
+  it("lists each code finding of a code finding table with its rule, place and evidence", async () => {
+    const opened: CountedRow = {
+      day: "2026-03-02",
+      move: "opened",
+      issue: "codeql/overflow",
+      component: "libmine",
+      product: "sonic",
+      branch_or_tag: "master",
+      variant: "broadcom",
+      finding: 8,
+      occurrence: "abc123",
+      path: "src/x.c",
+      line: 5,
+      tier: "memory-safety",
+      series: "codeql/default",
+    };
+    served([opened], 1, "code_moves");
+    mount.render(screen(<Counted />, countedAt(asked)));
+    await settle();
+    const rows = [...mount.host().querySelectorAll("tbody tr")];
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "2026-03-02openedcodeql/overflowsrc/x.c:5libmineMemory safetycodeql/defaultsonic · master · broadcom",
+    ]);
+    expect(rows[0]?.querySelector("a")?.getAttribute("href")).toBe(
+      "/products/sonic/branches-and-tags/master/variants/broadcom/code-findings/abc123",
+    );
   });
 
   it("pages through the rest in the address", async () => {
@@ -164,8 +192,9 @@ describe("a chart whose counts open", () => {
   });
 
   it("is no control where its counts open nothing", async () => {
-    const code = { ...moves, query: { ...moves.query, from: "code_moves" } };
-    mount.render(screen(<DefinedChart definition={definition} answers={[code]} />, "/"));
+    // A table no list is read from.
+    const unread = { ...moves, query: { ...moves.query, from: "unlisted" } };
+    mount.render(screen(<DefinedChart definition={definition} answers={[unread]} />, "/"));
     await settle();
     expect(mount.host().querySelector<HTMLElement>(".echart")?.hasAttribute("tabindex")).toBe(
       false,

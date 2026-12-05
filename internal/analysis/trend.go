@@ -117,7 +117,7 @@ func Trend(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
 	}
 	until := since.Add(time.Duration(steps) * step)
 	out := &Trended{}
-	if out.Points, err = trendPoints(ctx, db, subject, scope, visible, since, step, steps); err != nil {
+	if out.Points, err = trendPoints(ctx, db, subject, scope, visible, since, step, steps, nil); err != nil {
 		return nil, err
 	}
 	if out.Markers, err = trendMarkers(ctx, db, scope, since, until); err != nil {
@@ -129,6 +129,81 @@ func Trend(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
 	return out, nil
 }
 
+// TrendTold is each code finding a trend's steps count, as the steps count
+// it: its occurrence, the splits it is counted in, the steps it is not fixed
+// in, and the finding each step reads it by.
+type TrendTold struct {
+	Occurrence           string
+	Series, Method, Tier string
+	// Spans is the steps it is not fixed in, each from inclusive to
+	// exclusive, touching ones joined: it opens at a span's start, after the
+	// first step, and is fixed at its end, before the last.
+	Spans [][2]int
+	// Findings is its findings in the window, by the steps each is not fixed
+	// in, earliest first.
+	Findings []TrendFinding
+}
+
+// TrendFinding is one finding of a code finding, by the steps it is not
+// fixed in.
+type TrendFinding struct {
+	ID       int64
+	From, To int
+}
+
+// At is the finding a code finding is read by at a step: the latest opened
+// of those not fixed there; zero where none is.
+func (t TrendTold) At(step int) int64 {
+	var id int64
+	for _, f := range t.Findings {
+		if f.From <= step && step < f.To {
+			id = f.ID
+		}
+	}
+	return id
+}
+
+// OpenedAt is the finding whose opening starts a span, and FixedAt the one
+// whose fix ends it.
+func (t TrendTold) OpenedAt(step int) int64 {
+	for _, f := range t.Findings {
+		if f.From == step {
+			return f.ID
+		}
+	}
+	return 0
+}
+
+func (t TrendTold) FixedAt(step int) int64 {
+	var id int64
+	for _, f := range t.Findings {
+		if f.To == step {
+			id = f.ID
+		}
+	}
+	return id
+}
+
+// TrendRows is Trend's steps over every step, with each code finding they
+// count told by the same pass, so a list read from them and the count it
+// opens cannot disagree. Refused as Trend is.
+func TrendRows(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
+	since time.Time, step time.Duration, steps int) ([]TrendPoint, []TrendTold, error) {
+	if err := finding.TrendWindow(step, steps); err != nil {
+		return nil, nil, err
+	}
+	scope, visible, err := scope.authorized(ctx, db, subject, "trend the code findings")
+	if err != nil {
+		return nil, nil, err
+	}
+	told := []TrendTold{}
+	points, err := trendPoints(ctx, db, subject, scope, visible, since, step, steps, &told)
+	if err != nil {
+		return nil, nil, err
+	}
+	return points, told, nil
+}
+
 // trendPoints is the steps of a trend.
 //
 // Each step is the set of occurrences not fixed at its end, and the flows are
@@ -137,10 +212,11 @@ func Trend(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
 // in one statement and counted here, because a statement per step is a
 // hundred round trips for one answer.
 func trendPoints(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
-	visible []access.Visibility, since time.Time, step time.Duration, steps int) ([]TrendPoint, error) {
+	visible []access.Visibility, since time.Time, step time.Duration, steps int, told *[]TrendTold) ([]TrendPoint, error) {
 
 	until := since.Add(time.Duration(steps) * step)
 	var rows []struct {
+		ID         int64      `bun:"id"`
 		Occurrence string     `bun:"occurrence_identity"`
 		Kind       kind.Kind  `bun:"kind"`
 		SeriesID   int64      `bun:"series_id"`
@@ -149,7 +225,7 @@ func trendPoints(ctx context.Context, db bun.IDB, subject access.Subject, scope 
 		ClosedAt   *time.Time `bun:"closed_at"`
 	}
 	q := statisticsFindings(db, subject, scope, visible).
-		ColumnExpr(`"f"."occurrence_identity", "f"."kind", "si"."series_id"`).
+		ColumnExpr(`"f"."id", "f"."occurrence_identity", "f"."kind", "si"."series_id"`).
 		ColumnExpr(`COALESCE("rr"."weakness_tier", 0) AS "tier"`).
 		ColumnExpr(`"f"."opened_at", "f"."closed_at"`).
 		Where(`"f"."opened_at" < ?`, until).
@@ -166,16 +242,17 @@ func trendPoints(ctx context.Context, db bun.IDB, subject access.Subject, scope 
 	read := make([]stepRow, 0, len(rows))
 	for _, row := range rows {
 		read = append(read, stepRow{
-			occurrence: row.Occurrence, series: names[row.SeriesID], method: string(methodOf(row.Kind)),
+			id: row.ID, occurrence: row.Occurrence, series: names[row.SeriesID], method: string(methodOf(row.Kind)),
 			tier: weakness.Tier(row.Tier).Name(), openedAt: row.OpenedAt, closedAt: row.ClosedAt,
 		})
 	}
-	return stepPoints(read, since, step, steps), nil
+	return stepPoints(read, since, step, steps, told), nil
 }
 
 // stepRow is one finding as the trend counts it: its occurrence, the splits
 // it is counted in, and when it opened and closed.
 type stepRow struct {
+	id                               int64
 	occurrence, series, method, tier string
 	openedAt                         time.Time
 	closedAt                         *time.Time
@@ -183,13 +260,14 @@ type stepRow struct {
 
 // stepPoints is the steps of a trend over its findings. An occurrence is not
 // fixed in a step while one of its findings opened before the step's end and
-// closed at or after it.
-func stepPoints(rows []stepRow, since time.Time, step time.Duration, steps int) []TrendPoint {
+// closed at or after it. Each occurrence counted is told where told is set.
+func stepPoints(rows []stepRow, since time.Time, step time.Duration, steps int, told *[]TrendTold) []TrendPoint {
 	type occurrence struct {
 		series, method, tier string
 		// spans is the steps the occurrence is not fixed in, each from
 		// inclusive to exclusive, one per finding row.
-		spans [][2]int
+		spans    [][2]int
+		findings []TrendFinding
 	}
 	// stepOf is the first step ending after a moment, clamped to the window:
 	// a step holds its start and not its end.
@@ -213,6 +291,7 @@ func stepPoints(rows []stepRow, since time.Time, step time.Duration, steps int) 
 		}
 		if from < to {
 			one.spans = append(one.spans, [2]int{from, to})
+			one.findings = append(one.findings, TrendFinding{ID: row.id, From: from, To: to})
 		}
 	}
 
@@ -227,7 +306,7 @@ func stepPoints(rows []stepRow, since time.Time, step time.Duration, steps int) 
 	for method := range methodKinds {
 		byMethod[string(method)] = changes()
 	}
-	for _, o := range at {
+	for name, o := range at {
 		if len(o.spans) == 0 {
 			continue
 		}
@@ -264,6 +343,11 @@ func stepPoints(rows []stepRow, since time.Time, step time.Duration, steps int) 
 			if s[1] < steps {
 				fixed[s[1]]++
 			}
+		}
+		if told != nil {
+			sort.SliceStable(o.findings, func(i, j int) bool { return o.findings[i].From < o.findings[j].From })
+			*told = append(*told, TrendTold{Occurrence: name, Series: o.series, Method: o.method, Tier: o.tier,
+				Spans: merged, Findings: o.findings})
 		}
 	}
 

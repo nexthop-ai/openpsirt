@@ -15,13 +15,19 @@ import { panelsOf } from "./multiples";
 export type Hit = { seriesIndex: number; seriesId?: string; dataIndex: number };
 
 // The tables a count opens a list of.
-const LISTED = new Set(["moves", "backlog", "open_findings"]);
+const LISTED = new Set([
+  "moves",
+  "backlog",
+  "open_findings",
+  "code_findings",
+  "code_moves",
+  "code_releases",
+]);
 
-// Whether a count of an answer opens as a list: one of the tables listed, and
-// over time by a column a list is read by.
+// Whether a count of an answer opens as a list: one of the tables listed.
 function listable(answer: Answer | undefined): boolean {
   const query = answer?.query;
-  return !!query && LISTED.has(query.from ?? "") && query.every?.column !== "built_at";
+  return !!query && LISTED.has(query.from ?? "open_findings");
 }
 
 // Whether a chart over its answers opens its counts as lists.
@@ -161,12 +167,11 @@ export function countedOfDrawn(
 }
 
 // The layer a range dragged across a chart lists the moves of: the first
-// counting moves over time by the day they moved.
+// counting moves, or code finding moves, over time.
 function movesLayer(definition: Definition, answers: Answer[]): number {
   return answers.findIndex(
     (answer, i) =>
-      answer.query?.from === "moves" &&
-      answer.query.every?.column === "moved_at" &&
+      (answer.query?.from === "moves" || answer.query?.from === "code_moves") &&
       overTime(answer) &&
       !!definition.layers[i],
   );

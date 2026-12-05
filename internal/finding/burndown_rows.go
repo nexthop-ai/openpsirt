@@ -116,6 +116,17 @@ func (r *burnRecorder) held(from, to int, st burnState, id trendKey) {
 	}
 }
 
+// at records an issue open at one reading of a trend by build date, on the
+// backlog at the severity counted. That trend tells no fixed version, so it
+// is told as fixed, as its snapshot is counted.
+func (r *burnRecorder) at(reading int, severity string, id trendKey, row *trendRow) {
+	if r == nil {
+		return
+	}
+	r.out.Held = append(r.out.Held, BurnHeld{From: reading, To: reading + 1, Left: true, Severity: severity,
+		Fixed: true, Moment: momentRow(row, id)})
+}
+
 // closedIn is the row of an issue that closed after one moment through
 // another, one resolving it first, then a statement, then any; otherwise
 // where none closed then.

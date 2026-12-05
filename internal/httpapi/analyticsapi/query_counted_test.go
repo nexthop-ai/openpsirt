@@ -7,77 +7,21 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
 )
 
-// countedAnswer is the rows behind a count, as the API sends them.
-type countedAnswer struct {
-	Table string `json:"table"`
-	Count int    `json:"count"`
-	Total int    `json:"total"`
-	Rows  []struct {
-		Day           string `json:"day"`
-		Move          string `json:"move"`
-		Severity      string `json:"severity"`
-		Issue         string `json:"issue"`
-		Component     string `json:"component"`
-		Product       string `json:"product"`
-		Finding       *int64 `json:"finding"`
-		ClosedBecause string `json:"closed_because"`
-		Decision      *struct {
-			ID      int64  `json:"id"`
-			Outcome string `json:"outcome"`
-		} `json:"decision"`
-		Occurrences int `json:"occurrences"`
-	} `json:"rows"`
-}
-
-// countedLink is the address of the rows behind one count of a query sent
-// as text.
-func countedLink(format, text, count, from, through string, values map[string]string) string {
-	q := url.Values{"text": {text}, "limit": {"200"}}
-	if format != "" {
-		q.Del("limit")
-	}
-	if count != "" {
-		q.Set("count", count)
-	}
-	if from != "" {
-		q.Set("from", from)
-	}
-	if through != "" {
-		q.Set("through", through)
-	}
-	for field, value := range values {
-		q.Add("value", field+":"+value)
-	}
-	path := "/v1/query/counted"
-	if format != "" {
-		path += "." + format
-	}
-	return path + "?" + q.Encode()
-}
-
-// opened opens one count as somebody, failing on anything but a 200.
-func opened(t *testing.T, r *httpapitest.Reach, who, link string) countedAnswer {
-	t.Helper()
-	got := httpapitest.AsPerson(t, r, who, http.MethodGet, link, "")
-	if got.Code != http.StatusOK {
-		t.Fatalf("%s opened %s and got %d: %s", who, link, got.Code, got.Body.String())
-	}
-	var out countedAnswer
-	if err := json.Unmarshal(got.Body.Bytes(), &out); err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
+// countedLink and opened are httpapitest's, as these tests name them.
+var (
+	countedLink = httpapitest.CountedLink
+	opened      = httpapitest.OpenedCount
+)
 
 // everyMove is a scene holding a move of most kinds in the last few days:
 // two issues on the kernel opened ten days back and a second variant's first
@@ -123,83 +67,106 @@ var countedQueries = []string{
 	"SELECT opened_at, severity, COUNT(*) FROM open_findings EVERY opened_at DAY LAST 14 DAYS GROUP BY severity",
 }
 
+// builtQueries is queries by build date, each read over the last week.
+var builtQueries = []string{
+	"SELECT built_at, move, COUNT(*) FROM moves EVERY built_at DAY LAST 7 DAYS GROUP BY move",
+	"SELECT built_at, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move IN " +
+		"('new', 'returned')) AS arrived FROM moves EVERY built_at DAY LAST 7 DAYS",
+	"SELECT built_at, COUNT(*) FROM moves WHERE component NOT IN ('libyang') EVERY built_at WEEK LAST 2 WEEKS",
+	"SELECT built_at, severity, COUNT(*) FROM backlog EVERY built_at DAY LAST 7 DAYS GROUP BY severity",
+	"SELECT built_at, COUNT(*) FROM backlog WHERE product = 'mine' EVERY built_at WEEK LAST 2 WEEKS",
+}
+
 func TestEveryCountOpensAListOfExactlyWhatItCounted(t *testing.T) {
 	// For every cell of every query, and for each series of a query broken
 	// down twice, the list behind the count holds the count: a move, an issue
 	// at a component on the backlog, or one open now, under the query's
 	// filters, exclusions and the count's own conditions.
+	t.Run("by the day moved", func(t *testing.T) {
+		httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+			everyMove(t, r)
+			if httpapitest.EachCountHolds(t, r, "private", countedQueries) == 0 {
+				t.Fatal("no count was opened, so this checked nothing")
+			}
+		})
+	})
+	// By build date, each period's snapshot against the one before.
+	t.Run("by build date", func(t *testing.T) {
+		httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+			builtScene(t, r)
+			if httpapitest.EachCountHolds(t, r, "private", builtQueries) == 0 {
+				t.Fatal("no count by build date was opened, so this checked nothing")
+			}
+		})
+	})
+}
+
+// builtScene is the two issues on the kernel in an upload built three days
+// back, an upload built yesterday moving the kernel past both, and one built
+// today moving it back: both arrive, then are fixed, then return.
+func builtScene(t *testing.T, r *httpapitest.Reach) {
+	t.Helper()
+	r.ScannedTwoIssues(t)
+	if _, err := r.DB.DB.NewUpdate().Table("scan").Set(`"built_at" = ?`, time.Now().UTC().AddDate(0, 0, -3)).
+		Where("1 = 1").Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	upload := func(hash, version string, back int, reported []finding.Reported) {
+		kernel := graph.Described{Purl: "pkg:deb/debian/linux-image@" + version, Name: "linux-image", Version: version}
+		_, scan := r.ScanAt(t, httpapitest.SeededBuild, hash, graph.Snapshot{
+			Root: httpapitest.SeededRoot, Components: []graph.Described{kernel},
+			Dependencies: []graph.Dependency{{Parent: httpapitest.SeededRoot, Child: kernel}},
+		}, reported)
+		if _, err := r.DB.DB.NewUpdate().Table("scan").Set(`"built_at" = ?`, time.Now().UTC().AddDate(0, 0, -back)).
+			Where(`"id" = ?`, scan).Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	upload("kernel-moved", "5.11", 1, nil)
+	back := graph.Described{Purl: "pkg:deb/debian/linux-image@5.10", Name: "linux-image", Version: "5.10"}
+	upload("kernel-back", "5.10", 0, []finding.Reported{
+		{Issue: finding.Named{Identifier: "CVE-2026-9999", Severity: "high"}, Component: back,
+			FixState: finding.FixedUpstream, FixedIn: "5.10.0-27"},
+		{Issue: finding.Named{Identifier: "CVE-2026-1000", Severity: "low"}, Component: back, FixState: finding.NoFix},
+	})
+}
+
+func TestACountByBuildDateListsTheDifferenceBetweenSnapshots(t *testing.T) {
+	// Yesterday's snapshot lost both issues and today's has them back, so
+	// yesterday lists two fixes and today two returns, each the issue at the
+	// kernel; today's backlog lists both.
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
-		everyMove(t, r)
-		cells := 0
-		for _, text := range countedQueries {
-			answer := askOver(t, r, "private", `{"text":`+quoted(text)+`}`)
-			timed := len(answer.Columns) > 0 && answer.Columns[0].Kind == "date"
-			var by []string
-			for i, c := range answer.Columns {
-				if c.Kind != "count" && (i > 0 || !timed) {
-					by = append(by, c.Name)
-				}
+		builtScene(t, r)
+		day := func(back int) string { return time.Now().UTC().AddDate(0, 0, -back).Format(time.DateOnly) }
+		text := "SELECT built_at, move, COUNT(*) FROM moves EVERY built_at DAY LAST 7 DAYS GROUP BY move"
+		both := []string{"CVE-2026-1000", "CVE-2026-9999"}
+		for _, c := range []struct {
+			from, move string
+			want       []string
+		}{
+			{day(1), "fixed", both},
+			{day(0), "returned", both},
+			{day(3), "baseline", both},
+			{day(0), "fixed", []string{}},
+		} {
+			got := opened(t, r, "private", countedLink("", text, "", c.from, "", map[string]string{"move": c.move}))
+			if listed := got.Listed(); !slices.Equal(listed, c.want) {
+				t.Errorf("%s on %s lists %v, want %v", c.move, c.from, listed, c.want)
 			}
-			// series is the sum of each count over a period and the first
-			// breakdown's value, as a chart's series draws it.
-			series := map[string]int{}
-			for _, row := range answer.Rows {
-				from := ""
-				if timed {
-					from = row[0].(string)
-				}
-				values := map[string]string{}
-				for i, c := range answer.Columns {
-					if slices.Contains(by, c.Name) {
-						values[c.Name] = fmt.Sprint(row[i])
-					}
-				}
-				for i, c := range answer.Columns {
-					if c.Kind != "count" || row[i] == nil {
-						continue
-					}
-					want := int(row[i].(float64))
-					got := opened(t, r, "private", countedLink("", text, c.Name, from, "", values))
-					cells++
-					if got.Count != want {
-						t.Errorf("%s at %s %v counts %d, and its list holds %d", text, from, values, want, got.Count)
-					}
-					if len(got.Rows) != min(got.Total, 200) {
-						t.Errorf("%s at %s %v: a page of %d rows of %d", text, from, values, len(got.Rows), got.Total)
-					}
-					if len(by) > 0 {
-						series[fmt.Sprint(from, c.Name, values[by[0]])] += want
-					}
-				}
-			}
-			if len(by) < 2 {
-				continue
-			}
-			for _, row := range answer.Rows {
-				from := ""
-				if timed {
-					from = row[0].(string)
-				}
-				for i, c := range answer.Columns {
-					if c.Kind != "count" {
-						continue
-					}
-					first := fmt.Sprint(row[slices.IndexFunc(answer.Columns, func(c struct {
-						Name string `json:"name"`
-						Kind string `json:"kind"`
-					}) bool {
-						return c.Name == by[0]
-					})])
-					got := opened(t, r, "private", countedLink("", text, c.Name, from, "", map[string]string{by[0]: first}))
-					if want := series[fmt.Sprint(from, c.Name, first)]; got.Count != want {
-						t.Errorf("%s at %s, series %s, sums to %d, and its list holds %d", text, from, first, want, got.Count)
-					}
-					_ = i
+			for _, row := range got.Rows {
+				if row.Component != "linux-image" || row.Move != c.move || row.Day != c.from {
+					t.Errorf("%s on %s lists %+v", c.move, c.from, row)
 				}
 			}
 		}
-		if cells == 0 {
-			t.Fatal("no count was opened, so this checked nothing")
+		snapshot := opened(t, r, "private", countedLink("",
+			"SELECT built_at, COUNT(*) FROM backlog EVERY built_at DAY LAST 7 DAYS", "", day(1), "", nil))
+		if snapshot.Count != 0 {
+			t.Errorf("yesterday's snapshot by build date lists %v, want nothing", snapshot.Listed())
+		}
+		ranged := opened(t, r, "private", countedLink("", text, "", day(1), day(0), nil))
+		if ranged.Count != 4 {
+			t.Errorf("yesterday through today lists %d moves, want two fixes and two returns", ranged.Count)
 		}
 	})
 }
@@ -273,6 +240,8 @@ func TestACountOpensOnlyWhatTheReaderMaySee(t *testing.T) {
 		for _, text := range []string{
 			"SELECT as_of, COUNT(*) FROM backlog %sEVERY as_of DAY LAST 3 DAYS",
 			"SELECT moved_at, COUNT(*) FROM moves %sEVERY moved_at DAY LAST 3 DAYS",
+			"SELECT built_at, COUNT(*) FROM backlog %sEVERY built_at DAY LAST 3 DAYS",
+			"SELECT built_at, COUNT(*) FROM moves %sEVERY built_at DAY LAST 3 DAYS",
 			"SELECT COUNT(*) FROM open_findings %s",
 		} {
 			from := today
@@ -349,7 +318,7 @@ func TestACountNamingNoListIsRefusedSayingWhatToRead(t *testing.T) {
 			values              map[string]string
 			says                string
 		}{
-			{"SELECT built_at, COUNT(*) FROM moves EVERY built_at DAY LAST 3 DAYS", today, "", nil, "built_at"},
+			{"SELECT built_at, COUNT(*) FROM backlog EVERY built_at DAY LAST 3 DAYS", "2026-01-01", today, nil, "one snapshot"},
 			{"SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 3 DAYS", "", "", nil, "send from"},
 			{"SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 3 DAYS", today, "2026-01-01", nil, "on or after"},
 			{"SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 3 DAYS", "2026-01-01", today, nil, "one snapshot"},

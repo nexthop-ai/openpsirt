@@ -352,13 +352,15 @@ layer's query, the count, the period and the series' values.
 | A ring slice, a heatmap cell | Its value; a cell its two |
 | A number | Its count |
 | A count in a chart's table | Its row's period and values, or its series' and period |
-| A range dragged across a chart of moves | The first layer counting moves by the day they moved, from the first period inside the range to the last |
+| A range dragged across a chart of moves | The first layer counting moves or code finding moves, from the first period inside the range to the last |
 
 | Rule | Reason |
 |---|---|
 | A chart whose counts open a list takes the pointer as a hand and the readout ends saying so | |
 | A click on a line or an area between points opens the nearest point | A line drawn without symbols has none to click |
-| A running total, the projection, a mark rule, and a count by build date or of a code finding table open nothing | None is one period's count of a table a list is read from |
+| A running total, the projection and a mark rule open nothing | None is one period's count |
+| A count by build date and a count of a code finding table open as any other | Each table a chart reads has a list |
+| A release's count in a state links to that state's code findings list, ahead of its own list | The code findings list is the screen a state is worked from |
 | On a chart of moves a drag inside the plot draws a range and opens it; the Ctrl wheel and the slider zoom it | A drag cannot both pan and pick a range |
 | A chart that opens counts is in the tab order; Left and Right move along a series, Up and Down between series, each showing its readout, and Enter opens the point | A count reached only by pointer is no count a keyboard reaches |
 | A number opens as a link | |

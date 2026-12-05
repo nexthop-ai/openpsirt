@@ -21,6 +21,9 @@ import (
 type BuiltTrended struct {
 	Since  time.Time
 	Points []finding.Point
+	// Rows is every issue at a component the points count, where asked for;
+	// nil where nothing was read.
+	Rows *finding.BurnRows
 }
 
 // BuiltTrend is the trend over a scope by build date, oldest first: one point
@@ -43,6 +46,18 @@ type BuiltTrended struct {
 // days do, and a point is dated by its step's end.
 func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope finding.Scope,
 	within finding.Within, step finding.Step, since time.Time) (*BuiltTrended, error) {
+	return s.builtTrend(ctx, subject, scope, within, step, since, false)
+}
+
+// BuiltTrendRows is BuiltTrend with every issue at a component it counted,
+// told by the same walk (finding.Store.TrendAtReadingsRows), in Rows.
+func (s *Store) BuiltTrendRows(ctx context.Context, subject access.Subject, scope finding.Scope,
+	within finding.Within, step finding.Step, since time.Time) (*BuiltTrended, error) {
+	return s.builtTrend(ctx, subject, scope, within, step, since, true)
+}
+
+func (s *Store) builtTrend(ctx context.Context, subject access.Subject, scope finding.Scope,
+	within finding.Within, step finding.Step, since time.Time, told bool) (*BuiltTrended, error) {
 
 	now := s.now().UTC()
 	end := now.Truncate(24 * time.Hour).Add(24 * time.Hour)
@@ -168,7 +183,12 @@ func (s *Store) BuiltTrend(ctx context.Context, subject access.Subject, scope fi
 		}
 		readings[k] = r
 	}
-	if out.Points, err = findings.TrendAtReadings(ctx, subject, scope, within, readings); err != nil {
+	if told {
+		out.Points, out.Rows, err = findings.TrendAtReadingsRows(ctx, subject, scope, within, readings)
+	} else {
+		out.Points, err = findings.TrendAtReadings(ctx, subject, scope, within, readings)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return out, nil

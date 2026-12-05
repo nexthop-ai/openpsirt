@@ -48,7 +48,7 @@ func TestACodeFindingFixedAndBackWithinADayIsNoMove(t *testing.T) {
 			want: [][3]int{{1, 0, 0}, {1, 0, 0}, {1, 0, 0}},
 		},
 	} {
-		got := moves(stepPoints(c.rows, since, 24*time.Hour, 3))
+		got := moves(stepPoints(c.rows, since, 24*time.Hour, 3, nil))
 		if len(got) != len(c.want) {
 			t.Fatalf("%s: %d steps, want %d", name, len(got), len(c.want))
 		}
