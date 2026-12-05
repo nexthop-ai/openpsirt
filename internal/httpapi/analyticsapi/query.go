@@ -28,7 +28,7 @@ import (
 // QueryCondition is one filter of a query.
 type QueryCondition struct {
 	Field   string `json:"field" doc:"The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one kept"`
-	Values  []any  `json:"values" doc:"The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out"`
+	Values  []any  `json:"values" doc:"The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out. On a field whose catalog entry says wildcard, a value ending in * stands for every value starting with the text before it"`
 	Exclude bool   `json:"exclude,omitempty" doc:"Whether the values are left out and every other value kept, as NOT IN writes it. In where, only on a field whose catalog entry says excludes; in a count's own where, on any field it takes but true or false"`
 }
 
@@ -241,6 +241,7 @@ type QueryFieldBody struct {
 	NeedsProduct bool              `json:"needs_product,omitempty" doc:"Whether breaking down by it or filtering on it needs a filter on product naming exactly one, since two products may use one name"`
 	One          bool              `json:"one,omitempty" doc:"Whether a filter on it names exactly one value"`
 	Excludes     bool              `json:"excludes,omitempty" doc:"Whether a filter on it may leave its values out and keep the rest, with exclude"`
+	Wildcard     bool              `json:"wildcard,omitempty" doc:"Whether a value ending in * chooses every value starting with the text before it, kept or left out. A * anywhere else is refused"`
 	Needs        string            `json:"needs,omitempty" doc:"The field a filter on it refines, which the query also filters on"`
 	AndWorse     bool              `json:"and_worse,omitempty" doc:"Whether a filter on it keeps a band and every worse one, its values the bands from critical down to the least kept"`
 	Counted      bool              `json:"counted,omitempty" doc:"Whether a count's own where may name it"`
@@ -940,7 +941,7 @@ func fieldsBody(fields []query.Field) []QueryFieldBody {
 		out = append(out, QueryFieldBody{
 			Name: f.Name, Label: f.Label, Description: f.Description, Kind: core.QueryValue(f.Kind),
 			Values: f.Values, Breakdown: f.Breakdown, Filter: f.Filter, NeedsProduct: f.NeedsProduct,
-			One: f.One, Excludes: f.Excludes, Needs: f.Needs, AndWorse: f.AndWorse, Counted: f.Counted, Leads: f.Leads, Labels: f.Labels,
+			One: f.One, Excludes: f.Excludes, Wildcard: f.Wildcard, Needs: f.Needs, AndWorse: f.AndWorse, Counted: f.Counted, Leads: f.Leads, Labels: f.Labels,
 		})
 	}
 	return out

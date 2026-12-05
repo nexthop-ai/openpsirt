@@ -11135,7 +11135,7 @@ components:
           description: The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one kept
           type: string
         values:
-          description: "The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out"
+          description: "The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out. On a field whose catalog entry says wildcard, a value ending in * stands for every value starting with the text before it"
           items: {}
           type:
             - array
@@ -11242,6 +11242,9 @@ components:
           type:
             - array
             - "null"
+        wildcard:
+          description: Whether a value ending in * chooses every value starting with the text before it, kept or left out. A * anywhere else is refused
+          type: boolean
       required:
         - name
         - label

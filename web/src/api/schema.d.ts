@@ -14064,7 +14064,7 @@ export interface components {
             exclude?: boolean;
             /** @description The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one kept */
             field: string;
-            /** @description The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out */
+            /** @description The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out. On a field whose catalog entry says wildcard, a value ending in * stands for every value starting with the text before it */
             values: unknown[] | null;
         };
         QueryCount: {
@@ -14124,6 +14124,8 @@ export interface components {
             one?: boolean;
             /** @description Every value it takes, in the order a chart draws them. Absent where the values are open, such as names */
             values?: string[] | null;
+            /** @description Whether a value ending in * chooses every value starting with the text before it, kept or left out. A * anywhere else is refused */
+            wildcard?: boolean;
         };
         QueryLimitsBody: {
             /**

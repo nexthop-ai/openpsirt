@@ -46,7 +46,8 @@ func TrendWindow(step time.Duration, steps int) error {
 // list cannot disagree about what a subtree is.
 type Within struct {
 	// Components keeps what is open against components of these names, at
-	// any version, or leaves it out where LeaveComponents is set.
+	// any version, or leaves it out where LeaveComponents is set. A name
+	// ending in `*` chooses every name starting with the text before it.
 	Components      []string
 	LeaveComponents bool
 	// Beneath is what sits at one of these components or anywhere under one,
@@ -83,12 +84,13 @@ func (w Within) chooses() bool {
 	return len(w.Components) > 0 && !w.LeaveComponents || len(w.Purls) > 0 && !w.LeavePurls
 }
 
-// componentNames is the names asked for, trimmed and folded.
+// componentNames is the names asked for, trimmed, each folded where it is
+// compared.
 func (w Within) componentNames() []string {
 	out := make([]string, 0, len(w.Components))
 	for _, name := range w.Components {
 		if name = strings.TrimSpace(name); name != "" {
-			out = append(out, graph.Folded(name))
+			out = append(out, name)
 		}
 	}
 	return out
@@ -222,11 +224,16 @@ func (s *Store) trendNarrowing(ctx context.Context, subject access.Subject, prod
 	// the chart names a component as its build stated it, and the row can
 	// hold another product's name.
 	var stated []int64
+	var held string
+	var heldArgs []any
 	names := within.componentNames()
+	if len(names) > 0 {
+		held, heldArgs = namesWhere(`"c"."name_folded"`, names)
+	}
 	if len(names) > 0 && (all || len(products) > 0) {
 		var err error
-		if stated, err = statedAs(ctx, s.db, products, all, `"n"."name_folded" IN (?)`,
-			bun.List(names)); err != nil {
+		condition, args := namesWhere(`"n"."name_folded"`, names)
+		if stated, err = statedAs(ctx, s.db, products, all, condition, args...); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -247,12 +254,11 @@ func (s *Store) trendNarrowing(ctx context.Context, subject access.Subject, prod
 		// every stated one are left out apart, as the findings list leaves
 		// them out.
 		if len(names) > 0 && !within.LeaveComponents {
-			q = q.Where(`"f"."component_id" IN (?)`, namedOrStated(q, stated,
-				`"c"."name_folded" IN (?)`, bun.List(names)))
+			q = q.Where(`"f"."component_id" IN (?)`, namedOrStated(q, stated, held, heldArgs...))
 		}
 		if len(names) > 0 && within.LeaveComponents {
 			q = q.Where(`"f"."component_id" NOT IN (?)`,
-				componentsWhere(q, `"c"."name_folded" IN (?)`, bun.List(names)))
+				componentsWhere(q, held, heldArgs...))
 			if len(stated) > 0 {
 				q = q.Where(`"f"."component_id" NOT IN (?)`, bun.List(stated))
 			}
