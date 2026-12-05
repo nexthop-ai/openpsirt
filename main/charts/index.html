@@ -1317,7 +1317,7 @@ WHERE dismissed = FALSE EVERY as_of WEEK LAST 26 WEEKS GROUP BY fix_released
 </tr>
 <tr>
 <td>Answers</td>
-<td>What arrives and what leaves each period: <code>new</code>, <code>returned</code>, <code>fixed</code>, <code>dismissed</code>, <code>baseline</code>, <code>returned_after_gap</code></td>
+<td>What arrives and what leaves each period: <code>new</code>, <code>returned</code>, <code>fixed</code>, <code>dismissed</code>, <code>baseline</code>, <code>returned_after_gap</code>, <code>left_not_done</code></td>
 </tr>
 <tr>
 <td>Breaks down by</td>
@@ -1733,7 +1733,7 @@ with nothing in it as zero; the time column comes first.</p>
 </tr>
 <tr>
 <td><code>move</code></td>
-<td><code>new</code>, <code>returned</code>, <code>fixed</code>, <code>dismissed</code>, <code>baseline</code> (a first scan's), <code>returned_after_gap</code> on <code>moves</code>; <code>opened</code>, <code>fixed</code> on <code>code_moves</code></td>
+<td><code>new</code>, <code>returned</code>, <code>fixed</code>, <code>dismissed</code>, <code>baseline</code> (a first scan's), <code>returned_after_gap</code>, <code>left_not_done</code> (out by a closure that is no progress, or out and since back; refused by <code>built_at</code>) on <code>moves</code>; <code>opened</code>, <code>fixed</code> on <code>code_moves</code></td>
 <td>Break down or filter <code>moves</code> and <code>code_moves</code></td>
 </tr>
 <tr>
@@ -1815,7 +1815,7 @@ answer).</p>
 </tr>
 <tr>
 <td>By <code>built_at</code></td>
-<td><code>fix_released</code> and <code>dismissed</code> are refused, and <code>severity</code> on <code>moves</code></td>
+<td><code>fix_released</code> and <code>dismissed</code> are refused, and on <code>moves</code>, <code>severity</code> and the move <code>left_not_done</code></td>
 </tr>
 <tr>
 <td>The catalog's <code>label</code> and <code>summary</code></td>
@@ -2122,7 +2122,7 @@ comments, and a second statement.</p>
 </tr>
 <tr>
 <td><code>projection</code></td>
-<td>Where the query projects: the count projected, the line's name, the pace read, each target with its value today and the day it is reached, and the line's points from today</td>
+<td>Where the query projects: the count projected, the line's name, the pace read (<code>days</code>, the count at their start as <code>from</code> and at their end as <code>to</code>, what first scans, and returns after a gap from before the window, brought in as <code>marks</code>, and <code>per_day</code>, which is <code>from</code> less <code>to</code> plus <code>marks</code> over <code>days</code>), each target with its value today and the day it is reached, and the line's points from today</td>
 </tr>
 <tr>
 <td><code>truncated</code></td>
@@ -2269,6 +2269,7 @@ and what was done:</p>
        COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed,
        COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan,
        COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap,
+       COUNT(*) FILTER (WHERE move = 'left_not_done') AS left_not_done,
        COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added,
        COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done
 FROM moves WHERE product = 'mine'
@@ -2291,6 +2292,10 @@ EVERY moved_at DAY SINCE DATE '2026-11-01'
 <td>The first answer's <code>projection.points</code>; the line runs to <code>no_fix_yet</code> and stops there</td>
 </tr>
 <tr>
+<td>The pace</td>
+<td>The line's own fall over the latest 14 days, less what first scans, and returns after a gap from before those days, brought in</td>
+</tr>
+<tr>
 <td>The day the floor is reached</td>
 <td><code>projection.targets[0].reached_on</code></td>
 </tr>
@@ -2299,8 +2304,8 @@ EVERY moved_at DAY SINCE DATE '2026-11-01'
 <td>The second query's columns, the display setting fixed and dismissed below zero</td>
 </tr>
 <tr>
-<td>First scan and Returned after a gap as dashed rules</td>
-<td>The display marking <code>first_scan</code> and <code>returned_after_a_gap</code></td>
+<td>First scan, Returned after a gap and Left not done as dashed rules</td>
+<td>The display marking <code>first_scan</code>, <code>returned_after_a_gap</code> and <code>left_not_done</code></td>
 </tr>
 <tr>
 <td>Added and done since day 0</td>
