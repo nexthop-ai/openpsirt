@@ -33,17 +33,42 @@ type Cell struct {
 	From, Through string
 	// Values is a value of each breakdown named, as a row writes it.
 	Values map[string]string
+	// Change asks for what changed between From and Through rather than one
+	// count: on moves and code_moves every move of their periods, in both
+	// directions; on backlog the difference between From's snapshot and
+	// Through's.
+	Change bool
 }
 
 // Counted is what a count counted: the table it was read from, the count
 // the cell holds worked out from the rows, and a page of the rows.
 type Counted struct {
 	Table string
-	// Count is the cell's count; Total is how many rows the list holds,
-	// which is the count but for a count of distinct issues or components.
+	// Count is the cell's count; Total is how many rows the list holds after
+	// its narrowing, which is the count but for a count of distinct issues or
+	// components, or a list narrowed.
 	Count int64
 	Total int
 	Rows  []CountedRow
+	// Moved is what a change holds of each move, in the catalog's order; on a
+	// backlog's change, joined and left. Nil for a count.
+	Moved []MovedCount
+	// Between is the snapshots a backlog's change compares, by the dates the
+	// answer writes them.
+	Between [2]string
+	// Summaries and Groups are the list's summaries and its rows grouped by
+	// component, where the listing asks for them.
+	Summaries []Summary
+	Groups    []CountedGroup
+}
+
+// MovedCount is how many of a change's rows moved one way: a move, which way
+// it takes the line, and whether the chart marks it rather than counting it.
+type MovedCount struct {
+	Move  string
+	Out   bool
+	Mark  bool
+	Count int
 }
 
 // CountedRow is one row behind a count: a move, an issue at a component on
@@ -64,6 +89,10 @@ type CountedRow struct {
 	Decision int64
 	// Occurrences is how many open findings it holds, on open_findings.
 	Occurrences int64
+	// Run is the run that moved it, on moves and backlog where a listing
+	// summarizes them: the one closing its finding on a move out, the one
+	// opening it otherwise; zero for none.
+	Run int64
 	// Code is the code finding counted, on a code finding table alone, where
 	// Moment is empty.
 	Code *CodeCounted
@@ -76,9 +105,22 @@ var movesOf = map[string]string{
 	finding.MovedRestored: moveReturnedAfterGap, finding.MovedDeparted: moveLeftNotDone,
 }
 
+// The moves of a backlog's change: an issue at a component in the later
+// snapshot and not the earlier, or the reverse.
+const (
+	MoveJoined = "joined"
+	MoveLeft   = "left"
+)
+
 // MovedOut is whether a move takes an issue off the backlog.
 func MovedOut(move string) bool {
-	return move == moveFixed || move == moveDismissed || move == moveLeftNotDone
+	return move == moveFixed || move == moveDismissed || move == moveLeftNotDone || move == MoveLeft
+}
+
+// marked is whether a chart marks a move rather than counting it: what a
+// first scan brought, a return after a gap, and a departure not done.
+func marked(move string) bool {
+	return move == moveBaseline || move == moveReturnedAfterGap || move == moveLeftNotDone
 }
 
 // RunCounted answers the rows behind one count of a checked query, read the
@@ -86,9 +128,9 @@ func MovedOut(move string) bool {
 // told each issue at a component it counts, and an open_findings count from
 // the statement the answer runs, ungrouped. The list therefore holds what the
 // count counted, under the same filters and the subject's visibility. A page
-// of limit rows from offset is kept; a limit of zero or less keeps every row.
+// of the rows is kept as the listing asks.
 func (s *Store) RunCounted(ctx context.Context, subject access.Subject, q Checked, scope finding.Scope,
-	within finding.Within, cell Cell, limit, offset int) (Counted, error) {
+	within finding.Within, cell Cell, listing Listing) (Counted, error) {
 	m, values, err := q.counting(cell)
 	if err != nil {
 		return Counted{}, err
@@ -97,9 +139,12 @@ func (s *Store) RunCounted(ctx context.Context, subject access.Subject, q Checke
 		return Counted{}, errCode
 	}
 	if q.every != nil {
-		return s.countedOverTime(ctx, subject, q, scope, within, cell, m, values, limit, offset)
+		return s.countedOverTime(ctx, subject, q, scope, within, cell, m, values, listing)
 	}
-	return s.countedOpen(ctx, subject, q, cell, m, values, limit, offset)
+	if len(listing.Narrow) > 0 {
+		return Counted{}, refusal.Errorf("a list of what is open now is not narrowed: leave narrow out")
+	}
+	return s.countedOpen(ctx, subject, q, cell, m, values, listing.Limit, listing.Offset)
 }
 
 // errCode is a count of a code finding table asked of RunCounted, which reads
@@ -153,18 +198,52 @@ func (c Checked) counting(cell Cell) (checkedMeasure, map[string]any, error) {
 			if through.Before(from) {
 				return checkedMeasure{}, nil, refusal.Errorf("through is the last period, on or after from")
 			}
-			if c.every != nil && (c.every.table.Name == Backlog || c.every.table.Name == CodeFindings) &&
+			if !cell.Change && c.every != nil && (c.every.table.Name == Backlog || c.every.table.Name == CodeFindings) &&
 				!through.Equal(from) {
-				return checkedMeasure{}, nil, refusal.Errorf("a count of %s is one snapshot: send from alone",
-					c.every.table.Name)
+				return checkedMeasure{}, nil, refusal.Errorf("a count of %s is one snapshot: send from alone, "+
+					"or change=true for the difference between two", c.every.table.Name)
 			}
 		}
+	}
+	if cell.Change {
+		return c.changing(cell)
 	}
 	m, err := c.cellMeasure(cell.Measure)
 	if err != nil {
 		return checkedMeasure{}, nil, err
 	}
 	values, err := c.cellValues(cell.Values)
+	if err != nil {
+		return checkedMeasure{}, nil, err
+	}
+	return m, values, nil
+}
+
+// changing checks a cell asking for a change: over time, every move of a
+// moves table, its count left out, or the difference between two snapshots
+// of a backlog count.
+func (c Checked) changing(cell Cell) (checkedMeasure, map[string]any, error) {
+	table := c.table()
+	switch {
+	case c.every == nil || table == CodeFindings:
+		return checkedMeasure{}, nil, refusal.Errorf("a change is read from moves, code_moves or backlog over time, "+
+			"and this query reads %s: send a query of one of those", table)
+	case table == Backlog && (cell.Through == "" || cell.Through == cell.From):
+		return checkedMeasure{}, nil, refusal.Errorf("a change of backlog compares two snapshots: send through, " +
+			"a later period than from")
+	case table != Backlog && cell.Measure != "":
+		return checkedMeasure{}, nil, refusal.Errorf("a change of %s lists every move, whatever it counts: "+
+			"leave count out", table)
+	}
+	values, err := c.cellValues(cell.Values)
+	if err != nil {
+		return checkedMeasure{}, nil, err
+	}
+	if table != Backlog {
+		// Every move the query keeps: no count's own conditions.
+		return checkedMeasure{}, values, nil
+	}
+	m, err := c.cellMeasure(cell.Measure)
 	if err != nil {
 		return checkedMeasure{}, nil, err
 	}
@@ -233,18 +312,28 @@ func (c Checked) cellValues(asked map[string]string) (map[string]any, error) {
 // countedOverTime is the rows behind a count of backlog or moves: the
 // burndown the answer reads, worked out again with each issue at a component
 // it counts told, kept to the cell's periods and values and the count's own
-// conditions.
+// conditions. Moves by the day moved are read from the walk told only the
+// cell's periods (finding.Store.BurndownMovesIn), whose moves there are the
+// whole walk's.
 func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q Checked, scope finding.Scope,
-	within finding.Within, cell Cell, m checkedMeasure, values map[string]any, limit, offset int) (Counted, error) {
+	within finding.Within, cell Cell, m checkedMeasure, values map[string]any, listing Listing) (Counted, error) {
 	e := q.every
 	out := Counted{Table: e.table.Name, Rows: []CountedRow{}}
-	rows, dated, spans, err := s.toldOverTime(ctx, subject, q, scope, within)
-	if err != nil {
-		return Counted{}, err
-	}
 	through := cell.Through
 	if through == "" {
 		through = cell.From
+	}
+	var window *[2]time.Time
+	if e.table.Name == Moves && e.column.Name != fieldBuiltAt {
+		// Both dates were checked with the cell. The first period starts a
+		// unit before the day it is dated by ends.
+		from, _ := time.Parse(time.DateOnly, cell.From)
+		last, _ := time.Parse(time.DateOnly, through)
+		window = &[2]time.Time{unitSteps[e.unit].Back(1, from.AddDate(0, 0, 1)), last}
+	}
+	rows, dated, spans, err := s.toldOverTime(ctx, subject, q, scope, within, window)
+	if err != nil {
+		return Counted{}, err
 	}
 	// The days of each period dated inside the range.
 	var days []span
@@ -257,6 +346,9 @@ func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q C
 	if len(days) == 0 {
 		// The answer has no such period: an empty selection answers no
 		// periods at all, and a period not in the answer counts nothing.
+		if cell.Change {
+			out.Moved = []MovedCount{}
+		}
 		return out, nil
 	}
 	inDays := func(day int) bool {
@@ -270,7 +362,8 @@ func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q C
 		return !named || asked == value
 	}
 	var listed []CountedRow
-	if e.table.Name == Moves {
+	switch {
+	case e.table.Name == Moves:
 		chosen := map[string][]any{}
 		moves := e.moves
 		if len(moves) == 0 {
@@ -304,24 +397,16 @@ func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q C
 			listed = append(listed, CountedRow{Day: dated[each.Day], Move: move, Band: band,
 				Moment: each.Moment, Decision: each.Decision})
 		}
-	} else {
-		chosen := e.backlogKept()
+	case cell.Change:
+		before, after := days[0].to-1, days[len(days)-1].to-1
+		out.Between = [2]string{dated[before], dated[after]}
+		listed = heldChange(e, rows.Held, before, after, dated, kept)
+	default:
 		snapshot := days[len(days)-1].to - 1
-		for _, each := range rows.Held {
-			if snapshot < each.From || snapshot >= each.To {
-				continue
-			}
-			band, fixed, dismissed := finding.Band(each.Severity), each.Fixed, !each.Left
-			if !kept(fieldSeverity, band, chosen[fieldSeverity]) || !kept(fieldFixReleased, fixed, chosen[fieldFixReleased]) ||
-				!kept(fieldDismissed, dismissed, chosen[fieldDismissed]) {
-				continue
-			}
-			listed = append(listed, CountedRow{Day: dated[snapshot], Band: band,
-				FixReleased: &fixed, Dismissed: &dismissed, Moment: each.Moment})
-		}
+		listed = heldAt(e, rows.Held, snapshot, dated, kept)
 	}
 	rank := map[string]int{}
-	for i, each := range moveValues {
+	for i, each := range append(slices.Clone(moveValues), MoveJoined, MoveLeft) {
 		rank[each] = i
 	}
 	slices.SortStableFunc(listed, func(a, b CountedRow) int {
@@ -333,22 +418,95 @@ func (s *Store) countedOverTime(ctx context.Context, subject access.Subject, q C
 			cmp.Compare(a.Moment.Identifying, b.Moment.Identifying),
 		)
 	})
-	out.Count, out.Total = int64(len(listed)), len(listed)
-	out.Rows = paged(listed, limit, offset)
-	return out, nil
+	out.Count = int64(len(listed))
+	if cell.Change {
+		out.Moved = movedCounts(listed, rank)
+	}
+	return s.listed(ctx, subject, out, listed, listing)
+}
+
+// heldAt is the issues at components a backlog count holds at one snapshot.
+func heldAt(e *everyChecked, held []finding.BurnHeld, snapshot int, dated []string,
+	kept func(string, any, []any) bool) []CountedRow {
+	chosen := e.backlogKept()
+	var out []CountedRow
+	for _, each := range held {
+		if snapshot < each.From || snapshot >= each.To {
+			continue
+		}
+		band, fixed, dismissed := finding.Band(each.Severity), each.Fixed, !each.Left
+		if !kept(fieldSeverity, band, chosen[fieldSeverity]) || !kept(fieldFixReleased, fixed, chosen[fieldFixReleased]) ||
+			!kept(fieldDismissed, dismissed, chosen[fieldDismissed]) {
+			continue
+		}
+		out = append(out, CountedRow{Day: dated[snapshot], Band: band,
+			FixReleased: &fixed, Dismissed: &dismissed, Moment: each.Moment})
+	}
+	return out
+}
+
+// heldChange is the difference between two snapshots of a backlog count:
+// each issue at a component the later holds and the earlier does not has
+// joined it, as the later holds it, and each the earlier holds and the later
+// does not has left it, as the earlier held it.
+func heldChange(e *everyChecked, held []finding.BurnHeld, before, after int, dated []string,
+	kept func(string, any, []any) bool) []CountedRow {
+	type issueAt struct {
+		vulnerability int64
+		component     string
+	}
+	keyOf := func(r CountedRow) issueAt { return issueAt{r.Moment.VulnerabilityID, r.Moment.Identifying} }
+	was, is := heldAt(e, held, before, dated, kept), heldAt(e, held, after, dated, kept)
+	wasHeld, isHeld := map[issueAt]bool{}, map[issueAt]bool{}
+	for _, r := range was {
+		wasHeld[keyOf(r)] = true
+	}
+	for _, r := range is {
+		isHeld[keyOf(r)] = true
+	}
+	var out []CountedRow
+	for _, r := range is {
+		if !wasHeld[keyOf(r)] {
+			r.Move = MoveJoined
+			out = append(out, r)
+		}
+	}
+	for _, r := range was {
+		if !isHeld[keyOf(r)] {
+			r.Move, r.Day = MoveLeft, dated[after]
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// movedCounts is how many rows of a change each move holds, in the order the
+// rows sort by.
+func movedCounts(rows []CountedRow, rank map[string]int) []MovedCount {
+	counts := map[string]int{}
+	for _, r := range rows {
+		counts[r.Move]++
+	}
+	out := make([]MovedCount, 0, len(counts))
+	for move, n := range counts {
+		out = append(out, MovedCount{Move: move, Out: MovedOut(move), Mark: marked(move), Count: n})
+	}
+	slices.SortFunc(out, func(a, b MovedCount) int { return cmp.Compare(rank[a.Move], rank[b.Move]) })
+	return out
 }
 
 // toldOverTime is every issue at a component a query over time counts, told
 // by the walk its answer reads: the burndown, or the trend by build date. With
 // them come the date each point is written as, and the points each period
-// holds.
+// holds. Given a window, the burndown is told only the moves of its days.
 func (s *Store) toldOverTime(ctx context.Context, subject access.Subject, q Checked, scope finding.Scope,
-	within finding.Within) (*finding.BurnRows, []string, []span, error) {
+	within finding.Within, window *[2]time.Time) (*finding.BurnRows, []string, []span, error) {
 	e := q.every
 	var ends []time.Time
 	var rows *finding.BurnRows
 	var spans []span
-	if e.column.Name == fieldBuiltAt {
+	switch e.column.Name {
+	case fieldBuiltAt:
 		trended, err := ingest.NewStore(s.db).BuiltTrendRows(ctx, subject, scope, within, unitSteps[e.unit], e.since)
 		if err != nil {
 			return nil, nil, nil, err
@@ -359,9 +517,17 @@ func (s *Store) toldOverTime(ctx context.Context, subject access.Subject, q Chec
 			ends = append(ends, p.At)
 			spans = append(spans, span{from: i, to: i + 1})
 		}
-	} else {
-		b, told, err := finding.NewStore(s.db).BurndownRows(ctx, subject, scope, e.since, e.least, within,
-			e.splitsFix(q.measures))
+	default:
+		var b *finding.Burndown
+		var told *finding.BurnRows
+		var err error
+		if window != nil {
+			b, told, err = finding.NewStore(s.db).BurndownMovesIn(ctx, subject, scope, e.since, e.least, within,
+				window[0], window[1])
+		} else {
+			b, told, err = finding.NewStore(s.db).BurndownRows(ctx, subject, scope, e.since, e.least, within,
+				e.splitsFix(q.measures))
+		}
 		if err != nil {
 			return nil, nil, nil, err
 		}

@@ -6605,7 +6605,11 @@ export interface paths {
          *
          *     By `built_at`, a move is the difference between a period's snapshot and the one before, read by the trend by build date's own pass. On `code_findings`, a row a code finding not fixed at the period's snapshot; on `code_moves`, one opened or fixed in the period; on `code_releases`, one a release counts, with every state it stands in there. A code finding table is read only by a reader of security testing material, and a product named whose material you do not read is refused with 403.
          *
-         *     A range on `backlog` or `code_findings`, whose counts are snapshots, a value of a field the query does not break down by, and a period on a count of what is open now, are refused with 422.
+         *     `change` lists what moved a line over a dragged range rather than one count. On `moves` it is every move of the periods from `from` through `through`, in both directions, so the moves in less the moves out, marks included, are what the backlog line drawn beside them moved by from the period before `from` to `through`. `moved` holds each move's count. On `backlog` it is the issues at components held by one of the two snapshots and not the other, as `joined` and `left`, and `between` names the two. `count` is left out of a change on `moves`.
+         *
+         *     On `moves` and `backlog`, `summaries` spread every row of the list over its move, day, severity, component, build and run, most first, before any page is cut. `narrow` keeps the rows at one key of a summary; `count` and `moved` stay the whole list's, and `total`, `summaries` and `groups` are the narrowed rows'. `grouped` adds the rows grouped by component, each with its first rows.
+         *
+         *     A range on `backlog` or `code_findings` without `change`, whose counts are snapshots, a value of a field the query does not break down by, a period on a count of what is open now, `change` on another table or without a later `through`, and `narrow` on a table without summaries, are refused with 422.
          *
          *     Read with your own visibility, so two people opening one count may get different lists.
          *
@@ -6629,7 +6633,7 @@ export interface paths {
         };
         /**
          * Export what a chart query's count counted
-         * @description Every row behind one count of a chart query's answer, as a file: the list `GET /v1/query/counted` pages, read the same way. A plain link fetches it. The file states the query, the count, its period and values, and how many rows it holds.
+         * @description Every row behind one count of a chart query's answer, as a file: the list `GET /v1/query/counted` pages, read the same way, `change` included. A plain link fetches it. The file states the query, the count, its period and values, and how many rows it holds.
          *
          *     Read with your own visibility, so two people opening one count may get different files.
          *
@@ -9943,16 +9947,22 @@ export interface components {
              * @example https://example.com/schemas/CountedBody.json
              */
             readonly $schema?: string;
+            /** @description On a change of backlog, the two snapshots compared, by the dates the answer writes them */
+            between?: string[] | null;
             /**
              * Format: int64
              * @description The count, worked out from the rows: the number the chart draws for this cell
              */
             count: number;
+            /** @description On moves and backlog with grouped, the rows narrowed by component: thirty components at most, each with its first five rows */
+            groups?: components["schemas"]["CountedGroupBody"][] | null;
             /**
              * Format: int64
              * @description The page size asked
              */
             limit: number;
+            /** @description On a change, how many rows each move holds; the line the moves explain moved by those in less those out */
+            moved?: components["schemas"]["CountedMovedBody"][] | null;
             /**
              * Format: int64
              * @description The rows skipped
@@ -9962,6 +9972,8 @@ export interface components {
             query: components["schemas"]["QueryBody"];
             /** @description A page of the rows: on moves and backlog by day, move, severity worst first, then issue; on a code finding table by day or release, move, tier, then occurrence; on open_findings by issue, product, component, then where it sits */
             rows: components["schemas"]["CountedRowBody"][] | null;
+            /** @description On moves and backlog, how the rows narrowed spread over each field */
+            summaries?: components["schemas"]["CountedSummaryBody"][] | null;
             /** @description The table the count was read from: open_findings, backlog, moves, code_findings, code_moves or code_releases */
             table: string;
             /**
@@ -9978,6 +9990,19 @@ export interface components {
             id: number;
             /** @description Its outcome */
             outcome: string;
+        };
+        CountedGroupBody: {
+            /** @description Its first rows, in the list's order; narrow to the component for the rest */
+            first: components["schemas"]["CountedRowBody"][] | null;
+            /** @description The component's identifying name, as narrow takes it */
+            key: string;
+            /** @description The component's name */
+            label: string;
+            /**
+             * Format: int64
+             * @description How many rows it holds
+             */
+            rows: number;
         };
         CountedListBodyAuditedBody: {
             /**
@@ -10034,6 +10059,19 @@ export interface components {
              * @description The total, so a page says what it is a page of
              */
             total: number;
+        };
+        CountedMovedBody: {
+            /**
+             * Format: int64
+             * @description How many rows moved so
+             */
+            count: number;
+            /** @description Whether the burndown marks it rather than counting it as work: baseline, returned_after_gap and left_not_done */
+            mark: boolean;
+            /** @description The move, as the catalog's move field names it; on a change of backlog, joined or left */
+            move: string;
+            /** @description Whether it takes an issue at a component off the count: fixed, dismissed, left_not_done or left */
+            out: boolean;
         };
         CountedRowBody: {
             /** @description The branch or tag of that finding */
@@ -10120,6 +10158,28 @@ export interface components {
             variant?: string;
             /** @description The component's version */
             version?: string;
+        };
+        CountedSummaryBody: {
+            /** @description The values holding the most rows, most first, fifty at most */
+            entries: components["schemas"]["CountedSummaryEntryBody"][] | null;
+            /** @description The field: move, day, severity, component, build or run */
+            field: string;
+            /**
+             * Format: int64
+             * @description How many values the rows hold
+             */
+            values: number;
+        };
+        CountedSummaryEntryBody: {
+            /** @description The value as narrow takes it: a component's identifying name, a build's or run's identifier, none for no run */
+            key: string;
+            /** @description The value in words: a component's name, a build as product, branch or tag and variant, a run as the upload it read */
+            label: string;
+            /**
+             * Format: int64
+             * @description How many rows hold it
+             */
+            rows: number;
         };
         CounterBody: {
             /** @description Approved decisions about this issue at other occurrences, counted by outcome */
@@ -27997,6 +28057,12 @@ export interface operations {
                 through?: string;
                 /** @description A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it */
                 value?: string[] | null;
+                /** @description List what changed from from through through rather than one count: on moves and code_moves every move of those periods in both directions, count left out; on backlog the issues at components that joined or left the count between from's snapshot and through's */
+                change?: boolean;
+                /** @description On moves and backlog, keep only the rows at one value of a summary's field, as field:key, such as component:linux-image or run:12: move, day, severity, component, build or run, with the key the summary gives. One a field at most */
+                narrow?: string[] | null;
+                /** @description On moves and backlog, also answer the rows grouped by component: the components holding most, each with its first rows */
+                grouped?: boolean;
                 /** @description The number returned */
                 limit?: number;
                 /** @description The number skipped */
@@ -28043,6 +28109,8 @@ export interface operations {
                 through?: string;
                 /** @description A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it */
                 value?: string[] | null;
+                /** @description List what changed from from through through rather than one count: on moves and code_moves every move of those periods in both directions, count left out; on backlog the issues at components that joined or left the count between from's snapshot and through's */
+                change?: boolean;
             };
             header?: never;
             path: {

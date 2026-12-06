@@ -2,12 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../api/client";
 import type { Answer, CountedRow } from "../../api/chartQuery";
 import { countedAt } from "../../app/routes";
 import { location, mounted, screen, serve, settle } from "../../test/mount";
 import { DefinedChart } from "../../ui/chart/Chart";
+import { BANDS } from "../../ui/severities";
 import { Counted } from "./Counted";
+
+// Bands named once, from the ladder.
+const [critical, high] = BANDS;
 
 const mount = mounted();
 
@@ -82,13 +87,12 @@ describe("what a count counted", () => {
     expect(sent.params.query).toMatchObject({ ...asked, offset: 0 });
     const rows = [...mount.host().querySelectorAll("tbody tr")];
     expect(rows.map((row) => row.textContent)).toEqual([
-      "2026-03-02fixedCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 2Run 3upgraded",
-      "2026-03-02dismissedCVE-2026-9libyang 2.1Highsonic · master · broadcomRun 2—not-applicable",
+      "2026-03-02fixedCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 3upgraded",
+      "2026-03-02dismissedCVE-2026-9libyang 2.1Highsonic · master · broadcom—not-applicable",
     ]);
     const links = [...(rows[1]?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"));
     expect(links).toEqual([
       "/products/sonic/branches-and-tags/master/variants/broadcom/findings/CVE-2026-9/components/libyang?version=2.1",
-      "/products/sonic/branches-and-tags/master/variants/broadcom/runs/2",
       "/decisions/11",
     ]);
     const files = [...mount.host().querySelectorAll(".screen-head a")].map((a) =>
@@ -99,14 +103,23 @@ describe("what a count counted", () => {
   });
 
   it("names the upload each run read, a rescan, or the run alone", async () => {
-    const read: CountedRow = { ...fixed, opened_upload: 7, closed_rescan: true };
-    served([read, fixed], 2);
+    // A move in by the run opening it, a move out by the run closing it.
+    const joined: CountedRow = {
+      ...fixed,
+      move: "new",
+      closed_run: undefined,
+      closed_because: undefined,
+      opened_upload: 7,
+    };
+    const rescanned: CountedRow = { ...fixed, closed_rescan: true };
+    served([joined, rescanned, fixed], 3);
     mount.render(screen(<Counted />, countedAt(asked)));
     await settle();
     const rows = [...mount.host().querySelectorAll("tbody tr")];
     expect(rows.map((row) => row.textContent)).toEqual([
-      "2026-03-02fixedCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 2 · Upload 7Run 3 · Rescanupgraded",
-      "2026-03-02fixedCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 2Run 3upgraded",
+      "2026-03-02newCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 2 · Upload 7",
+      "2026-03-02fixedCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 3 · Rescanupgraded",
+      "2026-03-02fixedCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 3upgraded",
     ]);
     const upload = [...(rows[0]?.querySelectorAll("a") ?? [])].find((a) =>
       a.textContent?.startsWith("Upload"),
@@ -114,8 +127,8 @@ describe("what a count counted", () => {
     expect(upload?.getAttribute("href")).toBe(
       "/products/sonic/branches-and-tags/master/variants/broadcom/uploads/7/changes",
     );
-    const older = [...(rows[1]?.querySelectorAll("a") ?? [])].find(
-      (a) => a.textContent === "Run 2",
+    const older = [...(rows[2]?.querySelectorAll("a") ?? [])].find(
+      (a) => a.textContent === "Run 3",
     );
     expect(older?.getAttribute("title")).toBe(
       "Ran before runs recorded their upload, or its upload failed",
@@ -181,6 +194,182 @@ describe("what a count counted", () => {
   });
 });
 
+describe("what a dragged range changed", () => {
+  const range = {
+    text: "SELECT moved_at, COUNT(*) FROM moves EVERY moved_at DAY LAST 7 DAYS",
+    from: "2026-03-01",
+    through: "2026-03-02",
+    change: true,
+  };
+  const line = { label: "Open", was: 10, is: 6, since: "2026-02-28", to: "2026-03-02" };
+  const joined: CountedRow = {
+    ...fixed,
+    move: "new",
+    closed_run: undefined,
+    closed_because: undefined,
+  };
+
+  // A change answered with its moves by kind, and whatever else is given.
+  function changed(moved: { move: string; out: boolean; count: number }[], more = {}) {
+    return serve((path, init) => {
+      if (path !== "/v1/query/counted") return undefined;
+      const query = (init as { params: { query: { offset: number; limit: number } } }).params.query;
+      const count = moved.reduce((sum, m) => sum + m.count, 0);
+      return {
+        data: {
+          query: {
+            from: "moves",
+            where: [{ field: "component", values: ["linux*"], exclude: true }],
+          },
+          table: "moves",
+          count,
+          total: count,
+          limit: query.limit,
+          offset: query.offset,
+          rows: [fixed, joined],
+          moved: moved.map((m) => ({ ...m, mark: false })),
+          ...more,
+        },
+      };
+    });
+  }
+
+  it("states the line's move before its rows are read", async () => {
+    vi.spyOn(api, "GET").mockImplementation(() => new Promise(() => undefined));
+    mount.render(
+      screen(<Counted />, {
+        pathname: "/analytics/counted",
+        search: countedAt(range, "/analytics/findings-burndown").split("?")[1],
+        state: { line, query: { where: [{ field: "severity", values: [critical, high] }] } },
+      }),
+    );
+    await settle();
+    expect(mount.host().querySelector("h2")?.textContent).toBe(
+      "Open fell from 10 on 2026-02-28 to 6 on 2026-03-02 (\u22124)",
+    );
+    expect(
+      [...mount.host().querySelectorAll(".counted-filters li")].map((li) => li.textContent),
+    ).toEqual(["Every product", `${critical}, ${high}`]);
+    const back = mount.host().querySelector(".screen-head .back");
+    expect(back?.textContent).toBe("← Findings burndown");
+    expect(back?.getAttribute("href")).toBe("/analytics/findings-burndown");
+  });
+
+  it("lists what left and what joined, each narrowing the rows to it", async () => {
+    const spy = changed([
+      { move: "fixed", out: true, count: 5 },
+      { move: "new", out: false, count: 1 },
+    ]);
+    mount.render(
+      screen(<Counted />, {
+        pathname: "/analytics/counted",
+        search: countedAt(range).split("?")[1],
+        state: { line },
+      }),
+    );
+    await settle();
+    expect(mount.host().querySelector("h2")?.textContent).toContain("Open fell from 10");
+    const sides = [...mount.host().querySelectorAll(".summary")].map((side) => side.textContent);
+    expect(sides).toEqual(["Left 5fixed5", "Joined 1new1"]);
+    expect(
+      [...mount.host().querySelectorAll(".counted-filters li")].map((li) => li.textContent),
+    ).toEqual(["Every product", "all severities", "excluding linux*"]);
+    const fixedOnly = [...mount.host().querySelectorAll(".summary button")].find((b) =>
+      b.textContent?.startsWith("fixed"),
+    );
+    await act(async () => (fixedOnly as HTMLElement | undefined)?.click());
+    await settle();
+    expect(location()).toContain("narrow=move%3Afixed");
+    const last = spy.mock.calls.at(-1)?.[1] as unknown as {
+      params: { query: Record<string, unknown> };
+    };
+    expect(last.params.query).toMatchObject({
+      change: true,
+      narrow: ["move:fixed"],
+      grouped: true,
+    });
+  });
+
+  it("claims no line its moves disagree with", async () => {
+    changed([
+      { move: "fixed", out: true, count: 3 },
+      { move: "new", out: false, count: 1 },
+    ]);
+    mount.render(
+      screen(<Counted />, {
+        pathname: "/analytics/counted",
+        search: countedAt(range).split("?")[1],
+        state: { line },
+      }),
+    );
+    await settle();
+    expect(mount.host().querySelector("h2")?.textContent).toBe(
+      "4 moves from 2026-03-01 through 2026-03-02, \u22122 net",
+    );
+  });
+
+  it("says once a value every row shares, in place of its column", async () => {
+    changed([{ move: "fixed", out: true, count: 2 }], {
+      summaries: [
+        { field: "severity", values: 1, entries: [{ key: "high", label: "high", rows: 2 }] },
+        {
+          field: "build",
+          values: 1,
+          entries: [{ key: "1", label: "sonic · master · broadcom", rows: 2 }],
+        },
+      ],
+    });
+    mount.render(screen(<Counted />, countedAt(range)));
+    await settle();
+    const heads = [...mount.host().querySelectorAll("thead th")].map((th) => th.textContent);
+    expect(heads).toEqual(["Day", "Move", "Issue", "Component", "Upload", "Why"]);
+    const chips = [...mount.host().querySelectorAll(".counted-filters li")].map(
+      (li) => li.textContent,
+    );
+    expect(chips).toEqual([
+      "Every product",
+      "all severities",
+      "excluding linux*",
+      "high",
+      "sonic · master · broadcom",
+    ]);
+  });
+
+  it("groups its rows by component, the rest of one a narrowing away", async () => {
+    const spy = changed([{ move: "fixed", out: true, count: 7 }], {
+      summaries: [
+        {
+          field: "component",
+          values: 2,
+          entries: [
+            { key: "libyang", label: "libyang", rows: 6 },
+            { key: "teamd", label: "teamd", rows: 1 },
+          ],
+        },
+      ],
+      groups: [
+        { key: "libyang", label: "libyang", rows: 6, first: [fixed] },
+        { key: "teamd", label: "teamd", rows: 1, first: [fixed] },
+      ],
+    });
+    mount.render(screen(<Counted />, countedAt(range)));
+    await settle();
+    expect(
+      [...mount.host().querySelectorAll(".counted-group > summary")].map((s) => s.textContent),
+    ).toEqual(["libyang6", "teamd1"]);
+    const rest = [...mount.host().querySelectorAll(".counted-group button")].find(
+      (b) => b.textContent === "All 6 in libyang",
+    );
+    await act(async () => (rest as HTMLElement | undefined)?.click());
+    await settle();
+    expect(location()).toContain("narrow=component%3Alibyang");
+    const last = spy.mock.calls.at(-1)?.[1] as unknown as {
+      params: { query: Record<string, unknown> };
+    };
+    expect(last.params.query.grouped).toBe(undefined);
+  });
+});
+
 describe("a chart whose counts open", () => {
   const moves: Answer = {
     columns: [
@@ -216,7 +405,7 @@ describe("a chart whose counts open", () => {
     await key("ArrowLeft");
     await key("Enter");
     expect(location()).toBe(
-      countedAt({ text: "q0", count: "moves", from: "2026-03-01", value: ["move:fixed"] }),
+      countedAt({ text: "q0", count: "moves", from: "2026-03-01", value: ["move:fixed"] }, "/"),
     );
   });
 

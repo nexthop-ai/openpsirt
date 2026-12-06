@@ -274,8 +274,13 @@ export const settingsAt = (section: string) => at("settingsSection", { section }
 export const chartBuilderAt = (definition: Definition = { layers: [], display: {} }) =>
   at("chartBuilder", {}, definitionParams(definition));
 
-// The list behind one count of a chart query's answer.
-export const countedAt = (asked: CountedAsked) => at("counted", {}, countedParams(asked));
+// The list behind one count of a chart query's answer, and the screen it was
+// opened from, which it links back to.
+export const countedAt = (asked: CountedAsked, back?: string) => {
+  const params = countedParams(asked);
+  if (back) params.set("back", back);
+  return at("counted", {}, params);
+};
 
 // The review queue, for one product, on one of its lists, or opened on the
 // decisions somebody made themselves or has to re-affirm.

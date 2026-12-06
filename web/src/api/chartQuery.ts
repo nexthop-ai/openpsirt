@@ -98,18 +98,24 @@ export function textFile(text: string, format: "csv" | "json"): string {
 
 // One count of a query's answer, as a link names it: the query's text, the
 // count's column, the period or range it sits in, and the breakdown values
-// of its series as field:value.
+// of its series as field:value. A change lists what moved a line over the
+// range instead; narrow keeps the rows at a summary's keys, as field:key.
 export type CountedAsked = {
   text: string;
   count?: string;
   from?: string;
   through?: string;
   value?: string[];
+  change?: boolean;
+  narrow?: string[];
 };
 
 // What one count counted, a page of it.
 export type Counted = Body<"CountedBody">;
 export type CountedRow = Body<"CountedRowBody">;
+export type CountedSummary = Body<"CountedSummaryBody">;
+export type CountedGroup = Body<"CountedGroupBody">;
+export type CountedMoved = Body<"CountedMovedBody">;
 
 // The parameters a count is asked by, empty ones left out.
 export function countedParams(asked: CountedAsked): URLSearchParams {
@@ -118,14 +124,18 @@ export function countedParams(asked: CountedAsked): URLSearchParams {
   if (asked.from) out.set("from", asked.from);
   if (asked.through) out.set("through", asked.through);
   for (const each of asked.value ?? []) out.append("value", each);
+  if (asked.change) out.set("change", "true");
+  for (const each of asked.narrow ?? []) out.append("narrow", each);
   return out;
 }
 
-// A page of what one count counted, with the reader's own visibility.
+// A page of what one count counted, with the reader's own visibility, and
+// where grouped, its rows grouped by component.
 export async function countedOf(
   asked: CountedAsked,
   limit: number,
   offset: number,
+  grouped = false,
 ): Promise<Counted> {
   return unwrap(
     await api.GET("/v1/query/counted", {
@@ -136,6 +146,9 @@ export async function countedOf(
           from: asked.from,
           through: asked.through,
           value: asked.value,
+          ...(asked.change ? { change: true } : {}),
+          ...(asked.narrow?.length ? { narrow: asked.narrow } : {}),
+          ...(grouped ? { grouped: true } : {}),
           limit,
           offset,
         },

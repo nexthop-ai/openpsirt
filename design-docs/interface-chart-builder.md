@@ -352,7 +352,8 @@ layer's query, the count, the period and the series' values.
 | A ring slice, a heatmap cell | Its value; a cell its two |
 | A number | Its count |
 | A count in a chart's table | Its row's period and values, or its series' and period |
-| A range dragged across a chart of moves | The first layer counting moves or code finding moves, from the first period inside the range to the last |
+| A range dragged across a chart of moves | The change over the first layer counting moves or code finding moves, from the first period inside the range to the last |
+| A range dragged across a backlog line with no moves beside it | The change of the line's first count between the snapshots at the first and last periods inside the range; one period alone is its count |
 
 | Rule | Reason |
 |---|---|
@@ -361,7 +362,10 @@ layer's query, the count, the period and the series' values.
 | A running total, the projection and a mark rule open nothing | None is one period's count |
 | A count by build date and a count of a code finding table open as any other | Each table a chart reads has a list |
 | A release's count in a state links to that state's code findings list, ahead of its own list | The code findings list is the screen a state is worked from |
-| On a chart of moves a drag inside the plot draws a range and opens it; the Ctrl wheel and the slider zoom it | A drag cannot both pan and pick a range |
+| On a chart of moves or of a backlog, a drag inside the plot draws a range and opens it, on any panel; the Ctrl wheel and the slider zoom it | A drag cannot both pan and pick a range |
+| The list opened links back to the screen as it stood, and is handed the series' name, its count, the query's filters, and the backlog line at both ends of a range | The list states its subject before its rows are read |
+| The line's ends handed are the period before the range and its last on a chart of moves, and the two snapshots otherwise; none for a line broken down | The moves of a period move the line from the one before |
+| One line under the chart says what a click and a drag open | A control nobody sees is a control nobody uses |
 | A press on the slider, a legend or the toolbox, or a touch, draws no range, and a drag stays no pan after a change of look or width | The slider zooms, and a swipe scrolls the page |
 | A click on a line between points names its series as a click on a point does | A line's own event carries no series id |
 | A chart that opens counts is in the tab order; Left and Right move along a series, Up and Down between series, each showing its readout, and Enter opens the point | A count reached only by pointer is no count a keyboard reaches |
@@ -425,6 +429,7 @@ descriptions define names for the API and are never a hover here.
 | When each open finding first showed up | On hover over Date opened |
 | When each one came in or left | On hover over Date moved |
 | Click to list, Click or drag to list | Ending a chart's readout, where its counts open |
+| Click a point or bar to see what's behind it; drag across days to explain a change. | Under a chart whose counts and ranges open; without the drag where only its counts do |
 | List them | On hover over a number |
 
 ## Tests
@@ -441,7 +446,7 @@ descriptions define names for the API and are never a hover here.
 | "a layer over the first query" | Each refusal |
 | "a chart's link" | The definition written and read back; a missing type and panel; a display edited by hand keeping only what the form offers; the bound in characters |
 | "the burndown written as a query and a display" | The burndown drawn from its definition in every projection case, with the series names its query gives, where its legends, panels, titles and slider sit and the id and click target of each series set aside |
-| "a click on a chart over time", "a click on a chart of what is open", "small multiples", "a range dragged across moves", "a chart's table" | Every drawn point of a series over time names its layer, count, period and value; a running total names nothing, and a chart by build date or of code findings opens as any other; a bar's step and part, a heatmap cell, a ring slice skipping an empty value, a number, a table row, a line of small multiples; a range from its first period inside to its last |
+| "a click on a chart over time", "a click on a chart of what is open", "small multiples", "a range dragged across moves", "a chart's table" | Every drawn point of a series over time names its layer, count, period and value; a running total names nothing, and a chart by build date or of code findings opens as any other; a bar's step and part, a heatmap cell, a ring slice skipping an empty value, a number, a table row, a line of small multiples; a range of moves from its first period inside to its last, the backlog line beside it from the period before, a line broken down claiming nothing; a range of a backlog as its two snapshots, one period as its count |
 | "a chart whose counts open" | A chart in the tab order whose keys and Enter open the point moved to; a chart of a table no list is read from out of it |
 | "a chart whose points open" | Through the chart's own pointer handler: a click on a line between points opens the nearest, with its series; a drag across the plot opens every point inside it and no click; a drag on the slider opens nothing; a change of look leaves a drag no pan; a key's point is said in the live region, as is a heatmap cell, a slice and a category bar |
 | "a chart of several panels over time" | In every burndown projection case: each panel's legend lists exactly that panel's series and marks, every series in one legend, each legend one scrolling line clear of every panel and above its own, and a panel's title above its legend |

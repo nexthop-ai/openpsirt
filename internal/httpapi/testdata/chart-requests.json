@@ -813,6 +813,18 @@
  },
  {
   "screen": "counted",
+  "name": "change of 7 days, grouped",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+moved_at%2C+move%2C+COUNT%28%2A%29+FROM+moves+WHERE+product+%3D+%27sonic%27+EVERY+moved_at+DAY+LAST+90+DAYS+GROUP+BY+move&change=true&from={today-7}&through={today}&grouped=true&limit=50"
+ },
+ {
+  "screen": "counted",
+  "name": "change of 7 days, narrowed to high",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+moved_at%2C+move%2C+COUNT%28%2A%29+FROM+moves+WHERE+product+%3D+%27sonic%27+EVERY+moved_at+DAY+LAST+90+DAYS+GROUP+BY+move&change=true&from={today-7}&through={today}&narrow=severity:high&limit=50"
+ },
+ {
+  "screen": "counted",
   "name": "backlog chart",
   "method": "POST",
   "path": "/v1/query",
@@ -831,6 +843,12 @@
   "name": "backlog high at a snapshot, file",
   "method": "GET",
   "path": "/v1/query/counted.csv?text=SELECT+as_of%2C+severity%2C+COUNT%28%2A%29+FROM+backlog+WHERE+product+%3D+%27sonic%27+EVERY+as_of+DAY+LAST+90+DAYS+GROUP+BY+severity&from={today-30}&value=severity:high"
+ },
+ {
+  "screen": "counted",
+  "name": "backlog change of 30 days, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+as_of%2C+severity%2C+COUNT%28%2A%29+FROM+backlog+WHERE+product+%3D+%27sonic%27+EVERY+as_of+DAY+LAST+90+DAYS+GROUP+BY+severity&change=true&from={today-30}&through={today}&limit=50"
  },
  {
   "screen": "counted",

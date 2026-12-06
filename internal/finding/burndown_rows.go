@@ -199,7 +199,7 @@ func (r *burnRecorder) spanEdge(rows []trendRow, answered map[momentKey]heldSpan
 func (s *Store) BurndownRows(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
 	least string, within Within, floor bool) (*Burndown, *BurnRows, error) {
 	rec := &burnRecorder{}
-	b, err := s.burndown(ctx, subject, scope, since, least, within, floor, rec)
+	b, err := s.burndown(ctx, subject, scope, since, least, within, floor, rec, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -336,7 +336,7 @@ func (s *Store) NameMoments(ctx context.Context, subject access.Subject, moments
 	if err := s.nameIssuesAndComponents(ctx, moments, out); err != nil {
 		return nil, err
 	}
-	reads, err := s.runsRead(ctx, runs)
+	reads, err := s.RunsRead(ctx, runs)
 	if err != nil {
 		return nil, err
 	}
@@ -418,8 +418,8 @@ func (s *Store) nameIssuesAndComponents(ctx context.Context, moments []BurnMomen
 	return nil
 }
 
-// runsRead is what each run read, by run.
-func (s *Store) runsRead(ctx context.Context, runs map[int64]bool) (map[int64]RunRead, error) {
+// RunsRead is what each run read, by run.
+func (s *Store) RunsRead(ctx context.Context, runs map[int64]bool) (map[int64]RunRead, error) {
 	out := map[int64]RunRead{}
 	ids := slices.Sorted(maps.Keys(runs))
 	err := database.IDsInBatches(ctx, ids, func(ctx context.Context, batch []int64) error {

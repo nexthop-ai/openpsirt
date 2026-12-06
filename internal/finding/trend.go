@@ -281,7 +281,7 @@ func (s *Store) trendNarrowing(ctx context.Context, subject access.Subject, prod
 }
 
 // momentsOf is the reduced moments of the findings a selection's trend reads,
-// open at or after since.
+// open at or after since, of the issues asked for where issues is not nil.
 //
 // The moments are reduced before anything is joined to them: a scan opens one
 // issue at every occurrence it reaches at the same instant, and on a real
@@ -304,22 +304,51 @@ func (s *Store) trendNarrowing(ctx context.Context, subject access.Subject, prod
 // stand for another's. With fixes, each moment also carries when its findings
 // had a fixed version.
 func (s *Store) momentsOf(ctx context.Context, narrow trendNarrowing, within Within, builds []int64,
-	since time.Time, byBuild, fixes bool) ([]trendRow, error) {
+	since time.Time, byBuild, fixes bool, issues []int64) ([]trendRow, error) {
+	if issues != nil && len(issues) == 0 {
+		return nil, nil
+	}
 	chunks, err := s.chunks(ctx, builds, `("f"."closed_at" IS NULL OR "f"."closed_at" > ?)`, since)
 	if err != nil {
 		return nil, err
 	}
-	narrowed := make([]*bun.SelectQuery, 0, len(chunks))
-	for _, chunk := range chunks {
-		one, err := narrow(ctx, s.buildMoments(chunk, byBuild, fixes),
-			`("f"."closed_at" IS NULL OR "f"."closed_at" > ?)`, since)
+	// The issues asked for, in batches; nil is one read of every issue.
+	batches := [][]int64{nil}
+	if issues != nil {
+		batches = batches[:0]
+		for start := 0; start < len(issues); start += database.BatchSize {
+			batches = append(batches, issues[start:min(start+database.BatchSize, len(issues))])
+		}
+	}
+	var rows []trendRow
+	for _, batch := range batches {
+		read, err := s.readMoments(ctx, narrow, chunks, since, byBuild, fixes, batch)
 		if err != nil {
 			return nil, err
 		}
-		narrowed = append(narrowed, one)
+		rows = append(rows, read...)
 	}
+	rows = mergedMoments(rows, byBuild)
+	if err := s.nameComponents(ctx, rows); err != nil {
+		return nil, err
+	}
+	return chosen(rows, within), nil
+}
+
+// readMoments is one read of the reduced moments of the builds' chunks, kept
+// to the issues asked for where any are.
+func (s *Store) readMoments(ctx context.Context, narrow trendNarrowing, chunks [][]int64, since time.Time,
+	byBuild, fixes bool, issues []int64) ([]trendRow, error) {
 	var moments *bun.SelectQuery
-	for _, one := range narrowed {
+	for _, chunk := range chunks {
+		one := s.buildMoments(chunk, byBuild, fixes)
+		if issues != nil {
+			one = one.Where(`"f"."vulnerability_id" IN (?)`, bun.List(issues))
+		}
+		one, err := narrow(ctx, one, `("f"."closed_at" IS NULL OR "f"."closed_at" > ?)`, since)
+		if err != nil {
+			return nil, err
+		}
 		if moments == nil {
 			moments = one
 		} else {
@@ -356,11 +385,7 @@ func (s *Store) momentsOf(ctx context.Context, narrow trendNarrowing, within Wit
 		Scan(ctx, &rows); err != nil {
 		return nil, fmt.Errorf("read what changed over time: %w", err)
 	}
-	rows = mergedMoments(rows, byBuild)
-	if err := s.nameComponents(ctx, rows); err != nil {
-		return nil, err
-	}
-	return chosen(rows, within), nil
+	return rows, nil
 }
 
 // buildMoments is these builds' findings reduced to moments, before the

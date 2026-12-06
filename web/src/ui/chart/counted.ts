@@ -177,38 +177,102 @@ function movesLayer(definition: Definition, answers: Answer[]): number {
   );
 }
 
-// Whether a chart lists the moves of a range dragged across it.
+// The layer drawing a backlog line over time, which a range dragged across a
+// chart with no moves compares two snapshots of.
+function backlogLayer(definition: Definition, answers: Answer[]): number {
+  return answers.findIndex(
+    (answer, i) => answer.query?.from === "backlog" && overTime(answer) && !!definition.layers[i],
+  );
+}
+
+// Whether a chart explains a range dragged across it: by its moves, or by
+// the two snapshots of its backlog line.
 export function rangeListable(definition: Definition, answers: Answer[]): boolean {
   const first = answers[0];
   return (
     !!first &&
     kindOf(definition.layers[0]?.show ?? "", first) === "time" &&
-    movesLayer(definition, answers) >= 0
+    (movesLayer(definition, answers) >= 0 || backlogLayer(definition, answers) >= 0)
   );
 }
 
-// The moves of every period from one day through another, both included, as
-// the chart dates them; nothing where no period of the moves falls inside.
+// The periods of an answer over time, in order.
+function periodsOf(answer: Answer): string[] {
+  return [...new Set((answer.rows ?? []).map((row) => String(row?.[0] ?? "")))].sort();
+}
+
+// What changed over every period from one day through another, both
+// included, as the chart dates them: every move of those periods, or where
+// the chart draws no moves, the difference between the backlog's snapshots
+// at the first and the last. One snapshot alone is its count. Nothing where
+// no period falls inside.
 export function countedOfRange(
   definition: Definition,
   answers: Answer[],
   from: string,
   through: string,
 ): CountedAsked | undefined {
-  const layer = movesLayer(definition, answers);
+  if (!rangeListable(definition, answers)) return undefined;
+  const moves = movesLayer(definition, answers);
+  const layer = moves >= 0 ? moves : backlogLayer(definition, answers);
   const answer = answers[layer];
-  if (!answer || !rangeListable(definition, answers)) return undefined;
-  const periods = [...new Set((answer.rows ?? []).map((row) => String(row?.[0] ?? "")))]
-    .filter((period) => period >= from && period <= through)
-    .sort();
+  if (!answer) return undefined;
+  const periods = periodsOf(answer).filter((period) => period >= from && period <= through);
   const start = periods[0];
   const end = periods.at(-1);
   if (start === undefined || end === undefined) return undefined;
-  return {
-    text: definition.layers[layer]?.q ?? "",
-    from: start,
-    ...(end !== start ? { through: end } : {}),
-  };
+  const text = definition.layers[layer]?.q ?? "";
+  if (moves >= 0) return { text, from: start, through: end, change: true };
+  const count = firstCount(answer);
+  return start === end
+    ? { text, count, from: start }
+    : { text, count, from: start, through: end, change: true };
+}
+
+// The backlog line a range explains, at both ends: where the chart draws its
+// moves, the period before the range and its last, since the moves of a
+// period move the line from the one before; otherwise the two snapshots
+// compared. Nothing where the line is broken down, or an end draws nothing.
+type LineMoved = { label: string; was: number; is: number; since: string; to: string };
+
+export function lineAcross(
+  definition: Definition,
+  answers: Answer[],
+  asked: CountedAsked,
+): LineMoved | undefined {
+  if (!asked.change || !asked.from || !asked.through) return undefined;
+  const layer = backlogLayer(definition, answers);
+  const answer = answers[layer];
+  if (!answer || breakdowns(answer).length > 0) return undefined;
+  const column = asked.count || firstCount(answer);
+  const line = timeSeries(definition, answers).find(
+    (drawn) => drawn.layer === layer && drawn.column === column,
+  );
+  if (!line) return undefined;
+  const ofMoves = movesLayer(definition, answers) >= 0;
+  const first = line.periods.indexOf(asked.from) - (ofMoves ? 1 : 0);
+  const last = line.periods.indexOf(asked.through);
+  const was = line.values[first];
+  const is = line.values[last];
+  const since = line.periods[first];
+  if (first < 0 || last < 0 || typeof was !== "number" || typeof is !== "number" || !since) {
+    return undefined;
+  }
+  return { label: line.label, was, is, since, to: asked.through };
+}
+
+// The count a hit on a series over time draws, and the series' name, for a
+// list to state before its rows arrive.
+export function drawnAt(
+  definition: Definition,
+  answers: Answer[],
+  hit: Hit,
+): { label: string; count: number } | undefined {
+  const first = answers[0];
+  if (!first || kindOf(definition.layers[0]?.show ?? "", first) !== "time") return undefined;
+  const drawn = timeSeries(definition, answers).find((each) => seriesIdOf(each) === hit.seriesId);
+  const count = drawn?.values[hit.dataIndex];
+  return drawn && typeof count === "number" ? { label: drawn.label, count } : undefined;
 }
 
 // The count a number of an answer without breakdowns names, by its column.
@@ -243,5 +307,31 @@ export function countedOfRow(
     count: column,
     from: typeof period === "string" ? period : undefined,
     value: valued(values),
+  };
+}
+
+// What a chart hands the list it opens, so the list states its subject at
+// once, before its rows are read: the series' name and the count it drew,
+// the line a range moved, and the query as members, whose filters it shows.
+export type Opened = {
+  label?: string;
+  count?: number;
+  line?: LineMoved;
+  query?: Answer["query"];
+};
+
+// What a chart hands the list a count or a range opens.
+export function openedOf(
+  definition: Definition,
+  answers: Answer[],
+  asked: CountedAsked,
+  drawn?: { label: string; count: number },
+): Opened {
+  const layer = definition.layers.findIndex((each) => each.q === asked.text);
+  const line = lineAcross(definition, answers, asked);
+  return {
+    ...(drawn ?? {}),
+    ...(line ? { line } : {}),
+    query: answers[layer]?.query,
   };
 }

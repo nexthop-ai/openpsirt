@@ -924,6 +924,34 @@ unmeasured; a page is 50 rows.
 | `open_findings` against its chart | The list ungroups the chart's statement and names its page, so it costs two to three times the chart's tens of milliseconds; the file, naming every row, up to eight times |
 | A code finding's version | Read with both values of the root flag named, as its name is, so PostgreSQL answers it through the index led by the build, the flag and the component. Without them the file of 3,600 code findings took 2,045 ms on PostgreSQL, against 93 |
 
+### A window of moves
+
+Justifies reading a list of moves by the day moved from the burndown walked over
+its range alone, and reading every issue past one batch
+(`design-docs/analytics-counted.md` § Windowed reads). The same estate and
+requests, with the change requests added, each engine on a disk-backed volume,
+one at a time. Before is the walk over the whole selection; after, the window.
+Other agents shared the machine, so a read the change leaves alone, such as a
+chart, moved by up to a third between the two runs: each list is read against
+its chart in the same run.
+
+| Read, before and after | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
+|---|--:|--:|--:|--:|
+| `moves` by move, the chart | 1,296 and 1,403 | 1,117 and 765 | 1,626 and 1,480 | 1,618 and 2,171 |
+| Fixes of one day, a page | 1,385 and 305 | 890 and 286 | 1,561 and 593 | 1,567 and 928 |
+| Moves of 30 days, a page | 1,329 and 1,309 | 798 and 932 | 1,567 and 1,267 | 1,641 and 1,901 |
+| Change of 7 days, grouped by component | 674 | 503 | 738 | 1,020 |
+| Change of 7 days, narrowed to one band | 654 | 476 | 719 | 947 |
+| `backlog` by severity, the chart | 1,299 and 1,344 | 931 and 730 | 1,514 and 1,595 | 1,592 and 2,011 |
+| Change of a backlog over 30 days, a page | 1,716 | 951 | 1,990 | 2,045 |
+
+| Reading | Detail |
+|---|---|
+| One day against its chart | A fifth to two fifths of the chart: the window reads the issues that moved that day, never the selection's history |
+| A week's change | About half its chart, summaries and groups included |
+| 30 days | Past one batch of issues, so every issue is read and the list costs its chart, as before. Read in batches of up to five, the same list took 1,318 ms on PostgreSQL and 2,431 on MariaDB |
+| A backlog change | Its chart and a tenth more, since both snapshots come from the whole walk |
+
 ## The upload a run read
 
 Justifies recording, as each scan run starts, the upload it read, and naming
