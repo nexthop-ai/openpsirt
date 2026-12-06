@@ -580,6 +580,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#names-by-their-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Names by their start
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1014,6 +1025,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#names-by-their-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Names by their start
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1256,9 +1278,9 @@ answer over time and need <code>EVERY</code>.</p>
 <pre><code class="language-sql">SELECT fix_state, COUNT(DISTINCT issue) FROM open_findings
 WHERE severity = 'critical' GROUP BY fix_state
 </code></pre>
-<p>Everything but the kernel:</p>
+<p>Everything but the kernel, every version of its package:</p>
 <pre><code class="language-sql">SELECT severity, COUNT(*) FROM open_findings
-WHERE product = 'sonic' AND component NOT IN ('linux') GROUP BY severity
+WHERE product = 'sonic' AND component NOT IN ('linux-image-*') GROUP BY severity
 </code></pre>
 <h3 id="open-findings-over-time">Open findings over time<a class="headerlink" href="#open-findings-over-time" title="Permanent link">&para;</a></h3>
 <table>
@@ -1551,7 +1573,7 @@ on, the values a closed field takes, and this deployment's bounds on one query.<
 </tr>
 <tr>
 <td><code>component</code></td>
-<td>Component names: the name a component holds, or one a build stated it under, at any version</td>
+<td>Component names: the name a component holds, or one a build stated it under, at any version; one ending in <code>*</code> is a start of names</td>
 <td>No</td>
 <td>Yes, one or several</td>
 </tr>
@@ -1613,6 +1635,67 @@ the rest. One component can hold most of an image's findings.</p>
 <p>A product left out names no one product, so <code>branch_or_tag</code>, <code>variant</code> and
 <code>release</code> beside it are refused. Leaving out every value of a closed field is
 refused.</p>
+<h3 id="names-by-their-start">Names by their start<a class="headerlink" href="#names-by-their-start" title="Permanent link">&para;</a></h3>
+<p>A <code>component</code> or <code>purl</code> value ending in <code>*</code> chooses every name or package
+identifier starting with the text before it, kept with <code>IN</code> or left out with
+<code>NOT IN</code>. Each kernel version is a package name of its own, so one start
+covers all of them.</p>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Chooses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>component</code> <code>'linux-image-*'</code></td>
+<td>Every component whose name, or a name a build you read stated it under, starts with <code>linux-image-</code></td>
+</tr>
+<tr>
+<td><code>purl</code> <code>'pkg:deb/debian/linux-image-*'</code> on <code>backlog</code> and <code>moves</code></td>
+<td>Every package whose identifier, with the version and qualifiers cut, starts with <code>pkg:deb/debian/linux-image-</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where</td>
+<td><code>component</code> on <code>open_findings</code>, <code>backlog</code> and <code>moves</code>; <code>purl</code> on <code>backlog</code> and <code>moves</code>. The catalog marks each such field <code>wildcard</code></td>
+</tr>
+<tr>
+<td>Position</td>
+<td>The <code>*</code> stands last; one anywhere else is refused</td>
+</tr>
+<tr>
+<td>Length</td>
+<td>A <code>component</code> start holds three or more characters; a <code>purl</code> start holds <code>pkg:</code>, the type and a slash, with no version or qualifiers</td>
+</tr>
+<tr>
+<td>Capitals</td>
+<td>Ignored, as for a whole name</td>
+</tr>
+<tr>
+<td>Other characters</td>
+<td>Each matches itself: <code>%</code>, <code>_</code>, <code>#</code> and <code>\</code> are no wildcards</td>
+</tr>
+<tr>
+<td><code>chosen</code></td>
+<td>Over time, names the packages a start kept</td>
+</tr>
+</tbody>
+</table>
+<p>Everything but the kernel over twelve weeks:</p>
+<pre><code class="language-sql">SELECT as_of, COUNT(*) FROM backlog
+WHERE product = 'sonic' AND component NOT IN ('linux-image-*') EVERY as_of WEEK LAST 12 WEEKS
+</code></pre>
 <p>Release over release, the twelve latest:</p>
 <pre><code class="language-sql">SELECT release, COUNT(*) FROM open_findings WHERE product = 'sonic'
 GROUP BY release ORDER BY release DESC LIMIT 12
@@ -1743,7 +1826,7 @@ with nothing in it as zero; the time column comes first.</p>
 </tr>
 <tr>
 <td><code>ecosystem</code>, <code>component</code>, <code>purl</code> on <code>backlog</code> and <code>moves</code></td>
-<td>One value or several, kept or left out</td>
+<td>One value or several, kept or left out; a <code>component</code> or <code>purl</code> ending in <code>*</code> is a start (§ Names by their start)</td>
 <td>Filter</td>
 </tr>
 <tr>
@@ -1922,8 +2005,9 @@ LIMIT 10
 <pre><code class="language-sql">SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'sonic'
 EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
 </code></pre>
-<p>Every keyword does what it does in SQL. Anything else SQL offers is refused,
-naming the character it starts at.</p>
+<p>Every keyword does what it does in SQL, but a <code>component</code> or <code>purl</code> value
+ending in <code>*</code>, which is a start of names (§ Names by their start). Anything else
+SQL offers is refused, naming the character it starts at.</p>
 <table>
 <thead>
 <tr>
@@ -2447,6 +2531,10 @@ syntax.</p>
 <tr>
 <td>Every value of a closed field left out</td>
 <td>Fewer values left out</td>
+</tr>
+<tr>
+<td>A <code>*</code> before the end of a <code>component</code> or <code>purl</code> value, a <code>component</code> start under three characters, a <code>purl</code> start without <code>pkg:</code>, a type and a slash or with a version or qualifiers, or a <code>*</code> in <code>component</code> on a code finding table</td>
+<td>A start such as <code>'linux-image-*'</code> or <code>'pkg:deb/debian/linux-image-*'</code>, or the whole source package name</td>
 </tr>
 <tr>
 <td>A breakdown over time the table does not offer, <code>sort</code> or <code>limit</code> over time, <code>opened_at</code> included</td>
