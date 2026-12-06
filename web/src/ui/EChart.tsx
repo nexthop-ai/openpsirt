@@ -137,21 +137,54 @@ function xOf(point: unknown): number | undefined {
   return Array.isArray(point) && typeof point[0] === "number" ? point[0] : undefined;
 }
 
+// An axis as the chart holds it: its kind, and its categories where it
+// has them.
+type Axis = { type?: string; data?: unknown[] };
+
+// The category at a place on an axis, where the axis holds categories.
+function categoryAt(axis: Axis | undefined, at: unknown): string | undefined {
+  if (axis?.type !== "category" || typeof at !== "number") return undefined;
+  const each = axis.data?.[at];
+  const name = (each as { value?: unknown } | null)?.value ?? each;
+  return name === undefined || name === null ? undefined : String(name);
+}
+
+// A place on an axis as said: a category's name, a time's day, or the value.
+function placeOn(axis: Axis | undefined, at: unknown): string {
+  if (at === undefined || at === null) return "";
+  const category = categoryAt(axis, at);
+  if (category !== undefined) return category;
+  if (typeof at === "number" && axis?.type === "time") {
+    return new Date(at).toISOString().slice(0, 10);
+  }
+  return String(at);
+}
+
 // readout is a point as a key reaches it: its series, where it sits, and
-// its count.
-function readout(series: Held | undefined, index: number): string {
+// its count. A slice names itself; a heatmap cell is its column, its row
+// and the count last; a bar on a category axis is the category.
+function readout(drawn: ECharts, series: Held | undefined, index: number): string {
+  const axes = drawn.getOption() as { xAxis?: Axis[]; yAxis?: Axis[] };
+  const held = series as (Held & { xAxisIndex?: number; yAxisIndex?: number }) | undefined;
+  const x = axes.xAxis?.[held?.xAxisIndex ?? 0];
+  const y = axes.yAxis?.[held?.yAxisIndex ?? 0];
   const point = pointsOf(series)[index];
+  const named = (point as { name?: unknown } | null)?.name;
   const value = (point as { value?: unknown } | null)?.value ?? point;
-  const [at, count] = Array.isArray(value) ? value : [undefined, value];
-  const where =
-    typeof at === "number"
-      ? new Date(at).toISOString().slice(0, 10)
-      : at === undefined
-        ? ""
-        : String(at);
-  return [series?.name, where, count === undefined || count === null ? "" : String(count)]
-    .filter((part) => part)
-    .join(", ");
+  const said = (part: unknown) => (part === undefined || part === null ? "" : String(part));
+  let parts: string[];
+  if (series?.type === "pie") {
+    parts = [said(named), said(value)];
+  } else if (series?.type === "heatmap" && Array.isArray(value)) {
+    parts = [placeOn(x, value[0]), placeOn(y, value[1]), said(value[value.length - 1])];
+  } else if (Array.isArray(value)) {
+    parts = [placeOn(x, value[0]), said(value[value.length - 1])];
+  } else {
+    // A bare count sits at its place on whichever axis holds categories.
+    const category = categoryAt(x, index) ?? categoryAt(y, index);
+    parts = [said(named ?? category), said(value)];
+  }
+  return [series?.name ?? "", ...parts].filter((part) => part).join(", ");
 }
 
 // The point of a series nearest an x, for a click on a line between points.
@@ -434,7 +467,7 @@ export function EChart({
     event.preventDefault();
     cursor.current = next;
     drawn.dispatchAction({ type: "showTip", seriesIndex: next.series, dataIndex: next.index });
-    say(readout(held[next.series], next.index));
+    say(readout(drawn, held[next.series], next.index));
   };
 
   return (

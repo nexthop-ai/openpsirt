@@ -4,7 +4,7 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ECharts, getInstanceByDom } from "echarts/core";
-import type { Paint } from "./chartbase";
+import type { ChartOption, Paint } from "./chartbase";
 import { EChart } from "./EChart";
 import type { Hit } from "./chart/counted";
 import { mounted } from "../test/mount";
@@ -326,6 +326,58 @@ describe("a chart whose points open", () => {
     document.documentElement.setAttribute("data-look", "dark");
     await act(async () => {});
     expect(panning()).toBe(false);
+  });
+
+  it("says a heatmap cell, a slice and a category bar as the chart names them", () => {
+    const said = (option: ChartOption) => {
+      mount.render(<EChart build={() => option} label="Open" height={300} onPick={vi.fn()} />);
+      const host = mount.host().querySelector<HTMLElement>(".echart");
+      act(() => {
+        host?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+      });
+      return mount.host().querySelector("[aria-live]")?.textContent;
+    };
+    expect(
+      said({
+        animation: false,
+        xAxis: { type: "category", data: ["Mon", "Tue"] },
+        yAxis: { type: "category", data: ["north", "south"] },
+        visualMap: { min: 0, max: 10, show: false },
+        series: [
+          {
+            type: "heatmap",
+            name: "Count",
+            data: [
+              [0, 0, 7],
+              [1, 1, 3],
+            ],
+          },
+        ],
+      }),
+    ).toBe("Count, Mon, north, 7");
+    expect(
+      said({
+        animation: false,
+        series: [
+          {
+            type: "pie",
+            name: "Open",
+            data: [
+              { name: "Fixed", value: 4 },
+              { name: "Waiting", value: 2 },
+            ],
+          },
+        ],
+      }),
+    ).toBe("Open, Fixed, 4");
+    expect(
+      said({
+        animation: false,
+        xAxis: { type: "category", data: ["kernel", "libyang"] },
+        yAxis: { type: "value" },
+        series: [{ type: "bar", name: "Open", data: [5, 2] }],
+      }),
+    ).toBe("Open, kernel, 5");
   });
 
   it("says each point a key moves to", () => {
