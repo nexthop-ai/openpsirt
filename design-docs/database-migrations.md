@@ -75,8 +75,7 @@ The chain is the baseline, then one migration per release.
 
 | Migration | What it is |
 |---|---|
-| 48 | The baseline: v0.14.0's schema, made at once on an empty database (§ The baseline) |
-| 49 | v0.14.0's schema into v0.15.0's |
+| 49 | The baseline: v0.15.0's schema, made at once on an empty database (§ The baseline) |
 | 50 | v0.15.0's schema and rows into v0.16.0's |
 | 51 | v0.16.x's schema into v0.17.0's, edited until a tag ships it |
 
@@ -94,20 +93,20 @@ first.
 
 ## The baseline
 
-Migration 48 makes v0.14.0's schema directly. It is numbered as v0.14.0's last
-migration, so a database v0.14.0 built has it recorded and applies only what
+Migration 49 makes v0.15.0's schema directly. It is numbered as v0.15.0's last
+migration, so a database v0.15.x built has it recorded and applies only what
 follows. A fresh install applies it and every migration after it.
 
 | Rule | Reason |
 |---|---|
 | Each table is made by one declaration, beside the migration, grouped by area with the reasoning for its shape | The migration names every table after every table it points at |
-| v0.14.0's record of its schema holds the baseline | On each engine it builds exactly v0.14.0's columns, constraints and indexes, and the schema test fails on any line either side lacks. On SQLite a constraint's name lives only in its table's text, which the test does not read: the baseline names each constraint as the release that added it declared it, and a database the v0.11.0 upgrade renamed keeps the names from before the renames |
+| v0.15.0's record of its schema holds the baseline | On each engine it builds exactly v0.15.0's columns, constraints and indexes, and the schema test fails on any line either side lacks. On SQLite a constraint's name lives only in its table's text, which the test does not read: the baseline names each constraint as the release that added it declared it, and a database the v0.11.0 upgrade renamed keeps the names from before the renames |
 | Nothing reads a SQLite constraint by name | SQLite drops no constraint, and a duplicate is recognized by its error code. A rebuild takes every name from the release's declaration, so a table any later migration rebuilds carries the declared names whichever a database held (`design-docs/database-upgrades.md` § Release upgrades) |
 | Every statement a declaration holds is one the baseline makes | A test fails on a table or index made from anywhere else |
 | On PostgreSQL the baseline also sets the finding table's vacuum settings | They are storage settings, which no declaration holds (`design-docs/database-schema.md` § Indexes) |
-| A release's declaration may derive from a baseline declaration | v0.15.0's scan run table and v0.16.0's finding table are the baseline's with a column or indexes added |
-| A baseline declaration a later migration reads keeps its name, and each table a later migration picks from it keeps its statements | Migrations from 49 on read baseline declarations and get v0.14.0's statements byte for byte for every table they pick |
-| A database at versions 1 to 47 is refused | A release before v0.14.0 built it. Start and `openpsirt migrate up` refuse before anything runs, naming its version and the releases that upgrade it; `openpsirt migrate status` reports it as before the baseline with the same releases. v0.15.1 upgrades 47, which v0.13.0 built; v0.14.0 upgrades 46, which v0.12.0 built, to v0.14.0's schema; v0.13.0 upgrades 44 and 45, which v0.10.x and v0.11.0 built, into one v0.15.1 upgrades; v0.12.0 upgrades 43, which v0.9.0 built, into one v0.14.0 upgrades; v0.10.2 upgrades 41 and 42 into one v0.13.0 upgrades; v0.8.0 upgrades 39 and 40 into one v0.10.2 upgrades, and below 39 takes v0.6.0 first. Unrefused, PostgreSQL and SQLite fail on the first taken name, and MySQL and MariaDB step over every existing table and record the baseline over the old schema |
+| A release's declaration may derive from a baseline declaration | v0.16.0's finding table and v0.17.0's scan run table are the baseline's with indexes or columns added |
+| A baseline declaration a later migration reads keeps its name, and each table a later migration picks from it keeps its statements | Migrations from 50 on read baseline declarations and get v0.15.0's statements byte for byte for every table they pick |
+| A database at versions 1 to 48 is refused | A release before v0.15.0 built it. Start and `openpsirt migrate up` refuse before anything runs, naming its version and the releases that upgrade it; `openpsirt migrate status` reports it as before the baseline with the same releases. v0.16.1 upgrades 48, which v0.14.0 built; v0.15.1 upgrades 47, which v0.13.0 built, to v0.15.0's schema; v0.14.0 upgrades 46, which v0.12.0 built, into one v0.16.1 upgrades; v0.13.0 upgrades 44 and 45, which v0.10.x and v0.11.0 built, into one v0.15.1 upgrades; v0.12.0 upgrades 43, which v0.9.0 built, into one v0.14.0 upgrades; v0.10.2 upgrades 41 and 42 into one v0.13.0 upgrades; v0.8.0 upgrades 39 and 40 into one v0.10.2 upgrades, and below 39 takes v0.6.0 first. Unrefused, PostgreSQL and SQLite fail on the first taken name, and MySQL and MariaDB step over every existing table and record the baseline over the old schema |
 
 ## Forward only
 
@@ -149,7 +148,7 @@ schema they build on each of the four engines, captured from the tag.
 | Each file a release shipped is the file it tagged, and each file numbered or named as the release's is one it shipped | An edit changes a schema deployments hold without changing their version |
 | The migrations up to a release's last build, on every engine, the schema the tag built | The files read column spellings and widths from helpers a later change may edit. On SQLite the description includes whether each key is `AUTOINCREMENT` and each index partial, which its listings omit |
 | The migration library's bookkeeping table is left out of the compared schema, and a record listing it is compared without it | The library chooses its column types, and its releases change them |
-| A release the baseline replaced lists no file | Its files are gone. v0.14.0's schema on each engine holds the baseline |
+| A release the baseline replaced lists no file | Its files are gone. v0.15.0's schema on each engine holds the baseline |
 | One database per engine climbs the releases, checked at each | Each rung holds the whole schema to its record |
 | A release older than the baseline keeps no record | No database this tree builds reaches its last migration |
 
@@ -198,7 +197,7 @@ refuses a tag whose release is not frozen, before building anything.
 
 `make upgrade-rehearsal FROM=<release> ENGINE=<engine>` upgrades a database an
 earlier release built and filled itself. It is step 2 of § Release records, run
-from the newest patch of every release line from v0.14 on, on each engine,
+from the newest patch of every release line from v0.15 on, on each engine,
 since a line's patches share its schema. It builds images and scans the demo's
 inventories, so it runs locally, outside the gate.
 

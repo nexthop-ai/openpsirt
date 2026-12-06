@@ -305,6 +305,12 @@ func issueBaseline(t *columnTypes) []string {
 			-- The replaced inventory this run checked against issues published
 			-- while it was current. Null on a run over what the build holds.
 			"checked_scan_id"  ` + t.refNull + ` NULL,
+			-- Whether the run recorded the source package each finding it
+			-- applied was matched through. False on a run stored before the
+			-- column existed: a finding such a run last applied is not known
+			-- to hold its source, so its match is unknown. A default rather
+			-- than a fill: a run that does not say it recorded them did not.
+			"sources_recorded" ` + t.boolean + ` DEFAULT FALSE NOT NULL,
 			CONSTRAINT "scan_run_build_id_fk" FOREIGN KEY ("build_id") REFERENCES "build"("id"),
 			CONSTRAINT "scan_run_checked_scan_fk" FOREIGN KEY ("checked_scan_id") REFERENCES "scan"("id")
 		)` + t.suffix,
