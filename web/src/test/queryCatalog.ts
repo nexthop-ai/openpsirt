@@ -145,7 +145,12 @@ export const CATALOG: QueryCatalog = {
           breakdowns: ["tier", "series"],
         },
       ],
-      fields: [field("tier"), field("series"), field("product", { breakdown: false, one: true })],
+      fields: [
+        field("tier"),
+        field("series"),
+        field("product", { breakdown: false, one: true }),
+        field("component", { breakdown: false, one: true }),
+      ],
       one_breakdown: true,
       windowed: true,
       now: false,

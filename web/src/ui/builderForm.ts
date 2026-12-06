@@ -162,14 +162,17 @@ function kept(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
     .filter((name) => allowed(by.get(name)))
     .slice(0, table.oneBreakdown ? 1 : undefined);
   const named = new Set((tree.where ?? []).map((condition) => condition.field));
-  const keptWhere = (tree.where ?? []).filter((condition) => {
-    const field = filtered.get(condition.field);
-    return (
-      allowed(field) &&
-      (!field?.needs || named.has(field.needs)) &&
-      (!condition.exclude || !!field?.excludes)
-    );
-  });
+  const keptWhere = (tree.where ?? [])
+    .map((condition) => started(condition, filtered.get(condition.field)))
+    .filter((condition) => {
+      const field = filtered.get(condition.field);
+      return (
+        (condition.values ?? []).length > 0 &&
+        allowed(field) &&
+        (!field?.needs || named.has(field.needs)) &&
+        (!condition.exclude || !!field?.excludes)
+      );
+    });
   if (keptBy.length > 0) out.by = keptBy;
   else delete out.by;
   if (keptWhere.length > 0) out.where = keptWhere;
@@ -179,6 +182,16 @@ function kept(catalog: QueryCatalog, tree: ChartQuery): ChartQuery {
   if (out.every) delete out.limit;
   if (out.project && !projectable(out)) delete out.project;
   return out;
+}
+
+// A condition without the values ending in * where its field takes no start,
+// which the checker refuses there.
+function started(condition: Condition, field: Field | undefined): Condition {
+  if (!field || field.wildcard) return condition;
+  const values = (condition.values ?? []).filter(
+    (value) => typeof value !== "string" || !value.endsWith("*"),
+  );
+  return values.length === (condition.values ?? []).length ? condition : { ...condition, values };
 }
 
 // The window a table over time starts with: the last twelve weeks.
