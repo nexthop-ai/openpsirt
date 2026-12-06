@@ -38,7 +38,9 @@ func ParsePurlStart(typed string) PurlPrefix {
 	if strings.ContainsAny(before, "*?#") || !named(before) {
 		return PurlPrefix{}
 	}
-	if _, version := PackageOf(before); version != "" {
+	// A version separator, even with nothing after it, starts a version:
+	// PackageOf cuts a bare trailing one and reports no version.
+	if at := strings.LastIndex(before, "@"); at > 0 && before[at-1] != '/' {
 		return PurlPrefix{}
 	}
 	return PurlPrefix{wanted: strings.ToLower(canonicalPurl(before)), under: true}

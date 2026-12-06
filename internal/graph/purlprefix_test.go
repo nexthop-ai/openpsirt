@@ -67,6 +67,17 @@ func TestAPurlStartChoosesEveryPackageBeginningWithTheTextBeforeTheStar(t *testi
 			t.Errorf("%q against %q: got %v, want %v", c.start, c.purl, got, c.want)
 		}
 	}
+	// A start naming a version or qualifiers names nothing at all, so a
+	// condition on it is refused rather than matching nothing.
+	for _, start := range []string{"pkg:*", "pkg:deb*", "pkg:deb/*/cu*", "pkg:deb/debian/curl@8*",
+		"pkg:deb/debian/curl@*", "pkg:deb/debian/curl?arch=*", "pkg:deb/debian/curl#sub*"} {
+		if !graph.ParsePurlStart(start).Empty() {
+			t.Errorf("%q read as a start", start)
+		}
+	}
+	if graph.ParsePurlStart("pkg:npm/@babel/co*").Empty() {
+		t.Error("a scope after a slash read as a version")
+	}
 	// A star is matched as itself where a prefix is read without one.
 	if graph.ParsePurlPrefix("pkg:deb/debian/linux-image-*").Matches("pkg:deb/debian/linux-image-6.1.0@6.1.0") {
 		t.Error("ParsePurlPrefix took a star as the start of a name")

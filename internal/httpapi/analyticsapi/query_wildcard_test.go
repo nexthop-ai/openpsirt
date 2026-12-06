@@ -224,16 +224,18 @@ func TestAWildcardIsRefusedWhereItIsNoStartOfANameOrPackage(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		const backlog = "SELECT COUNT(*) FROM backlog WHERE product = 'mine' AND %s EVERY as_of DAY"
 		for body, says := range map[string]string{
-			`{"measures":["findings"],"where":[{"field":"component","values":["*"]}]}`:                            "three or more",
-			`{"measures":["findings"],"where":[{"field":"component","values":["li*"],"exclude":true}]}`:           "three or more",
-			textBody("SELECT COUNT(*) FROM open_findings WHERE component IN ('lin*ux')"):                          "other than at its end",
-			textBody("SELECT COUNT(*) FROM open_findings WHERE component = '*linux'"):                             "other than at its end",
-			textBody(fmt.Sprintf(backlog, "component NOT IN ('linux**')")):                                        "other than at its end",
-			textBody(fmt.Sprintf(backlog, "purl IN ('pkg:*')")):                                                   "no start of a package identifier",
-			textBody(fmt.Sprintf(backlog, "purl IN ('pkg:deb*')")):                                                "no start of a package identifier",
-			textBody(fmt.Sprintf(backlog, "purl NOT IN ('pkg:deb/debian/linux@6*')")):                             "no start of a package identifier",
-			textBody(fmt.Sprintf(backlog, "purl IN ('pkg:deb/*/linux*')")):                                        "other than at its end",
-			textBody("SELECT COUNT(*) FROM code_findings WHERE component = 'linux*' EVERY as_of DAY LAST 2 DAYS"): "takes no *",
+			`{"measures":["findings"],"where":[{"field":"component","values":["*"]}]}`:                                               "three or more",
+			`{"measures":["findings"],"where":[{"field":"component","values":["li*"],"exclude":true}]}`:                              "three or more",
+			textBody("SELECT COUNT(*) FROM open_findings WHERE component IN ('lin*ux')"):                                             "other than at its end",
+			textBody("SELECT COUNT(*) FROM open_findings WHERE component = '*linux'"):                                                "other than at its end",
+			textBody(fmt.Sprintf(backlog, "component NOT IN ('linux**')")):                                                           "other than at its end",
+			textBody(fmt.Sprintf(backlog, "purl IN ('pkg:*')")):                                                                      "no start of a package identifier",
+			textBody(fmt.Sprintf(backlog, "purl IN ('pkg:deb*')")):                                                                   "no start of a package identifier",
+			textBody(fmt.Sprintf(backlog, "purl NOT IN ('pkg:deb/debian/linux@6*')")):                                                "no start of a package identifier",
+			textBody(fmt.Sprintf(backlog, "purl NOT IN ('pkg:deb/debian/curl@*')")):                                                  "no start of a package identifier",
+			textBody(fmt.Sprintf(backlog, "purl IN ('pkg:deb/*/linux*')")):                                                           "other than at its end",
+			textBody("SELECT COUNT(*) FROM code_findings WHERE component = 'linux*' EVERY as_of DAY LAST 2 DAYS"):                    "takes no *",
+			textBody("SELECT release, COUNT(*) FROM code_releases WHERE product = 'mine' AND component = 'linux*' GROUP BY release"): "takes no *",
 		} {
 			got := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", body)
 			if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), says) {
