@@ -101,6 +101,48 @@ func TestEveryCountOpensAListOfExactlyWhatItCounted(t *testing.T) {
 	})
 }
 
+// wildcardQueries keep or leave out the names and package identifiers a
+// start matches, on each table a start takes.
+var wildcardQueries = []string{
+	"SELECT moved_at, move, COUNT(*) FROM moves WHERE component IN ('linux*') EVERY moved_at DAY LAST 7 DAYS GROUP BY move",
+	"SELECT moved_at, move, COUNT(*) FROM moves WHERE component NOT IN ('linux*') EVERY moved_at DAY LAST 7 DAYS GROUP BY move",
+	"SELECT as_of, severity, COUNT(*) FROM backlog WHERE purl IN ('pkg:deb/debian/lin*') EVERY as_of DAY LAST 7 DAYS GROUP BY severity",
+	"SELECT as_of, severity, COUNT(*) FROM backlog WHERE purl NOT IN ('pkg:deb/debian/lin*') EVERY as_of DAY LAST 7 DAYS GROUP BY severity",
+	"SELECT severity, COUNT(*) FROM open_findings WHERE component = 'libY*' GROUP BY severity",
+	"SELECT severity, COUNT(*) FROM open_findings WHERE component NOT IN ('libY*') GROUP BY severity",
+}
+
+func TestAWildcardCountOpensAListOfExactlyWhatItCounted(t *testing.T) {
+	// A start kept or left out lists what the count counted, and only the
+	// components the start chooses, or only the ones it does not.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		everyMove(t, r)
+		if httpapitest.EachCountHolds(t, r, "private", wildcardQueries) == 0 {
+			t.Fatal("no count was opened, so this checked nothing")
+		}
+		today := time.Now().UTC().Format(time.DateOnly)
+		for _, c := range []struct {
+			text, from, start string
+			kept              bool
+		}{
+			{"SELECT as_of, COUNT(*) FROM backlog WHERE component IN ('linux*') EVERY as_of DAY LAST 3 DAYS", today, "linux", true},
+			{"SELECT as_of, COUNT(*) FROM backlog WHERE component NOT IN ('linux*') EVERY as_of DAY LAST 3 DAYS", today, "linux", false},
+			{"SELECT COUNT(*) FROM open_findings WHERE component IN ('LIBy*')", "", "libyang", true},
+			{"SELECT COUNT(*) FROM open_findings WHERE component NOT IN ('liby*')", "", "libyang", false},
+		} {
+			got := opened(t, r, "private", countedLink("", c.text, "", c.from, "", nil))
+			if got.Count == 0 {
+				t.Errorf("%q lists nothing, so it shows nothing about the start", c.text)
+			}
+			for _, row := range got.Rows {
+				if strings.HasPrefix(row.Component, c.start) != c.kept {
+					t.Errorf("%q lists %s at %s", c.text, row.Issue, row.Component)
+				}
+			}
+		}
+	})
+}
+
 // builtScene is the two issues on the kernel in an upload built three days
 // back, an upload built yesterday moving the kernel past both, and one built
 // today moving it back: both arrive, then are fixed, then return.
