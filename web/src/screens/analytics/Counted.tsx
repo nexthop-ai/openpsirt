@@ -2,28 +2,36 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
-import { type CountedAsked, type CountedRow, countedFile, countedOf } from "../../api/chartQuery";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
-  type Build,
-  codeFindingAt,
-  decisionAt,
-  findingOf,
-  inventoryChangesAt,
-  runAt,
-} from "../../app/routes";
+  type Counted as Listed,
+  type CountedAsked,
+  countedFile,
+  countedOf,
+} from "../../api/chartQuery";
+import type { Opened } from "../../ui/chart/counted";
 import { Downloads } from "../../ui/Downloads";
 import { Empty } from "../../ui/Empty";
 import { Failed } from "../../ui/Failed";
 import { Loading } from "../../ui/Loading";
 import { Paged } from "../../ui/Paged";
 import { usePageMove } from "../../ui/paging";
-import { Severity } from "../../ui/Severity";
 import { Wide } from "../../ui/Wide";
-import { TIERS } from "../codeTrend";
+import {
+  CODE,
+  CodeRows,
+  Groups,
+  IssueRows,
+  type Narrowing,
+  Sides,
+  Summaries,
+  sharedOf,
+} from "./countedParts";
+import { backTo, filtersOf, headingOf, said } from "./countedWords";
 
-// The list behind one count of a chart: what moved, what was on the backlog,
-// or what is open, as the chart counted it.
+// The list behind one count of a chart, or what changed over a range dragged
+// across one: headed by what it counts, spread by component, build, upload
+// and severity, and grouped by component.
 
 const PAGE = 50;
 
@@ -35,284 +43,206 @@ function askedOf(params: URLSearchParams): CountedAsked {
     from: params.get("from") ?? undefined,
     through: params.get("through") ?? undefined,
     value: params.getAll("value"),
+    change: params.get("change") === "true",
+    narrow: params.getAll("narrow"),
   };
 }
 
-// A value as the screen says it: an underscore a space.
-function said(value: string | undefined): string {
-  return (value ?? "").replaceAll("_", " ");
-}
-
-// What the count covers, in a line: its period or range and its values.
-function covers(asked: CountedAsked): string {
-  const period = asked.through ? `${asked.from} to ${asked.through}` : asked.from;
-  // The field is said; the value is the name as stored, underscores kept.
-  const values = (asked.value ?? []).map((each) => {
-    const [field = "", ...rest] = each.split(":");
-    return `${said(field)}: ${rest.join(":")}`;
-  });
-  return [period, ...values].filter(Boolean).join(" · ");
-}
-
-// The build a row's finding is in.
-function buildOf(row: CountedRow): Build | undefined {
-  return row.product && row.branch_or_tag && row.variant
-    ? { product: row.product, branch_or_tag: row.branch_or_tag, variant: row.variant }
-    : undefined;
-}
-
-// The run a row opened or closed with, and the upload it read: a link to what
-// the upload changed, "Rescan" where an earlier run read it, or the run alone
-// where the run is older than the record of what runs read.
-function Moved({ row, closed }: { row: CountedRow; closed: boolean }) {
-  const build = buildOf(row);
-  const run = closed ? row.closed_run : row.opened_run;
-  if (!build || run === undefined) return <>—</>;
-  const upload = closed ? row.closed_upload : row.opened_upload;
-  const rescan = closed ? row.closed_rescan : row.opened_rescan;
-  const unknown = upload === undefined && !rescan;
-  return (
-    <>
-      <Link
-        to={runAt(build, run)}
-        title={unknown ? "Ran before runs recorded their upload, or its upload failed" : undefined}
-      >
-        Run {run}
-      </Link>
-      {upload !== undefined ? (
-        <>
-          {" · "}
-          <Link to={inventoryChangesAt(build, upload)} title="What this upload changed">
-            Upload {upload}
-          </Link>
-        </>
-      ) : rescan ? (
-        <span title="Read an upload an earlier run already read"> · Rescan</span>
-      ) : null}
-    </>
+// The keys a list is narrowed to, by field.
+function narrowedOf(narrow: string[] | undefined): Map<string, string> {
+  return new Map(
+    (narrow ?? []).flatMap((each) => {
+      const at = each.indexOf(":");
+      return at > 0 ? [[each.slice(0, at), each.slice(at + 1)] as [string, string]] : [];
+    }),
   );
 }
 
-// Why a row left, or what answered it: the closure reason and the decision.
-function Why({ row }: { row: CountedRow }) {
-  return (
-    <>
-      {said(row.closed_because)}
-      {row.decision && (
-        <>
-          {row.closed_because ? " · " : ""}
-          <Link to={decisionAt(row.decision.id)}>{said(row.decision.outcome)}</Link>
-        </>
-      )}
-    </>
-  );
+// What a chart handed the list, where the list was opened from one.
+function openedOf(state: unknown): Opened | undefined {
+  return state && typeof state === "object" ? (state as Opened) : undefined;
 }
 
-// The issue at a component a row names, opening its finding where it has one.
-function Issue({ row }: { row: CountedRow }) {
-  if (row.finding === undefined || !buildOf(row)) return <>{row.issue}</>;
-  return (
-    <Link
-      to={findingOf({
-        ...row,
-        vulnerability: row.issue,
-        component: row.component,
-        version: row.version,
-      })}
-    >
-      {row.issue}
-    </Link>
-  );
-}
-
-function Where({ row }: { row: CountedRow }) {
-  return <>{buildOf(row) ? `${row.product} · ${row.branch_or_tag} · ${row.variant}` : "—"}</>;
-}
-
-// The tables of code findings, whose rows are code findings rather than
-// issues at components.
-const CODE = new Set(["code_findings", "code_moves", "code_releases"]);
-
-// The rule a code finding row names, opening its evidence on the build.
-function Rule({ row }: { row: CountedRow }) {
-  const build = buildOf(row);
-  if (!build || !row.occurrence) return <>{row.issue}</>;
-  return <Link to={codeFindingAt(build, row.occurrence)}>{row.issue}</Link>;
-}
-
-// The code findings behind a count of a code finding table.
-function CodeRows({ table, rows, offset }: { table?: string; rows: CountedRow[]; offset: number }) {
-  const releases = table === "code_releases";
-  return (
-    <table className="counted" aria-label="Behind the count">
-      <thead>
-        <tr>
-          {!releases && <th>{table === "code_moves" ? "Day" : "As of"}</th>}
-          {table === "code_moves" && <th>Move</th>}
-          {releases && <th>Release</th>}
-          <th>Rule</th>
-          <th>Where</th>
-          <th>Component</th>
-          <th>Tier</th>
-          {!releases && <th>Series</th>}
-          {releases && <th>Stands</th>}
-          <th>Product · branch or tag · variant</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, i) => (
-          <tr key={`${offset + i}`}>
-            {!releases && <td className="whole">{row.day}</td>}
-            {table === "code_moves" && <td>{said(row.move)}</td>}
-            {releases && <td className="whole">{row.release}</td>}
-            <td className="whole">
-              <Rule row={row} />
-            </td>
-            <td>
-              {row.path ?? "—"}
-              {row.line !== undefined ? `:${row.line}` : ""}
-            </td>
-            <td>
-              {row.component}
-              {row.version ? ` ${row.version}` : ""}
-            </td>
-            <td>{TIERS[row.tier ?? ""] ?? row.tier}</td>
-            {!releases && <td>{row.series}</td>}
-            {releases && <td>{(row.states ?? []).map(said).join(", ")}</td>}
-            <td>
-              <Where row={row} />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+// A summary key as its summary labels it, or the key where none does.
+function labelOf(counted: Listed, field: string, key: string): string {
+  const entry = counted.summaries
+    ?.find((s) => s.field === field)
+    ?.entries?.find((e) => e.key === key);
+  return said(entry?.label ?? key);
 }
 
 export function Counted() {
   const [params, setParams] = useSearchParams();
+  const opened = openedOf(useLocation().state);
   const asked = askedOf(params);
+  const narrowed = narrowedOf(asked.narrow);
+  const flat = params.get("flat") === "1" || narrowed.has("component");
   const offset = Math.max(0, Number(params.get("offset")) || 0);
+  const back = backTo(params.get("back"));
+  // Every move within the list keeps what the chart handed it.
+  const moveTo = (next: URLSearchParams) => setParams(next, { state: opened });
   const { go, top } = usePageMove(offset, (to) => {
     const next = new URLSearchParams(params);
     if (to > 0) next.set("offset", String(to));
     else next.delete("offset");
-    setParams(next);
+    moveTo(next);
   });
+  const narrow: Narrowing = (field, key) => {
+    const next = new URLSearchParams(params);
+    next.delete("offset");
+    next.delete("narrow");
+    const kept = new Map(narrowed);
+    if (key === undefined) kept.delete(field);
+    else kept.set(field, key);
+    for (const [f, k] of kept) next.append("narrow", `${f}:${k}`);
+    moveTo(next);
+  };
+  const setFlat = (on: boolean) => {
+    const next = new URLSearchParams(params);
+    next.delete("offset");
+    if (on) next.set("flat", "1");
+    else next.delete("flat");
+    moveTo(next);
+  };
   const read = useQuery({
-    queryKey: ["query", "counted", asked, offset],
-    queryFn: () => countedOf(asked, PAGE, offset),
+    queryKey: ["query", "counted", asked, offset, flat],
+    queryFn: () => countedOf(asked, PAGE, offset, !flat),
     enabled: asked.text !== "",
     retry: false,
+    // A narrowed list keeps the last one on screen while it is read.
+    placeholderData: (previous) => previous,
   });
   const counted = read.data;
   const rows = counted?.rows ?? [];
-  const table = counted?.table;
+  const table = counted?.table ?? opened?.query?.from;
+  const shared = sharedOf(counted);
+  const filters = filtersOf(counted?.query ?? opened?.query, table);
+  // A field every row shares is said once here rather than as a column; a
+  // change's moves are its sides, and a count's move and day are its heading.
+  const sameRows = [...shared]
+    .filter(
+      ([field]) =>
+        field !== "component" &&
+        !(field === "move" && (counted?.moved || asked.count)) &&
+        !(field === "day" && !asked.change),
+    )
+    .map(([field, label]) => (field === "severity" ? said(label) : label));
+  const components = counted?.summaries?.find((s) => s.field === "component")?.values ?? 0;
+  const groups = counted?.groups ?? [];
+  const grouped = !flat && groups.length > 0;
+  const whole = { ...asked, narrow: [] };
 
   return (
     <>
       <div className="screen-head" ref={top}>
-        <h2>Behind the count</h2>
+        {back && (
+          <Link to={back.to} className="back">
+            ← {back.name}
+          </Link>
+        )}
         {asked.text !== "" && (
           <span className="noprint" style={{ marginLeft: "auto" }}>
-            <Downloads href={(format) => countedFile(asked, format)} />
+            <Downloads href={(format) => countedFile(whole, format)} />
           </span>
         )}
       </div>
-      <p className="hint">
-        <code>{asked.text}</code>
-        {covers(asked) && <> · {covers(asked)}</>}
-      </p>
       {asked.text === "" ? (
         <Empty title="No count named." detail="Click a chart's bar, point or band." />
-      ) : read.isPending ? (
-        <Loading />
-      ) : read.isError ? (
-        <Failed error={read.error} what="The count could not be opened." />
-      ) : rows.length === 0 && offset === 0 ? (
-        <Empty title="Nothing counted." detail="The chart counts nothing here you can read." />
       ) : (
-        <section className="panel">
-          <div className="kpis">
-            <div className="kpi">
-              <span className="l">
-                {table === "moves" || table === "code_moves" ? "Moves" : "Counted"}
-              </span>
-              <span className="n">{(counted?.count ?? 0).toLocaleString()}</span>
-            </div>
-          </div>
-          <Wide>
-            {CODE.has(table ?? "") ? (
-              <CodeRows table={table} rows={rows} offset={offset} />
-            ) : (
-              <table className="counted" aria-label="Behind the count">
-                <thead>
-                  <tr>
-                    {table !== "open_findings" && <th>{table === "moves" ? "Day" : "As of"}</th>}
-                    {table === "moves" && <th>Move</th>}
-                    <th>Issue</th>
-                    <th>Component</th>
-                    <th>Severity</th>
-                    <th>Product · branch or tag · variant</th>
-                    {table === "backlog" && <th>Fix released</th>}
-                    {table === "backlog" && <th>Dismissed</th>}
-                    {table === "open_findings" && <th className="num">Findings</th>}
-                    <th>Opened by</th>
-                    {table === "moves" && <th>Closed by</th>}
-                    {table === "moves" && <th>Why</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row, i) => (
-                    <tr key={`${offset + i}`}>
-                      {table !== "open_findings" && <td className="whole">{row.day}</td>}
-                      {table === "moves" && <td>{said(row.move)}</td>}
-                      <td className="whole">
-                        <Issue row={row} />
-                      </td>
-                      <td title={row.purl}>
-                        {row.component}
-                        {row.version ? ` ${row.version}` : ""}
-                      </td>
-                      <td>
-                        <Severity word={row.severity} />
-                      </td>
-                      <td>
-                        <Where row={row} />
-                      </td>
-                      {table === "backlog" && <td>{row.fix_released ? "Yes" : "No"}</td>}
-                      {table === "backlog" && <td>{row.dismissed ? "Yes" : "No"}</td>}
-                      {table === "open_findings" && (
-                        <td className="num">{(row.occurrences ?? 0).toLocaleString()}</td>
-                      )}
-                      <td>
-                        <Moved row={row} closed={false} />
-                      </td>
-                      {table === "moves" && (
-                        <td>
-                          <Moved row={row} closed />
-                        </td>
-                      )}
-                      {table === "moves" && (
-                        <td>
-                          <Why row={row} />
-                        </td>
-                      )}
-                    </tr>
+        <>
+          <h2 className="counted-heading">{headingOf(asked, opened, counted)}</h2>
+          <ul className="picked counted-filters" aria-label="Counted under">
+            {filters.map((each) => (
+              <li key={each} className="chip">
+                {each}
+              </li>
+            ))}
+            {sameRows.map((each) => (
+              <li key={`same ${each}`} className="chip" title="Every row listed shares this">
+                {each}
+              </li>
+            ))}
+          </ul>
+          <details className="counted-query">
+            <summary>Show query</summary>
+            <code>{asked.text}</code>
+          </details>
+          {read.isPending ? (
+            <Loading />
+          ) : read.isError ? (
+            <Failed error={read.error} what="The count could not be opened." />
+          ) : counted && counted.count === 0 ? (
+            <Empty title="Nothing counted." detail="The chart counts nothing here you can read." />
+          ) : counted ? (
+            <>
+              {counted.moved && (
+                <Sides moved={counted.moved} narrowed={narrowed.get("move")} onNarrow={narrow} />
+              )}
+              <Summaries counted={counted} narrowed={narrowed} onNarrow={narrow} />
+              {narrowed.size > 0 && (
+                <ul className="picked" aria-label="Narrowed to">
+                  {[...narrowed].map(([field, key]) => (
+                    <li key={field} className="chip">
+                      {said(field)}: {labelOf(counted, field, key)}
+                      <button
+                        type="button"
+                        aria-label={`Show every ${said(field)}`}
+                        onClick={() => narrow(field)}
+                      >
+                        ×
+                      </button>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            )}
-          </Wide>
-          <Paged
-            shown={rows.length}
-            total={counted?.total}
-            offset={offset}
-            limit={PAGE}
-            onGo={go}
-            what="listed"
-          />
-        </section>
+                </ul>
+              )}
+              <section className="panel">
+                <div className="counted-rows-head">
+                  <h3>
+                    {counted.total.toLocaleString()} {counted.total === 1 ? "row" : "rows"}
+                  </h3>
+                  {!CODE.has(table ?? "") && components > 1 && !narrowed.has("component") && (
+                    <button type="button" className="linkish" onClick={() => setFlat(!flat)}>
+                      {flat ? "Group by component" : "Flat list"}
+                    </button>
+                  )}
+                </div>
+                {grouped ? (
+                  <Groups
+                    groups={groups}
+                    components={components}
+                    table={table}
+                    shared={shared}
+                    onNarrow={narrow}
+                  />
+                ) : (
+                  <>
+                    <Wide>
+                      {CODE.has(table ?? "") ? (
+                        <CodeRows table={table} rows={rows} offset={offset} />
+                      ) : (
+                        <IssueRows
+                          table={table}
+                          rows={rows}
+                          offset={offset}
+                          shared={shared}
+                          label="Behind the count"
+                        />
+                      )}
+                    </Wide>
+                    <Paged
+                      shown={rows.length}
+                      total={counted.total}
+                      offset={offset}
+                      limit={PAGE}
+                      onGo={go}
+                      what="listed"
+                    />
+                  </>
+                )}
+              </section>
+            </>
+          ) : null}
+        </>
       )}
     </>
   );

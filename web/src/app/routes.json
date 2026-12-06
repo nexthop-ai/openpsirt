@@ -189,7 +189,7 @@
   "chartBuilder": { "path": "/analytics/chart", "query": ["q", "show", "panel", "display"] },
   "counted": {
     "path": "/analytics/counted",
-    "query": ["count", "from", "offset", "text", "through", "value"]
+    "query": ["back", "change", "count", "flat", "from", "narrow", "offset", "text", "through", "value"]
   },
   "analyticsReport": {
     "path": "/analytics/:report",

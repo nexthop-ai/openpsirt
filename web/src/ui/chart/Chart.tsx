@@ -4,7 +4,7 @@
 import { useQueries } from "@tanstack/react-query";
 import type { TooltipComponentOption } from "echarts/components";
 import { type ReactNode, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { countedAt } from "../../app/routes";
 import { type Answer, runText } from "../../api/chartQuery";
 import type { ChartOption, Paint } from "../chartbase";
@@ -19,7 +19,9 @@ import {
   countedOfHit,
   countedOfNumber,
   countedOfRange,
+  drawnAt,
   type Hit,
+  openedOf,
   rangeListable,
 } from "./counted";
 import { heightOf, kindOf, numbersOf, optionOf, seriesIdOf, seriesOf, timeSeries } from "./draw";
@@ -104,12 +106,19 @@ export function DefinedChart({
     },
     [definition, answers, picks, ranges],
   );
+  // The list opened links back to this screen as it stands.
+  const location = useLocation();
+  const back = location.pathname + location.search;
   const pick = useCallback(
     (hit: Hit) => {
       const counted = countedOfHit(definition, answers, hit);
-      if (counted) navigate(countedAt(counted));
+      if (counted) {
+        navigate(countedAt(counted, back), {
+          state: openedOf(definition, answers, counted, drawnAt(definition, answers, hit)),
+        });
+      }
     },
-    [definition, answers, navigate],
+    [definition, answers, navigate, back],
   );
   // A range is the first and last period any series inside it draws.
   const range = useCallback(
@@ -122,9 +131,11 @@ export function DefinedChart({
         )
         .sort();
       const counted = countedOfRange(definition, answers, periods[0] ?? "", periods.at(-1) ?? "");
-      if (counted) navigate(countedAt(counted));
+      if (counted) {
+        navigate(countedAt(counted, back), { state: openedOf(definition, answers, counted) });
+      }
     },
-    [definition, answers, navigate],
+    [definition, answers, navigate, back],
   );
   const first = answers[0];
   if (!first || (first.rows ?? []).length === 0) {
@@ -142,7 +153,16 @@ export function DefinedChart({
               <span className="l">{each.label}</span>
               <span className="n">
                 {counted ? (
-                  <Link to={countedAt(counted)} title="List them">
+                  <Link
+                    to={countedAt(counted, back)}
+                    state={openedOf(
+                      definition,
+                      answers,
+                      counted,
+                      each.value === null ? undefined : { label: each.label, count: each.value },
+                    )}
+                    title="List them"
+                  >
                     {countWords(each.value)}
                   </Link>
                 ) : (
@@ -164,6 +184,13 @@ export function DefinedChart({
         {...(picks ? { onPick: pick } : {})}
         {...(ranges ? { onRange: range } : {})}
       />
+      {picks && (
+        <p className="hint chart-hint noprint">
+          {ranges
+            ? "Click a point or bar to see what's behind it; drag across days to explain a change."
+            : "Click a point or bar to see what's behind it."}
+        </p>
+      )}
       {kind === "multiples" && panelCount(first) > MOST_PANELS && (
         <p className="hint">
           Showing the first {MOST_PANELS} panels. The table and downloads have the rest.
