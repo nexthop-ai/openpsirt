@@ -12,12 +12,12 @@ import (
 
 // scanRunV0170 is v0.17.0's declaration of the scan run table.
 //
-// v0.15.0's, with the upload the run was the first to read, and whether the
-// run recorded that. The index serves the question asked as each run starts,
-// whether a run already named the upload it is reading, and the check of the
-// reference as a failed upload is removed.
+// The baseline's, with the upload the run was the first to read, and whether
+// the run recorded that. The index serves the question asked as each run
+// starts, whether a run already named the upload it is reading, and the check
+// of the reference as a failed upload is removed.
 func scanRunV0170(t *columnTypes) []string {
-	made, indexes, err := pick(scanRunV0150(t), "scan_run")
+	made, indexes, err := pick(issueBaseline(t), "scan_run")
 	if err != nil {
 		panic(err)
 	}

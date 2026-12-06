@@ -12,16 +12,11 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/database/migrate"
 )
 
-// RunV0150Unrecorded runs the v0.15.0 upgrade and leaves its version
+// RunV0160Unrecorded runs the v0.16.0 upgrade and leaves its version
 // unrecorded: a process killed after the upgrade committed and before the
 // migration library recorded the version.
-func RunV0150Unrecorded(ctx context.Context, db *database.DB) error {
-	return upV0150(migrate.WithEngine(ctx, db.Server.Engine, slog.New(slog.DiscardHandler)), db.DB.DB)
-}
-
-// StatementsV0150 is v0.15.0's declaration of each table it changes.
-func StatementsV0150(engine database.Engine) map[string][]string {
-	return map[string][]string{"scan_run": scanRunV0150(typesFor(engine))}
+func RunV0160Unrecorded(ctx context.Context, db *database.DB) error {
+	return upV0160(migrate.WithEngine(ctx, db.Server.Engine, slog.New(slog.DiscardHandler)), db.DB.DB)
 }
 
 // StatementsV0160 is v0.16.0's declaration of each table it changes.

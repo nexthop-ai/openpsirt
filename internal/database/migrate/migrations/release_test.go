@@ -17,9 +17,9 @@ import (
 
 func quiet() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
-// v0140 is the migration that makes v0.14.0's schema, the version a database
-// v0.14.0 built records.
-const v0140 = migrations.Baseline
+// v0150 is the migration that makes v0.15.0's schema, the version a database
+// v0.15.0 built records.
+const v0150 = migrations.Baseline
 
 // records is where each tagged release's record of its migrations is kept,
 // from this package's directory.

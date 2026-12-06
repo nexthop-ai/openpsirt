@@ -160,8 +160,8 @@ func TestASchemaAheadOfThisBuildIsRefused(t *testing.T) {
 	})
 }
 
-// A database a release before v0.14.0 built records a version from 1 to 47,
-// below the migration that makes v0.14.0's schema at once. Serving or
+// A database a release before v0.15.0 built records a version from 1 to 48,
+// below the migration that makes v0.15.0's schema at once. Serving or
 // migrating it is refused before anything runs, naming the version and the
 // releases that upgrade it. The baseline's own version is not refused.
 func TestASchemaFromBeforeTheBaselineIsRefused(t *testing.T) {
@@ -180,13 +180,15 @@ func TestASchemaFromBeforeTheBaselineIsRefused(t *testing.T) {
 				`INSERT INTO "`+migrate.VersionTable+`" ("version_id", "is_applied") VALUES (?, ?)`, to, true)
 			return err
 		}
-		// v0.15.1 upgrades a database from its own baseline, 47. v0.14.0
-		// upgrades one from its own, 46, to v0.14.0's schema. v0.13.0
-		// upgrades one from its own, 44, to v0.13.0's schema, which v0.15.1
-		// upgrades. v0.12.0 upgrades one from its own, 43, to v0.12.0's
-		// schema, which v0.14.0 upgrades. v0.10.2 upgrades one from its own,
-		// 41, to v0.10.0's schema, which v0.13.0 upgrades, and refuses one
-		// below it, which v0.8.0 upgrades from 39 on and v0.6.0 below that.
+		// v0.16.1 upgrades a database from its own baseline, 48. v0.15.1
+		// upgrades one from its own, 47, to v0.15.0's schema. v0.14.0
+		// upgrades one from its own, 46, to v0.14.0's schema, which v0.16.1
+		// upgrades. v0.13.0 upgrades one from its own, 44, to v0.13.0's
+		// schema, which v0.15.1 upgrades. v0.12.0 upgrades one from its own,
+		// 43, to v0.12.0's schema, which v0.14.0 upgrades. v0.10.2 upgrades
+		// one from its own, 41, to v0.10.0's schema, which v0.13.0 upgrades,
+		// and refuses one below it, which v0.8.0 upgrades from 39 on and
+		// v0.6.0 below that.
 		for _, c := range []struct {
 			earlier int64
 			with    string
@@ -197,11 +199,12 @@ func TestASchemaFromBeforeTheBaselineIsRefused(t *testing.T) {
 			{40, "with v0.8.0, v0.10.2, v0.13.0 and then v0.15.1,"},
 			{41, "with v0.10.2, v0.13.0 and then v0.15.1,"},
 			{42, "with v0.10.2, v0.13.0 and then v0.15.1,"},
-			{43, "with v0.12.0 and then v0.14.0,"},
+			{43, "with v0.12.0, v0.14.0 and then v0.16.1,"},
 			{44, "with v0.13.0 and then v0.15.1,"},
 			{45, "with v0.13.0 and then v0.15.1,"},
-			{46, "with v0.14.0,"},
-			{migrations.Baseline - 1, "with v0.15.1,"},
+			{46, "with v0.14.0 and then v0.16.1,"},
+			{47, "with v0.15.1,"},
+			{migrations.Baseline - 1, "with v0.16.1,"},
 		} {
 			earlier := c.earlier
 			if err := record(ctx, migrations.Baseline, earlier); err != nil {
@@ -215,7 +218,7 @@ func TestASchemaFromBeforeTheBaselineIsRefused(t *testing.T) {
 					t.Errorf("%s a schema at version %d was allowed", what, earlier)
 					continue
 				}
-				for _, want := range []string{"version " + strconv.FormatInt(earlier, 10) + ",", "v0.14.0", c.with} {
+				for _, want := range []string{"version " + strconv.FormatInt(earlier, 10) + ",", "v0.15.0", c.with} {
 					if !strings.Contains(err.Error(), want) {
 						t.Errorf("%s: the refusal does not say %q: %v", what, want, err)
 					}
@@ -242,10 +245,11 @@ func TestMigrateStatusSaysWhereASchemaStands(t *testing.T) {
 	five := "before the baseline: upgrade it with v0.6.0, v0.8.0, v0.10.2, v0.13.0 and then v0.15.1 first"
 	four := "before the baseline: upgrade it with v0.8.0, v0.10.2, v0.13.0 and then v0.15.1 first"
 	thrice := "before the baseline: upgrade it with v0.10.2, v0.13.0 and then v0.15.1 first"
-	once := "before the baseline: upgrade it with v0.12.0 and then v0.14.0 first"
+	once := "before the baseline: upgrade it with v0.12.0, v0.14.0 and then v0.16.1 first"
 	older := "before the baseline: upgrade it with v0.13.0 and then v0.15.1 first"
-	newer := "before the baseline: upgrade it with v0.14.0 first"
-	newest := "before the baseline: upgrade it with v0.15.1 first"
+	recent := "before the baseline: upgrade it with v0.14.0 and then v0.16.1 first"
+	newer := "before the baseline: upgrade it with v0.15.1 first"
+	newest := "before the baseline: upgrade it with v0.16.1 first"
 	for _, c := range []struct {
 		applied int64
 		want    string
@@ -260,7 +264,8 @@ func TestMigrateStatusSaysWhereASchemaStands(t *testing.T) {
 		{43, once},
 		{44, older},
 		{45, older},
-		{46, newer},
+		{46, recent},
+		{47, newer},
 		{migrations.Baseline - 1, newest},
 		{migrations.Baseline, "behind by " + strconv.FormatInt(wanted-migrations.Baseline, 10)},
 		{wanted, "the version this build expects"},

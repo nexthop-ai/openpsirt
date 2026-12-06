@@ -139,5 +139,5 @@ when an incident is recorded, an answer is withdrawn for one of three reasons.
 | Limit | Detail |
 |---|---|
 | A match through two sources, or through a source and on the package's own name, records no source | The scanner's details disagree, and a correction is a claim about one route |
-| A match on the package itself in a build not scanned since the upgrade to v0.15.0 withdraws nothing until the build's next scheduled scan | The run that last applied it is not known to have recorded sources (`design-docs/database-upgrades.md` § The v0.15.0 upgrade) |
+| A match on the package itself in a build not scanned since the upgrade to v0.15.0 withdraws nothing until the build's next scheduled scan | The run that last applied it is not known to have recorded sources (`design-docs/findings-components.md` § Match methods) |
 | A record's files are every entry's, joined | A file any of them names is one the issue may be in; 103 of 20,372 records listing files on 2026-11-18 list different files per entry |

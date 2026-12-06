@@ -40,7 +40,7 @@ func TestTheV0160UpgradeStatesEveryAbsentFixStateAsUnknown(t *testing.T) {
 		ctx := t.Context()
 		dbtest.Empty(t, db)
 		dbtest.MigrateTo(t, db, v0150)
-		s := seedRowsV0140(t, db)
+		s := seedRowsV0150(t, db)
 		lib := s.component("libnl", "3.7", "pkg:deb/debian/libnl@3.7")
 		absent := s.finding(lib, "absent")
 		empty := s.finding(lib, "empty")
@@ -78,7 +78,7 @@ func TestAStoppedV0160StartLeavesTheV0150Schema(t *testing.T) {
 		ctx := t.Context()
 		dbtest.Empty(t, db)
 		dbtest.MigrateTo(t, db, v0150)
-		s := seedRowsV0140(t, db)
+		s := seedRowsV0150(t, db)
 		absent := s.finding(s.component("openssl", "3.0.11", "pkg:deb/debian/openssl@3.0.11"), "o1")
 		before := describe(t, ctx, db)
 		if _, err := db.ExecContext(ctx, `CREATE INDEX "finding_open_occurrence_idx" ON "component" ("name")`); err != nil {

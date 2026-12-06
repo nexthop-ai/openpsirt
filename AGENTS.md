@@ -207,8 +207,8 @@ is the shape 1.0 will have, and promises nothing.
 
 - A schema change edits the declaration in the untagged release's own migration, never a new migration beside it, and a development database is recreated.
 - What a tagged release shipped never changes; each release's declarations sit beside its upgrade migration (`design-docs/database-migrations.md` § Migrations).
-- Migration 48 is the baseline, v0.14.0's schema at once. An older database is refused, naming the releases that upgrade it: v0.15.1 for one v0.13.0 built, v0.14.0 for one v0.12.0 built, v0.13.0 then v0.15.1 for one v0.10.x or v0.11.0 built, v0.12.0 then v0.14.0 for one v0.9.0 built, and v0.10.2, v0.13.0 then v0.15.1 for an earlier one, after v0.8.0 and v0.6.0 where its version needs them.
-- Migrations 49 and 50 upgrade databases v0.14.0 and v0.15.x built.
+- Migration 49 is the baseline, v0.15.0's schema at once. An older database is refused, naming the releases that upgrade it: v0.16.1 for one v0.14.0 built, v0.15.1 for one v0.13.0 built, v0.14.0 then v0.16.1 for one v0.12.0 built, v0.13.0 then v0.15.1 for one v0.10.x or v0.11.0 built, v0.12.0, v0.14.0 then v0.16.1 for one v0.9.0 built, and v0.10.2, v0.13.0 then v0.15.1 for an earlier one, after v0.8.0 and v0.6.0 where its version needs them.
+- Migrations 50 and 51 upgrade databases v0.15.x and v0.16.x built.
 - The next schema change is migration 51, edited until a tag ships it.
 - At 1.0 the baseline becomes 1.0's schema, beside one migration from the last 0.x release, which `TODO.md` records.
 

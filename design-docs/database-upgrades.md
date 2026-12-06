@@ -9,14 +9,13 @@ Satisfies REQ-72.
 ## Contents
 
 - [Release upgrades](#release-upgrades)
-- [The v0.15.0 upgrade](#the-v0150-upgrade)
 - [The v0.16.0 upgrade](#the-v0160-upgrade)
 - [The v0.17.0 upgrade](#the-v0170-upgrade)
 - [Limits](#limits)
 
 ## Release upgrades
 
-Each release after v0.14.0 that changes the schema carries one migration that
+Each release after v0.15.0 that changes the schema carries one migration that
 changes the previous release's schema into its own and moves the rows with it,
 forward only (REQ-72). A database applies the ones after its own release; a
 fresh install makes the baseline and applies every one. They are shaped as
@@ -34,23 +33,6 @@ every migration after 1.0 will be.
 | A column added is last in its table on the three servers | A rebuilt SQLite table has it where declared. No query reads a column by position |
 | Changing a table is spelled per engine | PostgreSQL drops a uniqueness rule or a foreign key as a constraint; MySQL and MariaDB drop the index or the foreign key, name the table an index is dropped from, and refuse to drop a column a foreign key names |
 | On MySQL and MariaDB a failure part way is recovered from a backup | Each statement commits as it runs and no version is recorded. The operator page says to take one first |
-
-## The v0.15.0 upgrade
-
-Migration 49. One table gains a column.
-
-| Table | Gains |
-|---|---|
-| `scan_run` | Whether the run recorded the source package each finding it applied was matched through, false for every run stored before (`design-docs/findings-components.md` § Match methods). v0.13.0's runs recorded none, and nothing held tells a v0.14.0 run from one of them; each build's next scheduled scan records them (`design-docs/ingest.md` § Scheduled rescanning) |
-
-The column is added where the table lacks it, so a start that stopped after
-adding it finishes.
-
-| Check, on each engine | What it holds |
-|---|---|
-| A v0.14.0 database | Upgraded, the table built as declared |
-| The same, upgraded and run again with its version unrecorded | Upgraded the same |
-| A v0.14.0 database holding a run | The run reads as having recorded no sources |
 
 ## The v0.16.0 upgrade
 
@@ -102,4 +84,4 @@ it adds no constraint to a table that stands.
 
 | Limit | Detail |
 |---|---|
-| A database a release before v0.14.0 built is not upgraded | The baseline makes v0.14.0's schema and no migration here reads an earlier one. v0.15.1 upgrades one v0.13.0 built first, v0.14.0 one v0.12.0 built, v0.13.0 then v0.15.1 one v0.10.x or v0.11.0 built, v0.12.0 then v0.14.0 one v0.9.0 built, and v0.10.2, v0.13.0 then v0.15.1 an earlier one, after v0.8.0 and v0.6.0 where its version needs them (`design-docs/database-migrations.md` § The baseline) |
+| A database a release before v0.15.0 built is not upgraded | The baseline makes v0.15.0's schema and no migration here reads an earlier one. v0.16.1 upgrades one v0.14.0 built first, v0.15.1 one v0.13.0 built, v0.14.0 then v0.16.1 one v0.12.0 built, v0.13.0 then v0.15.1 one v0.10.x or v0.11.0 built, v0.12.0, v0.14.0 then v0.16.1 one v0.9.0 built, and v0.10.2, v0.13.0 then v0.15.1 an earlier one, after v0.8.0 and v0.6.0 where its version needs them (`design-docs/database-migrations.md` § The baseline) |
