@@ -924,6 +924,34 @@ unmeasured; a page is 50 rows.
 | `open_findings` against its chart | The list ungroups the chart's statement and names its page, so it costs two to three times the chart's tens of milliseconds; the file, naming every row, up to eight times |
 | A code finding's version | Read with both values of the root flag named, as its name is, so PostgreSQL answers it through the index led by the build, the flag and the component. Without them the file of 3,600 code findings took 2,045 ms on PostgreSQL, against 93 |
 
+### A window of moves
+
+Justifies reading a list of moves by the day moved from the burndown walked over
+its range alone, and reading every issue past one batch
+(`design-docs/analytics-counted.md` § Windowed reads). The same estate and
+requests, with the change requests added, each engine on a disk-backed volume,
+one at a time. Before is the walk over the whole selection; after, the window.
+Other agents shared the machine, so a read the change leaves alone, such as a
+chart, moved by up to a third between the two runs: each list is read against
+its chart in the same run.
+
+| Read, before and after | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
+|---|--:|--:|--:|--:|
+| `moves` by move, the chart | 1,296 and 1,218 | 1,117 and 733 | 1,626 and 1,524 | 1,618 and 1,583 |
+| Fixes of one day, a page | 1,385 and 277 | 890 and 292 | 1,561 and 632 | 1,567 and 796 |
+| Moves of 30 days, a page | 1,329 and 1,050 | 798 and 1,019 | 1,567 and 1,340 | 1,641 and 1,575 |
+| Change of 7 days, grouped by component | 556 | 480 | 785 | 806 |
+| Change of 7 days, narrowed to one band | 599 | 484 | 766 | 767 |
+| `backlog` by severity, the chart | 1,299 and 1,291 | 931 and 696 | 1,514 and 1,495 | 1,592 and 1,664 |
+| Change of a backlog over 30 days, a page | 1,442 | 897 | 1,611 | 1,787 |
+
+| Reading | Detail |
+|---|---|
+| One day against its chart | 0.23 on SQLite, 0.40 on PostgreSQL, 0.41 on MySQL and 0.50 on MariaDB: the window reads the 171 issues that moved that day, never the selection's history |
+| A week's change | 0.46, 0.65, 0.52 and 0.51 of its chart, summaries and groups included; the week moves 1,046 issues, past one batch, so every issue is read. On SQLite, the same list read in three batches took 546 ms against about 590 whole |
+| 30 days | 1,941 issues moved, so every issue is read: 0.86, 1.39, 0.88 and 0.99 of its chart. On SQLite, the same list read in batches took 1,280 ms against 1,130 whole; on PostgreSQL, 1,318 in four batches against 932 whole |
+| A backlog change | 1.12, 1.29, 1.08 and 1.07 times its chart, since both snapshots come from the whole walk |
+
 ## The upload a run read
 
 Justifies recording, as each scan run starts, the upload it read, and naming

@@ -10,6 +10,7 @@ import {
   countedOfNumber,
   countedOfRange,
   countedOfRow,
+  lineAcross,
   rangeListable,
 } from "./counted";
 import type { Definition, Display } from "./definition";
@@ -129,25 +130,97 @@ describe("a click on a chart over time", () => {
   });
 });
 
+// What was open at each of three days, as the burndown's line draws it.
+const open = answerOf(
+  [
+    { name: "as_of", kind: "date" },
+    { name: "open", kind: "count" },
+  ],
+  [
+    ["2026-02-28", 10],
+    ["2026-03-01", 9],
+    ["2026-03-02", 6],
+    ["2026-03-03", 11],
+  ],
+  { from: "backlog", every: { column: "as_of", unit: "day", last: 4 }, measures: ["open"] },
+);
+
 describe("a range dragged across moves", () => {
-  it("is every period of the moves inside it, from the first to the last", () => {
+  it("is every move of the periods inside it, from the first to the last", () => {
     const definition = chart(["bars"]);
     expect(rangeListable(definition, [moves])).toBe(true);
     expect(countedOfRange(definition, [moves], "2026-02-01", "2026-03-02")).toEqual({
       text: "q0",
       from: "2026-03-01",
       through: "2026-03-02",
+      change: true,
     });
     expect(countedOfRange(definition, [moves], "2026-03-03", "2026-03-03")).toEqual({
       text: "q0",
       from: "2026-03-03",
+      through: "2026-03-03",
+      change: true,
     });
     expect(countedOfRange(definition, [moves], "2026-04-01", "2026-04-02")).toBe(undefined);
   });
 
-  it("is no range on a chart of no moves", () => {
-    const backlog = { ...moves, query: { ...moves.query, from: "backlog" } };
-    expect(rangeListable(chart(["bars"]), [backlog])).toBe(false);
+  it("moves the line beside it from the day before the range to its last", () => {
+    const definition = chart(["lines", "bars"]);
+    const asked = countedOfRange(definition, [open, moves], "2026-03-01", "2026-03-02");
+    expect(asked?.text).toBe("q1");
+    expect(lineAcross(definition, [open, moves], asked ?? { text: "" })).toEqual({
+      label: "open",
+      was: 10,
+      is: 6,
+      since: "2026-02-28",
+      to: "2026-03-02",
+    });
+  });
+
+  it("claims no line broken down, or whose ends draw nothing", () => {
+    const definition = chart(["lines", "bars"]);
+    const bySeverity = {
+      ...open,
+      columns: [
+        { name: "as_of", kind: "date", label: "as_of" },
+        { name: "severity", kind: "text", label: "severity" },
+        { name: "open", kind: "count", label: "open" },
+      ],
+      rows: [["2026-03-01", "high", 9]],
+    } as Answer;
+    const asked = { text: "q1", from: "2026-03-01", through: "2026-03-02", change: true };
+    expect(lineAcross(definition, [bySeverity, moves], asked)).toBe(undefined);
+    expect(lineAcross(definition, [open, moves], { ...asked, from: "2026-02-28" })).toBe(undefined);
+  });
+});
+
+describe("a range dragged across a backlog", () => {
+  it("compares the snapshots at its ends, or opens one alone", () => {
+    const definition = chart(["lines"]);
+    expect(rangeListable(definition, [open])).toBe(true);
+    const asked = countedOfRange(definition, [open], "2026-03-01", "2026-03-03");
+    expect(asked).toEqual({
+      text: "q0",
+      count: "open",
+      from: "2026-03-01",
+      through: "2026-03-03",
+      change: true,
+    });
+    expect(lineAcross(definition, [open], asked ?? { text: "" })).toMatchObject({
+      was: 9,
+      is: 11,
+      since: "2026-03-01",
+    });
+    expect(countedOfRange(definition, [open], "2026-03-02", "2026-03-02")).toEqual({
+      text: "q0",
+      count: "open",
+      from: "2026-03-02",
+    });
+  });
+
+  it("is no range on a chart of neither moves nor a backlog", () => {
+    const opened = { ...moves, query: { ...moves.query, from: "open_findings" } };
+    expect(rangeListable(chart(["bars"]), [opened])).toBe(false);
   });
 });
 
@@ -268,5 +341,15 @@ describe("a chart's table", () => {
     expect(fixed?.to).toBe(
       "/analytics/counted?text=q0&count=moves&from=2026-03-02&value=move%3Afixed",
     );
+  });
+
+  it("links back to the screen it was read on, with the count as drawn", () => {
+    const table = tableOf(chart(["bars"]), [moves], "/analytics/findings-burndown");
+    const fixed = table.rows[1]?.[1];
+    expect(fixed?.to).toBe(
+      "/analytics/counted?text=q0&count=moves&from=2026-03-02&value=move%3Afixed" +
+        "&back=%2Fanalytics%2Ffindings-burndown",
+    );
+    expect(fixed?.state).toMatchObject({ count: 4 });
   });
 });

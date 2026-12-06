@@ -108,7 +108,7 @@ func (s *Store) trendAtReadings(ctx context.Context, subject access.Subject, sco
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.momentsOf(ctx, narrow, within, builds, earliest, true, false)
+	rows, err := s.momentsOf(ctx, narrow, within, builds, earliest, true, false, nil)
 	if err != nil {
 		return nil, err
 	}

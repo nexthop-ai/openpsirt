@@ -29,11 +29,35 @@ type CountedQuery struct {
 	From    string   `query:"from" format:"date" doc:"Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise"`
 	Through string   `query:"through" format:"date" doc:"Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves, code_moves and open_findings by opened_at alone; absent, from alone"`
 	Value   []string `query:"value,explode" maxItems:"8" maxLength:"512" doc:"A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it"`
+	Change  bool     `query:"change" doc:"List what changed from from through through rather than one count: on moves and code_moves every move of those periods in both directions, count left out; on backlog the issues at components that joined or left the count between from's snapshot and through's"`
+}
+
+// CountedListing is how the rows behind a count are narrowed and grouped.
+type CountedListing struct {
+	Narrow  []string `query:"narrow,explode" maxItems:"6" maxLength:"512" doc:"On moves and backlog, keep only the rows at one value of a summary's field, as field:key, such as component:linux-image or run:12: move, day, severity, component, build or run, with the key the summary gives. One a field at most"`
+	Grouped bool     `query:"grouped" doc:"On moves and backlog, also answer the rows grouped by component: the components holding most, each with its first rows"`
+}
+
+// narrowed is the narrowing a listing names, read as field:key.
+func (l CountedListing) narrowed() (map[string]string, error) {
+	out := map[string]string{}
+	for _, each := range l.Narrow {
+		field, key, ok := strings.Cut(each, ":")
+		if !ok || field == "" {
+			return nil, huma.Error422UnprocessableEntity("narrow is field:key, such as component:linux-image")
+		}
+		if _, twice := out[field]; twice {
+			return nil, huma.Error422UnprocessableEntity("narrow names " + field + " twice: send one key of it")
+		}
+		out[field] = key
+	}
+	return out, nil
 }
 
 // cell is the count a link names, its values read as field:value.
 func (c CountedQuery) cell() (query.Cell, error) {
-	out := query.Cell{Measure: c.Count, From: c.From, Through: c.Through, Values: map[string]string{}}
+	out := query.Cell{Measure: c.Count, From: c.From, Through: c.Through, Values: map[string]string{},
+		Change: c.Change}
 	for _, each := range c.Value {
 		field, value, ok := strings.Cut(each, ":")
 		if !ok || field == "" {
@@ -87,21 +111,55 @@ type CountedDecisionBody struct {
 	Outcome string `json:"outcome" doc:"Its outcome"`
 }
 
+// CountedMovedBody is how many rows of a change moved one way.
+type CountedMovedBody struct {
+	Move  string `json:"move" doc:"The move, as the catalog's move field names it; on a change of backlog, joined or left"`
+	Out   bool   `json:"out" doc:"Whether it takes an issue at a component off the count: fixed, dismissed, left_not_done or left"`
+	Mark  bool   `json:"mark" doc:"Whether the burndown marks it rather than counting it as work: baseline, returned_after_gap and left_not_done"`
+	Count int    `json:"count" doc:"How many rows moved so"`
+}
+
+// CountedSummaryBody is how the rows spread over one field.
+type CountedSummaryBody struct {
+	Field   string                    `json:"field" doc:"The field: move, day, severity, component, build or run"`
+	Entries []CountedSummaryEntryBody `json:"entries" doc:"The values holding the most rows, most first, fifty at most"`
+	Values  int                       `json:"values" doc:"How many values the rows hold"`
+}
+
+// CountedSummaryEntryBody is one value of a summary's field.
+type CountedSummaryEntryBody struct {
+	Key   string `json:"key" doc:"The value as narrow takes it: a component's identifying name, a build's or run's identifier, none for no run"`
+	Label string `json:"label" doc:"The value in words: a component's name, a build as product, branch or tag and variant, a run as the upload it read"`
+	Rows  int    `json:"rows" doc:"How many rows hold it"`
+}
+
+// CountedGroupBody is the rows of one component.
+type CountedGroupBody struct {
+	Key   string           `json:"key" doc:"The component's identifying name, as narrow takes it"`
+	Label string           `json:"label" doc:"The component's name"`
+	Rows  int              `json:"rows" doc:"How many rows it holds"`
+	First []CountedRowBody `json:"first" doc:"Its first rows, in the list's order; narrow to the component for the rest"`
+}
+
 // CountedBody is the rows behind a count.
 type CountedBody struct {
-	Query  QueryBody        `json:"query" doc:"The query whose count was opened, as members: what its text wrote where it was sent as text"`
-	Table  string           `json:"table" doc:"The table the count was read from: open_findings, backlog, moves, code_findings, code_moves or code_releases"`
-	Count  int64            `json:"count" doc:"The count, worked out from the rows: the number the chart draws for this cell"`
-	Total  int              `json:"total" doc:"How many rows the list holds: the count, but for a count of distinct issues or components, whose rows are issues at components"`
-	Limit  int              `json:"limit" doc:"The page size asked"`
-	Offset int              `json:"offset" doc:"The rows skipped"`
-	Rows   []CountedRowBody `json:"rows" doc:"A page of the rows: on moves and backlog by day, move, severity worst first, then issue; on a code finding table by day or release, move, tier, then occurrence; on open_findings by issue, product, component, then where it sits"`
+	Query     QueryBody            `json:"query" doc:"The query whose count was opened, as members: what its text wrote where it was sent as text"`
+	Table     string               `json:"table" doc:"The table the count was read from: open_findings, backlog, moves, code_findings, code_moves or code_releases"`
+	Count     int64                `json:"count" doc:"The count, worked out from the rows: the number the chart draws for this cell"`
+	Total     int                  `json:"total" doc:"How many rows the list holds: the count, but for a count of distinct issues or components, whose rows are issues at components"`
+	Limit     int                  `json:"limit" doc:"The page size asked"`
+	Offset    int                  `json:"offset" doc:"The rows skipped"`
+	Rows      []CountedRowBody     `json:"rows" doc:"A page of the rows: on moves and backlog by day, move, severity worst first, then issue; on a code finding table by day or release, move, tier, then occurrence; on open_findings by issue, product, component, then where it sits"`
+	Moved     []CountedMovedBody   `json:"moved,omitempty" doc:"On a change, how many rows each move holds; the line the moves explain moved by those in less those out"`
+	Between   []string             `json:"between,omitempty" doc:"On a change of backlog, the two snapshots compared, by the dates the answer writes them"`
+	Summaries []CountedSummaryBody `json:"summaries,omitempty" doc:"On moves and backlog, how the rows narrowed spread over each field"`
+	Groups    []CountedGroupBody   `json:"groups,omitempty" doc:"On moves and backlog with grouped, the rows narrowed by component: thirty components at most, each with its first five rows"`
 }
 
 // countedRead is a count opened: the query read, and the rows behind it. A
 // count of a code finding table keeps its resolved scope in the query read,
 // for the rows to be named in.
-func countedRead(ctx context.Context, in core.Deps, link CountedQuery, limit, offset int) (*queryAsked,
+func countedRead(ctx context.Context, in core.Deps, link CountedQuery, listing query.Listing) (*queryAsked,
 	query.Counted, error) {
 	body, err := linked(link.Query, link.Text)
 	if err != nil {
@@ -115,14 +173,20 @@ func countedRead(ctx context.Context, in core.Deps, link CountedQuery, limit, of
 	if err != nil {
 		return nil, query.Counted{}, err
 	}
+	_, _, codeTrend := asked.checked.CodeFindingsAsked()
+	_, _, _, codeReleases := asked.checked.Releases()
+	if (codeTrend || codeReleases) && len(listing.Narrow) > 0 {
+		return nil, query.Counted{}, huma.Error422UnprocessableEntity(
+			"a list of code findings is not narrowed: leave narrow out")
+	}
 	if n, series, method, ok := asked.checked.Releases(); ok {
-		return countedCode(ctx, in, asked, cell, n, series, method, limit, offset)
+		return countedCode(ctx, in, asked, cell, n, series, method, listing.Limit, listing.Offset)
 	}
 	var scope finding.Scope
 	var within finding.Within
 	narrowing, every := asked.checked.Every()
 	if series, method, code := asked.checked.CodeFindingsAsked(); code {
-		return countedCode(ctx, in, asked, cell, narrowing, series, method, limit, offset)
+		return countedCode(ctx, in, asked, cell, narrowing, series, method, listing.Limit, listing.Offset)
 	}
 	if every {
 		var found bool
@@ -138,7 +202,7 @@ func countedRead(ctx context.Context, in core.Deps, link CountedQuery, limit, of
 		}
 	}
 	counted, err := query.NewStore(in.DB.DB).RunCounted(ctx, asked.subject, asked.checked, scope, within, cell,
-		limit, offset)
+		listing)
 	if err != nil {
 		return nil, query.Counted{}, countRefused(in, err)
 	}
@@ -253,6 +317,41 @@ func countedCodeRows(ctx context.Context, in core.Deps, asked *queryAsked, rows 
 	return out, nil
 }
 
+// countedExplained puts on a list's body what it changed, its summaries and
+// its groups, each group's rows named as the page's are.
+func countedExplained(ctx context.Context, in core.Deps, asked *queryAsked, counted query.Counted,
+	body *CountedBody) error {
+	for _, m := range counted.Moved {
+		body.Moved = append(body.Moved, CountedMovedBody{Move: m.Move, Out: m.Out, Mark: m.Mark, Count: m.Count})
+	}
+	if counted.Between[0] != "" {
+		body.Between = counted.Between[:]
+	}
+	for _, summary := range counted.Summaries {
+		one := CountedSummaryBody{Field: summary.Field, Values: summary.Values,
+			Entries: make([]CountedSummaryEntryBody, 0, len(summary.Entries))}
+		for _, e := range summary.Entries {
+			one.Entries = append(one.Entries, CountedSummaryEntryBody{Key: e.Key, Label: e.Label, Rows: e.Rows})
+		}
+		body.Summaries = append(body.Summaries, one)
+	}
+	// The groups' rows are named in one read, as a page's are.
+	var first []query.CountedRow
+	for _, g := range counted.Groups {
+		first = append(first, g.First...)
+	}
+	named, err := countedRows(ctx, in, asked, first)
+	if err != nil {
+		return err
+	}
+	for _, g := range counted.Groups {
+		body.Groups = append(body.Groups, CountedGroupBody{Key: g.Key, Label: g.Label, Rows: g.Rows,
+			First: named[:len(g.First)]})
+		named = named[len(g.First):]
+	}
+	return nil
+}
+
 // countedPage is how many rows a file names in one read.
 const countedPage = 500
 
@@ -281,16 +380,38 @@ func registerCounted(api huma.API, in core.Deps) {
 			"release counts, with every state it stands in there. A code finding table is read only by a reader " +
 			"of security testing material, and a product named whose material you do not read is refused with " +
 			"403.\n\n" +
-			"A range on `backlog` or `code_findings`, whose counts are snapshots, a value of a field the query " +
-			"does not break down by, and a period on a count of what is open now, are refused with 422.\n\n" +
+			"`change` lists what moved a line over a dragged range rather than one count. On `moves` it is every " +
+			"move of the periods from `from` through `through`, in both directions, so the moves in less the moves " +
+			"out, marks included, are what the backlog line drawn beside them moved by from the period before " +
+			"`from` to `through`. `moved` holds each move's count. On `backlog` it is the issues at components " +
+			"held by one of the two snapshots and not the other, as `joined` and `left`, and `between` names the " +
+			"two. `count` is left out of a change on `moves`.\n\n" +
+			"On `moves` and `backlog`, `summaries` spread every row of the list over its move, day, severity, " +
+			"component, build and run, most first, before any page is cut. `narrow` keeps the rows at one key of " +
+			"a summary; `count` and `moved` stay the whole list's, and `total`, `summaries` and `groups` are the " +
+			"narrowed rows'. " +
+			"`grouped` adds the rows grouped by component, each with its first rows.\n\n" +
+			"A range on `backlog` or `code_findings` without `change`, whose counts are snapshots, a value of a " +
+			"field the query does not break down by, a period on a count of what is open now, `change` on " +
+			"a table other than `backlog`, `moves` and `code_moves`, `change` on `backlog` without a later " +
+			"`through`, and `narrow` on a table without summaries, are refused " +
+			"with 422.\n\n" +
 			"Read with your own visibility, so two people opening one count may get different lists.",
 		Tags: []string{"Analytics"},
 	}, core.AnyPerson, "Lists only what you may see."), func(ctx context.Context, input *struct {
 		CountedQuery
+		CountedListing
 		core.Paging
 	}) (*struct{ Body CountedBody }, error) {
 		in := core.Of(ctx, in)
-		asked, counted, err := countedRead(ctx, in, input.CountedQuery, input.Limit, input.Offset)
+		narrow, err := input.narrowed()
+		if err != nil {
+			return nil, err
+		}
+		asked, counted, err := countedRead(ctx, in, input.CountedQuery, query.Listing{
+			Limit: input.Limit, Offset: input.Offset, Narrow: narrow, Summarize: true,
+			Grouped: input.Grouped,
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -298,17 +419,21 @@ func registerCounted(api huma.API, in core.Deps) {
 		if err != nil {
 			return nil, err
 		}
-		return &struct{ Body CountedBody }{Body: CountedBody{
+		body := CountedBody{
 			Query: asked.tree, Table: counted.Table, Count: counted.Count, Total: counted.Total,
 			Limit: input.Limit, Offset: input.Offset, Rows: rows,
-		}}, nil
+		}
+		if err := countedExplained(ctx, in, asked, counted, &body); err != nil {
+			return nil, err
+		}
+		return &struct{ Body CountedBody }{Body: body}, nil
 	})
 
 	huma.Register(api, core.Requiring(huma.Operation{
 		OperationID: "export-query-counted", Method: http.MethodGet, Path: "/v1/query/counted.{format}",
 		Summary: "Export what a chart query's count counted",
 		Description: "Every row behind one count of a chart query's answer, as a file: the list " +
-			"`GET /v1/query/counted` pages, read the same way. A plain link fetches it. The file states " +
+			"`GET /v1/query/counted` pages, read the same way, `change` included. A plain link fetches it. The file states " +
 			"the query, the count, its period and values, and how many rows it holds.\n\n" +
 			"Read with your own visibility, so two people opening one count may get different files.",
 		Tags: []string{"Analytics"},
@@ -317,7 +442,7 @@ func registerCounted(api huma.API, in core.Deps) {
 		CountedQuery
 	}) (*huma.StreamResponse, error) {
 		in := core.Of(ctx, in)
-		asked, counted, err := countedRead(ctx, in, input.CountedQuery, 0, 0)
+		asked, counted, err := countedRead(ctx, in, input.CountedQuery, query.Listing{})
 		if err != nil {
 			return nil, err
 		}
@@ -368,6 +493,11 @@ func registerCounted(api huma.API, in core.Deps) {
 		}
 		if len(input.Value) > 0 {
 			about = append(about, core.Stated{Label: "values", Value: strings.Join(input.Value, " ")})
+		}
+		// A change lists every move both ways, and counts them, where the same
+		// range without it lists the count's rows.
+		if input.Change {
+			about = append(about, core.Stated{Label: "change", Value: "true"})
 		}
 		about = append(about, core.Stated{Label: "counted", Value: strconv.FormatInt(counted.Count, 10)})
 		return core.Export(in, input.Format, "counted", core.Exporting{

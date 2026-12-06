@@ -155,10 +155,10 @@ export function watchInvalidations(queries: QueryClient): () => string[] {
 // A fresh client per draw, so nothing one test cached is read by the next. A
 // test that watches what a screen invalidates passes the client it watches.
 // Every other address draws nothing, so a forward away from the screen lands
-// on a route.
+// on a route. An address may carry the state a link hands the screen.
 export function screen(
   node: ReactNode,
-  at = "/",
+  at: string | { pathname: string; search?: string; state?: unknown } = "/",
   pattern = "*",
   queries: QueryClient = client(),
 ): ReactNode {

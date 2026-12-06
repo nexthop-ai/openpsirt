@@ -563,12 +563,26 @@ curl -G "$OPENPSIRT/v1/query.csv" \
 Click a bar, point, slice or cell of a chart drawn from chart queries, or a
 count in its table, and the list behind that count opens: each move with the
 issue, component, build and run that moved it, the upload that run read, why
-it closed and which dismissal answered it; each issue at a component on the backlog at that
-snapshot; each one open now; or each code finding, with its rule, file and
-line. By build date, a move is an issue in one period's snapshot and not the
-one before, or the reverse. On a chart of moves, drag across days to list every
-move in them. A focused chart steps through its points with the arrow keys, and
-Enter opens one.
+it closed and which dismissal answered it; each issue at a component on the
+backlog at that snapshot; each one open now; or each code finding, with its
+rule, file and line. By build date, a move is an issue in one period's snapshot
+and not the one before, or the reverse. A focused chart steps through its
+points with the arrow keys, and Enter opens one.
+
+Drag across days of a chart of moves, on either panel of the burndown, and the
+list explains the change: "Open fell from 140 on 2026-03-01 to 128 on
+2026-03-04 (−12)", with what left the line beside what joined it. Fixed,
+dismissed and left not done leave it; new, returned, first scans and returns
+after a gap join it. What joined less what left is the line's change, first
+scans and the rest the chart marks included, under the chart's own filters. On
+a backlog line with no moves beside it, a drag compares the two snapshots at its
+ends: what joined the later one and what left it.
+
+The list opens headed by what it counts, the filters it was counted under, and
+a link back to the chart. Above the rows, it spreads them by component, build,
+upload or rescan, severity and day, the largest first; click one to narrow the
+rows to it. The rows are grouped by component, the largest first, and a column
+every row shares is said once above them instead.
 
 A run is named with the upload it was the first to read, linked to what that
 upload changed, or as a rescan where an earlier run read the same upload. A
@@ -590,10 +604,26 @@ curl -G "$OPENPSIRT/v1/query/counted" \
   --data-urlencode 'value=move:fixed'
 ```
 
+`change=true` with `from` and `through` answers the change instead: every move
+of those days, `moved` counting each kind, or on `backlog` the issues that
+joined or left the count between the two snapshots. On `moves` and `backlog`
+the answer holds `summaries`, and `narrow=component:<key>` keeps the rows at a
+summary's key; `grouped=true` adds the rows grouped by component.
+
+```bash
+curl -G "$OPENPSIRT/v1/query/counted" \
+  -H "Authorization: Bearer $OPENPSIRT_TOKEN" \
+  --data-urlencode 'text=SELECT moved_at, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS' \
+  --data-urlencode 'change=true' \
+  --data-urlencode 'from=2026-03-02' \
+  --data-urlencode 'through=2026-03-04' \
+  --data-urlencode 'narrow=severity:critical'
+```
+
 A count of a code finding table needs the security testing material it counts:
 a product named whose material you do not read is refused with 403. A range of
-`backlog` or `code_findings` is refused, because each count there is one
-snapshot.
+`backlog` without `change`, or of `code_findings`, is refused, because each
+count there is one snapshot.
 
 ## Worked examples
 

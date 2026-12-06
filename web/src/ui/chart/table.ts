@@ -4,7 +4,7 @@
 import type { Answer } from "../../api/chartQuery";
 import type { CodeFindingsAsked } from "../../api/codeFindings";
 import { codeFindingsAt, countedAt } from "../../app/routes";
-import { countedOfDrawn, countedOfRow } from "./counted";
+import { countedOfDrawn, countedOfRow, type Opened, openedOf } from "./counted";
 import { type Definition, labelOf, styleOf } from "./definition";
 import { changesAt } from "./changes";
 import { type Drawn, kindOf, overTime, timeSeries } from "./draw";
@@ -14,7 +14,9 @@ import { type Drawn, kindOf, overTime, timeSeries } from "./draw";
 // asks; otherwise, and for small multiples, the first answer's own rows. Every heading comes from the
 // queries: a count's name made readable, a breakdown's value by its label.
 
-type Cell = { said: string; count?: boolean; to?: string };
+// A count links to its list, which links back to the screen it was read on
+// and states the count as it was drawn.
+type Cell = { said: string; count?: boolean; to?: string; state?: Opened };
 type Table = { headings: { said: string; count: boolean }[]; rows: Cell[][] };
 
 // A count as a table shows it: with its separators, and a dash where the
@@ -39,8 +41,9 @@ function running(values: (number | null)[]): (number | null)[] {
   return values.map((value) => (value === null ? null : (sum += value)));
 }
 
-// The table a definition's answers make.
-export function tableOf(definition: Definition, answers: Answer[]): Table {
+// The table a definition's answers make; back is the screen its lists link
+// back to.
+export function tableOf(definition: Definition, answers: Answer[], back?: string): Table {
   const first = answers[0];
   if (!first) return { headings: [], rows: [] };
   const { display } = definition;
@@ -48,7 +51,7 @@ export function tableOf(definition: Definition, answers: Answer[]): Table {
   // would add together, so their table is the answer's own rows, whatever
   // type the chart is shown as.
   if (!overTime(first) || kindOf("", first) === "multiples") {
-    return rowsOf(first, !!display.links, definition.layers[0]?.q ?? "");
+    return rowsOf(definition, answers, !!display.links, back);
   }
   const all = timeSeries(definition, answers);
   const marks = new Set(display.marks ?? []);
@@ -73,10 +76,21 @@ export function tableOf(definition: Definition, answers: Answer[]): Table {
       const at = each.periods.indexOf(period);
       if (at < 0) return { said: "", count: true };
       const counted = countedOfDrawn(definition, answers, each, period);
+      const value = valuesOf(each)[at];
       return {
-        said: countWords(valuesOf(each)[at]),
+        said: countWords(value),
         count: true,
-        ...(counted ? { to: countedAt(counted) } : {}),
+        ...(counted
+          ? {
+              to: countedAt(counted, back),
+              state: openedOf(
+                definition,
+                answers,
+                counted,
+                typeof value === "number" ? { label: each.label, count: value } : undefined,
+              ),
+            }
+          : {}),
       };
     }),
     ...(display.marksColumn
@@ -122,7 +136,9 @@ function listOf(answer: Answer, row: unknown[], column: number): string | undefi
 }
 
 // An answer without periods as its own rows, each value by its label.
-function rowsOf(answer: Answer, links: boolean, text: string): Table {
+function rowsOf(definition: Definition, answers: Answer[], links: boolean, back?: string): Table {
+  const answer = answers[0] as Answer;
+  const text = definition.layers[0]?.q ?? "";
   const columns = answer.columns ?? [];
   return {
     headings: columns.map((column) => ({
@@ -134,13 +150,15 @@ function rowsOf(answer: Answer, links: boolean, text: string): Table {
         const cell = row?.[i];
         if (column.kind === "count") {
           const counted = countedOfRow(text, answer, row ?? [], column.name);
-          const to =
-            (links ? listOf(answer, row ?? [], i) : undefined) ??
-            (counted ? countedAt(counted) : undefined);
+          const listed = links ? listOf(answer, row ?? [], i) : undefined;
+          const said = countWords(typeof cell === "number" ? cell : null);
+          if (listed) return { said, count: true, to: listed };
+          if (!counted) return { said, count: true };
           return {
-            said: countWords(typeof cell === "number" ? cell : null),
+            said,
             count: true,
-            ...(to ? { to } : {}),
+            to: countedAt(counted, back),
+            state: openedOf(definition, answers, counted),
           };
         }
         const value = cell === null || cell === undefined ? "" : String(cell);

@@ -4,6 +4,7 @@
 package httpapi_test
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -74,6 +75,19 @@ func TestEveryCountOfACodeFindingTableOpensAListOfExactlyWhatItCounted(t *testin
 		if !slices.Contains(said, "opened codeql/overflow codeql/default memory-safety") ||
 			!slices.Contains(said, "fixed clang-tidy/leak clang-tidy/default other") {
 			t.Errorf("today's code moves list %v, want CodeQL's opened and clang-tidy's fixed", said)
+		}
+		// A change of code moves holds today's every move, both ways.
+		changed := httpapitest.OpenedCount(t, r, "security-testing-reader", httpapitest.ChangeLink(
+			"SELECT moved_at, COUNT(*) FROM code_moves WHERE product = 'mine' EVERY moved_at DAY LAST 14 DAYS",
+			today, today, nil))
+		byMove := map[string]int{}
+		for _, m := range changed.Moved {
+			byMove[fmt.Sprint(m.Move, " ", m.Out)] = m.Count
+		}
+		if changed.Count != moved.Count || byMove["opened false"] == 0 || byMove["fixed true"] == 0 ||
+			byMove["opened false"]+byMove["fixed true"] != changed.Count {
+			t.Errorf("today's change of code moves holds %d by kind %v, and today's moves are %d", changed.Count,
+				changed.Moved, moved.Count)
 		}
 		release := httpapitest.OpenedCount(t, r, "security-testing-reader", httpapitest.CountedLink("",
 			"SELECT release, COUNT(*) FILTER (WHERE state = 'no-longer-detected') AS gone FROM code_releases "+
@@ -149,11 +163,14 @@ func TestACountOfACodeFindingTableOpensOnlyWhatTheReaderMaySee(t *testing.T) {
 				t.Errorf("a reader opening branch %s got %d", branch, got.Code)
 			}
 		}
-		// A range of a snapshot is refused, as on the backlog.
+		// A range of a snapshot is refused, as on the backlog, pointing at
+		// code_moves, never at a change this table refuses.
 		ranged := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodGet, httpapitest.CountedLink("",
 			strings.Replace(findings, "%s", "mine", 1), "", time.Now().UTC().AddDate(0, 0, -1).Format(time.DateOnly),
 			today, nil), "")
-		if ranged.Code != http.StatusUnprocessableEntity || !strings.Contains(ranged.Body.String(), "one snapshot") {
+		if ranged.Code != http.StatusUnprocessableEntity ||
+			!strings.Contains(ranged.Body.String(), "one snapshot: send from alone, or count code_moves over the range") ||
+			strings.Contains(ranged.Body.String(), "change=true") {
 			t.Errorf("a range of code_findings answered %d: %s", ranged.Code, ranged.Body.String())
 		}
 	})
