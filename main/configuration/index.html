@@ -1080,10 +1080,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#from-v0130" class="md-nav__link">
+  <a href="#from-v0140" class="md-nav__link">
     <span class="md-ellipsis">
       
-        From v0.13.0
+        From v0.14.0
       
     </span>
   </a>
@@ -1811,10 +1811,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#from-v0130" class="md-nav__link">
+  <a href="#from-v0140" class="md-nav__link">
     <span class="md-ellipsis">
       
-        From v0.13.0
+        From v0.14.0
       
     </span>
   </a>
@@ -4481,7 +4481,7 @@ deleting by surprise.</p>
 <h2 id="upgrading">Upgrading<a class="headerlink" href="#upgrading" title="Permanent link">&para;</a></h2>
 <p>A database is upgraded in place, at startup or by <code>openpsirt migrate up</code>,
 through each later release's upgrade on the way. A database built by the
-release the <a href="#from-v0130">oldest section below</a> names, or by an earlier one, is
+release the <a href="#from-v0140">oldest section below</a> names, or by an earlier one, is
 refused, and that section says how to bring it forward. A database built by a
 release candidate
 or any build between releases is recreated.</p>
@@ -4519,31 +4519,33 @@ earlier release against it. Every release before this one starts against a
 database a later release upgraded and serves it, failing on what changed, so
 redeploying one, <code>helm rollback</code> included, is not going back: restore the
 backup first.</p>
-<h3 id="from-v0130">From v0.13.0<a class="headerlink" href="#from-v0130" title="Permanent link">&para;</a></h3>
-<p>A database v0.13.0 or an earlier release built is refused at startup and by
+<h3 id="from-v0140">From v0.14.0<a class="headerlink" href="#from-v0140" title="Permanent link">&para;</a></h3>
+<p>A database v0.14.0 or an earlier release built is refused at startup and by
 <code>openpsirt migrate up</code>, naming the version it holds and the releases that
-upgrade it. This release makes v0.14.0's schema in one step and carries none of
+upgrade it. This release makes v0.15.0's schema in one step and carries none of
 the upgrades before it.</p>
 <ol>
 <li>Back the database up.</li>
-<li>Read v0.15.1's <a href="https://nexthop-ai.github.io/openpsirt/0.15.1/configuration/#upgrading">upgrade notes</a>
+<li>Read v0.16.1's <a href="https://nexthop-ai.github.io/openpsirt/0.16.1/configuration/#upgrading">upgrade notes</a>
    from the section for your release on, and do what they say before upgrading
    as well as after.</li>
+<li>For a database v0.14.0 built, run <code>openpsirt migrate up</code> with v0.16.1
+   against it. That leaves v0.16.0's schema, which this release upgrades.</li>
 <li>For a database v0.13.0 built, run <code>openpsirt migrate up</code> with v0.15.1
    against it. That leaves v0.15.0's schema, which this release upgrades.</li>
 <li>For a database v0.12.0 built, run <code>openpsirt migrate up</code> with v0.14.0
-   against it. That leaves v0.14.0's schema, which this release upgrades.</li>
+   against it, then with v0.16.1.</li>
 <li>For a database v0.10.0, v0.10.1, v0.10.2 or v0.11.0 built, run
    <code>openpsirt migrate up</code> with v0.13.0 against it, then with v0.15.1.</li>
 <li>For a database v0.9.0 built, run <code>openpsirt migrate up</code> with v0.12.0
-   against it, then with v0.14.0.</li>
+   against it, then with v0.14.0, then with v0.16.1.</li>
 <li>For a database v0.8.0 or an earlier release built, follow the steps of
    v0.13.0's <a href="https://nexthop-ai.github.io/openpsirt/0.13.0/configuration/#from-v090">From v0.9.0</a>
    up to running <code>openpsirt migrate up</code> with v0.10.2, then run it with v0.13.0,
    then with v0.15.1.</li>
 <li>Deploy this release.</li>
 </ol>
-<p>A database v0.14.0 or a later release built needs none of this.</p>
+<p>A database v0.15.0 or a later release built needs none of this.</p>
 
 
 
