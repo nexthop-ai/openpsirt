@@ -163,11 +163,14 @@ func TestACountOfACodeFindingTableOpensOnlyWhatTheReaderMaySee(t *testing.T) {
 				t.Errorf("a reader opening branch %s got %d", branch, got.Code)
 			}
 		}
-		// A range of a snapshot is refused, as on the backlog.
+		// A range of a snapshot is refused, as on the backlog, pointing at
+		// code_moves, never at a change this table refuses.
 		ranged := httpapitest.AsPerson(t, r, "security-testing-reader", http.MethodGet, httpapitest.CountedLink("",
 			strings.Replace(findings, "%s", "mine", 1), "", time.Now().UTC().AddDate(0, 0, -1).Format(time.DateOnly),
 			today, nil), "")
-		if ranged.Code != http.StatusUnprocessableEntity || !strings.Contains(ranged.Body.String(), "one snapshot") {
+		if ranged.Code != http.StatusUnprocessableEntity ||
+			!strings.Contains(ranged.Body.String(), "one snapshot: send from alone, or count code_moves over the range") ||
+			strings.Contains(ranged.Body.String(), "change=true") {
 			t.Errorf("a range of code_findings answered %d: %s", ranged.Code, ranged.Body.String())
 		}
 	})

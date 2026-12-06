@@ -199,3 +199,38 @@ func TestAListNarrowsToEachValueItsSummaryNames(t *testing.T) {
 		}
 	})
 }
+
+func TestAFileOfAChangeSaysItIsOne(t *testing.T) {
+	// A change and a count over the same range are different rows, so the
+	// file of a change states it, and the file of a count does not.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		everyMove(t, r)
+		text := "SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 7 DAYS"
+		days, _ := levels(t, r, "private", text)
+		if len(days) < 2 {
+			t.Fatalf("%q is drawn over %v, so no range of it is a change", text, days)
+		}
+		for _, c := range []struct {
+			link   string
+			stated bool
+		}{
+			{strings.Replace(strings.Replace(changeLink(text, days[0], days[len(days)-1], nil),
+				"/v1/query/counted?", "/v1/query/counted.json?", 1), "limit=200&", "", 1), true},
+			{countedLink("json", text, "", days[0], "", nil), false},
+		} {
+			file := httpapitest.AsPerson(t, r, "private", http.MethodGet, c.link, "")
+			if file.Code != http.StatusOK {
+				t.Fatalf("%s answered %d: %s", c.link, file.Code, file.Body.String())
+			}
+			var about struct {
+				Change string `json:"change"`
+			}
+			if err := json.Unmarshal(file.Body.Bytes(), &about); err != nil {
+				t.Fatal(err)
+			}
+			if (about.Change == "true") != c.stated {
+				t.Errorf("%s states change %q", c.link, about.Change)
+			}
+		}
+	})
+}

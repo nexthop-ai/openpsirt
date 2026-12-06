@@ -6609,7 +6609,7 @@ export interface paths {
          *
          *     On `moves` and `backlog`, `summaries` spread every row of the list over its move, day, severity, component, build and run, most first, before any page is cut. `narrow` keeps the rows at one key of a summary; `count` and `moved` stay the whole list's, and `total`, `summaries` and `groups` are the narrowed rows'. `grouped` adds the rows grouped by component, each with its first rows.
          *
-         *     A range on `backlog` or `code_findings` without `change`, whose counts are snapshots, a value of a field the query does not break down by, a period on a count of what is open now, `change` on another table or without a later `through`, and `narrow` on a table without summaries, are refused with 422.
+         *     A range on `backlog` or `code_findings` without `change`, whose counts are snapshots, a value of a field the query does not break down by, a period on a count of what is open now, `change` on a table other than `backlog`, `moves` and `code_moves`, `change` on `backlog` without a later `through`, and `narrow` on a table without summaries, are refused with 422.
          *
          *     Read with your own visibility, so two people opening one count may get different lists.
          *

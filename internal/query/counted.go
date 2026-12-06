@@ -200,8 +200,14 @@ func (c Checked) counting(cell Cell) (checkedMeasure, map[string]any, error) {
 			}
 			if !cell.Change && c.every != nil && (c.every.table.Name == Backlog || c.every.table.Name == CodeFindings) &&
 				!through.Equal(from) {
-				return checkedMeasure{}, nil, refusal.Errorf("a count of %s is one snapshot: send from alone, "+
-					"or change=true for the difference between two", c.every.table.Name)
+				// Only a backlog is answered as a change; the code findings' moves
+				// are code_moves.
+				instead := "or change=true for the difference between two"
+				if c.every.table.Name == CodeFindings {
+					instead = "or count code_moves over the range"
+				}
+				return checkedMeasure{}, nil, refusal.Errorf("a count of %s is one snapshot: send from alone, %s",
+					c.every.table.Name, instead)
 			}
 		}
 	}

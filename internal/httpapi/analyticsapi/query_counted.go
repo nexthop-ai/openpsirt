@@ -393,7 +393,8 @@ func registerCounted(api huma.API, in core.Deps) {
 			"`grouped` adds the rows grouped by component, each with its first rows.\n\n" +
 			"A range on `backlog` or `code_findings` without `change`, whose counts are snapshots, a value of a " +
 			"field the query does not break down by, a period on a count of what is open now, `change` on " +
-			"another table or without a later `through`, and `narrow` on a table without summaries, are refused " +
+			"a table other than `backlog`, `moves` and `code_moves`, `change` on `backlog` without a later " +
+			"`through`, and `narrow` on a table without summaries, are refused " +
 			"with 422.\n\n" +
 			"Read with your own visibility, so two people opening one count may get different lists.",
 		Tags: []string{"Analytics"},
@@ -492,6 +493,11 @@ func registerCounted(api huma.API, in core.Deps) {
 		}
 		if len(input.Value) > 0 {
 			about = append(about, core.Stated{Label: "values", Value: strings.Join(input.Value, " ")})
+		}
+		// A change lists every move both ways, and counts them, where the same
+		// range without it lists the count's rows.
+		if input.Change {
+			about = append(about, core.Stated{Label: "change", Value: "true"})
 		}
 		about = append(about, core.Stated{Label: "counted", Value: strconv.FormatInt(counted.Count, 10)})
 		return core.Export(in, input.Format, "counted", core.Exporting{

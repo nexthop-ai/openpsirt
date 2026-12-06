@@ -15,10 +15,12 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/database"
 )
 
-// mostMovedIssues is the most issues a window's moves are read by, one batch:
-// past it, one read of every issue costs less than the batches. On the chart
-// estate a list of 30 days read in batches of up to five took 1,318 ms on
-// PostgreSQL and 2,431 on MariaDB, against 932 and 1,901 read whole.
+// mostMovedIssues is the most issues a window's moves are read by, one
+// batch: past it, one read of every issue costs as much or less. On the
+// chart estate on SQLite, a week moving 1,046 issues read in three batches
+// took 546 ms against about 590 whole, and 30 days moving 1,941 took 1,280
+// against 1,130; on PostgreSQL, those 30 days took 1,318 ms in four batches
+// against 932 whole.
 const mostMovedIssues = database.BatchSize
 
 // movedWindow is the moments a list of moves is asked over: after one,
@@ -63,9 +65,10 @@ func (s *Store) BurndownMovesIn(ctx context.Context, subject access.Subject, sco
 // a dismissal holding a moment of it starts or stops in it. More than that is
 // harmless, since an issue read and not moved tells no move in the window.
 //
-// The openings and closings are read from the group index's range of moments
-// open at or after the window's start, which holds both columns, without
-// grouping or joining anything to them.
+// The openings and closings are read as rows, never grouped, so the read
+// stops at the first issue past mostMovedIssues, and every issue is read
+// instead. A window holding day 0 moves nearly every issue, and grouped,
+// SQLite sorts them all before it answers the first row.
 func (s *Store) movedIssues(ctx context.Context, narrow trendNarrowing, builds []int64, since time.Time,
 	window movedWindow, answered map[momentKey]heldSpans) ([]int64, error) {
 	after := window.after
@@ -79,26 +82,19 @@ func (s *Store) movedIssues(ctx context.Context, narrow trendNarrowing, builds [
 			Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 			Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
 			ColumnExpr(`"f"."build_id" AS "build_id", "f"."vulnerability_id" AS "vulnerability_id"`).
-			Where(`"f"."build_id" IN (?)`, bun.List(builds)).
-			// Grouped by build first, as the group index leads, so the read is
-			// that index's range of each build; a DISTINCT over the issue alone
-			// read SQLite's issue index whole, 1.7 s against 0.15.
-			GroupExpr(`"f"."build_id", "f"."vulnerability_id"`)
+			Where(`"f"."build_id" IN (?)`, bun.List(builds))
 		q, err := narrow(ctx, q, `("f"."closed_at" IS NULL OR "f"."closed_at" > ?) AND `+
 			`(("f"."opened_at" > ? AND "f"."opened_at" <= ?) OR "f"."closed_at" <= ?)`,
 			after, after, window.through, window.through)
 		if err != nil {
 			return nil, err
 		}
-		var read []struct {
-			BuildID         int64 `bun:"build_id"`
-			VulnerabilityID int64 `bun:"vulnerability_id"`
+		past, err := s.issuesUpTo(ctx, q, &issues)
+		if err != nil {
+			return nil, err
 		}
-		if err := q.Scan(ctx, &read); err != nil {
-			return nil, fmt.Errorf("read the issues that moved in the window: %w", err)
-		}
-		for _, r := range read {
-			issues = append(issues, r.VulnerabilityID)
+		if past {
+			return nil, nil
 		}
 	}
 	inside := func(at time.Time) bool { return at.After(after) && !at.After(window.through) }
@@ -121,4 +117,32 @@ func (s *Store) movedIssues(ctx context.Context, narrow trendNarrowing, builds [
 		return []int64{}, nil
 	}
 	return issues, nil
+}
+
+// issuesUpTo adds the issues the rows of a read of builds and issues name to
+// issues, and answers whether they went past mostMovedIssues, where it stops.
+func (s *Store) issuesUpTo(ctx context.Context, q *bun.SelectQuery, issues *[]int64) (bool, error) {
+	rows, err := q.Rows(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read the issues that moved in the window: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	seen := map[int64]bool{}
+	for rows.Next() {
+		var build, issue int64
+		if err := rows.Scan(&build, &issue); err != nil {
+			return false, fmt.Errorf("read the issues that moved in the window: %w", err)
+		}
+		if !seen[issue] {
+			seen[issue] = true
+			*issues = append(*issues, issue)
+		}
+		if len(seen) > mostMovedIssues {
+			return true, nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("read the issues that moved in the window: %w", err)
+	}
+	return false, nil
 }

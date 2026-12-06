@@ -88,8 +88,8 @@ Moves by the day moved are read from the burndown walked over the range alone.
 |---|---|
 | The walk starts at the range's first period, or at day 0 where that is later | An issue's state at the start is read from the findings open then; whether a move in is new, a return, a first scan, or a departure done is read from the issue's own findings, runs and dismissals, whenever the walk starts |
 | It reads the issues with a finding in the selection opened or closed inside the range, or a dismissal holding one starting or stopping inside it | Only those change state inside it; a fixed version becoming known moves nothing |
-| The openings and closings are read grouped by build, then issue | The group index leads by build, so the read is that index's range of each build |
-| Past one batch of 500 issues, every issue is read in one pass | A second batch costs more than one read of all (`design-docs/analytics-measurements.md` § Lists behind a count) |
+| The openings and closings are read as rows, never grouped, and the read stops at the first issue past the threshold | A window holding day 0 moves nearly every issue; grouped, SQLite sorts every one before it answers |
+| Past one batch of 500 issues, every issue is read in one pass | More batches cost as much as one read of all, or more (`design-docs/analytics-measurements.md` § A window of moves) |
 | The moves the window tells on its days are the moves the whole walk tells on them | Pinned on every day and every range of up to a week of every burndown shape |
 | A backlog snapshot, a change of `backlog`, and moves by `built_at` read the whole walk | Every issue open at a snapshot is needed, and the trend by build date is a walk of its own |
 
@@ -195,7 +195,7 @@ Each refusal answers 422 and says what to send instead.
 | Asked | Refusal |
 |---|---|
 | A count over time with no `from`, or one of what is open now with one | A count over time sits in a period, one of what is open now in none |
-| `through` before `from`, or a range on `backlog` or `code_findings` without `change` | A snapshot count is one moment, or a change compares two |
+| `through` before `from`, or a range on `backlog` or `code_findings` without `change` | A snapshot count is one moment; on `backlog` a change compares two, on `code_findings` a range's moves are `code_moves` |
 | `change` on `open_findings`, `code_findings`, or a query not over time | A change is read from moves, code moves or a backlog over time |
 | `change` on `backlog` without a later `through` | A change of a backlog compares two snapshots |
 | `change` with `count` on `moves` or `code_moves` | A change lists every move |
@@ -219,8 +219,8 @@ Each refusal answers 422 and says what to send instead.
 
 `GET /v1/query/counted.{format}` holds every row, read whole before the first
 byte, as `design-docs/analytics-exports.md` describes. It states the query, its
-text where sent as text, the count, the period or range, the values, and the
-count the rows make. A change's file holds every move of the change; `narrow`
+text where sent as text, the count, the period or range, the values, whether it
+is a change, and the count the rows make. A change's file holds every move of the change; `narrow`
 does not apply to a file.
 
 ## The screen
