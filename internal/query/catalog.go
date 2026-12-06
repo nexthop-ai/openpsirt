@@ -104,6 +104,9 @@ type Field struct {
 	One bool
 	// Excludes is a filter that may leave its values out, keeping the rest.
 	Excludes bool
+	// Wildcard is a filter whose value ending in `*` chooses every value
+	// starting with the text before it.
+	Wildcard bool
 	// components is a filter on component names, which reads the names
 	// builds stated as well as the component rows'.
 	components bool
@@ -374,9 +377,10 @@ func Current() Catalog {
 		{
 			Name: fieldComponent, Label: "Component", Kind: Text,
 			Description: "Components of this name, at any version: the name a component holds, or one a build " +
-				"stated it under. Filtered on only, since one image holds more component names than an answer " +
-				"holds groups",
-			Filter: true, Excludes: true, components: true,
+				"stated it under. A name ending in * chooses every name starting with the " +
+				startLength + " or more characters before it. Filtered on only, since one image holds more " +
+				"component names than an answer holds groups",
+			Filter: true, Excludes: true, Wildcard: true, components: true,
 		},
 		{
 			Name: fieldFixState, Label: "Fix", Kind: Text,

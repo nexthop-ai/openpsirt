@@ -1051,6 +1051,18 @@ func Folded(name string) string {
 	return bound.HeadRunes(folded, foldedWidth)
 }
 
+// FoldedStart is a name somebody typed as it is compared with stored folds,
+// and whether it ends in `*`, which makes it the start every name it chooses
+// begins with. The `*` is cut before folding, and space before it is kept,
+// since `linux *` chooses names starting with "linux ".
+func FoldedStart(typed string) (string, bool) {
+	before, start := strings.CutSuffix(strings.TrimSpace(typed), "*")
+	if !start {
+		return Folded(before), false
+	}
+	return bound.HeadRunes(strings.ToLower(strings.TrimLeftFunc(before, unicode.IsSpace)), foldedWidth), true
+}
+
 // statedWidth bounds what a producer states about a component in words: who
 // supplied it and what it is licensed under. The columns hold text of any
 // length, and a document is bounded only in bytes, so without it one

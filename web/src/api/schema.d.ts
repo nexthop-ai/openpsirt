@@ -6529,7 +6529,7 @@ export interface paths {
          *
          *     An answer holds at most the limit's groups; `truncated` says more matched. Findings you may not read are in no count, so two people asking may get different answers.
          *
-         *     A query may be sent as text instead, alone in `text`: `SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset of SQL over one table, and every SQL keyword in it does what it does in SQL. `EVERY` is this product's own: `SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 30 DAYS`, and so is `PROJECT`: `SELECT as_of, COUNT(*) AS open FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD 0`. Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character it starts at and what to write there instead. Text past 4096 characters is refused: send fewer filter values. Text without `LIMIT` asks for every group, and is refused where more groups match than the deployment's cap: add a `LIMIT`, or narrow it with `WHERE`.
+         *     A query may be sent as text instead, alone in `text`: `SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset of SQL over one table, and every SQL keyword in it does what it does in SQL, but a value ending in * on a field the catalog marks wildcard, which matches every value starting with the text before it. `EVERY` is this product's own: `SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 30 DAYS`, and so is `PROJECT`: `SELECT as_of, COUNT(*) AS open FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD 0`. Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character it starts at and what to write there instead. Text past 4096 characters is refused: send fewer filter values. Text without `LIMIT` asks for every group, and is refused where more groups match than the deployment's cap: add a `LIMIT`, or narrow it with `WHERE`.
          *
          *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
          */
@@ -14064,7 +14064,7 @@ export interface components {
             exclude?: boolean;
             /** @description The field filtered on, by its catalog name. A filter on branch_or_tag or variant needs a filter on product naming exactly one kept */
             field: string;
-            /** @description The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out */
+            /** @description The values kept, or left out where exclude is true: text for a text field, true or false for a boolean one. A finding holding any of them is kept, or left out. On a field whose catalog entry says wildcard, a value ending in * stands for every value starting with the text before it */
             values: unknown[] | null;
         };
         QueryCount: {
@@ -14124,6 +14124,8 @@ export interface components {
             one?: boolean;
             /** @description Every value it takes, in the order a chart draws them. Absent where the values are open, such as names */
             values?: string[] | null;
+            /** @description Whether a value ending in * chooses every value starting with the text before it, kept or left out. A * anywhere else is refused */
+            wildcard?: boolean;
         };
         QueryLimitsBody: {
             /**

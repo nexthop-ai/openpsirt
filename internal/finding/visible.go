@@ -4,9 +4,12 @@
 package finding
 
 import (
+	"strings"
+
 	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/finding/kind"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
@@ -118,15 +121,14 @@ func (s *Store) OpenReadable(subject access.Subject) (*bun.SelectQuery, bool) {
 // "finding" AS "f" that are on components of any of these names, at any
 // version, or leaving them out: by the name on the component row, or by one a
 // build in a product the subject reads stated it under, the meaning a trend's
-// and the findings list's component names have. The stated names are read
+// and the findings list's component names have. A name ending in `*` chooses
+// every name starting with the text before it. The stated names are read
 // inside the condition, so the statement it sits in reads nothing before it.
 // Each half is one indexed lookup, joined by UNION: an OR across the two
-// loses the semijoin.
+// loses the semijoin. The UNION is read as a derived table, which every engine
+// reads once: MySQL 8.4 runs a UNION directly under IN again for each
+// finding (design-docs/analytics-measurements.md § Names by their start).
 func OnComponentsNamed(db bun.IDB, subject access.Subject, names []string, leave bool) (string, []any) {
-	folded := make([]string, 0, len(names))
-	for _, name := range names {
-		folded = append(folded, graph.Folded(name))
-	}
 	products, all := subject.Products()
 	builds := db.NewSelect().TableExpr(`"build" AS "sb"`).ColumnExpr(`"sb"."id"`)
 	if !all {
@@ -137,8 +139,34 @@ func OnComponentsNamed(db bun.IDB, subject access.Subject, names []string, leave
 	if leave {
 		in = "NOT IN"
 	}
-	return `"f"."component_id" ` + in + ` (SELECT "nc"."id" FROM "component" AS "nc" WHERE "nc"."name_folded" IN (?)` +
-			` UNION SELECT "nn"."component_id" FROM "graph_node" AS "nn"` +
-			` WHERE "nn"."build_id" IN (?) AND "nn"."name_folded" IN (?))`,
-		[]any{bun.List(folded), builds, bun.List(folded)}
+	held, heldArgs := namesWhere(`"nc"."name_folded"`, names)
+	stated, statedArgs := namesWhere(`"nn"."name_folded"`, names)
+	args := append(append(heldArgs, builds), statedArgs...)
+	return `"f"."component_id" ` + in + ` (SELECT "named"."id" FROM (SELECT "nc"."id" FROM "component" AS "nc"` +
+		` WHERE ` + held + ` UNION SELECT "nn"."component_id" FROM "graph_node" AS "nn"` +
+		` WHERE "nn"."build_id" IN (?) AND ` + stated + `) AS "named")`, args
+}
+
+// namesWhere is the condition on a column of folded names holding one of the
+// names somebody typed, or, for a name ending in `*`, starting with the text
+// before it. That text is escaped, so a `%`, `_` or `#` in it matches itself
+// and the `*` is the one wildcard. The names are never empty.
+func namesWhere(column string, names []string) (string, []any) {
+	var whole []string
+	var either []string
+	var args []any
+	for _, name := range names {
+		folded, start := graph.FoldedStart(name)
+		if !start {
+			whole = append(whole, folded)
+			continue
+		}
+		either = append(either, column+` LIKE ?`+database.LikeClause)
+		args = append(args, database.LikeEscaped(folded)+"%")
+	}
+	if len(whole) > 0 {
+		either = append([]string{column + ` IN (?)`}, either...)
+		args = append([]any{bun.List(whole)}, args...)
+	}
+	return `(` + strings.Join(either, " OR ") + `)`, args
 }

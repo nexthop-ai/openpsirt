@@ -157,7 +157,9 @@ it.
 The text form a query takes is a strict subset of SQL with clauses of this
 product's own, `EVERY` and `PROJECT`, and a count's own `FILTER (WHERE …)`: every SQL
 keyword it uses does what it does in SQL, anything else SQL offers is a parse
-error, and it writes nothing the tree cannot hold.
+error, and it writes nothing the tree cannot hold. The one difference is a value
+ending in `*` on a field the catalog marks `wildcard`, which is a start of names
+under `=`, `IN` and `NOT IN` alike (§ Names by their start).
 
 ```ebnf
 query     = "SELECT" , columns , "FROM" , table ,
@@ -449,7 +451,7 @@ ecosystems is one group in each.
 | `exploited` | True or false | Yes | Yes |
 | `held` | True or false: whether a person or a team holds the finding | Yes | Yes |
 | `release` | The product's tags, oldest first by the day each went out, or was declared where nobody said | Beside a filter naming one product | Beside a filter naming one product |
-| `component` | Component names: the name a component holds, or one a build stated it under, at any version | No | Yes, one or several |
+| `component` | Component names: the name a component holds, or one a build stated it under, at any version; one ending in `*` is a start (§ Names by their start) | No | Yes, one or several |
 
 | Rule | Reason |
 |---|---|
@@ -493,6 +495,31 @@ filter on it may leave values out.
 | `component` | Components holding none of the names, by the row's name and every name a build stated |
 | `purl` and `ecosystem` on `backlog` and `moves` | Components no prefix chooses; a component with no identifier is chosen by none, so it is kept. `none` is refused in either form |
 | `product`, `branch_or_tag`, `variant`, `beneath` and its refinements on a table over time, and every filter of a code finding table | Refused, saying to send the one value kept, or for `move` on `code_moves` the moves kept: each names the selection a computation reads |
+
+### Names by their start
+
+A `component` or `purl` value ending in `*` chooses every name or package
+identifier starting with the text before it, kept or left out as a whole name
+is. The catalog marks each field taking one `wildcard`.
+
+| Field | A start chooses |
+|---|---|
+| `component` on `open_findings`, `backlog` and `moves` | Components whose row's folded name, or a folded name a build of a product the reader reads stated it under, starts with the folded text |
+| `purl` on `backlog` and `moves` | Components whose package identifier, reduced as a prefix reduces it, starts with the reduced and folded text |
+
+| Rule | Reason |
+|---|---|
+| The `*` stands last; one anywhere else is refused | A start is the one pattern; each kernel version is a package name of its own, and a start covers them |
+| A `component` start holds three or more characters | A letter or two starts packages of every kind, so it chooses no one family |
+| A `purl` start holds `pkg:`, the type and a slash, and no version, qualifiers or second `*` | A start of a package names none of those |
+| `component` on `code_findings`, `code_moves` and `code_releases` refuses a `*` | It names one source package, and a `*` there would keep nothing |
+| A name starting with the text is chosen however it continues, a separator included | One rule, read one way: `pkg:golang/github.com/sonic-*` takes `pkg:golang/github.com/sonic-net/gnmi` |
+| Capitals are ignored | Whole names match without regard to capitals |
+| A `%`, `_`, `#` or `\` in the text matches itself | The `*` is the one wildcard; package names hold `_` |
+| A start matches only what the reader reads, as a whole name does | It is one more condition on the reader's findings, and the stated names it reads are the readable products' (REQ-42 and REQ-43) |
+| `chosen` over time names the packages a start kept | It is worked out from the rows read, as for a whole name |
+| A component start is a `LIKE` on the stored fold, beside the whole names' `IN`, in each half of the component subquery and in the stated names read over time | The fold is stored and indexed, so the engine matches it; listing every name first would read the catalog of names into the server for each query |
+| A `purl` start is tested on each identifier read, as a prefix is | No stored column holds an identifier reduced and folded |
 
 ## Counts
 
@@ -579,7 +606,7 @@ compute.
 | `branch_or_tag`, `variant` | All four | By name | Filter on one value, beside one product |
 | `component`, `component_version` | `code_findings`, `code_moves` | A source package, by name or by a binary built from it; its version | Filter on one value; the version beside the name |
 | `ecosystem` | `backlog`, `moves` | The type a package identifier names | Filter on one value or several, kept or left out |
-| `component`, `purl` | `backlog`, `moves` | A component's name; a package identifier prefix | Filter on one value or several, kept or left out |
+| `component`, `purl` | `backlog`, `moves` | A component's name; a package identifier prefix | Filter on one value or several, kept or left out; one ending in `*` is a start (§ Names by their start) |
 | `beneath` | All four | What sits at a component or under it | Filter on one value, beside one product, branch or tag and variant |
 | `beneath_purl` | `backlog`, `moves` | What sits at a package or under it | Filter on one value, beside one product, branch or tag and variant |
 | `beneath_version`, `beneath_ecosystem`, `beneath_namespace` | All four | Refines `beneath` | Filter on one value, beside `beneath` |
@@ -837,6 +864,7 @@ A query is checked against the catalog before anything is read. A refusal is
 | `since` and `last` together, a `since` that is no date or is after today, a `last` past its bound | One of them, a date, or the bound |
 | A breakdown the table does not group by, or a time column in `by` or `where`, `opened_at` included | The table's breakdowns, or that `every` groups and bounds it |
 | A filter the table does not take, more or fewer than one value in a selection field, a refinement of `beneath` without it, `ecosystem` beside `purl` or as `none` | The filters the table takes, or one value |
+| A `*` before a value's end, a `component` start under three characters, a `purl` start without `pkg:`, a type and a slash or with a version or qualifiers, or a `*` in `component` on a code finding table | A start such as `linux-image-*`, or the whole name (§ Names by their start) |
 | Values left out of a field the catalog does not mark `excludes` | The other value of a boolean, the bands to send, the closed values to keep, or the one value to keep (§ Values left out) |
 | Every value of a closed field left out | To leave out fewer |
 | A severity filter over time that is not a band and every worse one | The bands to send |
@@ -866,7 +894,8 @@ catalog's own expressions.
 | Every identifier is the catalog's and quoted; every value is a bound parameter | REQ-66 |
 | A condition leaving values out is `NOT IN` where its kept form is `IN`, at the same level | Every column a filter reads holds a value, so `NOT IN` drops nothing it should keep; it costs what no filter costs (`design-docs/analytics-measurements.md` § Values left out) |
 | `release` left out also keeps findings on tags alone | A release is a tag |
-| `component` is read at the first level against one subquery: the components holding the name, `UNION` the components a build of a product the reader reads stated under it | Each half is one indexed lookup, the stated names one build at a time |
+| `component` is read at the first level against one subquery: the components holding the name, `UNION` the components a build of a product the reader reads stated under it, read as a derived table | Each half is one indexed lookup, the stated names one build at a time; MySQL runs a `UNION` directly under `IN` again for each finding (`design-docs/analytics-measurements.md` § Names by their start) |
+| A `component` start is `LIKE` with the text escaped, `%` appended and `ESCAPE '#'` stated, the pattern a bound value | Every engine takes that clause; a backslash escape does not parse on MySQL and MariaDB, and SQLite has no default escape (`design-docs/database-queries.md` § Pattern matching) |
 | An expression a statement groups by carries no placeholder | PostgreSQL matches a grouped expression to its select by its text |
 | The first level always keys on the product | A product's own rating decides a band, and the counting unit is per product |
 | A closed field sorts in its catalog order; `release` by the day each tag went out, carried to the third level as a column of its own; the rest by value; ties by every breakdown in turn | A chart reads severity worst first and releases in sequence, and two engines answer one order |
@@ -901,7 +930,10 @@ and fails unless each role counts its own total less what that component holds
 in what it reads. Another leaves out a product the reader cannot see, and fails
 unless the answer is the reader's total. Another leaves out a name stated only
 in a product the reader cannot read, and fails unless the reader's answer is
-its total while a reader of that product loses the component.
+its total while a reader of that product loses the component. Another keeps
+and leaves out a start in a product the reader cannot read, now and over time,
+and fails unless the reader counts nothing of it and is named no package of it
+as chosen, while a reader of that product is.
 
 Over time, a test asks `backlog` by day and by week and `moves` by day as
 readers of each visibility, of one product, of every product and of nothing,
@@ -1025,6 +1057,8 @@ visibility and bounds, as `design-docs/analytics-exports.md` describes files.
 | No projection by build date | A pace by `built_at` would be read across uploads at their build dates, which are no days of moves; unmeasured whether one would be honest |
 | No conditions on a code finding count | `code_findings` splits by one of tier, series and method at a time, so a count's own conditions on it would read two splits at once |
 | Retired catalog entries count | As in every count over findings, a retired product's open findings are in the answer |
+| A start only | A value ending in `*` is the one pattern: no `*` elsewhere, no ending or contained text, and no other wildcard character |
+| No start in the findings list | The findings list's component and package filters take whole names and prefixes, a `*` matched as itself |
 | One condition a field, joined by AND | A query keeps some values of a field or leaves some out, never both; `OR` and a negation of a whole condition are not offered |
 | A component's stated names from readable products only | A `component` filter matches a name a build stated only in the products the reader reads, so a name stated only in an unread product leaves nothing out |
 | The ecosystem is read per group from the component | A component's type is cut from its identifier on every query; nothing stores it |

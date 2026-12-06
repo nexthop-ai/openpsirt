@@ -205,15 +205,17 @@ func selection() []Field {
 				"ecosystems out keeps it",
 		},
 		{
-			Name: fieldComponent, Label: "Component", Kind: Text, Filter: true, Excludes: true,
+			Name: fieldComponent, Label: "Component", Kind: Text, Filter: true, Excludes: true, Wildcard: true,
 			Description: "Components of these names, at any version: the name a component holds, or one a build " +
-				"stated it under",
+				"stated it under. A name ending in * chooses every name starting with the " + startLength +
+				" or more characters before it",
 		},
 		{
-			Name: fieldPurl, Label: "Package identifier prefix", Kind: Text, Filter: true, Excludes: true,
+			Name: fieldPurl, Label: "Package identifier prefix", Kind: Text, Filter: true, Excludes: true, Wildcard: true,
 			Description: "Components whose package identifier one of these prefixes chooses, at any version and " +
-				"qualifiers: a package such as pkg:github/sonic-net/sonic-swss, or everything under a path ending " +
-				"in a slash. Matched without regard to capitals. A component with no package identifier is chosen " +
+				"qualifiers: a package such as pkg:github/sonic-net/sonic-swss, everything under a path ending " +
+				"in a slash, or every package starting with the text before a closing *, such as " +
+				"pkg:deb/debian/linux-image-*. Matched without regard to capitals. A component with no package identifier is chosen " +
 				"by no prefix, so leaving prefixes out keeps it",
 		},
 		{

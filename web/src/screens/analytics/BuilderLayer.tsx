@@ -542,6 +542,7 @@ function Where({
             aria-label={field.label}
             value={typed}
             placeholder={field.label}
+            title={field.wildcard ? "End with * for everything starting with it" : undefined}
             onChange={(event) => setTyped(event.target.value)}
           />
           <button type="submit" className="btn quiet">

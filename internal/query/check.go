@@ -8,8 +8,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/nexthop-ai/openpsirt/internal/database"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/refusal"
 )
 
@@ -329,6 +331,9 @@ func checkValues(f *Field, values []any, lim Limits) ([]any, error) {
 			if err := admits(f, s); err != nil {
 				return nil, err
 			}
+			if err := wildcard(f, s); err != nil {
+				return nil, err
+			}
 			value = s
 		}
 		if slices.Contains(out, value) {
@@ -437,6 +442,49 @@ func admits(f *Field, value string) error {
 			"64 at most, or %s for a component with no package identifier", value, database.NoPackageType)
 	}
 	return nil
+}
+
+// startLength is the fewest characters a name ending in `*` holds before
+// it, written out as a catalog description says it. A letter or two starts
+// packages of every kind, so it chooses no one family.
+const startLength = "three"
+
+// leastStart is startLength as a number.
+const leastStart = 3
+
+// wildcard refuses a `*` a field's value holds anywhere but at its end, and
+// a start too short to mean one family of packages. A field taking no
+// wildcard matches a `*` as itself.
+func wildcard(f *Field, value string) error {
+	if !f.Wildcard || !strings.Contains(value, "*") {
+		return nil
+	}
+	before, start := strings.CutSuffix(value, "*")
+	if !start || strings.Contains(before, "*") {
+		return refusal.Errorf("%q holds a * other than at its end: a * stands last, choosing every %s "+
+			"starting with the text before it, such as %s", value, f.Name, wildcardExample(f))
+	}
+	if f.Name == fieldPurl {
+		if graph.ParsePurlStart(value).Empty() {
+			return refusal.Errorf("%q is no start of a package identifier: before the * send pkg:, the type, "+
+				"a slash and the start of a name, with no version or qualifiers, such as %s",
+				value, wildcardExample(f))
+		}
+		return nil
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(before)) < leastStart {
+		return refusal.Errorf("%q chooses too much: a name ending in * needs %s or more characters before it, "+
+			"such as %s", value, startLength, wildcardExample(f))
+	}
+	return nil
+}
+
+// wildcardExample is a value ending in `*` a refusal shows for a field.
+func wildcardExample(f *Field) string {
+	if f.Name == fieldPurl {
+		return "pkg:deb/debian/linux-image-*"
+	}
+	return "linux-image-*"
 }
 
 // said is a value as a refusal quotes it.

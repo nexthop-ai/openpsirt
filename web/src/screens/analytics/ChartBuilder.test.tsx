@@ -242,6 +242,40 @@ describe("the chart builder", () => {
     );
   });
 
+  it("offers a start ending in * where the catalog takes one, and leaves it out", async () => {
+    const kept = { ...BY_SEVERITY, where: [{ field: "component", values: ["linux-image-*"] }] };
+    const out = {
+      ...BY_SEVERITY,
+      where: [{ field: "component", values: ["linux-image-*"], exclude: true }],
+    };
+    const sent = server(BY_SEVERITY, kept, out);
+    mount.render(
+      screen(
+        <ChartBuilder />,
+        chartBuilderAt(linkOf([{ text: queryText(BY_SEVERITY), show: "" }])),
+      ),
+    );
+    await settle();
+    const adding = () =>
+      mount.host().querySelector<HTMLSelectElement>('select[aria-label="Add a filter"]');
+    change(adding(), "product");
+    expect(mount.host().querySelector<HTMLInputElement>('input[aria-label="product"]')?.title).toBe(
+      "",
+    );
+    change(adding(), "component");
+    const typed = () =>
+      mount.host().querySelector<HTMLInputElement>('input[aria-label="component"]');
+    expect(typed()?.title).toBe("End with * for everything starting with it");
+    change(typed(), "linux-image-*");
+    await press(mount.host(), "Add");
+    await settle();
+    await press(mount.host(), "Not");
+    await settle();
+    expect(textarea().value).toContain("component NOT IN ('linux-image-*')");
+    expect(sentTexts(sent)).toContain(queryText(out));
+    expect(chipsSaid()).toEqual(["severity", "component: not linux-image-*"]);
+  });
+
   it("shows the server's own refusal and keeps the form it had", async () => {
     serve((path) => (path === "/v1/query/catalog" ? { data: CATALOG } : undefined));
     accept((_, init) => {

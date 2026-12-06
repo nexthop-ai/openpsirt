@@ -330,6 +330,12 @@ func (e *everyChecked) checkWhere(table *VirtualTable, where []Condition, lim Li
 		if s == "" {
 			return refusal.Errorf("the condition on %s names an empty value: send a name, or leave the condition out", f.Name)
 		}
+		// A source package is one name; a * there would match itself and
+		// keep nothing.
+		if f.Name == fieldComponent && strings.Contains(s, "*") {
+			return refusal.Errorf("component on %s names one source package, and takes no *: send the whole name",
+				table.Name)
+		}
 		if err := e.narrow(f.Name, s); err != nil {
 			return err
 		}
@@ -359,7 +365,7 @@ func (e *everyChecked) packages(f *Field, c Condition, lim Limits) error {
 		case fieldComponent:
 			n.Components = append(n.Components, value)
 		case fieldPurl:
-			prefix := graph.ParsePurlPrefix(value)
+			prefix := graph.ParsePurlStart(value)
 			if prefix.Empty() {
 				return refusal.Errorf("purl is a package identifier prefix, such as pkg:github/sonic-net/ or pkg:deb/debian/curl")
 			}

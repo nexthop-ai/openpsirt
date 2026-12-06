@@ -84,11 +84,11 @@ SELECT fix_state, COUNT(DISTINCT issue) FROM open_findings
 WHERE severity = 'critical' GROUP BY fix_state
 ```
 
-Everything but the kernel:
+Everything but the kernel, every version of its package:
 
 ```sql
 SELECT severity, COUNT(*) FROM open_findings
-WHERE product = 'sonic' AND component NOT IN ('linux') GROUP BY severity
+WHERE product = 'sonic' AND component NOT IN ('linux-image-*') GROUP BY severity
 ```
 
 ### Open findings over time
@@ -213,7 +213,7 @@ curl -H "Authorization: Bearer $OPENPSIRT_TOKEN" "$OPENPSIRT/v1/query/catalog"
 | `exploited` | `true`, `false` | Yes | Yes |
 | `held` | `true`, `false`: whether a person or a team holds the finding | Yes | Yes |
 | `release` | The product's tags; groups come in the order the tags went out | Beside a `product` filter naming one | Beside a `product` filter naming one |
-| `component` | Component names: the name a component holds, or one a build stated it under, at any version | No | Yes, one or several |
+| `component` | Component names: the name a component holds, or one a build stated it under, at any version; one ending in `*` is a start of names | No | Yes, one or several |
 
 ### Values left out
 
@@ -236,6 +236,34 @@ the rest. One component can hold most of an image's findings.
 A product left out names no one product, so `branch_or_tag`, `variant` and
 `release` beside it are refused. Leaving out every value of a closed field is
 refused.
+
+### Names by their start
+
+A `component` or `purl` value ending in `*` chooses every name or package
+identifier starting with the text before it, kept with `IN` or left out with
+`NOT IN`. Each kernel version is a package name of its own, so one start
+covers all of them.
+
+| Value | Chooses |
+|---|---|
+| `component` `'linux-image-*'` | Every component whose name, or a name a build you read stated it under, starts with `linux-image-` |
+| `purl` `'pkg:deb/debian/linux-image-*'` on `backlog` and `moves` | Every package whose identifier, with the version and qualifiers cut, starts with `pkg:deb/debian/linux-image-` |
+
+| Rule | Detail |
+|---|---|
+| Where | `component` on `open_findings`, `backlog` and `moves`; `purl` on `backlog` and `moves`. The catalog marks each such field `wildcard` |
+| Position | The `*` stands last; one anywhere else is refused |
+| Length | A `component` start holds three or more characters; a `purl` start holds `pkg:`, the type and a slash, with no version or qualifiers |
+| Capitals | Ignored, as for a whole name |
+| Other characters | Each matches itself: `%`, `_`, `#` and `\` are no wildcards |
+| `chosen` | Over time, names the packages a start kept |
+
+Everything but the kernel over twelve weeks:
+
+```sql
+SELECT as_of, COUNT(*) FROM backlog
+WHERE product = 'sonic' AND component NOT IN ('linux-image-*') EVERY as_of WEEK LAST 12 WEEKS
+```
 
 Release over release, the twelve latest:
 
@@ -287,7 +315,7 @@ with nothing in it as zero; the time column comes first.
 | `dismissed` | `true` where a dismissal answered the issue at the component | Break down or filter `backlog` |
 | `move` | `new`, `returned`, `fixed`, `dismissed`, `baseline` (a first scan's), `returned_after_gap`, `left_not_done` (out by a closure that is no progress, or out and since back; refused by `built_at`) on `moves`; `opened`, `fixed` on `code_moves` | Break down or filter `moves` and `code_moves` |
 | `tier`, `series`, `method` | The rule's tier, the analyzer series, the testing method | Break down `code_findings`, one at a time; filter either code finding table on `series` or `method` |
-| `ecosystem`, `component`, `purl` on `backlog` and `moves` | One value or several, kept or left out | Filter |
+| `ecosystem`, `component`, `purl` on `backlog` and `moves` | One value or several, kept or left out; a `component` or `purl` ending in `*` is a start (§ Names by their start) | Filter |
 | `product`, `branch_or_tag`, `variant`, `beneath` and its refinements, and `component` and `component_version` on the code finding tables | One value each | Filter; the code finding tables take `component`, `component_version`, `beneath` and its refinements but `beneath_purl` |
 
 The burndown reads `backlog` with `dismissed = false`; the trend charts read it
@@ -408,8 +436,9 @@ SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'sonic'
 EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
 ```
 
-Every keyword does what it does in SQL. Anything else SQL offers is refused,
-naming the character it starts at.
+Every keyword does what it does in SQL, but a `component` or `purl` value
+ending in `*`, which is a start of names (§ Names by their start). Anything else
+SQL offers is refused, naming the character it starts at.
 
 | Text | Does | JSON |
 |---|---|---|
@@ -713,6 +742,7 @@ syntax.
 | A severity filter over time that skips a band | Every band from `critical` down to the least kept |
 | Values left out of a field that only keeps | What the refusal names: the other value, the bands or values to keep, or the one value |
 | Every value of a closed field left out | Fewer values left out |
+| A `*` before the end of a `component` or `purl` value, a `component` start under three characters, a `purl` start without `pkg:`, a type and a slash or with a version or qualifiers, or a `*` in `component` on a code finding table | A start such as `'linux-image-*'` or `'pkg:deb/debian/linux-image-*'`, or the whole source package name |
 | A breakdown over time the table does not offer, `sort` or `limit` over time, `opened_at` included | The table's breakdowns; rows come in period order |
 | `COUNT(DISTINCT …)` on `backlog`, `moves`, `code_findings` or `code_moves` | `COUNT(*)` |
 | A count's own `FILTER` on a field the catalog does not mark `counted`, or on a field its time column does not offer | A field the catalog marks `counted`, or the condition moved to the query's `WHERE` |

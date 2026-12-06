@@ -197,6 +197,20 @@ describe("the builder's form", () => {
     ]);
   });
 
+  it("drops a start where the new table's field takes none", () => {
+    const backlog = withTable(CATALOG, openNow({}), "backlog");
+    const started = {
+      ...backlog,
+      where: [{ field: "component", values: ["linux-image-*", "openssl"] }],
+    };
+    expect(withTable(CATALOG, started, "backlog").where).toEqual(started.where);
+    expect(withTable(CATALOG, started, "code_findings").where).toEqual([
+      { field: "component", values: ["openssl"] },
+    ]);
+    const alone = { ...backlog, where: [{ field: "component", values: ["linux-image-*"] }] };
+    expect(withTable(CATALOG, alone, "code_findings").where).toBeUndefined();
+  });
+
   it("takes a product left out as no one product for a branch", () => {
     const tree = openNow({ product: "sonic", branch_or_tag: "master" });
     const out = withExclude(CATALOG, tree, "product", true);
