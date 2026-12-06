@@ -265,6 +265,12 @@ func (s *Store) levels(q Checked, subject access.Subject, first *bun.SelectQuery
 			first = first.Where(`"st"."kind" = ?`, catalog.Tag)
 		}
 	}
+	// A list names each row by one finding of it, and the finding orders the
+	// rows: a breakdown the cell leaves out splits one issue at a component
+	// into a row per value, and only a finding tells those apart.
+	if cell != nil {
+		first = first.ColumnExpr(`MIN("f"."id") AS "named"`)
+	}
 	// Over time, an issue at a component is placed at the day its earliest
 	// open finding opened, its later findings with it, so a version bump is
 	// no new opening (REQ-54). One opened before the window is in none.

@@ -4,14 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { type CountedAsked, type CountedRow, countedFile, countedOf } from "../../api/chartQuery";
-import {
-  type Build,
-  codeFindingAt,
-  decisionAt,
-  findingOf,
-  inventoryChangesAt,
-  runAt,
-} from "../../app/routes";
+import { type Build, codeFindingAt, decisionAt, findingOf, runAt } from "../../app/routes";
 import { Downloads } from "../../ui/Downloads";
 import { Empty } from "../../ui/Empty";
 import { Failed } from "../../ui/Failed";
@@ -46,7 +39,11 @@ function said(value: string | undefined): string {
 // What the count covers, in a line: its period or range and its values.
 function covers(asked: CountedAsked): string {
   const period = asked.through ? `${asked.from} to ${asked.through}` : asked.from;
-  const values = (asked.value ?? []).map((each) => said(each.replace(":", ": ")));
+  // The field is said; the value is the name as stored, underscores kept.
+  const values = (asked.value ?? []).map((each) => {
+    const [field = "", ...rest] = each.split(":");
+    return `${said(field)}: ${rest.join(":")}`;
+  });
   return [period, ...values].filter(Boolean).join(" · ");
 }
 
@@ -57,23 +54,12 @@ function buildOf(row: CountedRow): Build | undefined {
     : undefined;
 }
 
-// The run and upload a row opened or closed with, as links.
+// The run a row opened or closed with, as a link.
 function Moved({ row, closed }: { row: CountedRow; closed: boolean }) {
   const build = buildOf(row);
   const run = closed ? row.closed_run : row.opened_run;
-  const upload = closed ? row.closed_upload : row.opened_upload;
   if (!build || run === undefined) return <>—</>;
-  return (
-    <>
-      <Link to={runAt(build, run)}>Run {run}</Link>
-      {upload !== undefined && (
-        <>
-          {" · "}
-          <Link to={inventoryChangesAt(build, upload)}>Upload {upload}</Link>
-        </>
-      )}
-    </>
-  );
+  return <Link to={runAt(build, run)}>Run {run}</Link>;
 }
 
 // Why a row left, or what answered it: the closure reason and the decision.

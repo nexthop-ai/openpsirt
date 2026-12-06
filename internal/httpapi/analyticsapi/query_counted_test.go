@@ -131,6 +131,32 @@ func builtScene(t *testing.T, r *httpapitest.Reach) {
 	})
 }
 
+func TestASeriesOverABreakdownItLeavesOutListsEachValueOnce(t *testing.T) {
+	// One issue at one component in two variants is two rows of a series by
+	// product summed over variant, each naming its own variant.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		r.AlsoIn(t, "mellanox")
+		r.AlsoIn(t, "marvell")
+		text := "SELECT product, variant, COUNT(*) AS findings FROM open_findings WHERE product = 'mine' GROUP BY product, variant"
+		got := opened(t, r, "private", countedLink("", text, "", "", "", map[string]string{"product": "mine"}))
+		var said []string
+		for _, row := range got.Rows {
+			if row.Component == "libyang" {
+				said = append(said, row.Issue+" "+row.Variant)
+			}
+		}
+		slices.Sort(said)
+		want := []string{"CVE-2026-1 marvell", "CVE-2026-1 mellanox", "CVE-2026-2 marvell", "CVE-2026-2 mellanox"}
+		if got.Count != 6 || !slices.Equal(said, want) {
+			t.Errorf("mine over every variant counts %d and lists libyang as %v, want 6 and %v", got.Count, said, want)
+		}
+		if httpapitest.EachCountHolds(t, r, "private", []string{text}) == 0 {
+			t.Fatal("no count was opened, so this checked nothing")
+		}
+	})
+}
+
 func TestACountByBuildDateListsTheDifferenceBetweenSnapshots(t *testing.T) {
 	// Yesterday's snapshot lost both issues and today's has them back, so
 	// yesterday lists two fixes and today two returns, each the issue at the
@@ -309,7 +335,7 @@ func TestACountOpensOnlyWhatTheReaderMaySee(t *testing.T) {
 	})
 }
 
-func TestACountNamingNoListIsRefusedSayingWhatToRead(t *testing.T) {
+func TestAMalformedCountIsRefusedSayingWhatToSend(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		r.ScannedTwoIssues(t)
 		today := time.Now().UTC().Format(time.DateOnly)
@@ -333,6 +359,19 @@ func TestACountNamingNoListIsRefusedSayingWhatToRead(t *testing.T) {
 			if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), c.says) {
 				t.Errorf("%s from %q through %q %v answered %d, want 422 saying %q: %s", c.text, c.from, c.through,
 					c.values, got.Code, c.says, got.Body.String())
+			}
+		}
+		bySeverity := countedLink("", "SELECT severity, COUNT(*) FROM open_findings GROUP BY severity", "", "", "", nil)
+		for _, c := range []struct{ link, says string }{
+			{countedLink("", "SELECT severity, COUNT(*) AS findings FROM open_findings GROUP BY severity", "issues", "", "",
+				nil), "counts no column called"},
+			{bySeverity + "&value=high", "value is field:value"},
+			{bySeverity + "&value=:high", "value is field:value"},
+			{bySeverity + "&value=severity:high&value=severity:low", "names severity twice"},
+		} {
+			got := httpapitest.AsPerson(t, r, "private", http.MethodGet, c.link, "")
+			if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), c.says) {
+				t.Errorf("%s answered %d, want 422 saying %q: %s", c.link, got.Code, c.says, got.Body.String())
 			}
 		}
 	})

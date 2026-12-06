@@ -562,7 +562,7 @@ curl -G "$OPENPSIRT/v1/query.csv" \
 
 Click a bar, point, slice or cell of a chart drawn from chart queries, or a
 count in its table, and the list behind that count opens: each move with the
-issue, component, build, run and upload that moved it, why it closed and which
+issue, component, build and run that moved it, why it closed and which
 dismissal answered it; each issue at a component on the backlog at that
 snapshot; each one open now; or each code finding, with its rule, file and
 line. By build date, a move is an issue in one period's snapshot and not the

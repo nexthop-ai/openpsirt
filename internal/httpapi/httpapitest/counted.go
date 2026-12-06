@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -84,8 +85,11 @@ func OpenedCount(t *testing.T, r *Reach, who, link string) CountedAnswer {
 
 // EachCountHolds opens every count of every query as somebody, and each
 // series of a query broken down twice, and reports a list that does not hold
-// its count. It answers how many counts it opened. A count the answer leaves
-// unknown is not opened.
+// its count, a page that lists one row twice, and a series whose list is not
+// its cells' lists together. Over time, each count of each value is also
+// opened as a range from the first period to the last, and holds their sum
+// where the table takes a range. It answers how many counts it opened. A
+// count the answer leaves unknown is not opened.
 func EachCountHolds(t *testing.T, r *Reach, who string, queries []string) int {
 	t.Helper()
 	cells := 0
@@ -118,7 +122,16 @@ func EachCountHolds(t *testing.T, r *Reach, who string, queries []string) int {
 		// series is the sum of each count over a period and the first
 		// breakdown's value, as a chart's series draws it.
 		series := map[string]int{}
+		listed := map[string][]string{}
 		known := map[string]bool{}
+		// ranged is each count of each value over the periods after the last
+		// the answer leaves unknown.
+		type spanned struct {
+			count, from, through string
+			values               map[string]string
+			sum                  int
+		}
+		ranged := map[string]*spanned{}
 		for _, row := range answer.Rows {
 			from := ""
 			if timed {
@@ -136,6 +149,19 @@ func EachCountHolds(t *testing.T, r *Reach, who string, queries []string) int {
 				if len(by) > 0 {
 					key = fmt.Sprint(from, c.Name, row[by[0]])
 				}
+				if timed {
+					span := fmt.Sprint(c.Name, values)
+					if ranged[span] == nil || row[i] == nil {
+						ranged[span] = &spanned{count: c.Name, values: values}
+					}
+					if row[i] != nil {
+						if ranged[span].from == "" {
+							ranged[span].from = from
+						}
+						ranged[span].through = from
+						ranged[span].sum += int(row[i].(float64))
+					}
+				}
 				if row[i] == nil {
 					known[key] = false
 					continue
@@ -152,7 +178,33 @@ func EachCountHolds(t *testing.T, r *Reach, who string, queries []string) int {
 				if len(opened.Rows) != min(opened.Total, 200) {
 					t.Errorf("%s at %s %v: a page of %d rows of %d", text, from, values, len(opened.Rows), opened.Total)
 				}
+				rows := opened.rows(t)
+				if len(slices.Compact(slices.Clone(rows))) != len(rows) {
+					t.Errorf("%s at %s %v lists a row twice:\n%s", text, from, values, strings.Join(rows, "\n"))
+				}
 				series[key] += want
+				listed[key] = append(listed[key], rows...)
+			}
+		}
+		for _, span := range ranged {
+			if span.from == "" || span.from == span.through {
+				continue
+			}
+			got := AsPerson(t, r, who, http.MethodGet, CountedLink("", text, span.count, span.from, span.through,
+				span.values), "")
+			if got.Code == http.StatusUnprocessableEntity && strings.Contains(got.Body.String(), "one snapshot") {
+				continue
+			}
+			var opened CountedAnswer
+			if got.Code != http.StatusOK || json.Unmarshal(got.Body.Bytes(), &opened) != nil {
+				t.Errorf("%s from %s through %s %v answered %d: %s", text, span.from, span.through, span.values,
+					got.Code, got.Body.String())
+				continue
+			}
+			cells++
+			if opened.Count != span.sum {
+				t.Errorf("%s from %s through %s %v sums to %d, and its list holds %d", text, span.from, span.through,
+					span.values, span.sum, opened.Count)
 			}
 		}
 		if len(by) < 2 {
@@ -178,10 +230,30 @@ func EachCountHolds(t *testing.T, r *Reach, who string, queries []string) int {
 					t.Errorf("%s at %s, series %v, sums to %d, and its list holds %d", text, from, row[by[0]], want,
 						got.Count)
 				}
+				want := slices.Sorted(slices.Values(listed[key]))
+				if rows := got.rows(t); !slices.Equal(rows, want) {
+					t.Errorf("%s at %s, series %v, lists\n%s\nand its cells list\n%s", text, from, row[by[0]],
+						strings.Join(rows, "\n"), strings.Join(want, "\n"))
+				}
 			}
 		}
 	}
 	return cells
+}
+
+// rows is each row of a page as its members, sorted.
+func (a CountedAnswer) rows(t *testing.T) []string {
+	t.Helper()
+	out := make([]string, 0, len(a.Rows))
+	for _, row := range a.Rows {
+		said, err := json.Marshal(row)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, string(said))
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Listed is the issues, or rules, a list behind a count names, in order.

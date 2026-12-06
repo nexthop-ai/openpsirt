@@ -14,7 +14,6 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
-	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/ingest"
 	"github.com/nexthop-ai/openpsirt/internal/rating"
@@ -129,7 +128,7 @@ func (c Checked) table() string {
 
 // counting checks a cell against the query it opens a count of: a count the
 // query holds, values of its breakdowns, and a period exactly where the
-// answer has periods. A count of a table no list is read from is refused.
+// answer has periods.
 func (c Checked) counting(cell Cell) (checkedMeasure, map[string]any, error) {
 	if len(c.measures) == 0 {
 		return checkedMeasure{}, nil, fmt.Errorf("answer a query that was never checked")
@@ -425,6 +424,7 @@ func (s *Store) cellRows(second *bun.SelectQuery, q Checked, cell *cellRows, ove
 		ColumnExpr(`"grouped"."product_id" AS "product_id"`).
 		ColumnExpr(`"grouped"."occurrences" AS "occurrences"`).
 		ColumnExpr(`"grouped"."component_id" AS "component_id"`).
+		ColumnExpr(`"grouped"."named" AS "named"`).
 		ColumnExpr(rating.BandExpr + ` AS "band"`)
 	if identity {
 		second = second.ColumnExpr(`"grouped"."component_key" AS "component_key"`)
@@ -461,21 +461,8 @@ func (s *Store) countedOpen(ctx context.Context, subject access.Subject, q Check
 		if cell.Through != "" {
 			through, _ = time.Parse(time.DateOnly, cell.Through)
 		}
-		step := unitSteps[p.unit]
-		today := time.Now().UTC().Truncate(24 * time.Hour)
-		earliest := today.AddDate(0, 0, 1-finding.MostBurndownDays)
-		start := p.since
-		if start.IsZero() || start.Before(earliest) {
-			start = earliest
-		}
-		last := dayNumber(today)
-		over = &openedPeriods{day: database.DayNumber(s.db, database.Composed(`"f"."opened_at"`)),
-			from: dayNumber(start), period: func(day string) string {
-				if step.Month {
-					return database.MonthEnd(s.db, database.Composed(day))
-				}
-				return database.PeriodEnd(database.Composed(day), last, step.Days)
-			}}
+		var last int64
+		over, last = s.openedOver(p)
 		// A period is dated by its last day, so the first day of the range is
 		// that of the period ending on from.
 		asked.from, asked.through, asked.last = dayNumber(from), dayNumber(through), last
@@ -498,8 +485,9 @@ func (s *Store) countedOpen(ctx context.Context, subject access.Subject, q Check
 	out.Count, out.Total = totals.Counted, totals.Total
 	page := s.db.NewSelect().TableExpr(`(?) AS "listed"`, listed).
 		ColumnExpr(`"listed"."vulnerability_id", "listed"."product_id", "listed"."component_id"`).
-		ColumnExpr(`"listed"."occurrences", "listed"."band"`).
-		OrderExpr(`"listed"."vulnerability_id" ASC, "listed"."product_id" ASC, "listed"."component_id" ASC`)
+		ColumnExpr(`"listed"."occurrences", "listed"."band", "listed"."named"`).
+		OrderExpr(`"listed"."vulnerability_id" ASC, "listed"."product_id" ASC, "listed"."component_id" ASC`).
+		OrderExpr(`"listed"."named" ASC`)
 	if identity {
 		page = page.ColumnExpr(`"listed"."component_key"`)
 	}
@@ -516,21 +504,61 @@ func (s *Store) countedOpen(ctx context.Context, subject access.Subject, q Check
 		ComponentKey    string `bun:"component_key"`
 		Occurrences     int64  `bun:"occurrences"`
 		Band            string `bun:"band"`
+		Named           int64  `bun:"named"`
 		FirstDay        *int64 `bun:"first_day"`
 	}
 	if err := page.Scan(ctx, &read); err != nil {
 		return Counted{}, fmt.Errorf("read the rows behind the count: %w", err)
 	}
+	named := make([]int64, 0, len(read))
+	for _, r := range read {
+		named = append(named, r.Named)
+	}
+	placed, err := s.placesOf(ctx, named)
+	if err != nil {
+		return Counted{}, err
+	}
 	out.Rows = make([]CountedRow, 0, len(read))
 	for _, r := range read {
 		row := CountedRow{Band: r.Band, Occurrences: r.Occurrences, Moment: finding.BurnMoment{
 			VulnerabilityID: r.VulnerabilityID, ProductID: r.ProductID, ComponentID: r.ComponentID,
-			Identifying: r.ComponentKey,
+			Identifying: r.ComponentKey, FindingID: r.Named,
 		}}
+		// By identifying name the row is one of several versions, shown as
+		// the finding naming it holds it.
+		if at, ok := placed[r.Named]; ok {
+			row.Moment.BuildID, row.Moment.ComponentID = at.BuildID, at.ComponentID
+		}
 		if r.FirstDay != nil {
 			row.Day = dayOf(*r.FirstDay)
 		}
 		out.Rows = append(out.Rows, row)
+	}
+	return out, nil
+}
+
+// findingPlace is the build and component a finding sits at.
+type findingPlace struct {
+	ID          int64 `bun:"id"`
+	BuildID     int64 `bun:"build_id"`
+	ComponentID int64 `bun:"component_id"`
+}
+
+// placesOf is the build and component of each finding named, read for a page
+// of rows whose findings the reader's own statement chose.
+func (s *Store) placesOf(ctx context.Context, findings []int64) (map[int64]findingPlace, error) {
+	out := map[int64]findingPlace{}
+	if len(findings) == 0 {
+		return out, nil
+	}
+	var read []findingPlace
+	if err := s.db.NewSelect().TableExpr(`"finding" AS "f"`).
+		ColumnExpr(`"f"."id", "f"."build_id", "f"."component_id"`).
+		Where(`"f"."id" IN (?)`, bun.List(findings)).Scan(ctx, &read); err != nil {
+		return nil, fmt.Errorf("read the builds of the rows listed: %w", err)
+	}
+	for _, r := range read {
+		out[r.ID] = r
 	}
 	return out, nil
 }

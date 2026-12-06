@@ -62,10 +62,13 @@ type BurnMoment struct {
 	VulnerabilityID int64
 	// Identifying is the component's identifying name, folded: the
 	// component the burndown counts the issue at.
-	Identifying   string
-	ProductID     int64
-	BuildID       int64
-	ComponentID   int64
+	Identifying string
+	ProductID   int64
+	BuildID     int64
+	ComponentID int64
+	// FindingID is the finding the moment is named by where the count chose
+	// it, zero where any finding of the moment names it.
+	FindingID     int64
 	OpenedAt      time.Time
 	OpenedRunID   *int64
 	ClosedAt      *time.Time
@@ -203,7 +206,7 @@ func (s *Store) BurndownRows(ctx context.Context, subject access.Subject, scope 
 }
 
 // MomentNamed is a moment as a list names it: the issue, the component at its
-// version, where it sits, and the finding, runs and uploads behind it.
+// version, where it sits, and the finding and runs behind it.
 type MomentNamed struct {
 	Issue       string
 	Component   string
@@ -214,10 +217,8 @@ type MomentNamed struct {
 	Variant     string
 	// FindingID is one finding of the moment, zero where none is read.
 	FindingID int64
-	// OpenedRun and ClosedRun are the runs that opened and closed it, and
-	// OpenedUpload and ClosedUpload the newest upload each run read.
-	OpenedRun, ClosedRun       *int64
-	OpenedUpload, ClosedUpload *int64
+	// OpenedRun and ClosedRun are the runs that opened and closed it.
+	OpenedRun, ClosedRun *int64
 	// Decision is the outcome of the dismissal named beside the moment, empty
 	// where none is.
 	Decision string
@@ -241,8 +242,16 @@ func (s *Store) NameMoments(ctx context.Context, subject access.Subject, moments
 	if subject.Kind != access.Person || (!all && len(products) == 0) {
 		return out, nil
 	}
-	var issues, components []int64
+	var issues, components, builds []int64
+	// Read by the moments' builds where each names one, so the read is the
+	// page's, never the reader's whole estate.
+	everyBuild := true
 	for _, m := range moments {
+		if m.BuildID == 0 {
+			everyBuild = false
+		} else if !slices.Contains(builds, m.BuildID) {
+			builds = append(builds, m.BuildID)
+		}
 		if !slices.Contains(issues, m.VulnerabilityID) {
 			issues = append(issues, m.VulnerabilityID)
 		}
@@ -252,6 +261,7 @@ func (s *Store) NameMoments(ctx context.Context, subject access.Subject, moments
 	}
 	type read struct {
 		ID              int64      `bun:"id"`
+		BuildID         int64      `bun:"build_id"`
 		VulnerabilityID int64      `bun:"vulnerability_id"`
 		ComponentID     int64      `bun:"component_id"`
 		OpenedAt        time.Time  `bun:"opened_at"`
@@ -271,12 +281,16 @@ func (s *Store) NameMoments(ctx context.Context, subject access.Subject, moments
 			Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
 			Join(`JOIN "product" AS "p" ON "p"."id" = "st"."product_id"`).
 			Join(`JOIN "variant" AS "va" ON "va"."id" = "b"."variant_id"`).
-			ColumnExpr(`"f"."id", "f"."vulnerability_id", "f"."component_id", "f"."opened_at", "f"."closed_at"`).
+			ColumnExpr(`"f"."id", "f"."build_id", "f"."vulnerability_id", "f"."component_id"`).
+			ColumnExpr(`"f"."opened_at", "f"."closed_at"`).
 			ColumnExpr(`"f"."opened_run_id", "f"."closed_run_id", "st"."product_id"`).
 			ColumnExpr(`"p"."name" AS "product", "st"."name" AS "branch_or_tag", "va"."name" AS "variant"`).
 			Where(`"f"."vulnerability_id" IN (?)`, bun.List(issues)).
 			Where(`"f"."component_id" IN (?)`, bun.List(components)).
 			OrderExpr(`"f"."id" ASC`)
+		if everyBuild {
+			q = q.Where(`"f"."build_id" IN (?)`, bun.List(builds))
+		}
 		if err := onlyReadable(q, subject, products, all).Scan(ctx, &findings); err != nil {
 			return nil, fmt.Errorf("read the findings behind the moments listed: %w", err)
 		}
@@ -284,11 +298,11 @@ func (s *Store) NameMoments(ctx context.Context, subject access.Subject, moments
 	same := func(a, b *time.Time) bool {
 		return a == nil && b == nil || a != nil && b != nil && a.Equal(*b)
 	}
-	runs := map[int64]bool{}
 	for i, m := range moments {
 		for _, f := range findings {
 			if f.VulnerabilityID != m.VulnerabilityID || f.ComponentID != m.ComponentID ||
-				m.ProductID != 0 && f.ProductID != m.ProductID {
+				m.ProductID != 0 && f.ProductID != m.ProductID || m.BuildID != 0 && f.BuildID != m.BuildID ||
+				m.FindingID != 0 && f.ID != m.FindingID {
 				continue
 			}
 			// A moment with no opening is an issue at a component open now,
@@ -299,28 +313,11 @@ func (s *Store) NameMoments(ctx context.Context, subject access.Subject, moments
 			}
 			out[i] = MomentNamed{FindingID: f.ID, Product: f.Product, BranchOrTag: f.BranchOrTag, Variant: f.Variant,
 				OpenedRun: f.OpenedRun, ClosedRun: f.ClosedRun}
-			for _, run := range []*int64{f.OpenedRun, f.ClosedRun} {
-				if run != nil {
-					runs[*run] = true
-				}
-			}
 			break
 		}
 	}
 	if err := s.nameIssuesAndComponents(ctx, moments, out); err != nil {
 		return nil, err
-	}
-	uploads, err := s.uploadsRead(ctx, runs)
-	if err != nil {
-		return nil, err
-	}
-	for i := range out {
-		if run := out[i].OpenedRun; run != nil {
-			out[i].OpenedUpload = uploads[*run]
-		}
-		if run := out[i].ClosedRun; run != nil {
-			out[i].ClosedUpload = uploads[*run]
-		}
 	}
 	if err := s.nameDecisions(ctx, decisions, out); err != nil {
 		return nil, err
@@ -390,40 +387,6 @@ func (s *Store) nameIssuesAndComponents(ctx context.Context, moments []BurnMomen
 		}
 	}
 	return nil
-}
-
-// uploadsRead is, for each run, the newest upload of its build received by the
-// time it started: the upload it read.
-func (s *Store) uploadsRead(ctx context.Context, runs map[int64]bool) (map[int64]*int64, error) {
-	out := map[int64]*int64{}
-	ids := make([]int64, 0, len(runs))
-	for id := range runs {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	err := database.IDsInBatches(ctx, ids, func(ctx context.Context, batch []int64) error {
-		var read []struct {
-			RunID  int64  `bun:"run_id"`
-			ScanID *int64 `bun:"scan_id"`
-		}
-		if err := s.db.NewSelect().TableExpr(`"scan_run" AS "r"`).
-			ColumnExpr(`"r"."id" AS "run_id"`).
-			ColumnExpr(`(SELECT MAX("sc"."id") FROM "scan" AS "sc" WHERE "sc"."build_id" = "r"."build_id"`+
-				` AND "sc"."received_at" <= "r"."started_at") AS "scan_id"`).
-			Where(`"r"."id" IN (?)`, bun.List(batch)).
-			Where(`"r"."checked_scan_id" IS NULL`).
-			Scan(ctx, &read); err != nil {
-			return err
-		}
-		for _, r := range read {
-			out[r.RunID] = r.ScanID
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("read the uploads the runs listed read: %w", err)
-	}
-	return out, nil
 }
 
 // nameDecisions puts each named dismissal's outcome on its row.

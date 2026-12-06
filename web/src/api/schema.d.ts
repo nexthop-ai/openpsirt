@@ -6599,7 +6599,7 @@ export interface paths {
          * List what a chart query's count counted
          * @description The rows behind one count of a chart query's answer, so the count a chart draws can be opened as the list of what it counted. The link names the query as `GET /v1/query.{format}` takes it, the count's column in `count`, its period in `from` over time, and the value of each breakdown its series sits at in `value`.
          *
-         *     On `moves`, a row a move: the issue at a component, the day it moved, the finding it was read from, the runs and uploads that opened and closed that finding, why it closed, and the dismissal that answered it. `through` opens the moves of every period from `from` through it, as a dragged range. On `backlog`, a row an issue at a component at the period's snapshot, once however many builds hold it. On `open_findings`, a row an issue at a component in a product, with its open findings counted.
+         *     On `moves`, a row a move: the issue at a component, the day it moved, the finding it was read from, the runs that opened and closed that finding, why it closed, and the dismissal that answered it. `through` opens the moves of every period from `from` through it, as a dragged range. On `backlog`, a row an issue at a component at the period's snapshot, once however many builds hold it. On `open_findings`, a row an issue at a component in a product, with its open findings counted.
          *
          *     The list is read the way the answer is, under the same filters, exclusions and count conditions, so `count` is the number the chart draws for the cell. On `backlog` and `moves` the rows are the burndown's own, told by the walk that counts. `total` is the rows: the count, but for a count of distinct issues or components on `open_findings`.
          *
@@ -9960,7 +9960,7 @@ export interface components {
             offset: number;
             /** @description The query whose count was opened, as members: what its text wrote where it was sent as text */
             query: components["schemas"]["QueryBody"];
-            /** @description A page of the rows, ordered by day, move, severity worst first, then issue */
+            /** @description A page of the rows: on moves and backlog by day, move, severity worst first, then issue; on a code finding table by day or release, move, tier, then occurrence; on open_findings by issue, product, component, then where it sits */
             rows: components["schemas"]["CountedRowBody"][] | null;
             /** @description The table the count was read from: open_findings, backlog, moves, code_findings, code_moves or code_releases */
             table: string;
@@ -10045,11 +10045,6 @@ export interface components {
              * @description The run that closed that finding, absent while it is open or where a person closed it
              */
             closed_run?: number;
-            /**
-             * Format: int64
-             * @description The upload the closing run read
-             */
-            closed_upload?: number;
             /** @description The component's name, or on open_findings by release or opened_at its identifying name */
             component: string;
             /**
@@ -10091,11 +10086,6 @@ export interface components {
              * @description The run that opened that finding, absent for one a person recorded
              */
             opened_run?: number;
-            /**
-             * Format: int64
-             * @description The upload the opening run read: the newest of its build received by the time it started
-             */
-            opened_upload?: number;
             /** @description On a code finding table, the file the code finding is in */
             path?: string;
             /** @description The product of the finding the row names. Absent where none is read */

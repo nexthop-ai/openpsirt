@@ -34,9 +34,7 @@ const fixed: CountedRow = {
   variant: "broadcom",
   finding: 4,
   opened_run: 2,
-  opened_upload: 7,
   closed_run: 3,
-  closed_upload: 9,
   closed_because: "upgraded",
 };
 
@@ -45,7 +43,6 @@ const dismissed: CountedRow = {
   move: "dismissed",
   issue: "CVE-2026-9",
   closed_run: undefined,
-  closed_upload: undefined,
   closed_because: undefined,
   decision: { id: 11, outcome: "not-applicable" },
 };
@@ -75,7 +72,7 @@ function served(rows: CountedRow[], total: number, table = "moves") {
 }
 
 describe("what a count counted", () => {
-  it("lists each move with its finding, run, upload and why it left", async () => {
+  it("lists each move with its finding, run and why it left", async () => {
     const spy = served([fixed, dismissed], 2);
     mount.render(screen(<Counted />, countedAt(asked)));
     await settle();
@@ -85,14 +82,13 @@ describe("what a count counted", () => {
     expect(sent.params.query).toMatchObject({ ...asked, offset: 0 });
     const rows = [...mount.host().querySelectorAll("tbody tr")];
     expect(rows.map((row) => row.textContent)).toEqual([
-      "2026-03-02fixedCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 2 · Upload 7Run 3 · Upload 9upgraded",
-      "2026-03-02dismissedCVE-2026-9libyang 2.1Highsonic · master · broadcomRun 2 · Upload 7—not-applicable",
+      "2026-03-02fixedCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 2Run 3upgraded",
+      "2026-03-02dismissedCVE-2026-9libyang 2.1Highsonic · master · broadcomRun 2—not-applicable",
     ]);
     const links = [...(rows[1]?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"));
     expect(links).toEqual([
       "/products/sonic/branches-and-tags/master/variants/broadcom/findings/CVE-2026-9/components/libyang?version=2.1",
       "/products/sonic/branches-and-tags/master/variants/broadcom/runs/2",
-      "/products/sonic/branches-and-tags/master/variants/broadcom/uploads/7/changes",
       "/decisions/11",
     ]);
     const files = [...mount.host().querySelectorAll(".screen-head a")].map((a) =>
@@ -100,6 +96,15 @@ describe("what a count counted", () => {
     );
     expect(files[0]).toContain("/v1/query/counted.csv?");
     expect(files[0]).toContain("through=2026-03-07");
+  });
+
+  it("says each value it covers as stored, its field as words", async () => {
+    served([], 0);
+    mount.render(
+      screen(<Counted />, countedAt({ ...asked, value: ["branch_or_tag:release_2025_11"] })),
+    );
+    await settle();
+    expect(mount.host().textContent).toContain("branch or tag: release_2025_11");
   });
 
   it("lists each code finding of a code finding table with its rule, place and evidence", async () => {
