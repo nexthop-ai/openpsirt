@@ -2283,12 +2283,24 @@ and as the text sent, and whether the limit cut it.</p>
 <p>Click a bar, point, slice or cell of a chart drawn from chart queries, or a
 count in its table, and the list behind that count opens: each move with the
 issue, component, build and run that moved it, the upload that run read, why
-it closed and which dismissal answered it; each issue at a component on the backlog at that
-snapshot; each one open now; or each code finding, with its rule, file and
-line. By build date, a move is an issue in one period's snapshot and not the
-one before, or the reverse. On a chart of moves, drag across days to list every
-move in them. A focused chart steps through its points with the arrow keys, and
-Enter opens one.</p>
+it closed and which dismissal answered it; each issue at a component on the
+backlog at that snapshot; each one open now; or each code finding, with its
+rule, file and line. By build date, a move is an issue in one period's snapshot
+and not the one before, or the reverse. A focused chart steps through its
+points with the arrow keys, and Enter opens one.</p>
+<p>Drag across days of a chart of moves, on either panel of the burndown, and the
+list explains the change: "Open fell from 140 on 2026-03-01 to 128 on
+2026-03-04 (−12)", with what left the line beside what joined it. Fixed,
+dismissed and left not done leave it; new, returned, first scans and returns
+after a gap join it. What joined less what left is the line's change, first
+scans and the rest the chart marks included, under the chart's own filters. On
+a backlog line with no moves beside it, a drag compares the two snapshots at its
+ends: what joined the later one and what left it.</p>
+<p>The list opens headed by what it counts, the filters it was counted under, and
+a link back to the chart. Above the rows, it spreads them by component, build,
+upload or rescan, severity and day, the largest first; click one to narrow the
+rows to it. The rows are grouped by component, the largest first, and a column
+every row shares is said once above them instead.</p>
 <p>A run is named with the upload it was the first to read, linked to what that
 upload changed, or as a rescan where an earlier run read the same upload. A
 run from before OpenPSIRT recorded what runs read, or whose upload failed
@@ -2305,10 +2317,23 @@ chart's number for the same cell, worked out by the same computation.</p>
   --data-urlencode 'from=2026-03-02' \
   --data-urlencode 'value=move:fixed'
 </code></pre>
+<p><code>change=true</code> with <code>from</code> and <code>through</code> answers the change instead: every move
+of those days, <code>moved</code> counting each kind, or on <code>backlog</code> the issues that
+joined or left the count between the two snapshots. On <code>moves</code> and <code>backlog</code>
+the answer holds <code>summaries</code>, and <code>narrow=component:&lt;key&gt;</code> keeps the rows at a
+summary's key; <code>grouped=true</code> adds the rows grouped by component.</p>
+<pre><code class="language-bash">curl -G &quot;$OPENPSIRT/v1/query/counted&quot; \
+  -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
+  --data-urlencode 'text=SELECT moved_at, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS' \
+  --data-urlencode 'change=true' \
+  --data-urlencode 'from=2026-03-02' \
+  --data-urlencode 'through=2026-03-04' \
+  --data-urlencode 'narrow=severity:critical'
+</code></pre>
 <p>A count of a code finding table needs the security testing material it counts:
 a product named whose material you do not read is refused with 403. A range of
-<code>backlog</code> or <code>code_findings</code> is refused, because each count there is one
-snapshot.</p>
+<code>backlog</code> without <code>change</code>, or of <code>code_findings</code>, is refused, because each
+count there is one snapshot.</p>
 <h2 id="worked-examples">Worked examples<a class="headerlink" href="#worked-examples" title="Permanent link">&para;</a></h2>
 <p>Each answer is from a small estate of two products, <code>mine</code> and <code>theirs</code>, read
 by somebody who reads every finding in <code>mine</code>. Each query is shown as JSON and
