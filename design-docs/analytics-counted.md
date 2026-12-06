@@ -188,6 +188,7 @@ its build, Where as path and line, Component, Tier, and Series, or on
 | Test | Pins |
 |---|---|
 | `TestEveryCountOpensAListOfExactlyWhatItCounted` | For every cell of queries over `moves`, `backlog` and `open_findings`, by the day moved and by build date, with breakdowns, a component left out, a band floor, count conditions and periods by day and week, and for every series of a query broken down twice, the list's count equals the answer's, no page lists a row twice, a series lists its cells' rows, and a range from the first period known to the last holds their sum where the table takes one; on every engine |
+| `TestAFileOfMoreRowsThanABatchNamesEveryRow` | A file of more rows than one batch names every row's build and finding; on every engine |
 | `TestAWildcardCountOpensAListOfExactlyWhatItCounted` | A `component` or `purl` start kept or left out, on `moves`, `backlog` and `open_findings`, lists exactly its count, and only the components the start chooses, or only the rest; on every engine |
 | `TestASeriesOverABreakdownItLeavesOutListsEachValueOnce` | One issue at one component in two variants is two rows of a series by product, each naming its own variant |
 | `TestACountByBuildDateListsTheDifferenceBetweenSnapshots` | An upload moving the kernel past two issues and the next moving it back list two fixes, then two returns, a snapshot between them nothing, and a range both |

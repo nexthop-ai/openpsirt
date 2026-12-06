@@ -14,6 +14,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/ingest"
 	"github.com/nexthop-ai/openpsirt/internal/rating"
@@ -544,21 +545,26 @@ type findingPlace struct {
 	ComponentID int64 `bun:"component_id"`
 }
 
-// placesOf is the build and component of each finding named, read for a page
-// of rows whose findings the reader's own statement chose.
+// placesOf is the build and component of each finding named, read for rows
+// whose findings the reader's own statement chose: a page, or a file's every
+// row, in batches, since a list of identifiers meets the same ceiling a list
+// of rows does.
 func (s *Store) placesOf(ctx context.Context, findings []int64) (map[int64]findingPlace, error) {
 	out := map[int64]findingPlace{}
-	if len(findings) == 0 {
-		return out, nil
-	}
-	var read []findingPlace
-	if err := s.db.NewSelect().TableExpr(`"finding" AS "f"`).
-		ColumnExpr(`"f"."id", "f"."build_id", "f"."component_id"`).
-		Where(`"f"."id" IN (?)`, bun.List(findings)).Scan(ctx, &read); err != nil {
+	err := database.IDsInBatches(ctx, findings, func(ctx context.Context, batch []int64) error {
+		var read []findingPlace
+		if err := s.db.NewSelect().TableExpr(`"finding" AS "f"`).
+			ColumnExpr(`"f"."id", "f"."build_id", "f"."component_id"`).
+			Where(`"f"."id" IN (?)`, bun.List(batch)).Scan(ctx, &read); err != nil {
+			return err
+		}
+		for _, r := range read {
+			out[r.ID] = r
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, fmt.Errorf("read the builds of the rows listed: %w", err)
-	}
-	for _, r := range read {
-		out[r.ID] = r
 	}
 	return out, nil
 }

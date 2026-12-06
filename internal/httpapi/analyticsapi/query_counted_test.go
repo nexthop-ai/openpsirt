@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
@@ -98,6 +99,47 @@ func TestEveryCountOpensAListOfExactlyWhatItCounted(t *testing.T) {
 				t.Fatal("no count by build date was opened, so this checked nothing")
 			}
 		})
+	})
+}
+
+func TestAFileOfMoreRowsThanABatchNamesEveryRow(t *testing.T) {
+	// A file names its rows' builds in batches; past the first, every row
+	// still names its build and finding.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		kernel := graph.Described{Purl: "pkg:deb/debian/linux-image@5.10", Name: "linux-image", Version: "5.10"}
+		many := database.BatchSize + 20
+		reported := make([]finding.Reported, 0, many)
+		for i := range many {
+			reported = append(reported, finding.Reported{
+				Issue: finding.Named{Identifier: fmt.Sprintf("CVE-2026-%05d", 10000+i), Severity: "high"}, Component: kernel})
+		}
+		r.ScanAt(t, httpapitest.SeededBuild, "many-issues", graph.Snapshot{
+			Root: httpapitest.SeededRoot, Components: []graph.Described{kernel},
+			Dependencies: []graph.Dependency{{Parent: httpapitest.SeededRoot, Child: kernel}},
+		}, reported)
+		text := "SELECT COUNT(*) FROM open_findings"
+		file := httpapitest.AsPerson(t, r, "private", http.MethodGet, countedLink("json", text, "", "", "", nil), "")
+		if file.Code != http.StatusOK {
+			t.Fatalf("the file answered %d: %s", file.Code, file.Body.String())
+		}
+		var held struct {
+			Items []struct {
+				Finding string `json:"finding"`
+				Product string `json:"product"`
+				Variant string `json:"variant"`
+			} `json:"items"`
+		}
+		if err := json.Unmarshal(file.Body.Bytes(), &held); err != nil {
+			t.Fatal(err)
+		}
+		if len(held.Items) != many {
+			t.Fatalf("the file holds %d rows, want %d", len(held.Items), many)
+		}
+		for _, row := range held.Items {
+			if row.Finding == "" || row.Product != "mine" || row.Variant == "" {
+				t.Errorf("a row of the file names no build: %+v", row)
+			}
+		}
 	})
 }
 
