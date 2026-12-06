@@ -197,13 +197,16 @@ func TestTwoVariantsGivenOneFixCountItFixedThoughOneUploadMovedSharply(t *testin
 	// still carrying the issue, a supersession; its second moves libnl to
 	// the fixed version. The issue left both by the upgrade, so both count
 	// one fixed, and every day of each moves the line by its moves and marks.
+	// The fix lands at midday, so broadcom's second upload an hour later falls
+	// on the same day whatever the hour the test runs; taken from the clock,
+	// it falls on the next day from 23:00.
 	each(t, func(t *testing.T, f *fixture) {
 		broadcom, mellanox := f.build, f.anotherVariant(t, "mellanox")
 		between := at("libnl-3-200", "3.8.0")
 		for _, build := range []int64{broadcom, mellanox} {
 			f.scannedOn(t, build, widened(), ago(20), critical("CVE-2026-1", libnl))
 		}
-		fixedOn := ago(10)
+		fixedOn := time.Now().UTC().Truncate(24 * time.Hour).Add(-10*24*time.Hour + 12*time.Hour)
 		f.scannedOn(t, broadcom, replaced(twoConsumers(), libnl, between), fixedOn,
 			critical("CVE-2026-1", between))
 		f.scannedOn(t, broadcom, replaced(widened(), libnl, libnlNew), fixedOn.Add(time.Hour))
