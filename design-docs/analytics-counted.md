@@ -1,8 +1,9 @@
 # Counts opened as lists
 
-The list behind one count of a chart query's answer: which count a link names,
-how each table's rows are read so the list holds exactly what the count
-counted, what a row names, and its file.
+The list behind one count of a chart query's answer, and what changed over a
+range dragged across one: which count or range a link names, how each table's
+rows are read so the list holds exactly what the count counted, how the list is
+summarized and narrowed, what a row names, and its file.
 
 Satisfies REQ-42, REQ-43, REQ-50, REQ-54, REQ-91, REQ-92.
 
@@ -29,7 +30,10 @@ REQ-50: the list exports as a file, read the same way.
 ## Contents
 
 - [The cell](#the-cell)
+- [Changes over a range](#changes-over-a-range)
+- [Windowed reads](#windowed-reads)
 - [Rows of each table](#rows-of-each-table)
+- [Summaries and narrowing](#summaries-and-narrowing)
 - [Row contents](#row-contents)
 - [Refusals](#refusals)
 - [Visibility](#visibility)
@@ -50,9 +54,44 @@ cell.
 | `from` | Over time, the period the count sits in, by the date the answer writes it; refused on a count of what is open now |
 | `through` | The last period of a range from `from`, both included; on `moves`, `code_moves` and `open_findings` by `opened_at` alone |
 | `value` | One value of each breakdown the series sits at, as `field:value`; a breakdown named in none is every value, as a series summed over it draws |
+| `change` | The change over the range from `from` through `through` in place of one count, as § Changes over a range describes |
+| `narrow` | The rows at one key of a summary, as `field:key`, as § Summaries and narrowing describes |
+| `grouped` | The rows grouped by component as well |
 
 A count with conditions of its own keeps them: `COUNT(*) FILTER (WHERE move IN
 ('fixed', 'dismissed'))` opens fixes and dismissals alone.
+
+## Changes over a range
+
+A change answers why a line moved over a range: every row that put an issue at
+a component on the line or took one off it, both ways, with each kind's count.
+
+| Table | A change holds | It explains |
+|---|---|---|
+| `moves`, `code_moves` | Every move of every period dated from `from` through `through`, whatever the count, of the selection the query keeps | The backlog line under the same selection, from the period before `from` to `through` |
+| `backlog` | Each issue at a component one of the snapshots at `from` and `through` holds and the other does not, as `joined` or `left`, at the count's conditions | The count, from `from` to `through` |
+
+| Rule | Reason |
+|---|---|
+| The moves in less the moves out, marks included, are the line's change | A first scan, a return after a gap and a departure not done move the line as any move does; the chart marks them rather than counting them as work |
+| A move out is fixed, dismissed, left not done, or on `backlog` left | The moves that take an issue at a component off the line |
+| A change of moves names no count | Every move moves the line; one count's conditions would leave part of the change out |
+| The selection's filters hold, and the floor that stops a projection at what has no fix does not | The floor shapes a projection, never a move |
+| The answer holds each kind's count, and on `backlog` the two snapshots compared | The page says both sides of the change before any row is read |
+| A change of `backlog` by `built_at` compares the two readings | The trend by build date is a snapshot at each reading |
+
+## Windowed reads
+
+Moves by the day moved are read from the burndown walked over the range alone.
+
+| Rule | Reason |
+|---|---|
+| The walk starts at the range's first period, or at day 0 where that is later | An issue's state at the start is read from the findings open then; whether a move in is new, a return, a first scan, or a departure done is read from the issue's own findings, runs and dismissals, whenever the walk starts |
+| It reads the issues with a finding in the selection opened or closed inside the range, or a dismissal holding one starting or stopping inside it | Only those change state inside it; a fixed version becoming known moves nothing |
+| The openings and closings are read grouped by build, then issue | The group index leads by build, so the read is that index's range of each build |
+| Past one batch of 500 issues, every issue is read in one pass | A second batch costs more than one read of all (`design-docs/analytics-measurements.md` § Lists behind a count) |
+| The moves the window tells on its days are the moves the whole walk tells on them | Pinned on every day and every range of up to a week of every burndown shape |
+| A backlog snapshot, a change of `backlog`, and moves by `built_at` read the whole walk | Every issue open at a snapshot is needed, and the trend by build date is a walk of its own |
 
 ## Rows of each table
 
@@ -74,7 +113,7 @@ A count with conditions of its own keeps them: `COUNT(*) FILTER (WHERE move IN
 | A move is kept by the query's moves and bands, the count's own conditions, and the cell's values, as the count adds it | The same three tests the count applies, in the same order |
 | A backlog row is kept by band, fixed version and dismissal the same way, read at the period's last day | A period of a snapshot column is its last snapshot |
 | A range of moves holds every move of every period dated inside it | A dragged range is the sum of the bars it covers |
-| A range of a backlog or of `code_findings` is refused | A snapshot is one moment, and two snapshots' issues are no count the chart draws; a dragged range lists the moves between them instead |
+| A range of a backlog or of `code_findings` without `change` is refused | A snapshot is one moment, and two snapshots' issues are no count the chart draws |
 | By `built_at` a period is one reading, and a move compares it with the reading before | The trend reads each build at its newest upload by the period's end, so its moves are the difference between two snapshots, never a day's events |
 | By `built_at` a move is kept under no band and listed at the band the issue was open at | The answer counts a move by build date under no band, since a baseline carries none; the list says the band it read |
 | By `built_at` a backlog row is fixed and not dismissed | The trend by build date tells neither, and the answer counts every issue that way |
@@ -85,6 +124,29 @@ A count with conditions of its own keeps them: `COUNT(*) FILTER (WHERE move IN
 | `total` is how many rows; `count` is the cell's number | They differ only for a count of distinct issues or components, whose rows are issues at components |
 | Moves order by day, then the move's place in the catalog, then band worst first, then issue | The order a reader scans a spike in |
 | Code findings order by day or release, then move, then tier highest first, then occurrence | The same scan, by the code finding's own rating |
+
+## Summaries and narrowing
+
+On `moves` and `backlog` the answer spreads every row of the list over six
+fields before a page is cut.
+
+| Field | Key | Label |
+|---|---|---|
+| move | The move | The move |
+| day | The day | The day |
+| severity | The band | The band |
+| component | The identifying name | The component's name |
+| build | The build's identifier | Product, branch or tag, and variant |
+| run | The run's identifier, or `none` for a row no run moved | The run and its build |
+
+| Rule | Reason |
+|---|---|
+| A summary holds its 50 largest values, most first, and how many values there are | A reader picks among the largest; the count says what is left |
+| The run of a move out is the run that closed its finding; of every other row, the run that opened it | The upload or rescan that moved the row |
+| `narrow` keeps the rows at a key of each field named, one key a field | A summary entry is a link to its rows |
+| `count` and `moved` stay the whole list's under `narrow`; `total`, the summaries and the groups are the rows kept | The page keeps saying what the whole change was, while the summaries spread the part listed |
+| `grouped` adds up to 30 components holding most, each with its first 5 rows | The largest components hold most of a spike; the rest are a narrowing away |
+| `open_findings` and the code finding tables have no summaries, and refuse `narrow` | Their rows are read by other computations, which tell no runs or identifying names |
 
 ## Row contents
 
@@ -133,7 +195,11 @@ Each refusal answers 422 and says what to send instead.
 | Asked | Refusal |
 |---|---|
 | A count over time with no `from`, or one of what is open now with one | A count over time sits in a period, one of what is open now in none |
-| `through` before `from`, or a range on `backlog` or `code_findings` | A snapshot count is one moment |
+| `through` before `from`, or a range on `backlog` or `code_findings` without `change` | A snapshot count is one moment, or a change compares two |
+| `change` on `open_findings`, `code_findings`, or a query not over time | A change is read from moves, code moves or a backlog over time |
+| `change` on `backlog` without a later `through` | A change of a backlog compares two snapshots |
+| `change` with `count` on `moves` or `code_moves` | A change lists every move |
+| `narrow` not written as `field:key`, of a field no summary holds, naming a field twice, or on a table without summaries | Names the fields, or says to leave `narrow` out |
 | A `value` of a field the query does not break down by, or a value its field does not take | Names the breakdowns, or the values the field takes |
 | A count the query does not hold | Names the counts it holds |
 | A `value` not written as `field:value`, or one naming a field twice | Says to send `field:value`, one value a field |
@@ -154,27 +220,48 @@ Each refusal answers 422 and says what to send instead.
 `GET /v1/query/counted.{format}` holds every row, read whole before the first
 byte, as `design-docs/analytics-exports.md` describes. It states the query, its
 text where sent as text, the count, the period or range, the values, and the
-count the rows make.
+count the rows make. A change's file holds every move of the change; `narrow`
+does not apply to a file.
 
 ## The screen
 
-Behind the count, at `/analytics/counted`, carries the link's parameters in its
-address and lists a page of 50, with the file's links beside its heading.
-A chart reaches it as `design-docs/interface-chart-builder.md` § Counts opened from a chart
-describes.
+The list at `/analytics/counted` carries the link's parameters in its address,
+with `back` naming the screen it was opened from. A chart reaches it as
+`design-docs/interface-chart-builder.md` § Counts opened from a chart describes.
 
-| Column | Table |
+| Part | Content |
 |---|---|
-| Day, or As of | `moves`, `backlog`, `code_findings`, `code_moves` |
-| Move | `moves`, `code_moves` |
-| Issue, opening its finding | `moves`, `backlog`, `open_findings` |
-| Component and version, its purl on hover | `moves`, `backlog`, `open_findings` |
-| Severity | `moves`, `backlog`, `open_findings` |
-| Product · branch or tag · variant | `moves`, `backlog`, `open_findings` |
-| Fix released, Dismissed | `backlog` |
+| Back link | The screen named by `back`, by its catalog name, restoring the chart as it was |
+| Heading | One sentence: "950 new on 2026-12-04", or for a change "Open rose from 8,851 on 2026-12-03 to 9,851 on 2026-12-06 (+1,000)" |
+| Filters | One chip a filter of the query, with "Every product" and "all severities" where none narrows them, then a chip for each field every row shares |
+| Query | The query's text behind "Show query" |
+| Sides | On a change, Left and Joined, each move with its count, a mark saying so; each narrows the rows to its move |
+| Summaries | By component, build, upload or rescan, severity, day, and on a count by move: six entries with a bar each, the rest on request, each narrowing the rows to it |
+| Narrowed | One chip a narrowing, each removing it |
+| Rows | Grouped by component, the three largest open, each with its first 5 rows and a link narrowing to the rest; a flat list of pages of 50 on request, or when narrowed to a component |
+| Files | CSV and JSON of the whole list |
+
+| Rule | Reason |
+|---|---|
+| The heading and filters are drawn from what the chart hands the screen before the list is read | The page says what it is about at once, and fills in its rows after |
+| A change claims the line's move only while the list's moves in less its moves out equal it | A sentence the rows contradict is a wrong number; the fallback says the moves and their net |
+| A column every row shares is said once as a chip | A column of one value is read once and skipped thereafter |
+| A row is one run: the closing run of a move out, the opening run otherwise | The upload or rescan that moved it |
+| Why shows the closure reason and the decision on a move out | What took it off the line |
+| No link opens the rows in Dependency findings | The findings list filters open findings now; a move, a snapshot and a change are none of those |
+
+| Column | Shown |
+|---|---|
+| Day, or As of | Where rows differ in it |
+| Move | Where rows differ in it |
+| Issue, opening its finding | Always |
+| Component and version, its purl on hover | Always |
+| Severity | Where rows differ in it |
+| Product · branch or tag · variant | Where rows differ in it |
+| Fix released, Dismissed | A backlog snapshot |
 | Findings | `open_findings` |
-| Opened by: the run, and the upload it read linked to what the upload changed, or Rescan | `moves`, `backlog`, `open_findings` |
-| Closed by, Why: the run and the upload it read or Rescan, the closure reason and the decision | `moves` |
+| Upload: the run, and the upload it read linked to what it changed, or Rescan | Where rows differ in it |
+| Why | Where a row is a move out |
 
 A run stored before runs recorded what they read, or whose upload failed after
 it read it, shows the run alone, and says so on hover.
@@ -192,13 +279,18 @@ its build, Where as path and line, Component, Tier, and Series, or on
 | `TestAWildcardCountOpensAListOfExactlyWhatItCounted` | A `component` or `purl` start kept or left out, on `moves`, `backlog` and `open_findings`, lists exactly its count, and only the components the start chooses, or only the rest; on every engine |
 | `TestASeriesOverABreakdownItLeavesOutListsEachValueOnce` | One issue at one component in two variants is two rows of a series by product, each naming its own variant |
 | `TestACountByBuildDateListsTheDifferenceBetweenSnapshots` | An upload moving the kernel past two issues and the next moving it back list two fixes, then two returns, a snapshot between them nothing, and a range both |
-| `TestEveryCountOfACodeFindingTableOpensAListOfExactlyWhatItCounted` | The invariant over `code_findings` by tier, series and method, `code_moves` with a count condition, and `code_releases` by state, tier and release; each code move names its rule, series and tier; a release's file holds its code findings |
+| `TestEveryCountOfACodeFindingTableOpensAListOfExactlyWhatItCounted` | The invariant over `code_findings` by tier, series and method, `code_moves` with a count condition, and `code_releases` by state, tier and release; each code move names its rule, series and tier; a change of `code_moves` holds a day's every move by kind; a release's file holds its code findings |
 | `TestACountOfACodeFindingTableOpensOnlyWhatTheReaderMaySee` | A reader without security testing material is refused 403 on each table and its file, a made-up branch alike; a product unseen lists nothing; a range of `code_findings` is refused |
 | `TestARangeOfMovesHoldsEveryMoveOfItsPeriods` | A range lists every move of its periods, each fix with its reason, each dismissal with its decision, in the list and its file |
 | `TestACountOpensOnlyWhatTheReaderMaySee` | Each role lists the issues its own count holds, in the list, its count and its file, by the day moved and by build date, each opened by a run naming the upload it read; an unseen product and an undeclared one list alike; nobody signed in is refused |
 | `TestAMoveNamesTheUploadItsRunRead` | A run after an upload names it, a rescan of it names none, and a run after a second upload names the second, in the list and its file |
 | `TestAMalformedCountIsRefusedSayingWhatToSend` | Each refusal above |
+| `TestADraggedRangeExplainsTheLinesChange` | Over every range of every day of a week, under no filter, a band floor, a product, a component left out, and a component start kept and left out, the moves in less the moves out equal the backlog line's change from the day before the range, and each kind's count sums to the list; on every engine |
+| `TestAChangeOfABacklogIsTheDifferenceBetweenItsSnapshots` | Over every pair of snapshots of a backlog count, with a component left out and with a count condition, the joined less the left equal the count's change, and each row is held by exactly the snapshot its move says; on every engine |
+| `TestAListNarrowsToEachValueItsSummaryNames` | Each summary spreads every row of a change, a list narrowed to each entry holds the rows the entry says with the whole change's count, and the groups hold every row; on every engine |
 | "what a count counted" | The screen's rows and links, each run's upload linked to what it changed, a rescan, an older run alone with its hover, a code finding table's rows and their evidence link, its file, a page moved in the address, and a refusal |
+| "what a dragged range changed" | The heading and filters before the list is read, the back link, Left and Joined narrowing the rows, no line claimed against its moves, a shared column said once, and groups narrowing to a component's rest |
+| `movedAsWalked`, inside the burndown tests | On every day and every range of up to a week of every burndown shape, the moves the window's walk tells are the whole walk's, by move, band, issue at a component and dismissal |
 | `listedAsCounted`, inside the burndown tests | On every day of every burndown shape, the moves and states the burndown tells are its counts, by move, band and fixed version |
 | `builtListedAsCounted`, inside the trend by build date tests | At every reading of every trend shape, the issues told open and each move told (new, baseline, fixed, returned, returned after a gap) are its counts, by band |
 
@@ -206,6 +298,10 @@ its build, Where as path and line, Component, Tier, and Series, or on
 
 | Limit | Detail |
 |---|---|
-| A range of a snapshot table is refused | A backlog or `code_findings` count is one snapshot; a range's moves are on `moves` and `code_moves` |
-| The list is worked out again | Opening a count reruns the burndown the chart read; nothing is kept between the two requests |
+| A range of `code_findings` is refused | No change of code findings is read; a range's code moves are on `code_moves` |
+| The list is worked out again | Opening a count reruns the burndown the chart read, over its range where it lists moves by the day moved; nothing is kept between the two requests |
+| A window starting at day 0 reads every issue | Nearly every issue moves on its first day, so the window costs what the chart costs |
+| A backlog snapshot and a change of a backlog cost what the chart costs | Every issue open at a snapshot is read from the whole walk |
+| A change is explained against a line only on a chart that draws one, unbroken down | The screen compares the line's two ends; a line per series has no one change |
+| `open_findings` and the code finding tables have no summaries or groups | Their lists are read by statements that tell no runs or identifying names |
 | A row names one finding | An issue at a component held by several builds is named by one of its findings; the finding's page names the rest |

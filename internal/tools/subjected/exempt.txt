@@ -187,6 +187,7 @@ finding.Store.LastRecordsVersion A background pass: the scanner asks which CVE r
 finding.Store.Recompute A background pass: it rewrites deadlines and urgency when the policy moves.
 finding.Store.RetiredWithin A helper over a narrowed read: the upgrade write reads it inside its own transaction after authorizing the product.
 finding.Store.RulingsOf A helper over a narrowed read: the reports were read under their own authorization, and this reads their rulings.
+finding.Store.RunsRead A helper over a narrowed read: the upload each run read, for runs named by rows of a list the caller read with a subject.
 finding.Store.Unacknowledged A background pass: the stale watch reads every unanswered report and decides who hears of each.
 finding.Store.Undated A background pass: it files the issues a check reports so their dates can be asked.
 finding.StripDisclosedCodeFindings A background pass: an analyzer run strips the source it kept beside code findings whose flaw is disclosed.

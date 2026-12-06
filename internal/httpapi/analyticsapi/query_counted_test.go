@@ -537,6 +537,17 @@ func TestAMalformedCountIsRefusedSayingWhatToSend(t *testing.T) {
 			{bySeverity + "&value=high", "value is field:value"},
 			{bySeverity + "&value=:high", "value is field:value"},
 			{bySeverity + "&value=severity:high&value=severity:low", "names severity twice"},
+			{changeLink("SELECT moved_at, COUNT(*) FROM moves EVERY moved_at DAY LAST 3 DAYS", today, today, nil) +
+				"&count=count", "leave count out"},
+			{changeLink("SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 3 DAYS", today, today, nil),
+				"compares two snapshots"},
+			{changeLink("SELECT opened_at, COUNT(*) FROM open_findings EVERY opened_at DAY LAST 3 DAYS", today, today,
+				nil), "a change is read from"},
+			{changeLink("SELECT moved_at, COUNT(*) FROM moves EVERY moved_at DAY LAST 3 DAYS", today, today,
+				map[string]string{"colour": "red"}), "narrows by"},
+			{changeLink("SELECT moved_at, COUNT(*) FROM moves EVERY moved_at DAY LAST 3 DAYS", today, today, nil) +
+				"&narrow=component", "narrow is field:key"},
+			{bySeverity + "&narrow=severity:high", "leave narrow out"},
 		} {
 			got := httpapitest.AsPerson(t, r, "private", http.MethodGet, c.link, "")
 			if got.Code != http.StatusUnprocessableEntity || !strings.Contains(got.Body.String(), c.says) {

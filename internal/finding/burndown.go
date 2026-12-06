@@ -191,13 +191,15 @@ const mostMatched = 20
 // drawn, today included.
 func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
 	least string, within Within, floor bool) (*Burndown, error) {
-	return s.burndown(ctx, subject, scope, since, least, within, floor, nil)
+	return s.burndown(ctx, subject, scope, since, least, within, floor, nil, nil)
 }
 
 // burndown is Burndown, telling rec each issue at a component it counts
-// where rec is set.
+// where rec is set. Where moved is set, only the issues whose state can
+// change inside it are read and walked, so only the moves in it are whole:
+// every count the points hold outside them leaves the rest out.
 func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
-	least string, within Within, floor bool, rec *burnRecorder) (*Burndown, error) {
+	least string, within Within, floor bool, rec *burnRecorder, moved *movedWindow) (*Burndown, error) {
 
 	if subject.Kind != access.Person {
 		return nil, access.Denied("read how the backlog is burning down")
@@ -232,7 +234,19 @@ func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scop
 		since = until.Add(-24 * time.Hour)
 	}
 
-	rows, err := s.momentsOf(ctx, narrow, within, builds, since, false, floor)
+	// Told only what moved in a window, the issues read are those whose state
+	// can change in it.
+	var issues []int64
+	var answered map[momentKey]heldSpans
+	if moved != nil {
+		if answered, err = s.dismissedSpans(ctx, narrow, since, nil, now); err != nil {
+			return nil, err
+		}
+		if issues, err = s.movedIssues(ctx, narrow, builds, since, *moved, answered); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := s.momentsOf(ctx, narrow, within, builds, since, false, floor, issues)
 	if err != nil {
 		return nil, err
 	}
@@ -311,9 +325,10 @@ func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scop
 	if err != nil {
 		return nil, err
 	}
-	answered, err := s.dismissedSpans(ctx, narrow, since, rows, now)
-	if err != nil {
-		return nil, err
+	if answered == nil {
+		if answered, err = s.dismissedSpans(ctx, narrow, since, rows, now); err != nil {
+			return nil, err
+		}
 	}
 
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].key().less(rows[j].key()) })
@@ -853,9 +868,10 @@ func (a heldSpans) lastLeft(opened, end time.Time, findings int, open bool) time
 	return time.Time{}
 }
 
-// dismissedSpans reads, for the moments a burndown reads, the spans dismissals
-// held their findings over: from agreement to when the agreement was taken back
-// or the decision stopped, or from proposal for one needing nobody.
+// dismissedSpans reads, for the moments a burndown reads, or for every moment
+// where rows is nil, the spans dismissals held their findings over: from
+// agreement to when the agreement was taken back or the decision stopped, or
+// from proposal for one needing nobody.
 //
 // A dismissal is matched to a finding as the deadline matches one: the
 // product, the issue under any name it merged into, the occurrence, and the
@@ -867,7 +883,9 @@ func (s *Store) dismissedSpans(ctx context.Context, narrow trendNarrowing, since
 	rows []trendRow, now time.Time) (map[momentKey]heldSpans, error) {
 
 	out := map[momentKey]heldSpans{}
-	if len(rows) == 0 {
+	// Nil rows asks for every moment's spans.
+	every := rows == nil
+	if !every && len(rows) == 0 {
 		return out, nil
 	}
 	wanted := make(map[momentKey]bool, len(rows))
@@ -917,14 +935,14 @@ func (s *Store) dismissedSpans(ctx context.Context, narrow trendNarrowing, since
 
 	for _, r := range read {
 		key := r.moment()
-		if !wanted[key] {
+		if !every && !wanted[key] {
 			continue
 		}
 		out[key] = append(out[key], r.spans(agreed[r.DecisionID], now)...)
 	}
 	for _, r := range moved {
 		key := r.moment()
-		if !wanted[key] {
+		if !every && !wanted[key] {
 			continue
 		}
 		under := held[r.consumer()]

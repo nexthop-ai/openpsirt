@@ -50,6 +50,9 @@ func (s *Store) RunCountedCode(ctx context.Context, subject access.Subject, q Ch
 		return Counted{}, err
 	}
 	out := Counted{Table: q.table(), Count: int64(len(listed)), Total: len(listed)}
+	if cell.Change {
+		out.Moved = movedCounts(listed, map[string]int{codeMoveOpened: 0, codeMoveFixed: 1})
+	}
 	out.Rows = paged(listed, limit, offset)
 	return out, nil
 }

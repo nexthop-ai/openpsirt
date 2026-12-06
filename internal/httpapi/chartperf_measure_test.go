@@ -381,8 +381,8 @@ type cpRequest struct {
 }
 
 // cpRequests is the requests of the file OPENPSIRT_TEST_CHARTS_REQUESTS names,
-// or of the file given where it names none, with {today}, {today-30} and
-// {today-90} written as those days.
+// or of the file given where it names none, with {today}, {today-7},
+// {today-30} and {today-90} written as those days.
 func cpRequests(t *testing.T, file string) []cpRequest {
 	t.Helper()
 	if named := os.Getenv("OPENPSIRT_TEST_CHARTS_REQUESTS"); named != "" {
@@ -395,6 +395,7 @@ func cpRequests(t *testing.T, file string) []cpRequest {
 	today := time.Now().UTC()
 	text := strings.NewReplacer(
 		"{today}", today.Format(time.DateOnly),
+		"{today-7}", today.AddDate(0, 0, -7).Format(time.DateOnly),
 		"{today-30}", today.AddDate(0, 0, -30).Format(time.DateOnly),
 		"{today-90}", today.AddDate(0, 0, -90).Format(time.DateOnly),
 	).Replace(string(raw))

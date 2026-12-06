@@ -5,6 +5,7 @@ package finding_test
 
 import (
 	"fmt"
+	"maps"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -72,6 +73,45 @@ func listedAsCounted(b *finding.Burndown, rows *finding.BurnRows) error {
 			if k.day == i && counted[k] != n {
 				return fmt.Errorf("on %s the burndown tells %d %s at %q (no fix: %v), and counts %d",
 					p.At.Format(time.DateOnly), n, k.what, k.band, k.fixed, counted[k])
+			}
+		}
+	}
+	return nil
+}
+
+// movedAsWalked holds the walk told only a window's moves to the whole walk:
+// over every day alone, and every window of up to a week ending on a day, it
+// tells the moves the whole walk tells on those days, by move, severity,
+// issue at a component and dismissal.
+func movedAsWalked(t *testing.T, f *fixture, b *finding.Burndown, rows *finding.BurnRows) error {
+	t.Helper()
+	dated := func(p finding.BurnPoint) string { return p.At.Add(-time.Nanosecond).Format(time.DateOnly) }
+	said := func(m finding.BurnMove, day string) string {
+		return fmt.Sprint(day, m.Move, m.Severity, m.Moment.VulnerabilityID, m.Moment.Identifying, m.Decision)
+	}
+	for last := range b.Points {
+		for first := max(0, last-6); first <= last; first++ {
+			from, through := b.Points[first].At.AddDate(0, 0, -1), b.Points[last].At.AddDate(0, 0, -1)
+			window, told, err := f.store.BurndownMovesIn(t.Context(), f.holding(t, access.PublicTriage),
+				finding.Scope{}, time.Time{}, "", finding.Within{}, from, through)
+			if err != nil {
+				return err
+			}
+			want, got := map[string]int{}, map[string]int{}
+			for _, m := range rows.Moves {
+				if m.Day >= first && m.Day <= last {
+					want[said(m, dated(b.Points[m.Day]))]++
+				}
+			}
+			for _, m := range told.Moves {
+				day := dated(window.Points[m.Day])
+				if day >= dated(b.Points[first]) && day <= dated(b.Points[last]) {
+					got[said(m, day)]++
+				}
+			}
+			if !maps.Equal(want, got) {
+				return fmt.Errorf("from %s through %s the whole walk tells %v, and the window's %v",
+					dated(b.Points[first]), dated(b.Points[last]), want, got)
 			}
 		}
 	}
@@ -287,6 +327,9 @@ func TestEveryBurndownDayMovesTheLineByItsMovesAndMarks(t *testing.T) {
 						t.Error(err)
 					}
 					if err := listedAsCounted(b, rows); err != nil {
+						t.Error(err)
+					}
+					if err := movedAsWalked(t, f, b, rows); err != nil {
 						t.Error(err)
 					}
 					examined.Add(int64(days))

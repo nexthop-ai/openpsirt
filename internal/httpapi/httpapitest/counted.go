@@ -47,6 +47,52 @@ type CountedAnswer struct {
 		Release     string   `json:"release"`
 		States      []string `json:"states"`
 	} `json:"rows"`
+	Moved []struct {
+		Move  string `json:"move"`
+		Out   bool   `json:"out"`
+		Mark  bool   `json:"mark"`
+		Count int    `json:"count"`
+	} `json:"moved"`
+	Between   []string `json:"between"`
+	Summaries []struct {
+		Field   string `json:"field"`
+		Values  int    `json:"values"`
+		Entries []struct {
+			Key   string `json:"key"`
+			Label string `json:"label"`
+			Rows  int    `json:"rows"`
+		} `json:"entries"`
+	} `json:"summaries"`
+	Groups []struct {
+		Key   string            `json:"key"`
+		Label string            `json:"label"`
+		Rows  int               `json:"rows"`
+		First []json.RawMessage `json:"first"`
+	} `json:"groups"`
+}
+
+// Net is what a change moved the line it explains by: its moves in less its
+// moves out, marks included.
+func (a CountedAnswer) Net() int {
+	net := 0
+	for _, m := range a.Moved {
+		if m.Out {
+			net -= m.Count
+		} else {
+			net += m.Count
+		}
+	}
+	return net
+}
+
+// ChangeLink is the address of what changed over a range of a query sent as
+// text, a page of 200, narrowed to a key of each field named.
+func ChangeLink(text, from, through string, narrow map[string]string) string {
+	q := url.Values{"text": {text}, "limit": {"200"}, "change": {"true"}, "from": {from}, "through": {through}}
+	for field, key := range narrow {
+		q.Add("narrow", field+":"+key)
+	}
+	return "/v1/query/counted?" + q.Encode()
 }
 
 // CountedLink is the address of the rows behind one count of a query sent
