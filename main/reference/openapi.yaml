@@ -3618,6 +3618,68 @@ components:
       required:
         - releases
       type: object
+    CountedBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CountedBody.json
+          format: uri
+          readOnly: true
+          type: string
+        count:
+          description: "The count, worked out from the rows: the number the chart draws for this cell"
+          format: int64
+          type: integer
+        limit:
+          description: The page size asked
+          format: int64
+          type: integer
+        offset:
+          description: The rows skipped
+          format: int64
+          type: integer
+        query:
+          $ref: "#/components/schemas/QueryBody"
+          description: "The query whose count was opened, as members: what its text wrote where it was sent as text"
+        rows:
+          description: "A page of the rows: on moves and backlog by day, move, severity worst first, then issue; on a code finding table by day or release, move, tier, then occurrence; on open_findings by issue, product, component, then where it sits"
+          items:
+            $ref: "#/components/schemas/CountedRowBody"
+          type:
+            - array
+            - "null"
+        table:
+          description: "The table the count was read from: open_findings, backlog, moves, code_findings, code_moves or code_releases"
+          type: string
+        total:
+          description: "How many rows the list holds: the count, but for a count of distinct issues or components, whose rows are issues at components"
+          format: int64
+          type: integer
+      required:
+        - query
+        - table
+        - count
+        - total
+        - limit
+        - offset
+        - rows
+      type: object
+    CountedDecisionBody:
+      additionalProperties: false
+      properties:
+        id:
+          description: The decision's identifier
+          format: int64
+          type: integer
+        outcome:
+          description: Its outcome
+          type: string
+      required:
+        - id
+        - outcome
+      type: object
     CountedListBodyAuditedBody:
       additionalProperties: false
       properties:
@@ -3713,6 +3775,115 @@ components:
       required:
         - items
         - total
+      type: object
+    CountedRowBody:
+      additionalProperties: false
+      properties:
+        branch_or_tag:
+          description: The branch or tag of that finding
+          type: string
+        closed_because:
+          description: Why that finding closed, as the findings list's closure reasons name it
+          type: string
+        closed_rescan:
+          description: Whether the closing run read an upload an earlier run of its build had read
+          type: boolean
+        closed_run:
+          description: The run that closed that finding, absent while it is open or where a person closed it
+          format: int64
+          type: integer
+        closed_upload:
+          description: The upload the closing run was the first run of its build to read
+          format: int64
+          type: integer
+        component:
+          description: The component's name, or on open_findings by release or opened_at its identifying name
+          type: string
+        day:
+          description: On moves the day it moved, on backlog the snapshot's day, and on open_findings by opened_at the day its earliest open finding opened
+          format: date
+          type: string
+        decision:
+          $ref: "#/components/schemas/CountedDecisionBody"
+          description: On moves, the dismissal that started or stopped answering it that day
+        dismissed:
+          description: On backlog, whether a dismissal in force answered every open finding of it at the snapshot
+          type: boolean
+        finding:
+          description: "One finding of the row, by its identifier: on moves, one the move was read from"
+          format: int64
+          type: integer
+        fix_released:
+          description: On backlog, whether an open finding of it held a fixed version at the snapshot
+          type: boolean
+        issue:
+          description: The issue's identifier; on a code finding table, the rule's
+          type: string
+        line:
+          description: On a code finding table, the line it starts at, where the analyzer said
+          format: int64
+          type: integer
+        method:
+          description: On code_findings and code_moves, the testing method that reported it
+          type: string
+        move:
+          description: On moves, the move, as the catalog's move field names it
+          type: string
+        occurrence:
+          description: On a code finding table, the code finding's occurrence, which addresses its evidence on a build
+          type: string
+        occurrences:
+          description: On open_findings, how many open findings it holds
+          format: int64
+          type: integer
+        opened_rescan:
+          description: Whether the opening run read an upload an earlier run of its build had read. Neither this nor opened_upload is present for a run that recorded nothing of what it read
+          type: boolean
+        opened_run:
+          description: The run that opened that finding, absent for one a person recorded
+          format: int64
+          type: integer
+        opened_upload:
+          description: The upload the opening run was the first run of its build to read
+          format: int64
+          type: integer
+        path:
+          description: On a code finding table, the file the code finding is in
+          type: string
+        product:
+          description: The product of the finding the row names. Absent where none is read
+          type: string
+        purl:
+          description: The component's package identifier
+          type: string
+        release:
+          description: On code_releases, the release counting it
+          type: string
+        series:
+          description: On code_findings and code_moves, the analyzer series that reported it
+          type: string
+        severity:
+          description: The severity band it was counted at. Absent on a code finding table
+          type: string
+        states:
+          description: On code_releases, every state it stands in on a build of the release
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        tier:
+          description: On a code finding table, the tier of the rule's weaknesses as rated now
+          type: string
+        variant:
+          description: The variant of that finding
+          type: string
+        version:
+          description: The component's version
+          type: string
+      required:
+        - issue
+        - component
       type: object
     CounterBody:
       additionalProperties: false
@@ -20276,6 +20447,13 @@ paths:
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
             type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+            type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
           in: query
@@ -20815,6 +20993,13 @@ paths:
           name: closed_after
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
+            type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
             type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
@@ -29307,6 +29492,13 @@ paths:
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
             type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+            type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
           in: query
@@ -29969,6 +30161,13 @@ paths:
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
             type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+            type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
           in: query
@@ -30546,6 +30745,13 @@ paths:
           name: closed_after
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
+            type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
             type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
@@ -31138,6 +31344,13 @@ paths:
           name: closed_after
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
+            type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
             type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
@@ -31740,6 +31953,13 @@ paths:
           name: closed_after
           schema:
             description: Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing
+            type: string
+        - description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
+          explode: false
+          in: query
+          name: closed_before
+          schema:
+            description: Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing
             type: string
         - description: List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now
           explode: false
@@ -35737,6 +35957,206 @@ paths:
         - Analytics
       x-openpsirt-requires:
         scope: person
+  /v1/query/counted:
+    get:
+      description: |-
+        The rows behind one count of a chart query's answer, so the count a chart draws can be opened as the list of what it counted. The link names the query as `GET /v1/query.{format}` takes it, the count's column in `count`, its period in `from` over time, and the value of each breakdown its series sits at in `value`.
+
+        On `moves`, a row a move: the issue at a component, the day it moved, the finding it was read from, the runs that opened and closed that finding with the upload each read, why it closed, and the dismissal that answered it. `through` opens the moves of every period from `from` through it, as a dragged range. On `backlog`, a row an issue at a component at the period's snapshot, once however many builds hold it. On `open_findings`, a row an issue at a component in a product, with its open findings counted.
+
+        The list is read the way the answer is, under the same filters, exclusions and count conditions, so `count` is the number the chart draws for the cell. On `backlog` and `moves` the rows are the burndown's own, told by the walk that counts. `total` is the rows: the count, but for a count of distinct issues or components on `open_findings`.
+
+        By `built_at`, a move is the difference between a period's snapshot and the one before, read by the trend by build date's own pass. On `code_findings`, a row a code finding not fixed at the period's snapshot; on `code_moves`, one opened or fixed in the period; on `code_releases`, one a release counts, with every state it stands in there. A code finding table is read only by a reader of security testing material, and a product named whose material you do not read is refused with 403.
+
+        A range on `backlog` or `code_findings`, whose counts are snapshots, a value of a field the query does not break down by, and a period on a count of what is open now, are refused with 422.
+
+        Read with your own visibility, so two people opening one count may get different lists.
+
+        Requires: any signed-in person, and not a pipeline key. Lists only what you may see.
+      operationId: list-query-counted
+      parameters:
+        - description: The query, as the JSON a query takes, URL-encoded. Send this or text
+          explode: false
+          in: query
+          name: query
+          schema:
+            description: The query, as the JSON a query takes, URL-encoded. Send this or text
+            examples:
+              - "{\"from\":\"moves\",\"measures\":[\"moves\"],\"by\":[\"move\"],\"every\":{\"column\":\"moved_at\",\"unit\":\"day\",\"last\":30}}"
+            type: string
+        - description: The query written as text, URL-encoded. Send this or query
+          explode: false
+          in: query
+          name: text
+          schema:
+            description: The query written as text, URL-encoded. Send this or query
+            examples:
+              - SELECT moved_at, move, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS GROUP BY move
+            type: string
+        - description: "The count's column, by its name: its as, or its measure's name. Absent, the first count"
+          explode: false
+          in: query
+          name: count
+          schema:
+            description: "The count's column, by its name: its as, or its measure's name. Absent, the first count"
+            maxLength: 64
+            type: string
+        - description: Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise
+            format: date
+            type: string
+        - description: Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves, code_moves and open_findings by opened_at alone; absent, from alone
+          explode: false
+          in: query
+          name: through
+          schema:
+            description: Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves, code_moves and open_findings by opened_at alone; absent, from alone
+            format: date
+            type: string
+        - description: A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it
+          explode: true
+          in: query
+          name: value
+          schema:
+            description: A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it
+            items:
+              maxLength: 512
+              type: string
+            maxItems: 8
+            type:
+              - array
+              - "null"
+        - description: The number returned
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: The number returned
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: The number skipped
+          explode: false
+          in: query
+          name: offset
+          schema:
+            description: The number skipped
+            format: int64
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountedBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List what a chart query's count counted
+      tags:
+        - Analytics
+      x-openpsirt-requires:
+        scope: person
+        note: Lists only what you may see.
+  /v1/query/counted.{format}:
+    get:
+      description: |-
+        Every row behind one count of a chart query's answer, as a file: the list `GET /v1/query/counted` pages, read the same way. A plain link fetches it. The file states the query, the count, its period and values, and how many rows it holds.
+
+        Read with your own visibility, so two people opening one count may get different files.
+
+        Requires: any signed-in person, and not a pipeline key. Exports only what you may see.
+      operationId: export-query-counted
+      parameters:
+        - in: path
+          name: format
+          required: true
+          schema:
+            enum:
+              - csv
+              - json
+            type: string
+        - description: The query, as the JSON a query takes, URL-encoded. Send this or text
+          explode: false
+          in: query
+          name: query
+          schema:
+            description: The query, as the JSON a query takes, URL-encoded. Send this or text
+            examples:
+              - "{\"from\":\"moves\",\"measures\":[\"moves\"],\"by\":[\"move\"],\"every\":{\"column\":\"moved_at\",\"unit\":\"day\",\"last\":30}}"
+            type: string
+        - description: The query written as text, URL-encoded. Send this or query
+          explode: false
+          in: query
+          name: text
+          schema:
+            description: The query written as text, URL-encoded. Send this or query
+            examples:
+              - SELECT moved_at, move, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS GROUP BY move
+            type: string
+        - description: "The count's column, by its name: its as, or its measure's name. Absent, the first count"
+          explode: false
+          in: query
+          name: count
+          schema:
+            description: "The count's column, by its name: its as, or its measure's name. Absent, the first count"
+            maxLength: 64
+            type: string
+        - description: Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise
+            format: date
+            type: string
+        - description: Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves, code_moves and open_findings by opened_at alone; absent, from alone
+          explode: false
+          in: query
+          name: through
+          schema:
+            description: Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves, code_moves and open_findings by opened_at alone; absent, from alone
+            format: date
+            type: string
+        - description: A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it
+          explode: true
+          in: query
+          name: value
+          schema:
+            description: A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it
+            items:
+              maxLength: 512
+              type: string
+            maxItems: 8
+            type:
+              - array
+              - "null"
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Export what a chart query's count counted
+      tags:
+        - Analytics
+      x-openpsirt-requires:
+        scope: person
+        note: Exports only what you may see.
   /v1/reaffirmations:
     post:
       description: |-

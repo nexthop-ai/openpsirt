@@ -663,6 +663,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-list-behind-a-count" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The list behind a count
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#worked-examples" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1101,6 +1112,17 @@
     <span class="md-ellipsis">
       
         A file of the answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list-behind-a-count" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The list behind a count
       
     </span>
   </a>
@@ -2257,6 +2279,36 @@ and as the text sent, and whether the limit cut it.</p>
   --data-urlencode 'text=SELECT severity, COUNT(*) FROM open_findings GROUP BY severity' \
   -o findings-by-severity.csv
 </code></pre>
+<h2 id="the-list-behind-a-count">The list behind a count<a class="headerlink" href="#the-list-behind-a-count" title="Permanent link">&para;</a></h2>
+<p>Click a bar, point, slice or cell of a chart drawn from chart queries, or a
+count in its table, and the list behind that count opens: each move with the
+issue, component, build and run that moved it, the upload that run read, why
+it closed and which dismissal answered it; each issue at a component on the backlog at that
+snapshot; each one open now; or each code finding, with its rule, file and
+line. By build date, a move is an issue in one period's snapshot and not the
+one before, or the reverse. On a chart of moves, drag across days to list every
+move in them. A focused chart steps through its points with the arrow keys, and
+Enter opens one.</p>
+<p>A run is named with the upload it was the first to read, linked to what that
+upload changed, or as a rescan where an earlier run read the same upload. A
+run from before OpenPSIRT recorded what runs read, or whose upload failed
+after it read it, shows alone, and says so on hover.</p>
+<p><code>GET /v1/query/counted</code> answers the same list a page at a time, and
+<code>GET /v1/query/counted.csv</code> and <code>.json</code> as a file. It takes the query as
+<code>text</code> or <code>query</code>, the count's column as <code>count</code>, the period the answer writes
+as <code>from</code>, a last period of a range of moves as <code>through</code>, and each breakdown
+value of the series as <code>value</code>, <code>field:value</code>. The list's <code>count</code> is the
+chart's number for the same cell, worked out by the same computation.</p>
+<pre><code class="language-bash">curl -G &quot;$OPENPSIRT/v1/query/counted&quot; \
+  -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
+  --data-urlencode 'text=SELECT moved_at, move, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS GROUP BY move' \
+  --data-urlencode 'from=2026-03-02' \
+  --data-urlencode 'value=move:fixed'
+</code></pre>
+<p>A count of a code finding table needs the security testing material it counts:
+a product named whose material you do not read is refused with 403. A range of
+<code>backlog</code> or <code>code_findings</code> is refused, because each count there is one
+snapshot.</p>
 <h2 id="worked-examples">Worked examples<a class="headerlink" href="#worked-examples" title="Permanent link">&para;</a></h2>
 <p>Each answer is from a small estate of two products, <code>mine</code> and <code>theirs</code>, read
 by somebody who reads every finding in <code>mine</code>. Each query is shown as JSON and
