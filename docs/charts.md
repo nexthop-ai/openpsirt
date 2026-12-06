@@ -562,13 +562,18 @@ curl -G "$OPENPSIRT/v1/query.csv" \
 
 Click a bar, point, slice or cell of a chart drawn from chart queries, or a
 count in its table, and the list behind that count opens: each move with the
-issue, component, build and run that moved it, why it closed and which
-dismissal answered it; each issue at a component on the backlog at that
+issue, component, build and run that moved it, the upload that run read, why
+it closed and which dismissal answered it; each issue at a component on the backlog at that
 snapshot; each one open now; or each code finding, with its rule, file and
 line. By build date, a move is an issue in one period's snapshot and not the
 one before, or the reverse. On a chart of moves, drag across days to list every
 move in them. A focused chart steps through its points with the arrow keys, and
 Enter opens one.
+
+A run is named with the upload it was the first to read, linked to what that
+upload changed, or as a rescan where an earlier run read the same upload. A
+run from before OpenPSIRT recorded what runs read, or whose upload failed
+after it read it, shows alone, and says so on hover.
 
 `GET /v1/query/counted` answers the same list a page at a time, and
 `GET /v1/query/counted.csv` and `.json` as a file. It takes the query as

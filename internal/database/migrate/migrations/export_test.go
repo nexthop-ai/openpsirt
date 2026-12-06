@@ -35,3 +35,8 @@ func ShortLockWaits(ctx context.Context) context.Context {
 	return context.WithValue(ctx, waitsKey{}, lockWaits{attemptSeconds: 1,
 		pause: 100 * time.Millisecond, most: 200 * time.Millisecond})
 }
+
+// StatementsV0170 is v0.17.0's declaration of each table it changes.
+func StatementsV0170(engine database.Engine) map[string][]string {
+	return map[string][]string{"scan_run": scanRunV0170(typesFor(engine))}
+}

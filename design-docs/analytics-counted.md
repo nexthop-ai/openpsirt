@@ -99,14 +99,16 @@ finding behind it, read after the page is cut.
 | Fix released, dismissed | — | As at the snapshot | — |
 | Product, branch or tag, variant | Of the finding moved | Of a finding holding it | Of the finding naming it |
 | Finding | The finding moved: on the way in, the one open at the severity counted; on the way out, one that closed that day, a fix before a statement before any other, or the one open the day before | One open at the snapshot | The first open finding of the row, by identifier |
-| Opening run | The run that opened the finding | The same | The same |
-| Closing run and reason | On a move out, the run that closed the finding, and the closure reason | — | — |
+| Opening run | The run that opened the finding, and the upload it read | The same | The same |
+| Closing run and reason | On a move out, the run that closed the finding, the upload it read, and the closure reason | — | — |
 | Decision | On a dismissal, a return or a departure, the dismissal that started or stopped answering it that day, and its outcome | — | — |
 | Occurrences | — | — | Open findings it holds |
 
 | Rule | Reason |
 |---|---|
-| A row names no upload | Nothing records which upload a run read: an upload arrives before its graph is applied, and a failed one never is |
+| A run names the upload it was the first of its build to read, or says it was a rescan of an upload an earlier run read, as it recorded at its start (`design-docs/ingest.md` § The upload a run read) | An upload arrives before its graph is applied, and a failed one never is, so the run that read it is what can say |
+| A run stored before runs recorded what they read names neither, nor does one whose upload failed after it read it | Nothing held says which upload it read |
+| Each page reads what its rows' runs read in one lookup by run | Bounded by the page, as the names are |
 | An `open_findings` row is one row of the chart's first level, so a breakdown the cell leaves out, such as variant under a series by product, splits an issue at a component into a row per value | The row's finding is chosen inside that row, so each names its own variant, and the finding orders rows that tie |
 | Names are read for a page at a time, over the builds the page's rows sit in; a file names its rows in pages of 500 | A row's names come from three lookups, bounded by the page, never by the reader's estate |
 
@@ -171,8 +173,11 @@ describes.
 | Product · branch or tag · variant | `moves`, `backlog`, `open_findings` |
 | Fix released, Dismissed | `backlog` |
 | Findings | `open_findings` |
-| Opened by: the run | `moves`, `backlog`, `open_findings` |
-| Closed by, Why: the run, the closure reason and the decision | `moves` |
+| Opened by: the run, and the upload it read linked to what the upload changed, or Rescan | `moves`, `backlog`, `open_findings` |
+| Closed by, Why: the run and the upload it read or Rescan, the closure reason and the decision | `moves` |
+
+A run stored before runs recorded what they read, or whose upload failed after
+it read it, shows the run alone, and says so on hover.
 
 A code finding table lists Release, Rule, opening the code finding's evidence on
 its build, Where as path and line, Component, Tier, and Series, or on
@@ -188,9 +193,10 @@ its build, Where as path and line, Component, Tier, and Series, or on
 | `TestEveryCountOfACodeFindingTableOpensAListOfExactlyWhatItCounted` | The invariant over `code_findings` by tier, series and method, `code_moves` with a count condition, and `code_releases` by state, tier and release; each code move names its rule, series and tier; a release's file holds its code findings |
 | `TestACountOfACodeFindingTableOpensOnlyWhatTheReaderMaySee` | A reader without security testing material is refused 403 on each table and its file, a made-up branch alike; a product unseen lists nothing; a range of `code_findings` is refused |
 | `TestARangeOfMovesHoldsEveryMoveOfItsPeriods` | A range lists every move of its periods, each fix with its reason, each dismissal with its decision, in the list and its file |
-| `TestACountOpensOnlyWhatTheReaderMaySee` | Each role lists the issues its own count holds, in the list, its count and its file, by the day moved and by build date; an unseen product and an undeclared one list alike; nobody signed in is refused |
+| `TestACountOpensOnlyWhatTheReaderMaySee` | Each role lists the issues its own count holds, in the list, its count and its file, by the day moved and by build date, each opened by a run naming the upload it read; an unseen product and an undeclared one list alike; nobody signed in is refused |
+| `TestAMoveNamesTheUploadItsRunRead` | A run after an upload names it, a rescan of it names none, and a run after a second upload names the second, in the list and its file |
 | `TestAMalformedCountIsRefusedSayingWhatToSend` | Each refusal above |
-| "what a count counted" | The screen's rows and links, a code finding table's rows and their evidence link, its file, a page moved in the address, and a refusal |
+| "what a count counted" | The screen's rows and links, each run's upload linked to what it changed, a rescan, an older run alone with its hover, a code finding table's rows and their evidence link, its file, a page moved in the address, and a refusal |
 | `listedAsCounted`, inside the burndown tests | On every day of every burndown shape, the moves and states the burndown tells are its counts, by move, band and fixed version |
 | `builtListedAsCounted`, inside the trend by build date tests | At every reading of every trend shape, the issues told open and each move told (new, baseline, fixed, returned, returned after a gap) are its counts, by band |
 

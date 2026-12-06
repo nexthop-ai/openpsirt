@@ -235,16 +235,30 @@ func (r *Runner) scan(ctx context.Context, reference string, records *cverecord.
 		return nil, fmt.Errorf("job names %q, which is not a build: %w", reference, err)
 	}
 
+	findings := finding.NewStore(r.db.DB).Sweeping(r.queue)
+	// The upload read is the one the build held before and after its
+	// components were: an upload applied between the two moved it, and the
+	// components may be either's, so the run names none.
+	before, err := findings.Holding(ctx, buildID)
+	if err != nil {
+		return nil, err
+	}
 	components, err := graph.NewStore(r.db.DB).CurrentComponents(ctx, buildID)
 	if err != nil {
 		return nil, err
 	}
-
-	findings := finding.NewStore(r.db.DB).Sweeping(r.queue)
+	after, err := findings.Holding(ctx, buildID)
+	if err != nil {
+		return nil, err
+	}
+	var read *int64
+	if before != nil && after != nil && *before == *after {
+		read = before
+	}
 
 	run, err := findings.Begin(ctx, finding.Run{
 		BuildID: buildID, Scanner: r.scanner.Name(), RanHere: true,
-		RecordsVersion: records.Version(),
+		RecordsVersion: records.Version(), Read: read,
 	})
 	if err != nil {
 		return nil, err

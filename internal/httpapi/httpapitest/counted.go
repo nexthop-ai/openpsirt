@@ -28,6 +28,12 @@ type CountedAnswer struct {
 		BranchOrTag   string `json:"branch_or_tag"`
 		Variant       string `json:"variant"`
 		Finding       *int64 `json:"finding"`
+		OpenedRun     *int64 `json:"opened_run"`
+		OpenedUpload  *int64 `json:"opened_upload"`
+		OpenedRescan  bool   `json:"opened_rescan"`
+		ClosedRun     *int64 `json:"closed_run"`
+		ClosedUpload  *int64 `json:"closed_upload"`
+		ClosedRescan  bool   `json:"closed_rescan"`
 		ClosedBecause string `json:"closed_because"`
 		Decision      *struct {
 			ID      int64  `json:"id"`

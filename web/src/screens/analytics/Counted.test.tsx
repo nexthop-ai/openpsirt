@@ -98,6 +98,30 @@ describe("what a count counted", () => {
     expect(files[0]).toContain("through=2026-03-07");
   });
 
+  it("names the upload each run read, a rescan, or the run alone", async () => {
+    const read: CountedRow = { ...fixed, opened_upload: 7, closed_rescan: true };
+    served([read, fixed], 2);
+    mount.render(screen(<Counted />, countedAt(asked)));
+    await settle();
+    const rows = [...mount.host().querySelectorAll("tbody tr")];
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "2026-03-02fixedCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 2 · Upload 7Run 3 · Rescanupgraded",
+      "2026-03-02fixedCVE-2026-1libyang 2.1Highsonic · master · broadcomRun 2Run 3upgraded",
+    ]);
+    const upload = [...(rows[0]?.querySelectorAll("a") ?? [])].find((a) =>
+      a.textContent?.startsWith("Upload"),
+    );
+    expect(upload?.getAttribute("href")).toBe(
+      "/products/sonic/branches-and-tags/master/variants/broadcom/uploads/7/changes",
+    );
+    const older = [...(rows[1]?.querySelectorAll("a") ?? [])].find(
+      (a) => a.textContent === "Run 2",
+    );
+    expect(older?.getAttribute("title")).toBe(
+      "Ran before runs recorded their upload, or its upload failed",
+    );
+  });
+
   it("says each value it covers as stored, its field as words", async () => {
     served([], 0);
     mount.render(

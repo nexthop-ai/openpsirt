@@ -6,6 +6,7 @@ package finding
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -206,7 +207,7 @@ func (s *Store) BurndownRows(ctx context.Context, subject access.Subject, scope 
 }
 
 // MomentNamed is a moment as a list names it: the issue, the component at its
-// version, where it sits, and the finding and runs behind it.
+// version, where it sits, and the finding, runs and uploads behind it.
 type MomentNamed struct {
 	Issue       string
 	Component   string
@@ -219,9 +220,19 @@ type MomentNamed struct {
 	FindingID int64
 	// OpenedRun and ClosedRun are the runs that opened and closed it.
 	OpenedRun, ClosedRun *int64
+	// OpenedRead and ClosedRead are what each run read.
+	OpenedRead, ClosedRead RunRead
 	// Decision is the outcome of the dismissal named beside the moment, empty
 	// where none is.
 	Decision string
+}
+
+// RunRead is what a run read: the upload it was the first of its build to
+// read, a rescan of an upload an earlier run read, or neither where the run
+// recorded nothing of it.
+type RunRead struct {
+	Upload *int64
+	Rescan bool
 }
 
 // NameMoments reads what a list names of each moment, and of the dismissal
@@ -295,6 +306,7 @@ func (s *Store) NameMoments(ctx context.Context, subject access.Subject, moments
 			return nil, fmt.Errorf("read the findings behind the moments listed: %w", err)
 		}
 	}
+	runs := map[int64]bool{}
 	same := func(a, b *time.Time) bool {
 		return a == nil && b == nil || a != nil && b != nil && a.Equal(*b)
 	}
@@ -313,11 +325,28 @@ func (s *Store) NameMoments(ctx context.Context, subject access.Subject, moments
 			}
 			out[i] = MomentNamed{FindingID: f.ID, Product: f.Product, BranchOrTag: f.BranchOrTag, Variant: f.Variant,
 				OpenedRun: f.OpenedRun, ClosedRun: f.ClosedRun}
+			for _, run := range []*int64{f.OpenedRun, f.ClosedRun} {
+				if run != nil {
+					runs[*run] = true
+				}
+			}
 			break
 		}
 	}
 	if err := s.nameIssuesAndComponents(ctx, moments, out); err != nil {
 		return nil, err
+	}
+	reads, err := s.runsRead(ctx, runs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if run := out[i].OpenedRun; run != nil {
+			out[i].OpenedRead = reads[*run]
+		}
+		if run := out[i].ClosedRun; run != nil {
+			out[i].ClosedRead = reads[*run]
+		}
 	}
 	if err := s.nameDecisions(ctx, decisions, out); err != nil {
 		return nil, err
@@ -387,6 +416,32 @@ func (s *Store) nameIssuesAndComponents(ctx context.Context, moments []BurnMomen
 		}
 	}
 	return nil
+}
+
+// runsRead is what each run read, by run.
+func (s *Store) runsRead(ctx context.Context, runs map[int64]bool) (map[int64]RunRead, error) {
+	out := map[int64]RunRead{}
+	ids := slices.Sorted(maps.Keys(runs))
+	err := database.IDsInBatches(ctx, ids, func(ctx context.Context, batch []int64) error {
+		var read []struct {
+			ID       int64  `bun:"id"`
+			ScanID   *int64 `bun:"scan_id"`
+			Recorded bool   `bun:"upload_recorded"`
+		}
+		if err := s.db.NewSelect().TableExpr(`"scan_run" AS "r"`).
+			ColumnExpr(`"r"."id", "r"."scan_id", "r"."upload_recorded"`).
+			Where(`"r"."id" IN (?)`, bun.List(batch)).Scan(ctx, &read); err != nil {
+			return err
+		}
+		for _, r := range read {
+			out[r.ID] = RunRead{Upload: r.ScanID, Rescan: r.Recorded && r.ScanID == nil}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read what the runs listed read: %w", err)
+	}
+	return out, nil
 }
 
 // nameDecisions puts each named dismissal's outcome on its row.

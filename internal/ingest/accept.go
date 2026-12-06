@@ -409,11 +409,23 @@ func (s *Store) MarkFailed(ctx context.Context, id int64, cause error) error {
 	default:
 		reason = "the scan could not be applied"
 	}
-	_, err := s.db.NewUpdate().Model((*Scan)(nil)).
-		Set(`"status" = ?`, Failed).
-		// A refusal may quote the document it refuses, NUL included.
-		Set(`"failure" = ?`, bound.Head(bound.Text(reason), bound.MostReason)).
-		Where(`"id" = ?`, id).Exec(ctx)
+	err := database.Within(ctx, s.db, func(ctx context.Context, tx bun.IDB) error {
+		if _, err := tx.NewUpdate().Model((*Scan)(nil)).
+			Set(`"status" = ?`, Failed).
+			// A refusal may quote the document it refuses, NUL included.
+			Set(`"failure" = ?`, bound.Head(bound.Text(reason), bound.MostReason)).
+			Where(`"id" = ?`, id).Exec(ctx); err != nil {
+			return err
+		}
+		// A run that read an upload applied before the upload failed names
+		// none: a failed upload is never the one a run read, and what that
+		// run read instead is not known.
+		_, err := tx.NewUpdate().TableExpr(`"scan_run"`).
+			Set(`"scan_id" = NULL`).
+			Set(`"upload_recorded" = ?`, false).
+			Where(`"scan_id" = ?`, id).Exec(ctx)
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("record that scan %d failed: %w", id, err)
 	}
@@ -479,7 +491,8 @@ func (s *Store) retake(ctx context.Context, a Arriving) (*Scan, error) {
 	return scan, nil
 }
 
-// named reports whether anything the graph or a build holds points at a scan.
+// named reports whether anything the graph, a build or a run holds points at
+// a scan.
 func (s *Store) named(ctx context.Context, scanID int64) (bool, error) {
 	var found []int64
 	for _, table := range []string{"graph_node", "graph_edge", "suppression", "image_version"} {
@@ -506,6 +519,20 @@ func (s *Store) named(ctx context.Context, scanID int64) (bool, error) {
 		Scan(ctx, &found)
 	if err != nil {
 		return false, fmt.Errorf("read whether a build names scan %d: %w", scanID, err)
+	}
+	if len(found) > 0 {
+		return true, nil
+	}
+	// A run names the upload it read, so one a run read is kept as the run
+	// left it, as one the graph or a build names is.
+	err = s.db.NewSelect().
+		TableExpr(`"scan_run"`).
+		ColumnExpr("1").
+		Where(`"scan_id" = ?`, scanID).
+		Limit(1).
+		Scan(ctx, &found)
+	if err != nil {
+		return false, fmt.Errorf("read whether a run names scan %d: %w", scanID, err)
 	}
 	return len(found) > 0, nil
 }

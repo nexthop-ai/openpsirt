@@ -11,6 +11,7 @@ Satisfies REQ-72.
 - [Release upgrades](#release-upgrades)
 - [The v0.15.0 upgrade](#the-v0150-upgrade)
 - [The v0.16.0 upgrade](#the-v0160-upgrade)
+- [The v0.17.0 upgrade](#the-v0170-upgrade)
 - [Limits](#limits)
 
 ## Release upgrades
@@ -72,6 +73,30 @@ makes it, and a fix state already written is left as it is.
 | A v0.15.0 database | Upgraded, the table built as declared |
 | The same, upgraded and run again with its version unrecorded | Upgraded the same |
 | A v0.15.0 database whose upgrade fails at its last step, on PostgreSQL and SQLite | The schema, the fix states and the version applied left as v0.15.0 left them |
+
+## The v0.17.0 upgrade
+
+Migration 51, untagged. One table gains two columns, a reference and an
+index.
+
+| Table | Gains |
+|---|---|
+| `scan_run` | The upload the run was the first of its build to read, null where none, referencing the upload with no cascade, as the replaced inventory a check read does (`design-docs/ingest.md` § The upload a run read) |
+| `scan_run` | Whether the run recorded which upload it read, false for every run stored before. A default, never a fill: what such a run read is not known, and arrival times are never read as an answer |
+| `scan_run` | An index on the upload, for the question each run's start asks and for the reference's check as a failed upload is removed |
+
+Each column is added where the table lacks it, and the index and the
+reference made where missing, so a start that stopped part way finishes. MySQL
+and MariaDB refuse to drop an index a foreign key leans on, so the index is
+never made again over itself. SQLite adds the reference with the column, since
+it adds no constraint to a table that stands.
+
+| Check, on each engine | What it holds |
+|---|---|
+| A v0.16.x database | Upgraded, the table built as declared |
+| The same, upgraded and run again with its version unrecorded | Upgraded the same |
+| A v0.16.x database holding a run | The run names no upload and reads as having recorded none |
+| A v0.16.x database whose upgrade fails at its index, on PostgreSQL and SQLite | The schema and the version applied left as v0.16.x left them |
 
 ## Limits
 

@@ -49,12 +49,17 @@ func (w *World) Ship(build *catalog.Build, builtAt time.Time, root graph.Describ
 	}
 }
 
-// Report runs a scanner over a build, reporting these and nothing else.
+// Report runs a scanner over a build, reporting these and nothing else, and
+// reading the upload the build holds as the scanner does.
 func (w *World) Report(build *catalog.Build, found ...finding.Reported) {
 	w.t.Helper()
 	ctx := w.t.Context()
 	findings := finding.NewStore(w.DB.DB)
-	run, err := findings.Begin(ctx, finding.Run{BuildID: build.ID, Scanner: "grype", RanHere: true})
+	held, err := findings.Holding(ctx, build.ID)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	run, err := findings.Begin(ctx, finding.Run{BuildID: build.ID, Scanner: "grype", RanHere: true, Read: held})
 	if err != nil {
 		w.t.Fatal(err)
 	}

@@ -63,7 +63,11 @@ type CountedRowBody struct {
 	Variant       string               `json:"variant,omitempty" doc:"The variant of that finding"`
 	Finding       *int64               `json:"finding,omitempty" doc:"One finding of the row, by its identifier: on moves, one the move was read from"`
 	OpenedRun     *int64               `json:"opened_run,omitempty" doc:"The run that opened that finding, absent for one a person recorded"`
+	OpenedUpload  *int64               `json:"opened_upload,omitempty" doc:"The upload the opening run was the first run of its build to read"`
+	OpenedRescan  bool                 `json:"opened_rescan,omitempty" doc:"Whether the opening run read an upload an earlier run of its build had read. Neither this nor opened_upload is present for a run that recorded nothing of what it read"`
 	ClosedRun     *int64               `json:"closed_run,omitempty" doc:"The run that closed that finding, absent while it is open or where a person closed it"`
+	ClosedUpload  *int64               `json:"closed_upload,omitempty" doc:"The upload the closing run was the first run of its build to read"`
+	ClosedRescan  bool                 `json:"closed_rescan,omitempty" doc:"Whether the closing run read an upload an earlier run of its build had read"`
 	ClosedBecause string               `json:"closed_because,omitempty" doc:"Why that finding closed, as the findings list's closure reasons name it"`
 	Decision      *CountedDecisionBody `json:"decision,omitempty" doc:"On moves, the dismissal that started or stopped answering it that day"`
 	Occurrences   int64                `json:"occurrences,omitempty" doc:"On open_findings, how many open findings it holds"`
@@ -198,12 +202,14 @@ func countedRows(ctx context.Context, in core.Deps, asked *queryAsked, rows []qu
 			Day: r.Day, Move: r.Move, Severity: r.Band, FixReleased: r.FixReleased, Dismissed: r.Dismissed,
 			Issue: n.Issue, Component: n.Component, Version: n.Version, Purl: n.Purl,
 			Product: n.Product, BranchOrTag: n.BranchOrTag, Variant: n.Variant,
-			OpenedRun: n.OpenedRun, Occurrences: r.Occurrences,
+			OpenedRun: n.OpenedRun, OpenedUpload: n.OpenedRead.Upload, OpenedRescan: n.OpenedRead.Rescan,
+			Occurrences: r.Occurrences,
 		}
 		// A move out names how it left; a move in, and an issue still open,
 		// left by nothing yet.
 		if query.MovedOut(r.Move) {
 			each.ClosedRun, each.ClosedBecause = n.ClosedRun, r.Moment.ClosedBecause
+			each.ClosedUpload, each.ClosedRescan = n.ClosedRead.Upload, n.ClosedRead.Rescan
 		}
 		if n.FindingID != 0 {
 			id := n.FindingID
@@ -261,7 +267,7 @@ func registerCounted(api huma.API, in core.Deps) {
 			"it, the count's column in `count`, its period in `from` over time, and the value of each breakdown its " +
 			"series sits at in `value`.\n\n" +
 			"On `moves`, a row a move: the issue at a component, the day it moved, the finding it was read from, " +
-			"the runs that opened and closed that finding, why it closed, and the dismissal that " +
+			"the runs that opened and closed that finding with the upload each read, why it closed, and the dismissal that " +
 			"answered it. `through` opens the moves of every period from `from` through it, as a dragged range. " +
 			"On `backlog`, a row an issue at a component at the period's snapshot, once however many builds hold " +
 			"it. On `open_findings`, a row an issue at a component in a product, with its open findings counted.\n\n" +
@@ -317,7 +323,7 @@ func registerCounted(api huma.API, in core.Deps) {
 		}
 		header := []string{"day", "move", "severity", "fix_released", "dismissed", "issue", "component", "version",
 			"purl", "product", core.BranchOrTagColumn, "variant", "finding", "opened_run",
-			"closed_run", "closed_because", "decision", "decision_outcome", "occurrences",
+			"opened_upload", "closed_run", "closed_upload", "closed_because", "decision", "decision_outcome", "occurrences",
 			"occurrence", "path", "line", "tier", "series", "method", "release", "states"}
 		held := make([][]string, 0, len(counted.Rows))
 		for start := 0; start < len(counted.Rows); start += countedPage {
@@ -336,7 +342,8 @@ func registerCounted(api huma.API, in core.Deps) {
 				}
 				held = append(held, []string{r.Day, r.Move, r.Severity, said(r.FixReleased), said(r.Dismissed),
 					r.Issue, r.Component, r.Version, r.Purl, r.Product, r.BranchOrTag, r.Variant, number(r.Finding),
-					number(r.OpenedRun), number(r.ClosedRun),
+					number(r.OpenedRun), read(r.OpenedUpload, r.OpenedRescan), number(r.ClosedRun),
+					read(r.ClosedUpload, r.ClosedRescan),
 					r.ClosedBecause, decision, outcome, occurrences, r.Occurrence, r.Path, line(r.Line), r.Tier,
 					r.Series, r.Method, r.Release, strings.Join(r.States, " ")})
 			}
@@ -391,4 +398,13 @@ func number(n *int64) string {
 		return ""
 	}
 	return strconv.FormatInt(*n, 10)
+}
+
+// read is what a run read, as a file cell: the upload, rescan, or nothing
+// where the run recorded nothing of it.
+func read(upload *int64, rescan bool) string {
+	if rescan {
+		return "rescan"
+	}
+	return number(upload)
 }

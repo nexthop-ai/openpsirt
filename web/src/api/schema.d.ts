@@ -6599,7 +6599,7 @@ export interface paths {
          * List what a chart query's count counted
          * @description The rows behind one count of a chart query's answer, so the count a chart draws can be opened as the list of what it counted. The link names the query as `GET /v1/query.{format}` takes it, the count's column in `count`, its period in `from` over time, and the value of each breakdown its series sits at in `value`.
          *
-         *     On `moves`, a row a move: the issue at a component, the day it moved, the finding it was read from, the runs that opened and closed that finding, why it closed, and the dismissal that answered it. `through` opens the moves of every period from `from` through it, as a dragged range. On `backlog`, a row an issue at a component at the period's snapshot, once however many builds hold it. On `open_findings`, a row an issue at a component in a product, with its open findings counted.
+         *     On `moves`, a row a move: the issue at a component, the day it moved, the finding it was read from, the runs that opened and closed that finding with the upload each read, why it closed, and the dismissal that answered it. `through` opens the moves of every period from `from` through it, as a dragged range. On `backlog`, a row an issue at a component at the period's snapshot, once however many builds hold it. On `open_findings`, a row an issue at a component in a product, with its open findings counted.
          *
          *     The list is read the way the answer is, under the same filters, exclusions and count conditions, so `count` is the number the chart draws for the cell. On `backlog` and `moves` the rows are the burndown's own, told by the walk that counts. `total` is the rows: the count, but for a count of distinct issues or components on `open_findings`.
          *
@@ -10040,11 +10040,18 @@ export interface components {
             branch_or_tag?: string;
             /** @description Why that finding closed, as the findings list's closure reasons name it */
             closed_because?: string;
+            /** @description Whether the closing run read an upload an earlier run of its build had read */
+            closed_rescan?: boolean;
             /**
              * Format: int64
              * @description The run that closed that finding, absent while it is open or where a person closed it
              */
             closed_run?: number;
+            /**
+             * Format: int64
+             * @description The upload the closing run was the first run of its build to read
+             */
+            closed_upload?: number;
             /** @description The component's name, or on open_findings by release or opened_at its identifying name */
             component: string;
             /**
@@ -10081,11 +10088,18 @@ export interface components {
              * @description On open_findings, how many open findings it holds
              */
             occurrences?: number;
+            /** @description Whether the opening run read an upload an earlier run of its build had read. Neither this nor opened_upload is present for a run that recorded nothing of what it read */
+            opened_rescan?: boolean;
             /**
              * Format: int64
              * @description The run that opened that finding, absent for one a person recorded
              */
             opened_run?: number;
+            /**
+             * Format: int64
+             * @description The upload the opening run was the first run of its build to read
+             */
+            opened_upload?: number;
             /** @description On a code finding table, the file the code finding is in */
             path?: string;
             /** @description The product of the finding the row names. Absent where none is read */

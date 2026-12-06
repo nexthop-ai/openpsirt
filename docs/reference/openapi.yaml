@@ -3785,8 +3785,15 @@ components:
         closed_because:
           description: Why that finding closed, as the findings list's closure reasons name it
           type: string
+        closed_rescan:
+          description: Whether the closing run read an upload an earlier run of its build had read
+          type: boolean
         closed_run:
           description: The run that closed that finding, absent while it is open or where a person closed it
+          format: int64
+          type: integer
+        closed_upload:
+          description: The upload the closing run was the first run of its build to read
           format: int64
           type: integer
         component:
@@ -3829,8 +3836,15 @@ components:
           description: On open_findings, how many open findings it holds
           format: int64
           type: integer
+        opened_rescan:
+          description: Whether the opening run read an upload an earlier run of its build had read. Neither this nor opened_upload is present for a run that recorded nothing of what it read
+          type: boolean
         opened_run:
           description: The run that opened that finding, absent for one a person recorded
+          format: int64
+          type: integer
+        opened_upload:
+          description: The upload the opening run was the first run of its build to read
           format: int64
           type: integer
         path:
@@ -35948,7 +35962,7 @@ paths:
       description: |-
         The rows behind one count of a chart query's answer, so the count a chart draws can be opened as the list of what it counted. The link names the query as `GET /v1/query.{format}` takes it, the count's column in `count`, its period in `from` over time, and the value of each breakdown its series sits at in `value`.
 
-        On `moves`, a row a move: the issue at a component, the day it moved, the finding it was read from, the runs that opened and closed that finding, why it closed, and the dismissal that answered it. `through` opens the moves of every period from `from` through it, as a dragged range. On `backlog`, a row an issue at a component at the period's snapshot, once however many builds hold it. On `open_findings`, a row an issue at a component in a product, with its open findings counted.
+        On `moves`, a row a move: the issue at a component, the day it moved, the finding it was read from, the runs that opened and closed that finding with the upload each read, why it closed, and the dismissal that answered it. `through` opens the moves of every period from `from` through it, as a dragged range. On `backlog`, a row an issue at a component at the period's snapshot, once however many builds hold it. On `open_findings`, a row an issue at a component in a product, with its open findings counted.
 
         The list is read the way the answer is, under the same filters, exclusions and count conditions, so `count` is the number the chart draws for the cell. On `backlog` and `moves` the rows are the burndown's own, told by the walk that counts. `total` is the rows: the count, but for a count of distinct issues or components on `open_findings`.
 

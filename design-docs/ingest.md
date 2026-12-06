@@ -17,6 +17,7 @@ REQ-18, REQ-21.
 - [Scan application](#scan-application)
 - [Concurrent scans of one build](#concurrent-scans-of-one-build)
 - [Scheduled rescanning](#scheduled-rescanning)
+- [The upload a run read](#the-upload-a-run-read)
 - [Limits](#limits)
 
 ## The upload
@@ -101,7 +102,7 @@ Answered from metadata before contents are read.
 | A submission is identified by the inventory and the suppression documents, each hashed as arrived, folded in a fixed order (REQ-08) | Unchanged inventory beside changed judgments is new, and is taken |
 | The claim digests are sorted before folding | Part order does not decide whether a retry is recognized |
 | A submission taken and unreadable is not held: the same bytes are taken again, the failed row and documents replaced by the attempt | One row per set of bytes, resendable once fixed |
-| A failed scan the graph names keeps its row and identifier, and its documents are replaced | |
+| A failed scan the graph or a run names keeps its row and identifier, and its documents are replaced | |
 | Equal build times are refused unless the inventory is the one held, and then the later arrival is in force | The same inventory with new judgments is the picture held, re-argued |
 | Ordering is by build time, with a few minutes of clock skew tolerated | |
 | Two uploads of one file racing are answered as already held, the loser re-run in a fresh transaction | In the failed one, PostgreSQL has aborted and MySQL and MariaDB read a snapshot without the row |
@@ -186,6 +187,39 @@ the interval (REQ-10).
 | One replica asks, under a lease (`design-docs/queue.md`) | |
 | The interval is a setting, shipping at a day | The scanner's databases are published daily |
 | Nothing is discovered | The components come from the build |
+
+## The upload a run read
+
+A scan run records, as it starts, the upload whose inventory it read where it
+is the first run of its build to read it. The list behind a count names it
+beside the run (`design-docs/analytics-counted.md` § Rows of each table).
+
+| Run | Records |
+|---|---|
+| The first to read an upload | The upload |
+| A rescan: an upload an earlier run read | No upload, and that it recorded one |
+| After a run that failed, of the same upload | The upload again: a failed run applied nothing |
+| A check of a replaced inventory | No upload |
+| Stored before the record existed | No upload, and that it recorded none, so the absence says nothing |
+| Over a failed upload | No upload |
+
+| Rule | Reason |
+|---|---|
+| The upload read is the one the build held before and after its components were read; where the two differ the run names none | An upload applied between the two leaves the components either's |
+| A run stored before the record, of the same build, started after an upload arrived, leaves the next run naming none of it | It may have read the upload. One started before the upload arrived cannot have, and arrival bounds only that, never names an upload |
+| An upload failing after it was applied takes its name off every run that read it, and they record none | A failed upload is never one a run read |
+| A failed upload a run names is retaken under its own identifier, as one the graph names is | The run points at it |
+| Existing runs keep no upload | Nothing held says which one they read, and arrival times are never read as an answer |
+
+| Test | Pins |
+|---|---|
+| `TestTheRunAfterAnUploadNamesTheUpload` | The first run after an upload names it |
+| `TestARescanNamesNoUpload` | The next run of the same upload names none and recorded that |
+| `TestTheRunAfterAFailedRunNamesTheUploadAgain` | A failed run leaves the upload to the run after it |
+| `TestAFailedUploadIsNeverNamed` | A run over an upload that failed after it was applied names none |
+| `TestAnUploadFailingAfterARunReadItLeavesTheRunNamingNone` | An upload failing takes its name off the run that read it |
+| `TestARunAfterAnUnrecordedReadOfTheUploadNamesNone` | A run stored before the record, started after the upload arrived, leaves the next run naming none |
+| `TestAFailedScanARunNamesIsRetakenUnderItsOwnIdentifier` | A failed upload a run names is retaken in place |
 
 ## Limits
 

@@ -4,7 +4,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { type CountedAsked, type CountedRow, countedFile, countedOf } from "../../api/chartQuery";
-import { type Build, codeFindingAt, decisionAt, findingOf, runAt } from "../../app/routes";
+import {
+  type Build,
+  codeFindingAt,
+  decisionAt,
+  findingOf,
+  inventoryChangesAt,
+  runAt,
+} from "../../app/routes";
 import { Downloads } from "../../ui/Downloads";
 import { Empty } from "../../ui/Empty";
 import { Failed } from "../../ui/Failed";
@@ -54,12 +61,36 @@ function buildOf(row: CountedRow): Build | undefined {
     : undefined;
 }
 
-// The run a row opened or closed with, as a link.
+// The run a row opened or closed with, and the upload it read: a link to what
+// the upload changed, "Rescan" where an earlier run read it, or the run alone
+// where the run is older than the record of what runs read.
 function Moved({ row, closed }: { row: CountedRow; closed: boolean }) {
   const build = buildOf(row);
   const run = closed ? row.closed_run : row.opened_run;
   if (!build || run === undefined) return <>—</>;
-  return <Link to={runAt(build, run)}>Run {run}</Link>;
+  const upload = closed ? row.closed_upload : row.opened_upload;
+  const rescan = closed ? row.closed_rescan : row.opened_rescan;
+  const unknown = upload === undefined && !rescan;
+  return (
+    <>
+      <Link
+        to={runAt(build, run)}
+        title={unknown ? "Ran before runs recorded their upload, or its upload failed" : undefined}
+      >
+        Run {run}
+      </Link>
+      {upload !== undefined ? (
+        <>
+          {" · "}
+          <Link to={inventoryChangesAt(build, upload)} title="What this upload changed">
+            Upload {upload}
+          </Link>
+        </>
+      ) : rescan ? (
+        <span title="Read an upload an earlier run already read"> · Rescan</span>
+      ) : null}
+    </>
+  );
 }
 
 // Why a row left, or what answered it: the closure reason and the decision.

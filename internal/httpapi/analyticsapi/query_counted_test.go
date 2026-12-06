@@ -262,6 +262,7 @@ func TestACountOpensOnlyWhatTheReaderMaySee(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		r.ScannedTwoIssues(t)
 		undisclosed(t, r, "CVE-2026-1000")
+		upload := heldUpload(t, r)
 		today := time.Now().UTC().Format(time.DateOnly)
 		for _, text := range []string{
 			"SELECT as_of, COUNT(*) FROM backlog %sEVERY as_of DAY LAST 3 DAYS",
@@ -304,6 +305,14 @@ func TestACountOpensOnlyWhatTheReaderMaySee(t *testing.T) {
 					listed = append(listed, row.Issue)
 				}
 				slices.Sort(listed)
+				// What each run read is the upload the scene's one run was
+				// the first to read, on every row the reader may see.
+				for _, row := range got.Rows {
+					if row.OpenedRun != nil && (row.OpenedUpload == nil || *row.OpenedUpload != upload) {
+						t.Errorf("%q as %s lists %s opened by a run naming upload %v, want %d",
+							query, c.who, row.Issue, row.OpenedUpload, upload)
+					}
+				}
 				if got.Count != len(c.sees) || got.Total != len(c.sees) || !slices.Equal(listed, c.sees) {
 					t.Errorf("%q as %s lists %v of %d counted, want %v", query, c.who, listed, got.Count, c.sees)
 				}
@@ -331,6 +340,82 @@ func TestACountOpensOnlyWhatTheReaderMaySee(t *testing.T) {
 			countedLink("", "SELECT COUNT(*) FROM open_findings", "", "", "", nil), "")
 		if got.Code != http.StatusUnauthorized {
 			t.Errorf("nobody signed in was answered %d", got.Code)
+		}
+	})
+}
+
+// heldUpload is the upload the seeded build holds.
+func heldUpload(t *testing.T, r *httpapitest.Reach) int64 {
+	t.Helper()
+	var id int64
+	if err := r.DB.DB.NewRaw(`SELECT "last_scan_id" FROM "build" WHERE "id" = ?`,
+		r.BuildOf(t, httpapitest.SeededBuild)).Scan(t.Context(), &id); err != nil || id == 0 {
+		t.Fatalf("read the upload the build holds: %d %v", id, err)
+	}
+	return id
+}
+
+func TestAMoveNamesTheUploadItsRunRead(t *testing.T) {
+	// A run after an upload names it, a rescan of the same upload names none,
+	// and a run after a second upload names the second, in the list and its
+	// file alike.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		openedTenDaysBack(t, r)
+		first := heldUpload(t, r)
+		kernel := graph.Described{Purl: "pkg:deb/debian/linux-image@5.10", Name: "linux-image", Version: "5.10"}
+		nine := finding.Reported{Issue: finding.Named{Identifier: "CVE-2026-9999", Severity: "high"},
+			Component: kernel}
+		build := r.BuildOf(t, httpapitest.SeededBuild)
+		r.Ran(t, build, []finding.Reported{nine})
+		r.Shipped(t, httpapitest.SeededBuild, "second-upload", graph.Snapshot{
+			Root: httpapitest.SeededRoot, Components: []graph.Described{kernel},
+			Dependencies: []graph.Dependency{{Parent: httpapitest.SeededRoot, Child: kernel}},
+		})
+		second := heldUpload(t, r)
+		r.Ran(t, build, []finding.Reported{nine, {
+			Issue: finding.Named{Identifier: "CVE-2026-2000", Severity: "high"}, Component: kernel}})
+		now := time.Now().UTC()
+		today, back := now.Format(time.DateOnly), now.AddDate(0, 0, -10).Format(time.DateOnly)
+		text := "SELECT moved_at, COUNT(*) FROM moves EVERY moved_at DAY LAST 14 DAYS"
+		got := opened(t, r, "private", countedLink("", text, "", back, today, nil))
+		read := map[string]string{}
+		var closing, opening int64
+		said := func(upload *int64, rescan bool) string {
+			switch {
+			case upload != nil:
+				return fmt.Sprintf("upload %d", *upload)
+			case rescan:
+				return "rescan"
+			}
+			return "unknown"
+		}
+		for _, row := range got.Rows {
+			read[row.Issue+" opened"] = said(row.OpenedUpload, row.OpenedRescan)
+			if row.ClosedRun != nil {
+				read[row.Issue+" closed"] = said(row.ClosedUpload, row.ClosedRescan)
+				if row.Issue == "CVE-2026-1000" && row.OpenedRun != nil {
+					closing, opening = *row.ClosedRun, *row.OpenedRun
+				}
+			}
+		}
+		for move, want := range map[string]string{
+			"CVE-2026-9999 opened": fmt.Sprintf("upload %d", first),
+			"CVE-2026-1000 opened": fmt.Sprintf("upload %d", first),
+			"CVE-2026-1000 closed": "rescan",
+			"CVE-2026-2000 opened": fmt.Sprintf("upload %d", second),
+		} {
+			if read[move] != want {
+				t.Errorf("the list reads %v, want %s naming %s", read, move, want)
+			}
+		}
+		file := httpapitest.AsPerson(t, r, "private", http.MethodGet, countedLink("csv", text, "", back, today, nil), "")
+		rows := fileRows(t, file)
+		if !slices.ContainsFunc(rows, func(row string) bool {
+			return strings.Contains(row, "CVE-2026-1000") &&
+				strings.Contains(row, fmt.Sprintf(" %d %d %d rescan unexplained", opening, first, closing))
+		}) {
+			t.Errorf("the file names no upload and rescan for CVE-2026-1000:\n%s", file.Body.String())
 		}
 	})
 }

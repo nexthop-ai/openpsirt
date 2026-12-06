@@ -22,6 +22,7 @@ Benchmark runs behind the analytics rules.
 - [Values left out](#values-left-out)
 - [Names by their start](#names-by-their-start)
 - [Lists behind a count](#lists-behind-a-count)
+- [The upload a run read](#the-upload-a-run-read)
 
 ## Early grouping
 
@@ -923,3 +924,47 @@ unmeasured; a page is 50 rows.
 | `open_findings` against its chart | The list ungroups the chart's statement and names its page, so it costs two to three times the chart's tens of milliseconds; the file, naming every row, up to eight times |
 | A code finding's version | Read with both values of the root flag named, as its name is, so PostgreSQL answers it through the index led by the build, the flag and the component. Without them the file of 3,600 code findings took 2,045 ms on PostgreSQL, against 93 |
 
+## The upload a run read
+
+Justifies recording, as each scan run starts, the upload it read, and naming
+it in the list behind a count with one lookup a page
+(`design-docs/ingest.md` § The upload a run read).
+
+The estate of § Charts against v0.15.0, seeded by v0.16.x's code, with three
+years of nightly runs added to every build: 28,150 runs. Each engine on a
+disk-backed volume with its own durability settings, one at a time. Before is
+the branch without the record; after is the same database upgraded by
+migration 51. `TestMeasureTheRunStartAndUpload` applies the full-size image
+to a build of its own ten times, alternating with the image a version back,
+starts a run after each, the first to read its upload, and starts a rescan of
+the estate's largest build; each figure is a median in milliseconds. It also
+times the three reads the start adds, alone. The lists are the requests of
+§ Lists behind a count, whose runs all predate the record, so each page asks
+what they read and names none.
+
+| Read | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
+|---|--:|--:|--:|--:|
+| What the start adds: the upload held, twice, and whether a run read it | 0.1 | 1.6 to 2.5 | 0.5 to 0.7 | 0.9 |
+| The components a start reads, before | 1,021 | 687 | 976 | — |
+| The same, after | 1,170 | 812 | 1,055 | — |
+| A run start, before | 1,030 | 703 | 994 | 853 |
+| A run start, after | 1,209 | 829 | 1,126 | 823 |
+| An upload applied, before | 802 | 2,688 | 1,215 | 1,648 |
+| An upload applied, after | 787 | 2,561 | 1,290 | 1,268 |
+| The upgrade, 28,172 runs beside 860,856 findings | 4,871 | 970 | 2,998 | 2,344 |
+
+| List, before and after | SQLite | PostgreSQL 16 | MySQL 8.4 | MariaDB 11.4 |
+|---|--:|--:|--:|--:|
+| Fixes of one day, a page | 1,234 and 1,292 | 820 and 723 | 1,533 and 1,443 | 1,610 and 1,591 |
+| High at one snapshot, the file | 1,374 and 1,425 | 982 and 827 | 1,661 and 1,633 | 1,890 and 1,795 |
+| Open critical, a page | 323 and 323 | 94 and 87 | 155 and 162 | 131 and 130 |
+| Open critical, the file | 360 and 354 | 144 and 121 | 205 and 204 | 187 and 171 |
+| Moves by build date of 30 days, a page | 386 and 405 | 323 and 276 | 451 and 450 | 425 and 387 |
+
+| Reading | Detail |
+|---|---|
+| The start | Reading the components is the start's cost, and its code is unchanged. It grew with every run of the measurement, before and after alike: on SQLite 1,021, 1,170, 1,290 and 1,426 ms over four runs alternating before and after, on PostgreSQL 687, 812, 920 and 1,033. The reads the start adds take at most 2.5 ms |
+| The rescan's question | Whether a run read the upload is answered by the index on the upload. Whether a run stored before the record started after the upload arrived is asked only of the first run after an upload, through the build: 1.6 to 2.5 ms on PostgreSQL over 28,000 runs, which leads no index with the build |
+| An upload applied | Unchanged: nothing in the apply reads or writes the run's record |
+| The lists | Within the spread of their charts, whose code is unchanged: the MySQL figures are the second of two passes, the first having read 1,457 and 1,595 for the page of fixes and 1,404 and 1,553 for its unchanged chart |
+| The upgrade | Seconds, once. SQLite checks every reference in the database before it commits |
