@@ -100,6 +100,7 @@ const AnalyticsReport = retrying(() => import("../screens/analytics/Report").the
 const ChartBuilder = retrying(() =>
   import("../screens/analytics/ChartBuilder").then((m) => m.ChartBuilder),
 );
+const Counted = retrying(() => import("../screens/analytics/Counted").then((m) => m.Counted));
 const RecordFlaw = retrying(() => import("../screens/RecordFlaw").then((m) => m.RecordFlaw));
 const Person = retrying(() => import("../screens/Person").then((m) => m.Person));
 const Branch = retrying(() => import("../screens/Branch").then((m) => m.Branch));
@@ -238,6 +239,7 @@ export function App() {
               <Route path={ROUTES.auditLog} element={<AuditLog />} />
               <Route path={ROUTES.analytics} element={<Analytics />} />
               <Route path={ROUTES.chartBuilder} element={<ChartBuilder />} />
+              <Route path={ROUTES.counted} element={<Counted />} />
               <Route path={ROUTES.analyticsReport} element={<AnalyticsReport />} />
               <Route path={ROUTES.recordFlaw} element={<RecordFlaw />} />
               <Route path={ROUTES.disclosureDeadlines} element={<DisclosureDeadlines />} />

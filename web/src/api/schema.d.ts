@@ -6588,6 +6588,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/query/counted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what a chart query's count counted
+         * @description The rows behind one count of a chart query's answer, so the count a chart draws can be opened as the list of what it counted. The link names the query as `GET /v1/query.{format}` takes it, the count's column in `count`, its period in `from` over time, and the value of each breakdown its series sits at in `value`.
+         *
+         *     On `moves`, a row a move: the issue at a component, the day it moved, the finding it was read from, the runs that opened and closed that finding with the upload each read, why it closed, and the dismissal that answered it. `through` opens the moves of every period from `from` through it, as a dragged range. On `backlog`, a row an issue at a component at the period's snapshot, once however many builds hold it. On `open_findings`, a row an issue at a component in a product, with its open findings counted.
+         *
+         *     The list is read the way the answer is, under the same filters, exclusions and count conditions, so `count` is the number the chart draws for the cell. On `backlog` and `moves` the rows are the burndown's own, told by the walk that counts. `total` is the rows: the count, but for a count of distinct issues or components on `open_findings`.
+         *
+         *     By `built_at`, a move is the difference between a period's snapshot and the one before, read by the trend by build date's own pass. On `code_findings`, a row a code finding not fixed at the period's snapshot; on `code_moves`, one opened or fixed in the period; on `code_releases`, one a release counts, with every state it stands in there. A code finding table is read only by a reader of security testing material, and a product named whose material you do not read is refused with 403.
+         *
+         *     A range on `backlog` or `code_findings`, whose counts are snapshots, a value of a field the query does not break down by, and a period on a count of what is open now, are refused with 422.
+         *
+         *     Read with your own visibility, so two people opening one count may get different lists.
+         *
+         *     Requires: any signed-in person, and not a pipeline key. Lists only what you may see.
+         */
+        get: operations["list-query-counted"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/query/counted.{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export what a chart query's count counted
+         * @description Every row behind one count of a chart query's answer, as a file: the list `GET /v1/query/counted` pages, read the same way. A plain link fetches it. The file states the query, the count, its period and values, and how many rows it holds.
+         *
+         *     Read with your own visibility, so two people opening one count may get different files.
+         *
+         *     Requires: any signed-in person, and not a pipeline key. Exports only what you may see.
+         */
+        get: operations["export-query-counted"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reaffirmations": {
         parameters: {
             query?: never;
@@ -9880,6 +9936,49 @@ export interface components {
             /** @description One per release, oldest first */
             releases: components["schemas"]["CodeFindingReleaseBody"][] | null;
         };
+        CountedBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CountedBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description The count, worked out from the rows: the number the chart draws for this cell
+             */
+            count: number;
+            /**
+             * Format: int64
+             * @description The page size asked
+             */
+            limit: number;
+            /**
+             * Format: int64
+             * @description The rows skipped
+             */
+            offset: number;
+            /** @description The query whose count was opened, as members: what its text wrote where it was sent as text */
+            query: components["schemas"]["QueryBody"];
+            /** @description A page of the rows: on moves and backlog by day, move, severity worst first, then issue; on a code finding table by day or release, move, tier, then occurrence; on open_findings by issue, product, component, then where it sits */
+            rows: components["schemas"]["CountedRowBody"][] | null;
+            /** @description The table the count was read from: open_findings, backlog, moves, code_findings, code_moves or code_releases */
+            table: string;
+            /**
+             * Format: int64
+             * @description How many rows the list holds: the count, but for a count of distinct issues or components, whose rows are issues at components
+             */
+            total: number;
+        };
+        CountedDecisionBody: {
+            /**
+             * Format: int64
+             * @description The decision's identifier
+             */
+            id: number;
+            /** @description Its outcome */
+            outcome: string;
+        };
         CountedListBodyAuditedBody: {
             /**
              * Format: uri
@@ -9935,6 +10034,92 @@ export interface components {
              * @description The total, so a page says what it is a page of
              */
             total: number;
+        };
+        CountedRowBody: {
+            /** @description The branch or tag of that finding */
+            branch_or_tag?: string;
+            /** @description Why that finding closed, as the findings list's closure reasons name it */
+            closed_because?: string;
+            /** @description Whether the closing run read an upload an earlier run of its build had read */
+            closed_rescan?: boolean;
+            /**
+             * Format: int64
+             * @description The run that closed that finding, absent while it is open or where a person closed it
+             */
+            closed_run?: number;
+            /**
+             * Format: int64
+             * @description The upload the closing run was the first run of its build to read
+             */
+            closed_upload?: number;
+            /** @description The component's name, or on open_findings by release or opened_at its identifying name */
+            component: string;
+            /**
+             * Format: date
+             * @description On moves the day it moved, on backlog the snapshot's day, and on open_findings by opened_at the day its earliest open finding opened
+             */
+            day?: string;
+            /** @description On moves, the dismissal that started or stopped answering it that day */
+            decision?: components["schemas"]["CountedDecisionBody"];
+            /** @description On backlog, whether a dismissal in force answered every open finding of it at the snapshot */
+            dismissed?: boolean;
+            /**
+             * Format: int64
+             * @description One finding of the row, by its identifier: on moves, one the move was read from
+             */
+            finding?: number;
+            /** @description On backlog, whether an open finding of it held a fixed version at the snapshot */
+            fix_released?: boolean;
+            /** @description The issue's identifier; on a code finding table, the rule's */
+            issue: string;
+            /**
+             * Format: int64
+             * @description On a code finding table, the line it starts at, where the analyzer said
+             */
+            line?: number;
+            /** @description On code_findings and code_moves, the testing method that reported it */
+            method?: string;
+            /** @description On moves, the move, as the catalog's move field names it */
+            move?: string;
+            /** @description On a code finding table, the code finding's occurrence, which addresses its evidence on a build */
+            occurrence?: string;
+            /**
+             * Format: int64
+             * @description On open_findings, how many open findings it holds
+             */
+            occurrences?: number;
+            /** @description Whether the opening run read an upload an earlier run of its build had read. Neither this nor opened_upload is present for a run that recorded nothing of what it read */
+            opened_rescan?: boolean;
+            /**
+             * Format: int64
+             * @description The run that opened that finding, absent for one a person recorded
+             */
+            opened_run?: number;
+            /**
+             * Format: int64
+             * @description The upload the opening run was the first run of its build to read
+             */
+            opened_upload?: number;
+            /** @description On a code finding table, the file the code finding is in */
+            path?: string;
+            /** @description The product of the finding the row names. Absent where none is read */
+            product?: string;
+            /** @description The component's package identifier */
+            purl?: string;
+            /** @description On code_releases, the release counting it */
+            release?: string;
+            /** @description On code_findings and code_moves, the analyzer series that reported it */
+            series?: string;
+            /** @description The severity band it was counted at. Absent on a code finding table */
+            severity?: string;
+            /** @description On code_releases, every state it stands in on a build of the release */
+            states?: string[] | null;
+            /** @description On a code finding table, the tier of the rule's weaknesses as rated now */
+            tier?: string;
+            /** @description The variant of that finding */
+            variant?: string;
+            /** @description The component's version */
+            version?: string;
         };
         CounterBody: {
             /** @description Approved decisions about this issue at other occurrences, counted by outcome */
@@ -19334,6 +19519,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -19454,6 +19641,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -24357,6 +24546,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -24530,6 +24721,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -24665,6 +24858,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -24805,6 +25000,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -24943,6 +25140,8 @@ export interface operations {
                 opened_by_run?: number;
                 /** @description Keep only what closed after this date. Without open_on this list holds open rows only, so it matches nothing */
                 closed_after?: string;
+                /** @description Keep only what had closed before this date, every occurrence of it, as 2026-03-31. The date itself is not included. Without open_on this list holds open rows only, so it matches nothing */
+                closed_before?: string;
                 /** @description List what was open here at any moment of this day, in UTC, as 2026-03-31, closed since or not, in place of what is open now. Decisions, assignment and deadlines are as they stand now */
                 open_on?: string;
                 /** @description Keep only what somebody proposed a decision about after this date */
@@ -27771,6 +27970,94 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QueryCatalogBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-query-counted": {
+        parameters: {
+            query?: {
+                /** @description The query, as the JSON a query takes, URL-encoded. Send this or text */
+                query?: string;
+                /** @description The query written as text, URL-encoded. Send this or query */
+                text?: string;
+                /** @description The count's column, by its name: its as, or its measure's name. Absent, the first count */
+                count?: string;
+                /** @description Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise */
+                from?: string;
+                /** @description Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves, code_moves and open_findings by opened_at alone; absent, from alone */
+                through?: string;
+                /** @description A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it */
+                value?: string[] | null;
+                /** @description The number returned */
+                limit?: number;
+                /** @description The number skipped */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountedBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "export-query-counted": {
+        parameters: {
+            query?: {
+                /** @description The query, as the JSON a query takes, URL-encoded. Send this or text */
+                query?: string;
+                /** @description The query written as text, URL-encoded. Send this or query */
+                text?: string;
+                /** @description The count's column, by its name: its as, or its measure's name. Absent, the first count */
+                count?: string;
+                /** @description Over time, the period the count sits in, by the date the answer writes it, as 2026-03-31. Required over time, refused otherwise */
+                from?: string;
+                /** @description Over time, the last period of a range starting at from, both included, by the date the answer writes it. On moves, code_moves and open_findings by opened_at alone; absent, from alone */
+                through?: string;
+                /** @description A breakdown's value the count sits at, as field:value, such as move:fixed or fix_released:false, the value as a row of the answer writes it. One a breakdown at most. A breakdown named in none is every value, as a series summed over it */
+                value?: string[] | null;
+            };
+            header?: never;
+            path: {
+                format: "csv" | "json";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

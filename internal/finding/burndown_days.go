@@ -12,6 +12,8 @@ type burnState struct {
 	present, fixed, left bool
 	held, heldOpen       string
 	ranked, rankedOpen   int
+	// leftRow and openRow are the rows the two severities were read from.
+	leftRow, openRow *trendRow
 }
 
 // dayCounts is what a burndown holds each day, as differences: a stretch of

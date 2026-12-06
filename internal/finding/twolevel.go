@@ -61,6 +61,11 @@ func (g grain) incident() string { return g.pick(incidentAcross, `MAX("f"."hit_h
 // stands; the partial groups already carry the open rows' deadline.
 func (g grain) due() string { return g.pick(openDue, `MIN("f"."due_at")`) }
 
+// stillOpen is how many of the group's occurrences are open.
+func (g grain) stillOpen() string {
+	return g.pick(`SUM(CASE WHEN "f"."closed_at" IS NULL THEN 1 ELSE 0 END)`, `SUM("f"."still_open")`)
+}
+
 // withFix is how many occurrences name a version that fixes the issue.
 func (g grain) withFix() string { return g.pick(withFixAcross, `SUM("f"."with_fix")`) }
 
@@ -361,8 +366,11 @@ func (f Filter) partialColumns() []partColumn {
 	if f.OpenedAfter != nil || f.OpenedBefore != nil || f.SortBy == ByAge {
 		columns = append(columns, partColumn{`MIN("f"."opened_at")`, "MIN", "opened_at"})
 	}
-	if f.ClosedAfter != nil {
+	if f.ClosedAfter != nil || f.ClosedBefore != nil {
 		columns = append(columns, partColumn{`MAX("f"."closed_at")`, "MAX", "closed_at"})
+	}
+	if f.ClosedBefore != nil {
+		columns = append(columns, partColumn{overRows.stillOpen(), "SUM", "still_open"})
 	}
 	if f.Overdue || f.DueBefore != nil || f.SortBy == ByDeadline {
 		columns = append(columns, partColumn{openDue, "MIN", "due_at"})

@@ -2,17 +2,27 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useQueries } from "@tanstack/react-query";
+import type { TooltipComponentOption } from "echarts/components";
 import { type ReactNode, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { countedAt } from "../../app/routes";
 import { type Answer, runText } from "../../api/chartQuery";
-import type { Paint } from "../chartbase";
+import type { ChartOption, Paint } from "../chartbase";
 import { EChart } from "../EChart";
 import { Failed } from "../Failed";
 import { Loading } from "../Loading";
 import { Wide } from "../Wide";
 import type { Definition } from "./definition";
 import { MOST_PANELS } from "../builder";
-import { heightOf, kindOf, numbersOf, optionOf, seriesOf } from "./draw";
+import {
+  chartListable,
+  countedOfHit,
+  countedOfNumber,
+  countedOfRange,
+  type Hit,
+  rangeListable,
+} from "./counted";
+import { heightOf, kindOf, numbersOf, optionOf, seriesIdOf, seriesOf, timeSeries } from "./draw";
 import { panelCount } from "./multiples";
 import { countWords, tableOf } from "./table";
 
@@ -59,6 +69,22 @@ function chartLabel(definition: Definition, answers: Answer[]): string {
   return `${definition.display.title ?? "Chart"}: ${named.join(", ")}`;
 }
 
+// An option whose readout ends saying a click lists what a mark counts, and
+// where a range can be dragged, that too.
+function hinted(option: ChartOption, ranges: boolean): ChartOption {
+  const tooltip = option.tooltip as TooltipComponentOption | undefined;
+  const said = tooltip?.formatter;
+  if (typeof said !== "function") return option;
+  const hint = `<div class="tip-hint">${ranges ? "Click or drag to list" : "Click to list"}</div>`;
+  // Called as ECharts calls the readout, whatever it passes.
+  const own = said as (...args: unknown[]) => unknown;
+  const formatter = ((...args: unknown[]) => {
+    const out = own(...args);
+    return typeof out === "string" && out !== "" ? out + hint : out;
+  }) as typeof said;
+  return { ...option, tooltip: { ...tooltip, formatter } };
+}
+
 // A definition drawn over its answers: a chart, or numbers, or nothing where
 // its type is a table alone.
 export function DefinedChart({
@@ -68,10 +94,37 @@ export function DefinedChart({
   definition: Definition;
   answers: Answer[];
 }) {
+  const navigate = useNavigate();
+  const picks = chartListable(definition, answers);
+  const ranges = picks && rangeListable(definition, answers);
   const build = useCallback(
-    (paint: Paint, paper: boolean, width: number) =>
-      optionOf(definition, answers, paint, paper, width) ?? {},
-    [definition, answers],
+    (paint: Paint, paper: boolean, width: number) => {
+      const option = optionOf(definition, answers, paint, paper, width) ?? {};
+      return picks && !paper ? hinted(option, ranges) : option;
+    },
+    [definition, answers, picks, ranges],
+  );
+  const pick = useCallback(
+    (hit: Hit) => {
+      const counted = countedOfHit(definition, answers, hit);
+      if (counted) navigate(countedAt(counted));
+    },
+    [definition, answers, navigate],
+  );
+  // A range is the first and last period any series inside it draws.
+  const range = useCallback(
+    (hits: Hit[]) => {
+      const all = timeSeries(definition, answers);
+      const periods = hits
+        .flatMap(
+          (hit) =>
+            all.find((each) => seriesIdOf(each) === hit.seriesId)?.periods[hit.dataIndex] ?? [],
+        )
+        .sort();
+      const counted = countedOfRange(definition, answers, periods[0] ?? "", periods.at(-1) ?? "");
+      if (counted) navigate(countedAt(counted));
+    },
+    [definition, answers, navigate],
   );
   const first = answers[0];
   if (!first || (first.rows ?? []).length === 0) {
@@ -82,12 +135,23 @@ export function DefinedChart({
   if (kind === "number") {
     return (
       <div className="kpis builder-numbers">
-        {numbersOf(first).map((each) => (
-          <div key={each.label} className="kpi">
-            <span className="l">{each.label}</span>
-            <span className="n">{countWords(each.value)}</span>
-          </div>
-        ))}
+        {numbersOf(first).map((each) => {
+          const counted = countedOfNumber(definition, first, each.column);
+          return (
+            <div key={each.label} className="kpi">
+              <span className="l">{each.label}</span>
+              <span className="n">
+                {counted ? (
+                  <Link to={countedAt(counted)} title="List them">
+                    {countWords(each.value)}
+                  </Link>
+                ) : (
+                  countWords(each.value)
+                )}
+              </span>
+            </div>
+          );
+        })}
       </div>
     );
   }
@@ -97,6 +161,8 @@ export function DefinedChart({
         build={build}
         label={chartLabel(definition, answers)}
         height={heightOf(definition, answers)}
+        {...(picks ? { onPick: pick } : {})}
+        {...(ranges ? { onRange: range } : {})}
       />
       {kind === "multiples" && panelCount(first) > MOST_PANELS && (
         <p className="hint">

@@ -59,6 +59,25 @@ func (s *Store) TrendBuilds(ctx context.Context, subject access.Subject, scope S
 // follows the earliest moment.
 func (s *Store) TrendAtReadings(ctx context.Context, subject access.Subject, scope Scope, within Within,
 	readings []Reading) ([]Point, error) {
+	return s.trendAtReadings(ctx, subject, scope, within, readings, nil)
+}
+
+// TrendAtReadingsRows is TrendAtReadings with every issue at a component it
+// counted, told by the same walk: each held open at a reading, as a stretch of
+// that one reading, and each move at the reading it moved in, at the band the
+// issue was open at.
+func (s *Store) TrendAtReadingsRows(ctx context.Context, subject access.Subject, scope Scope, within Within,
+	readings []Reading) ([]Point, *BurnRows, error) {
+	rec := &burnRecorder{}
+	points, err := s.trendAtReadings(ctx, subject, scope, within, readings, rec)
+	if err != nil {
+		return nil, nil, err
+	}
+	return points, &rec.out, nil
+}
+
+func (s *Store) trendAtReadings(ctx context.Context, subject access.Subject, scope Scope, within Within,
+	readings []Reading, rec *burnRecorder) ([]Point, error) {
 
 	if subject.Kind != access.Person {
 		return nil, access.Denied("read how findings are trending")
@@ -99,6 +118,9 @@ func (s *Store) TrendAtReadings(ctx context.Context, subject access.Subject, sco
 	open := make([]bool, n)
 	rank := make([]int, n)
 	band := make([]string, n)
+	// openRow[k] is the finding the issue is open by at reading k, at the
+	// band it is counted at, told to a recorder.
+	openRow := make([]*trendRow, n)
 	// fresh[k] is whether every build holding the issue at reading k is first
 	// read there.
 	fresh := make([]bool, n)
@@ -114,6 +136,8 @@ func (s *Store) TrendAtReadings(ctx context.Context, subject access.Subject, sco
 		point    int
 		severity string
 		closure  *trendRow
+		id       trendKey
+		row      *trendRow
 	}
 	var returns []comeBack
 	for i := 0; i < len(rows); {
@@ -122,12 +146,14 @@ func (s *Store) TrendAtReadings(ctx context.Context, subject access.Subject, sco
 		clear(open)
 		clear(rank)
 		clear(band)
+		clear(openRow)
 		clear(quiet)
 		for k := range fresh {
 			fresh[k] = true
 		}
 		for ; i < len(rows) && rows[i].key() == id; i++ {
 			row := rows[i]
+			this := &rows[i]
 			r := Ranks(row.Severity)
 			for k, reading := range readings {
 				at, read := reading.Builds[row.BuildID]
@@ -139,7 +165,7 @@ func (s *Store) TrendAtReadings(ctx context.Context, subject access.Subject, sco
 					// two builds, takes the strictest band, as the trend's
 					// open does.
 					if !open[k] || r > rank[k] {
-						open[k], rank[k], band[k] = true, r, row.Severity
+						open[k], rank[k], band[k], openRow[k] = true, r, row.Severity, this
 					}
 					if !reading.First[row.BuildID] {
 						fresh[k] = false
@@ -161,6 +187,7 @@ func (s *Store) TrendAtReadings(ctx context.Context, subject access.Subject, sco
 			if open[k] {
 				points[k].Open++
 				points[k].BySeverity[band[k]]++
+				rec.at(k, band[k], id, openRow[k])
 			}
 			was := k > 0 && open[k-1]
 			switch {
@@ -168,16 +195,19 @@ func (s *Store) TrendAtReadings(ctx context.Context, subject access.Subject, sco
 				switch {
 				case slices.Contains(open[:max(k-1, 0)], true):
 					returns = append(returns, comeBack{point: k, severity: band[k],
-						closure: reversedBy(rows[from:i], readings[k-1])})
+						closure: reversedBy(rows[from:i], readings[k-1]), id: id, row: openRow[k]})
 				case fresh[k]:
 					points[k].Baseline++
+					rec.moved(k, MovedBaseline, band[k], id, openRow[k], 0)
 				case k > 0:
 					points[k].New++
 					points[k].NewBySeverity[band[k]]++
+					rec.moved(k, MovedNew, band[k], id, openRow[k], 0)
 				}
 			case was && !open[k] && !quiet[k]:
 				points[k].Corrected++
 				points[k].CorrectedBySeverity[band[k-1]]++
+				rec.moved(k, MovedFixed, band[k-1], id, openRow[k-1], 0)
 			}
 		}
 	}
@@ -193,9 +223,11 @@ func (s *Store) TrendAtReadings(ctx context.Context, subject access.Subject, sco
 	for _, r := range returns {
 		if sharp[r.closure] {
 			points[r.point].Restored++
+			rec.moved(r.point, MovedRestored, r.severity, r.id, r.row, 0)
 		} else {
 			points[r.point].Returned++
 			points[r.point].ReturnedBySeverity[r.severity]++
+			rec.moved(r.point, MovedReturned, r.severity, r.id, r.row, 0)
 		}
 	}
 	return points, nil

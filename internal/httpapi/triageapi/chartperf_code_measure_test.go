@@ -7,7 +7,8 @@
 // request by request (design-docs/analytics-measurements.md § Charts against
 // v0.15.0): the requests of testdata/code-chart-requests.json, or of the file
 // OPENPSIRT_TEST_CHARTS_REQUESTS names, those on a screen named release- after
-// the branch is read as a release. Each is sent once unmeasured and five times
+// the branch is read as a release, with {today} written as today. Each is sent
+// once unmeasured and five times
 // measured, and the median is printed beside the answer's size and digest.
 package triageapi_test
 
@@ -44,6 +45,7 @@ func TestMeasureTheCodeFindingCharts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	raw = []byte(strings.ReplaceAll(string(raw), "{today}", time.Now().UTC().Format(time.DateOnly)))
 	var reqs []cpCodeRequest
 	if err := json.Unmarshal(raw, &reqs); err != nil {
 		t.Fatal(err)

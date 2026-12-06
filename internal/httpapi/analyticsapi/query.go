@@ -18,6 +18,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/analysis"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/core"
 	"github.com/nexthop-ai/openpsirt/internal/query"
@@ -378,6 +379,9 @@ type queryAsked struct {
 	// shared is the work this query has in common with the others of its
 	// request, nil where it is asked alone.
 	shared *query.Shared
+	// counting is the resolved scope of a count of a code finding table
+	// opened, which its rows are named in; nil on any other.
+	counting *analysis.Scope
 }
 
 // store is the store a query is answered through, sharing the work of its
@@ -536,15 +540,36 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 	if series, method, ok := a.checked.CodeFindingsAsked(); ok {
 		return a.codeFindings(ctx, in, narrowing, series, method)
 	}
-	scope, err := core.Scoped(ctx, in, a.subject, core.ScopeQuery{
+	scope, within, found, err := selected(ctx, in, a.subject, narrowing)
+	if err != nil {
+		return query.Table{}, err
+	}
+	if !found {
+		return query.Nothing(a.checked), nil
+	}
+	table, err := store.RunEvery(ctx, a.subject, a.checked, scope, within)
+	if err != nil {
+		return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
+	}
+	return table, nil
+}
+
+// selected resolves the selection a query over time names, after the asker
+// was authorized: the scope its product, branch or tag and variant name, and
+// the narrowing within it. A name nothing matches, and one in a product the
+// asker cannot read, are found alike to hold nothing, so a query is no
+// directory.
+func selected(ctx context.Context, in core.Deps, subject access.Subject,
+	narrowing query.Narrowing) (finding.Scope, finding.Within, bool, error) {
+	scope, err := core.Scoped(ctx, in, subject, core.ScopeQuery{
 		Product: narrowing.Product, BranchOrTag: narrowing.BranchOrTag, Variant: narrowing.Variant,
 	})
 	if err != nil {
 		var status huma.StatusError
 		if errors.As(err, &status) && status.GetStatus() == http.StatusNotFound {
-			return query.Nothing(a.checked), nil
+			return finding.Scope{}, finding.Within{}, false, nil
 		}
-		return query.Table{}, err
+		return finding.Scope{}, finding.Within{}, false, err
 	}
 	beneath, err := core.Subtree{
 		Beneath: narrowing.Beneath, BeneathVersion: narrowing.BeneathVersion,
@@ -552,17 +577,12 @@ func (a *queryAsked) answer(ctx context.Context, in core.Deps) (query.Table, err
 		BeneathPurl: narrowing.BeneathPurl,
 	}.Starts(ctx, in, scope)
 	if err != nil {
-		return query.Table{}, err
+		return finding.Scope{}, finding.Within{}, false, err
 	}
-	table, err := store.RunEvery(ctx, a.subject, a.checked, scope,
-		finding.Within{
-			Components: narrowing.Components, LeaveComponents: narrowing.LeaveComponents,
-			Purls: narrowing.Purls, LeavePurls: narrowing.LeavePurls, Beneath: beneath,
-		})
-	if err != nil {
-		return query.Table{}, core.Refused(in.Log(), err, "the query could not be answered")
-	}
-	return table, nil
+	return scope, finding.Within{
+		Components: narrowing.Components, LeaveComponents: narrowing.LeaveComponents,
+		Purls: narrowing.Purls, LeavePurls: narrowing.LeavePurls, Beneath: beneath,
+	}, true, nil
 }
 
 // body is a query's answer as the API sends it.

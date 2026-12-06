@@ -31,6 +31,8 @@ export function marksSaid(chart: Chart | undefined): string[] {
   return rules.flatMap((mark) =>
     formatter
       ? formatter([{ axisValue: mark.xAxis }])
+          // The hint that a count opens is no mark's words.
+          .replace(/<div class="tip-hint">.*?<\/div>/, "")
           .split("<br>")
           .slice(1)
       : [],

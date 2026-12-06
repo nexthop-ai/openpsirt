@@ -262,6 +262,18 @@ type Run struct {
 	// finding whose build last applied a run that did not is not known to
 	// hold its source, so its match is unknown.
 	SourcesRecorded bool `bun:"sources_recorded,notnull"`
+	// ScanID is the upload the run was the first run of its build to read:
+	// Read, where no run named it before. Absent on a rescan, on a check,
+	// and where what the run read is not known.
+	ScanID *int64 `bun:"scan_id"`
+	// UploadRecorded says the run recorded which upload it read, which every
+	// run Begin starts does. A run stored before names none, and its absent
+	// upload says nothing.
+	UploadRecorded bool `bun:"upload_recorded,notnull"`
+	// Read is the upload whose inventory the run read, as its caller knows
+	// it, absent where it is not known. Not stored: Begin names it in ScanID
+	// where the run is the first to read it.
+	Read *int64 `bun:"-"`
 }
 
 // Finding is a vulnerability at an occurrence.
@@ -608,10 +620,22 @@ func (s *Store) Sweeping(q *queue.Queue) *Store {
 	return s
 }
 
-// Begin records that a scanner is about to run.
+// Begin records that a scanner is about to run, naming the upload it read
+// where it is the first run of its build to read it.
 func (s *Store) Begin(ctx context.Context, run Run) (*Run, error) {
 	run.StartedAt = s.now().Truncate(time.Microsecond)
 	run.SourcesRecorded = true
+	run.UploadRecorded = true
+	run.ScanID = nil
+	if run.Read != nil && run.CheckedScanID == nil {
+		first, err := s.firstToRead(ctx, run.BuildID, *run.Read)
+		if err != nil {
+			return nil, err
+		}
+		if first {
+			run.ScanID = run.Read
+		}
+	}
 	if _, err := s.db.NewInsert().Model(&run).Exec(ctx); err != nil {
 		return nil, fmt.Errorf("record the start of a scan run: %w", err)
 	}
@@ -684,4 +708,47 @@ func (s *Store) Finish(ctx context.Context, runID int64, version, databaseVersio
 		return fmt.Errorf("record the end of scan run %d: %w", runID, err)
 	}
 	return nil
+}
+
+// Holding is the upload a build's inventory was last applied from, absent
+// where none was or where that upload failed after it was applied.
+func (s *Store) Holding(ctx context.Context, buildID int64) (*int64, error) {
+	var held []*int64
+	if err := s.db.NewSelect().TableExpr(`"build" AS "b"`).
+		Join(`JOIN "scan" AS "sc" ON "sc"."id" = "b"."last_scan_id"`).
+		ColumnExpr(`"b"."last_scan_id"`).
+		Where(`"b"."id" = ?`, buildID).
+		Where(`"sc"."status" <> ?`, "failed").Scan(ctx, &held); err != nil {
+		return nil, fmt.Errorf("read the upload build %d holds: %w", buildID, err)
+	}
+	if len(held) == 0 {
+		return nil, nil
+	}
+	return held[0], nil
+}
+
+// firstToRead reports whether no run of a build read an upload before. A run
+// that did not fail named it, or a run stored before runs named what they read
+// started after it arrived and may have read it. A run that started before an
+// upload arrived cannot have read it, and a failed run applied nothing it read,
+// so the run after it names the upload again.
+func (s *Store) firstToRead(ctx context.Context, buildID, scanID int64) (bool, error) {
+	named, err := s.db.NewSelect().TableExpr(`"scan_run" AS "r"`).
+		Where(`"r"."scan_id" = ?`, scanID).
+		Where(`("r"."failure" IS NULL OR "r"."failure" = '')`).Exists(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read whether a run named upload %d: %w", scanID, err)
+	}
+	if named {
+		return false, nil
+	}
+	unrecorded, err := s.db.NewSelect().TableExpr(`"scan_run" AS "r"`).
+		Where(`"r"."build_id" = ?`, buildID).
+		Where(`"r"."started_at" >= (SELECT "sc"."received_at" FROM "scan" AS "sc" WHERE "sc"."id" = ?)`, scanID).
+		Where(`"r"."upload_recorded" = ?`, false).
+		Where(`"r"."checked_scan_id" IS NULL`).Exists(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read whether an earlier run read upload %d: %w", scanID, err)
+	}
+	return !unrecorded, nil
 }

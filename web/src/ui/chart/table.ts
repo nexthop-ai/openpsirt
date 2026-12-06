@@ -3,7 +3,8 @@
 
 import type { Answer } from "../../api/chartQuery";
 import type { CodeFindingsAsked } from "../../api/codeFindings";
-import { codeFindingsAt } from "../../app/routes";
+import { codeFindingsAt, countedAt } from "../../app/routes";
+import { countedOfDrawn, countedOfRow } from "./counted";
 import { type Definition, labelOf, styleOf } from "./definition";
 import { changesAt } from "./changes";
 import { type Drawn, kindOf, overTime, timeSeries } from "./draw";
@@ -47,7 +48,7 @@ export function tableOf(definition: Definition, answers: Answer[]): Table {
   // would add together, so their table is the answer's own rows, whatever
   // type the chart is shown as.
   if (!overTime(first) || kindOf("", first) === "multiples") {
-    return rowsOf(first, !!display.links);
+    return rowsOf(first, !!display.links, definition.layers[0]?.q ?? "");
   }
   const all = timeSeries(definition, answers);
   const marks = new Set(display.marks ?? []);
@@ -70,7 +71,13 @@ export function tableOf(definition: Definition, answers: Answer[]): Table {
     { said: period },
     ...all.map((each) => {
       const at = each.periods.indexOf(period);
-      return { said: at < 0 ? "" : countWords(valuesOf(each)[at]), count: true };
+      if (at < 0) return { said: "", count: true };
+      const counted = countedOfDrawn(definition, answers, each, period);
+      return {
+        said: countWords(valuesOf(each)[at]),
+        count: true,
+        ...(counted ? { to: countedAt(counted) } : {}),
+      };
     }),
     ...(display.marksColumn
       ? [
@@ -115,7 +122,7 @@ function listOf(answer: Answer, row: unknown[], column: number): string | undefi
 }
 
 // An answer without periods as its own rows, each value by its label.
-function rowsOf(answer: Answer, links: boolean): Table {
+function rowsOf(answer: Answer, links: boolean, text: string): Table {
   const columns = answer.columns ?? [];
   return {
     headings: columns.map((column) => ({
@@ -126,7 +133,10 @@ function rowsOf(answer: Answer, links: boolean): Table {
       columns.map((column, i) => {
         const cell = row?.[i];
         if (column.kind === "count") {
-          const to = links ? listOf(answer, row ?? [], i) : undefined;
+          const counted = countedOfRow(text, answer, row ?? [], column.name);
+          const to =
+            (links ? listOf(answer, row ?? [], i) : undefined) ??
+            (counted ? countedAt(counted) : undefined);
           return {
             said: countWords(typeof cell === "number" ? cell : null),
             count: true,

@@ -658,6 +658,39 @@ func TestAFailedScanTheGraphNamesIsRetakenUnderItsOwnIdentifier(t *testing.T) {
 	})
 }
 
+// A failed scan a run names is taken again under its own identifier, because
+// the run points at it.
+func TestAFailedScanARunNamesIsRetakenUnderItsOwnIdentifier(t *testing.T) {
+	eachReader(t, func(t *testing.T, f *readerFixture) {
+		ctx := t.Context()
+		at := time.Now().UTC().Add(-time.Hour)
+		stored := f.store(t, f.branch, at, anInventory)
+		scans := ingest.NewStore(f.db.DB)
+		if err := scans.MarkFailed(ctx, stored, errors.New("the connection dropped")); err != nil {
+			t.Fatal(err)
+		}
+		// A run that began reading it as it failed.
+		if _, err := f.db.DB.NewRaw(`INSERT INTO "scan_run" ("build_id", "scanner", "ran_here", "started_at",
+			"sources_recorded", "upload_recorded", "scan_id") VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			f.branch, "grype", true, at, true, true, stored).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var hash string
+		if err := f.db.DB.NewRaw(`SELECT "content_hash" FROM "scan" WHERE "id" = ?`, stored).Scan(ctx, &hash); err != nil {
+			t.Fatal(err)
+		}
+		retaken, outcome, err := scans.Record(ctx, ingest.Arriving{
+			BuildID: f.branch, ContentHash: hash, BuiltAt: at, ParserVersion: "again",
+		})
+		if err != nil || outcome != ingest.Retake {
+			t.Fatalf("sending it again answered %v %v, want a retake", outcome, err)
+		}
+		if retaken.ID != stored {
+			t.Errorf("retaken as scan %d, want its own identifier %d", retaken.ID, stored)
+		}
+	})
+}
+
 // A failed scan whose build already shows the newest scan standing asks for
 // nothing to be read again.
 func TestAFailureBehindTheScanTheBuildShowsQueuesNothing(t *testing.T) {

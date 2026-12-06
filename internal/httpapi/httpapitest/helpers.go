@@ -118,13 +118,17 @@ func (r *Reach) Argued(t testing.TB, build, scan int64, claims []sbom.Suppressio
 }
 
 // Ran applies one finished scanner run reporting these findings against a
-// build.
+// build, reading the upload the build holds as the scanner does.
 func (r *Reach) Ran(t testing.TB, build int64, reported []finding.Reported) {
 	t.Helper()
 	findings := finding.NewStore(r.DB.DB)
+	held, err := findings.Holding(t.Context(), build)
+	if err != nil {
+		t.Fatal(err)
+	}
 	run, err := findings.Begin(t.Context(), finding.Run{
 		BuildID: build, Scanner: seededScanner, ScannerVersion: seededScannerVersion,
-		DatabaseVersion: seededDatabaseVersion, RanHere: true,
+		DatabaseVersion: seededDatabaseVersion, RanHere: true, Read: held,
 	})
 	if err != nil {
 		t.Fatal(err)

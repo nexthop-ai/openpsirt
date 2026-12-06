@@ -186,6 +186,7 @@ inputs.
 | REQ-79 | Unmatched components are reportable: for each build, which components the scanner had no way to match, and why | A component nothing can match reports no findings, which looks exactly like a component that has none |
 | REQ-87 | Security testing results are counted per testing method and are never added to dependency vulnerability counts | A rule at a place and an advisory at a component are different units, and one total would misstate both |
 | REQ-91 | Charts can be built from a query language of this product's own, whose queries name measures, breakdowns and filters from a fixed catalog and are checked and translated by the server, which adds the reader's visibility; nobody writes SQL | SQL somebody writes skips the subject the data layer requires, runs on one engine, and is bounded by nothing |
+| REQ-92 | Every count a chart draws can be opened as the list of what it counted, under the same filters and the reader's visibility | A chart showing a change without its cause cannot be acted on |
 
 ### 3.13 Interface
 

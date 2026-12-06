@@ -194,16 +194,8 @@ func (s *Store) RunCodeFindings(ctx context.Context, subject access.Subject, q C
 	if e == nil || !e.table.codeFindings {
 		return out, errNotEvery
 	}
-	day := 24 * time.Hour
-	until := time.Now().UTC().Truncate(day).Add(day)
-	since := e.since
-	// As every table over time, at most the widest window back.
-	if earliest := until.AddDate(0, 0, -finding.MostBurndownDays); since.Before(earliest) {
-		since = earliest
-	}
-	days := int(until.Sub(since) / day)
-	since = until.Add(-time.Duration(days) * day)
-	trended, err := s.codeTrend(ctx, subject, scope, since, day, days)
+	since, days := e.codeWindow()
+	trended, err := s.codeTrend(ctx, subject, scope, since, 24*time.Hour, days)
 	if err != nil {
 		return Table{}, err
 	}
@@ -258,6 +250,20 @@ func (s *Store) RunCodeFindings(ctx context.Context, subject access.Subject, q C
 		out.Projection = q.project.ofCodeFindings(e, q.measures, trended.Points, since, time.Now().UTC())
 	}
 	return out, nil
+}
+
+// codeWindow is the day a code finding table's trend starts at and how many
+// days it reads: from the query's day 0 through today, at most the widest
+// window back, as every table over time.
+func (e *everyChecked) codeWindow() (time.Time, int) {
+	day := 24 * time.Hour
+	until := time.Now().UTC().Truncate(day).Add(day)
+	since := e.since
+	if earliest := until.AddDate(0, 0, -finding.MostBurndownDays); since.Before(earliest) {
+		since = earliest
+	}
+	days := int(until.Sub(since) / day)
+	return until.Add(-time.Duration(days) * day), days
 }
 
 // trendEnds is the midnight ending each day of the code finding trend.

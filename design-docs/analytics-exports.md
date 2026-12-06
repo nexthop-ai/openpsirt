@@ -21,7 +21,8 @@ is out of support, a comparison of two builds, a comparison of two builds'
 inventories, the planned upgrades of a product and of one build, the code
 finding queue, the code finding figures, what keeps being put off,
 administrative changes, what a build holds that the scanner cannot
-match, the disposition register, and a chart query's answer.
+match, the disposition register, a chart query's answer, and what one of its
+counts counted.
 
 A file is the list's own query with the same subject, written as it is read; no
 complete list exists to filter afterwards. A file is read one of three ways.
@@ -30,7 +31,7 @@ complete list exists to filter afterwards. A file is read one of three ways.
 |---|---|
 | Paged at the screen's page size, every page inside one read-only snapshot of the database | The findings list and its code findings, the cross-product findings list, the audit log, the review queue, the reader's own decisions, the by-component view, what is running out of time, the planned upgrades of a product, the code finding queue, administrative changes |
 | One cursor over the whole answer | The disposition register |
-| Read whole before the first byte | A chart query's answer, the findings burndown's and the backlog over time's among them, a comparison of two builds or their inventories, the code finding figures, what keeps being put off, the last upload per build, what is out of support, one build's planned upgrades, what a build holds that the scanner cannot match |
+| Read whole before the first byte | A chart query's answer and what one of its counts counted, the findings burndown's and the backlog over time's among them, a comparison of two builds or their inventories, the code finding figures, what keeps being put off, the last upload per build, what is out of support, one build's planned upgrades, what a build holds that the scanner cannot match |
 
 | Rule | Reason |
 |---|---|

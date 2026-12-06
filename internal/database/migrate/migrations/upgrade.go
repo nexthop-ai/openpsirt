@@ -459,6 +459,18 @@ func (u *upgrader) hasColumn(table, column string) (bool, error) {
 	return exists(u.ctx, u.tx, fmt.Sprintf("%s has column %s", table, column), query, table, column)
 }
 
+// hasConstraint reports whether a table already holds a constraint of this
+// name. Not asked on SQLite, which adds no constraint to a table that stands.
+func (u *upgrader) hasConstraint(table, name string) (bool, error) {
+	query := `SELECT 1 FROM "information_schema"."table_constraints"
+			WHERE "table_schema" = CURRENT_SCHEMA() AND "table_name" = ? AND "constraint_name" = ?`
+	if u.engine != database.Postgres {
+		query = `SELECT 1 FROM "information_schema"."TABLE_CONSTRAINTS"
+			WHERE "TABLE_SCHEMA" = DATABASE() AND "TABLE_NAME" = ? AND "CONSTRAINT_NAME" = ?`
+	}
+	return exists(u.ctx, u.tx, fmt.Sprintf("%s has constraint %s", table, name), query, table, name)
+}
+
 // releaseUpgrade runs a release's upgrade to version as inV020 does, and
 // writes the record of the change in the same transaction. Every release's
 // upgrade migration runs through it.

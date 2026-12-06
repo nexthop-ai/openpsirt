@@ -244,33 +244,8 @@ func (s *Store) RunCodeReleases(ctx context.Context, subject access.Subject, q C
 		columns[0].Labels = shown
 	}
 	out := Table{Columns: columns, Truncated: cut}
-	order := make([]int, len(released))
-	for i := range order {
-		order[i] = i
-	}
-	if r.order >= 0 {
-		m := q.measures[r.order]
-		sort.SliceStable(order, func(a, b int) bool {
-			x, y := releaseCount(m, released[order[a]], ""), releaseCount(m, released[order[b]], "")
-			if r.descending {
-				return x > y
-			}
-			return x < y
-		})
-	} else if r.descending {
-		slices.Reverse(order)
-	}
-	// In release order oldest first, a limit keeps the newest n, so the
-	// window never shifts as older tags are read; any other order keeps its
-	// first n.
-	if r.limit > 0 && len(order) > r.limit {
-		if r.order < 0 && !r.descending {
-			order = order[len(order)-r.limit:]
-		} else {
-			order = order[:r.limit]
-		}
-		out.Truncated = true
-	}
+	order, truncated := r.shown(q, released)
+	out.Truncated = out.Truncated || truncated
 	tiers := []string{""}
 	if slices.Contains(r.by, fieldTier) {
 		tiers = tierNames()
@@ -296,6 +271,37 @@ func (s *Store) RunCodeReleases(ctx context.Context, subject access.Subject, q C
 		}
 	}
 	return out, nil
+}
+
+// shown is the releases an answer shows, as indexes into those read, in the
+// order asked, and whether a limit left some out.
+func (r *releasesChecked) shown(q Checked, released []analysis.Release) ([]int, bool) {
+	order := make([]int, len(released))
+	for i := range order {
+		order[i] = i
+	}
+	if r.order >= 0 {
+		m := q.measures[r.order]
+		sort.SliceStable(order, func(a, b int) bool {
+			x, y := releaseCount(m, released[order[a]], ""), releaseCount(m, released[order[b]], "")
+			if r.descending {
+				return x > y
+			}
+			return x < y
+		})
+	} else if r.descending {
+		slices.Reverse(order)
+	}
+	// In release order oldest first, a limit keeps the newest n, so the
+	// window never shifts as older tags are read; any other order keeps its
+	// first n.
+	if r.limit > 0 && len(order) > r.limit {
+		if r.order < 0 && !r.descending {
+			return order[len(order)-r.limit:], true
+		}
+		return order[:r.limit], true
+	}
+	return order, false
 }
 
 // releaseCount is one count of a release: in the state its own FILTER names,

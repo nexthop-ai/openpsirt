@@ -167,5 +167,59 @@
     }
    ]
   }
+ },
+ {
+  "screen": "code-counted",
+  "name": "not fixed chart",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT as_of, COUNT(*) AS not_fixed FROM code_findings WHERE product = 'mine' EVERY as_of DAY LAST 30 DAYS"
+  }
+ },
+ {
+  "screen": "code-counted",
+  "name": "not fixed today, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+as_of%2C+COUNT%28*%29+AS+not_fixed+FROM+code_findings+WHERE+product+%3D+%27mine%27+EVERY+as_of+DAY+LAST+30+DAYS&from={today}&limit=50"
+ },
+ {
+  "screen": "code-counted",
+  "name": "not fixed today, file",
+  "method": "GET",
+  "path": "/v1/query/counted.csv?text=SELECT+as_of%2C+COUNT%28*%29+AS+not_fixed+FROM+code_findings+WHERE+product+%3D+%27mine%27+EVERY+as_of+DAY+LAST+30+DAYS&from={today}"
+ },
+ {
+  "screen": "code-counted",
+  "name": "everything else today, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+as_of%2C+tier%2C+COUNT%28*%29+FROM+code_findings+WHERE+product+%3D+%27mine%27+EVERY+as_of+DAY+LAST+30+DAYS+GROUP+BY+tier&from={today}&value=tier:other&limit=50"
+ },
+ {
+  "screen": "code-counted",
+  "name": "moves chart",
+  "method": "POST",
+  "path": "/v1/query",
+  "body": {
+   "text": "SELECT moved_at, move, COUNT(*) FROM code_moves WHERE product = 'mine' EVERY moved_at DAY LAST 30 DAYS GROUP BY move"
+  }
+ },
+ {
+  "screen": "code-counted",
+  "name": "opened in the window, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+moved_at%2C+move%2C+COUNT%28*%29+FROM+code_moves+WHERE+product+%3D+%27mine%27+EVERY+moved_at+DAY+LAST+30+DAYS+GROUP+BY+move&from=2000-01-01&through={today}&value=move:opened&limit=50"
+ },
+ {
+  "screen": "release-code",
+  "name": "counted, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+release%2C+COUNT%28*%29+AS+code_findings_not_fixed+FROM+code_releases+WHERE+product+%3D+%27mine%27+GROUP+BY+release+ORDER+BY+release&value=release:master&limit=50"
+ },
+ {
+  "screen": "release-code",
+  "name": "counted open, a page",
+  "method": "GET",
+  "path": "/v1/query/counted?text=SELECT+release%2C+COUNT%28*%29+FILTER+%28WHERE+state+%3D+%27open%27%29+AS+open+FROM+code_releases+WHERE+product+%3D+%27mine%27+GROUP+BY+release+ORDER+BY+release&value=release:master&limit=50"
  }
 ]

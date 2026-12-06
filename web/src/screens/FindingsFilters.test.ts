@@ -244,6 +244,7 @@ const EVERY = new URLSearchParams(
     "decision=12",
     "proposed_after=2026-01-01",
     "closed_after=2026-01-01",
+    "closed_before=2026-02-01",
     "weakness=CWE-79",
     "label=mine",
     "differs=1",

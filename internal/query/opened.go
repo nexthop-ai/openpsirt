@@ -23,6 +23,27 @@ type openedPeriods struct {
 	period func(day string) string
 }
 
+// openedOver is the periods of a query over open_findings by opened_at and the
+// day number of today, the last period's end: the chart and the list behind
+// one of its counts read the same periods from it.
+func (s *Store) openedOver(p *period) (*openedPeriods, int64) {
+	step := unitSteps[p.unit]
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	last := dayNumber(today)
+	earliest := today.AddDate(0, 0, 1-finding.MostBurndownDays)
+	from := p.since
+	if from.IsZero() || from.Before(earliest) {
+		from = earliest
+	}
+	return &openedPeriods{day: database.DayNumber(s.db, database.Composed(`"f"."opened_at"`)), from: dayNumber(from),
+		period: func(day string) string {
+			if step.Month {
+				return database.MonthEnd(s.db, database.Composed(day))
+			}
+			return database.PeriodEnd(database.Composed(day), last, step.Days)
+		}}, last
+}
+
 // dayNumber is the whole days from 1970-01-01 to a midnight UTC.
 func dayNumber(day time.Time) int64 { return day.Unix() / (24 * 60 * 60) }
 
@@ -41,14 +62,7 @@ func dayOf(n int64) string {
 // that is before the first.
 func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked) (Table, error) {
 	p := q.opened
-	step := unitSteps[p.unit]
-	today := time.Now().UTC().Truncate(24 * time.Hour)
-	last := dayNumber(today)
-	earliest := today.AddDate(0, 0, 1-finding.MostBurndownDays)
-	from := p.since
-	if from.IsZero() || from.Before(earliest) {
-		from = earliest
-	}
+	over, last := s.openedOver(p)
 	out := Table{Columns: append([]Column{{Name: p.column.Name, Kind: Date, Label: p.column.Label}}, columnsOf(q)...)}
 
 	type cell struct{ measures []any }
@@ -58,14 +72,7 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 	first := int64(-1)
 
 	if readable, ok := finding.NewStore(s.db).OpenReadable(subject); ok {
-		day := database.DayNumber(s.db, database.Composed(`"f"."opened_at"`))
-		over := &openedPeriods{day: day, from: dayNumber(from), period: func(day string) string {
-			if step.Month {
-				return database.MonthEnd(s.db, database.Composed(day))
-			}
-			return database.PeriodEnd(database.Composed(day), last, step.Days)
-		}}
-		second := s.levels(q, subject, readable, over)
+		second := s.levels(q, subject, readable, over, nil)
 		third := s.db.NewSelect().TableExpr(`(?) AS "answer"`, second).
 			ColumnExpr(`"answer"."period"`).ColumnExpr(`"answer"."first_day"`)
 		for _, f := range q.by {
@@ -123,7 +130,7 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 	}
 
 	// Day 0 is the day asked, or the day the earliest finding counted opened.
-	start := dayNumber(from)
+	start := over.from
 	switch {
 	case !p.since.IsZero():
 	case first >= 0:
@@ -134,7 +141,8 @@ func (s *Store) runOpened(ctx context.Context, subject access.Subject, q Checked
 	zero := time.Unix(start*24*60*60, 0).UTC()
 	out.Notes.DayZero = &zero
 	day := 24 * time.Hour
-	for _, at := range step.Ends(zero, today.Add(day)) {
+	today := time.Unix(last*24*60*60, 0).UTC()
+	for _, at := range unitSteps[p.unit].Ends(zero, today.Add(day)) {
 		end := dayNumber(at.Add(-day))
 		for k, values := range combos {
 			row := append([]any{dayOf(end)}, values...)

@@ -558,6 +558,43 @@ curl -G "$OPENPSIRT/v1/query.csv" \
   -o findings-by-severity.csv
 ```
 
+## The list behind a count
+
+Click a bar, point, slice or cell of a chart drawn from chart queries, or a
+count in its table, and the list behind that count opens: each move with the
+issue, component, build and run that moved it, the upload that run read, why
+it closed and which dismissal answered it; each issue at a component on the backlog at that
+snapshot; each one open now; or each code finding, with its rule, file and
+line. By build date, a move is an issue in one period's snapshot and not the
+one before, or the reverse. On a chart of moves, drag across days to list every
+move in them. A focused chart steps through its points with the arrow keys, and
+Enter opens one.
+
+A run is named with the upload it was the first to read, linked to what that
+upload changed, or as a rescan where an earlier run read the same upload. A
+run from before OpenPSIRT recorded what runs read, or whose upload failed
+after it read it, shows alone, and says so on hover.
+
+`GET /v1/query/counted` answers the same list a page at a time, and
+`GET /v1/query/counted.csv` and `.json` as a file. It takes the query as
+`text` or `query`, the count's column as `count`, the period the answer writes
+as `from`, a last period of a range of moves as `through`, and each breakdown
+value of the series as `value`, `field:value`. The list's `count` is the
+chart's number for the same cell, worked out by the same computation.
+
+```bash
+curl -G "$OPENPSIRT/v1/query/counted" \
+  -H "Authorization: Bearer $OPENPSIRT_TOKEN" \
+  --data-urlencode 'text=SELECT moved_at, move, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS GROUP BY move' \
+  --data-urlencode 'from=2026-03-02' \
+  --data-urlencode 'value=move:fixed'
+```
+
+A count of a code finding table needs the security testing material it counts:
+a product named whose material you do not read is refused with 403. A range of
+`backlog` or `code_findings` is refused, because each count there is one
+snapshot.
+
 ## Worked examples
 
 Each answer is from a small estate of two products, `mine` and `theirs`, read

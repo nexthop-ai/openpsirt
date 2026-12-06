@@ -38,6 +38,18 @@ type Release struct {
 	// comparable run. A code finding on two builds in two states counts in
 	// both, as the queue counts it.
 	Open, Dismissed, NotSecurity, NoLongerDetected int
+	// Told is each code finding counted, where asked for: its occurrence, the
+	// tier it is counted at, the states it stands in and its newest finding
+	// on the release's builds.
+	Told []ReleaseTold
+}
+
+// ReleaseTold is one code finding a release counts.
+type ReleaseTold struct {
+	Occurrence string
+	Tier       string
+	States     []State
+	Finding    int64
 }
 
 // ByRelease is the code findings each tagged release of the product holds
@@ -55,6 +67,19 @@ type Release struct {
 // product, before any name in the scope is resolved.
 func ByRelease(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
 	limit int) ([]Release, bool, error) {
+	return byRelease(ctx, db, subject, scope, limit, false)
+}
+
+// ByReleaseRows is ByRelease with each code finding a release counts told
+// in its Told, by the same pass, so a list read from it and the count it
+// opens cannot disagree.
+func ByReleaseRows(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
+	limit int) ([]Release, bool, error) {
+	return byRelease(ctx, db, subject, scope, limit, true)
+}
+
+func byRelease(ctx context.Context, db bun.IDB, subject access.Subject, scope Scope,
+	limit int, told bool) ([]Release, bool, error) {
 
 	// A release line is the tags; a branch named would narrow it to nothing.
 	scope.BranchOrTagID = nil
@@ -118,9 +143,11 @@ func ByRelease(ctx context.Context, db bun.IDB, subject access.Subject, scope Sc
 		Occurrence    string `bun:"occurrence_identity"`
 		Stands        State  `bun:"stands"`
 		Tier          int    `bun:"tier"`
+		Newest        int64  `bun:"newest"`
 	}
 	if err := db.NewSelect().TableExpr(`(?) AS "l"`, codeFindingFindings(db, subject, scope, visible, notFixed).Apply(scope.stood(db))).
 		ColumnExpr(`"l"."branch_or_tag_id", "l"."occurrence_identity", "l"."stands", MAX("l"."tier") AS "tier"`).
+		ColumnExpr(`MAX("l"."id") AS "newest"`).
 		Where(`"l"."branch_or_tag_id" IN (?)`, bun.List(ids)).
 		GroupExpr(`"l"."branch_or_tag_id", "l"."occurrence_identity", "l"."stands"`).
 		Scan(ctx, &rows); err != nil {
@@ -129,6 +156,7 @@ func ByRelease(ctx context.Context, db bun.IDB, subject access.Subject, scope Sc
 	type held struct {
 		tier   int
 		states map[State]bool
+		newest int64
 	}
 	per := make([]map[string]*held, len(out))
 	for i := range per {
@@ -143,9 +171,19 @@ func ByRelease(ctx context.Context, db bun.IDB, subject access.Subject, scope Sc
 		}
 		one.tier = max(one.tier, row.Tier)
 		one.states[row.Stands] = true
+		one.newest = max(one.newest, row.Newest)
 	}
 	for i, occurrences := range per {
-		for _, one := range occurrences {
+		for occurrence, one := range occurrences {
+			if told {
+				t := ReleaseTold{Occurrence: occurrence, Tier: weakness.Tier(one.tier).Name(), Finding: one.newest}
+				for _, state := range States() {
+					if one.states[state] {
+						t.States = append(t.States, state)
+					}
+				}
+				out[i].Told = append(out[i].Told, t)
+			}
 			out[i].NotFixed++
 			out[i].ByTier[weakness.Tier(one.tier).Name()]++
 			if one.states[Open] {

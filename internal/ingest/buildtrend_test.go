@@ -111,15 +111,76 @@ func builtTrend(t *testing.T, w *world.World, who access.Subject, scope finding.
 }
 
 // builtTrendSince reads the trend by build date over a scope, daily from
-// day 0, keeping the days that hold a build time.
+// day 0, keeping the days that hold a build time. Every issue the walk tells
+// it counted is held to the points first.
 func builtTrendSince(t *testing.T, w *world.World, who access.Subject, scope finding.Scope,
 	within finding.Within, since time.Time) []finding.Point {
 	t.Helper()
-	trended, err := ingest.NewStore(w.DB.DB).BuiltTrend(t.Context(), who, scope, within, finding.Daily, since)
+	trended, err := ingest.NewStore(w.DB.DB).BuiltTrendRows(t.Context(), who, scope, within, finding.Daily, since)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := builtListedAsCounted(trended.Points, trended.Rows); err != nil {
+		t.Error(err)
+	}
 	return heldDays(t, w.DB.DB, trended.Points)
+}
+
+// builtListedAsCounted holds the issues a trend by build date tells it
+// counted to its points: at every reading, the moves told of each kind and
+// severity are the reading's, and the issues told open at each severity are
+// its open set.
+func builtListedAsCounted(points []finding.Point, rows *finding.BurnRows) error {
+	type key struct {
+		at         int
+		what, band string
+	}
+	told := map[key]int{}
+	if rows != nil {
+		for _, m := range rows.Moves {
+			if m.Moment.VulnerabilityID == 0 || m.Moment.Identifying == "" {
+				return fmt.Errorf("a %s move at reading %d names no issue at a component", m.Move, m.Day)
+			}
+			told[key{m.Day, m.Move, ""}]++
+			told[key{m.Day, m.Move, m.Severity}]++
+		}
+		for _, h := range rows.Held {
+			for at := h.From; at < h.To; at++ {
+				told[key{at, "open", ""}]++
+				told[key{at, "open", h.Severity}]++
+			}
+		}
+	}
+	for i, p := range points {
+		counted := map[key]int{
+			{i, "open", ""}: p.Open, {i, finding.MovedNew, ""}: p.New, {i, finding.MovedBaseline, ""}: p.Baseline,
+			{i, finding.MovedFixed, ""}: p.Corrected, {i, finding.MovedReturned, ""}: p.Returned,
+			{i, finding.MovedRestored, ""}: p.Restored,
+		}
+		for band, n := range p.BySeverity {
+			counted[key{i, "open", band}] = n
+		}
+		for band, n := range p.NewBySeverity {
+			counted[key{i, finding.MovedNew, band}] = n
+		}
+		for band, n := range p.CorrectedBySeverity {
+			counted[key{i, finding.MovedFixed, band}] = n
+		}
+		for band, n := range p.ReturnedBySeverity {
+			counted[key{i, finding.MovedReturned, band}] = n
+		}
+		for k, n := range counted {
+			if told[k] != n {
+				return fmt.Errorf("reading %d counts %d %s %s, and the walk told %d", i, n, k.what, k.band, told[k])
+			}
+		}
+	}
+	for k, n := range told {
+		if k.at >= len(points) {
+			return fmt.Errorf("the walk told %d %s at reading %d, which has no point", n, k.what, k.at)
+		}
+	}
+	return nil
 }
 
 // heldDays is the daily points whose day holds the build time of an upload a
