@@ -342,4 +342,14 @@ describe("a chart's table", () => {
       "/analytics/counted?text=q0&count=moves&from=2026-03-02&value=move%3Afixed",
     );
   });
+
+  it("links back to the screen it was read on, with the count as drawn", () => {
+    const table = tableOf(chart(["bars"]), [moves], "/analytics/findings-burndown");
+    const fixed = table.rows[1]?.[1];
+    expect(fixed?.to).toBe(
+      "/analytics/counted?text=q0&count=moves&from=2026-03-02&value=move%3Afixed" +
+        "&back=%2Fanalytics%2Ffindings-burndown",
+    );
+    expect(fixed?.state).toMatchObject({ count: 4 });
+  });
 });

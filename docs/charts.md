@@ -570,8 +570,8 @@ and not the one before, or the reverse. A focused chart steps through its
 points with the arrow keys, and Enter opens one.
 
 Drag across days of a chart of moves, on either panel of the burndown, and the
-list explains the change: "Open rose from 8,851 on 2026-12-03 to 9,851 on
-2026-12-06 (+1,000)", with what left the line beside what joined it. Fixed,
+list explains the change: "Open fell from 140 on 2026-03-01 to 128 on
+2026-03-04 (−12)", with what left the line beside what joined it. Fixed,
 dismissed and left not done leave it; new, returned, first scans and returns
 after a gap join it. What joined less what left is the line's change, first
 scans and the rest the chart marks included, under the chart's own filters. On

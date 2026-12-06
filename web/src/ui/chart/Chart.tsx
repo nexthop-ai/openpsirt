@@ -213,7 +213,8 @@ export function DefinedTable({
   answers: Answer[];
   name: string;
 }) {
-  const table = tableOf(definition, answers);
+  const location = useLocation();
+  const table = tableOf(definition, answers, location.pathname + location.search);
   return (
     <>
       <Wide>
@@ -232,7 +233,13 @@ export function DefinedTable({
               <tr key={i}>
                 {row.map((cell, at) => (
                   <td key={at} className={cell.count ? "num" : undefined}>
-                    {cell.to ? <Link to={cell.to}>{cell.said}</Link> : cell.said}
+                    {cell.to ? (
+                      <Link to={cell.to} state={cell.state}>
+                        {cell.said}
+                      </Link>
+                    ) : (
+                      cell.said
+                    )}
                   </td>
                 ))}
               </tr>

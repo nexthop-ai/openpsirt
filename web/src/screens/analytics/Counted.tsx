@@ -116,7 +116,7 @@ export function Counted() {
   const rows = counted?.rows ?? [];
   const table = counted?.table ?? opened?.query?.from;
   const shared = sharedOf(counted);
-  const filters = filtersOf(counted?.query ?? opened?.query, table);
+  const filters = filtersOf(counted?.query ?? opened?.query, table, asked);
   // A field every row shares is said once here rather than as a column; a
   // change's moves are its sides, and a count's move and day are its heading.
   const sameRows = [...shared]

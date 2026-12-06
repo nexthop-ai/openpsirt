@@ -184,19 +184,23 @@ export function sharedOf(counted: Counted | undefined): Map<string, string> {
 }
 
 // The issues at components behind a count of moves or a backlog, with a
-// column for each field whose value differs between rows.
+// column for each field whose value differs between rows. Inside a
+// component's group, the component is the group's heading, so a row says
+// its version alone.
 export function IssueRows({
   table,
   rows,
   offset,
   shared,
   label,
+  inGroup = false,
 }: {
   table?: string;
   rows: CountedRow[];
   offset: number;
   shared: Map<string, string>;
   label: string;
+  inGroup?: boolean;
 }) {
   const moves = table === "moves" || rows.some((row) => row.move);
   const left = rows.some((row) => OUT.has(row.move ?? ""));
@@ -209,7 +213,7 @@ export function IssueRows({
           {!open && shown("day") && <th>{table === "moves" ? "Day" : "As of"}</th>}
           {moves && shown("move") && <th>Move</th>}
           <th>Issue</th>
-          <th>Component</th>
+          <th>{inGroup ? "Version" : "Component"}</th>
           {shown("severity") && <th>Severity</th>}
           {shown("build") && <th>Product · branch or tag · variant</th>}
           {table === "backlog" && !moves && <th>Fix released</th>}
@@ -228,8 +232,8 @@ export function IssueRows({
               <Issue row={row} />
             </td>
             <td title={row.purl}>
-              {row.component}
-              {row.version ? ` ${row.version}` : ""}
+              {inGroup ? (row.version ?? "—") : row.component}
+              {!inGroup && row.version ? ` ${row.version}` : ""}
             </td>
             {shown("severity") && (
               <td>
@@ -246,7 +250,7 @@ export function IssueRows({
             {open && <td className="num">{(row.occurrences ?? 0).toLocaleString()}</td>}
             {shown("run") && (
               <td>
-                <Moved row={row} closed={OUT.has(row.move ?? "") && row.move !== "left"} />
+                <Moved row={row} closed={OUT.has(row.move ?? "")} />
               </td>
             )}
             {left && <td>{OUT.has(row.move ?? "") ? <Why row={row} /> : null}</td>}
@@ -390,7 +394,9 @@ function Summary({
       )}
       {all && summary.values > entries.length && (
         <p className="hint">
-          {(summary.values - entries.length).toLocaleString()} smaller ones not listed.
+          {summary.values - entries.length === 1
+            ? "1 smaller one not listed."
+            : `${(summary.values - entries.length).toLocaleString()} smaller ones not listed.`}
         </p>
       )}
     </div>
@@ -461,6 +467,7 @@ export function Groups({
               offset={0}
               shared={shared}
               label={group.label}
+              inGroup
             />
           </Wide>
           {group.rows > (group.first ?? []).length && (
@@ -476,7 +483,9 @@ export function Groups({
       ))}
       {components > groups.length && (
         <p className="hint">
-          {(components - groups.length).toLocaleString()} smaller components are in the flat list.
+          {components - groups.length === 1
+            ? "1 smaller component is in the flat list."
+            : `${(components - groups.length).toLocaleString()} smaller components are in the flat list.`}
         </p>
       )}
     </>

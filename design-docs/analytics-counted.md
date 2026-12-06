@@ -231,14 +231,14 @@ with `back` naming the screen it was opened from. A chart reaches it as
 
 | Part | Content |
 |---|---|
-| Back link | The screen named by `back`, by its catalog name, restoring the chart as it was |
-| Heading | One sentence: "950 new on 2026-12-04", or for a change "Open rose from 8,851 on 2026-12-03 to 9,851 on 2026-12-06 (+1,000)" |
-| Filters | One chip a filter of the query, with "Every product" and "all severities" where none narrows them, then a chip for each field every row shares |
+| Back link | The screen named by `back`: a report by its catalog name, the chart builder or home by theirs, any other screen as Back, restoring the chart as it was. A `back` that is not a path of this application, or holds a control character or a backslash, draws no link |
+| Heading | One sentence: "12 new on 2026-03-02", or for a change "Open fell from 140 on 2026-03-01 to 128 on 2026-03-04 (−12)" |
+| Filters | One chip a filter of the query and of the count's own `FILTER (WHERE …)`, with "Every product" and "all severities" where none narrows them, then a chip for each field every row shares. A change of moves lists every move whatever its count keeps, so it takes the query's alone |
 | Query | The query's text behind "Show query" |
 | Sides | On a change, Left and Joined, each move with its count, a mark saying so; each narrows the rows to its move |
 | Summaries | By component, build, upload or rescan, severity, day, and on a count by move: six entries with a bar each, the rest on request, each narrowing the rows to it |
 | Narrowed | One chip a narrowing, each removing it |
-| Rows | Grouped by component, the three largest open, each with its first 5 rows and a link narrowing to the rest; a flat list of pages of 50 on request, or when narrowed to a component |
+| Rows | Grouped by component, the three largest open, each with its first 5 rows by version and a link narrowing to the rest; a flat list of pages of 50 on request, or when narrowed to a component. A move in shows the run that opened it, a move out the run that closed it, as the summary by upload or rescan keys it |
 | Files | CSV and JSON of the whole list |
 
 | Rule | Reason |

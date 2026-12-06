@@ -58,13 +58,13 @@ const asked = {
   through: "2026-03-07",
 };
 
-function served(rows: CountedRow[], total: number, table = "moves") {
+function served(rows: CountedRow[], total: number, table = "moves", read = {}) {
   return serve((path, init) => {
     if (path !== "/v1/query/counted") return undefined;
     const query = (init as { params: { query: { offset: number; limit: number } } }).params.query;
     return {
       data: {
-        query: {},
+        query: read,
         table,
         count: total,
         total,
@@ -367,6 +367,132 @@ describe("what a dragged range changed", () => {
       params: { query: Record<string, unknown> };
     };
     expect(last.params.query.grouped).toBe(undefined);
+  });
+  it("shows a backlog row that left by the run closing it, as an upload narrows it", async () => {
+    // The server narrows by the run a row shows; a row that left shows the
+    // run that closed it, so a narrowing to one upload names it on every row.
+    const left: CountedRow = { ...fixed, move: "left", opened_upload: 5, closed_upload: 7 };
+    changed([{ move: "left", out: true, count: 1 }], {
+      table: "backlog",
+      between: ["2026-03-01", "2026-03-02"],
+      rows: [left],
+    });
+    mount.render(
+      screen(<Counted />, {
+        pathname: "/analytics/counted",
+        search: `${countedAt(range).split("?")[1]}&narrow=run%3A3`,
+      }),
+    );
+    await settle();
+    const uploads = [...mount.host().querySelectorAll("tbody tr")].map((row) =>
+      [...row.querySelectorAll("a")].map((a) => a.textContent).join(" "),
+    );
+    expect(uploads).toEqual([expect.stringContaining("Run 3 Upload 7")]);
+  });
+
+  it("says one move, one smaller value and one smaller component in the singular", async () => {
+    changed([{ move: "fixed", out: true, count: 1 }], {
+      summaries: [
+        {
+          field: "component",
+          values: 2,
+          entries: [{ key: "libyang", label: "libyang", rows: 1 }],
+        },
+        {
+          field: "day",
+          values: 8,
+          entries: ["1", "2", "3", "4", "5", "6", "7"].map((n) => ({
+            key: `2026-03-0${n}`,
+            label: `2026-03-0${n}`,
+            rows: 1,
+          })),
+        },
+      ],
+      groups: [{ key: "libyang", label: "libyang", rows: 1, first: [fixed] }],
+    });
+    mount.render(
+      screen(<Counted />, {
+        pathname: "/analytics/counted",
+        search: countedAt(range).split("?")[1],
+        state: { line },
+      }),
+    );
+    await settle();
+    const more = [...mount.host().querySelectorAll(".summary button")].find(
+      (button) => button.textContent === "1 more",
+    );
+    await act(async () => (more as HTMLElement | undefined)?.click());
+    const text = mount.host().textContent ?? "";
+    expect(mount.host().querySelector("h2")?.textContent).toBe(
+      "1 move from 2026-03-01 through 2026-03-02, \u22121 net",
+    );
+    expect(text).toContain("1 smaller one not listed.");
+    expect(text).toContain("1 smaller component is in the flat list.");
+  });
+
+  it("names a row in a component's group by its version alone", async () => {
+    changed([{ move: "fixed", out: true, count: 2 }], {
+      summaries: [
+        {
+          field: "component",
+          values: 2,
+          entries: [
+            { key: "libyang", label: "libyang", rows: 2 },
+            { key: "teamd", label: "teamd", rows: 1 },
+          ],
+        },
+      ],
+      groups: [
+        { key: "libyang", label: "libyang", rows: 2, first: [fixed, { ...fixed, version: "2.2" }] },
+        { key: "teamd", label: "teamd", rows: 1, first: [fixed] },
+      ],
+    });
+    mount.render(screen(<Counted />, countedAt(range)));
+    await settle();
+    const group = mount.host().querySelector(".counted-group");
+    expect([...(group?.querySelectorAll("thead th") ?? [])].map((th) => th.textContent)).toContain(
+      "Version",
+    );
+    const rows = [...(group?.querySelectorAll("tbody tr") ?? [])].map((row) => row.textContent);
+    expect(rows).toEqual([expect.stringContaining("2.1"), expect.stringContaining("2.2")]);
+    expect(rows.join()).not.toContain("libyang");
+  });
+});
+
+describe("the screen a list links back to", () => {
+  it("is named Back where the screen is no report", async () => {
+    served([], 0);
+    mount.render(screen(<Counted />, countedAt(asked, "/components/libyang?product=sonic")));
+    await settle();
+    const back = mount.host().querySelector(".screen-head .back");
+    expect(back?.textContent).toBe("← Back");
+    expect(back?.getAttribute("href")).toBe("/components/libyang?product=sonic");
+  });
+
+  it("is left out where a control character would make it another host", async () => {
+    served([], 0);
+    mount.render(screen(<Counted />, `${countedAt(asked)}&back=%2F%09%2Fx`));
+    await settle();
+    expect(mount.host().querySelector(".screen-head .back")).toBeNull();
+    expect(mount.host().querySelector("h2")).not.toBeNull();
+  });
+});
+
+describe("the filters a count was read under", () => {
+  it("states the count's own filter beside the query's", async () => {
+    served([], 0, "moves", {
+      from: "moves",
+      measures: [
+        "count",
+        { measure: "count", as: "high_ones", where: [{ field: "severity", values: [high] }] },
+      ],
+      where: [{ field: "product", values: ["sonic"] }],
+    });
+    mount.render(screen(<Counted />, countedAt({ ...asked, count: "high_ones" })));
+    await settle();
+    expect(
+      [...mount.host().querySelectorAll(".counted-filters li")].map((li) => li.textContent),
+    ).toEqual(["sonic", high]);
   });
 });
 

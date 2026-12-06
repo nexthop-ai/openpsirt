@@ -67,8 +67,9 @@ export function headingOf(
       );
     }
     if (counted && net !== undefined) {
+      const moves = counted.count === 1 ? "move" : "moves";
       return at(
-        `${counted.count.toLocaleString()} moves from ${asked.from} through ${asked.through}, ${signed(net)} net`,
+        `${counted.count.toLocaleString()} ${moves} from ${asked.from} through ${asked.through}, ${signed(net)} net`,
       );
     }
     return at(`Changes from ${asked.from} through ${asked.through}`);
@@ -83,13 +84,34 @@ export function headingOf(
   return at(count === undefined ? `${label}${when}` : `${count.toLocaleString()} ${label}${when}`);
 }
 
-// The filters a count was read under, each in a few words, with what a query
-// filtering nothing reads: every product, every severity.
-export function filtersOf(query: Opened["query"], table: string | undefined): string[] {
-  const where = query?.where ?? [];
+type Condition = NonNullable<NonNullable<Opened["query"]>["where"]>[number];
+
+// The conditions of a query's count of its own, as COUNT(*) FILTER (WHERE …)
+// writes them: the count named, or the first.
+function countConditions(query: Opened["query"], count: string | undefined): Condition[] {
+  const named = ((query?.measures ?? []) as unknown[]).map((each) => {
+    if (typeof each === "string") return { name: each, where: [] as Condition[] };
+    const counted = (each ?? {}) as { measure?: string; as?: string; where?: Condition[] };
+    return { name: counted.as || counted.measure || "", where: counted.where ?? [] };
+  });
+  return ((count ? named.find((each) => each.name === count) : named[0])?.where ?? []).slice();
+}
+
+// The filters a count was read under, each in a few words: the query's, then
+// the count's own, with what a query filtering nothing reads, every product
+// and every severity. A change of moves lists every move, whatever its count
+// keeps, so it says the query's alone.
+export function filtersOf(
+  query: Opened["query"],
+  table: string | undefined,
+  asked: Pick<CountedAsked, "count" | "change">,
+): string[] {
+  const read = table ?? query?.from ?? "";
+  const own = asked.change && read !== "backlog" ? [] : countConditions(query, asked.count);
+  const where = [...(query?.where ?? []), ...own];
   const out: string[] = [];
   if (!where.some((each) => each.field === "product")) out.push("Every product");
-  const code = (table ?? query?.from ?? "").startsWith("code_");
+  const code = read.startsWith("code_");
   if (!code && !where.some((each) => each.field === "severity")) out.push("all severities");
   for (const each of where) {
     const values = (each.values ?? []).map((value) => said(String(value)));
@@ -103,19 +125,27 @@ export function filtersOf(query: Opened["query"], table: string | undefined): st
       each.field === "product" || each.field === "severity" ? "" : `${said(each.field)} `;
     out.push(each.exclude ? `excluding ${values.join(", ")}` : `${field}${values.join(", ")}`);
   }
-  return out;
+  return [...new Set(out)];
 }
 
 // The screen a list links back to, by its name, and nothing for an address
 // outside this application.
 export function backTo(path: string | null): { to: string; name: string } | undefined {
-  if (!path || !path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\")) {
-    return undefined;
-  }
+  // The address parser drops a control character and reads a backslash as a
+  // slash, so "/\t/x" and "/\\x" are another host; the origin is compared
+  // as well, so a form not listed here is refused too.
+  // eslint-disable-next-line no-control-regex -- control characters are what this refuses
+  if (!path || !path.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(path)) return undefined;
+  if (new URL(path, window.location.origin).origin !== window.location.origin) return undefined;
   const pathname = path.split("?")[0] ?? "";
   if (matchPath(ROUTES.chartBuilder, pathname)) return { to: path, name: "Chart builder" };
   if (matchPath(ROUTES.home, pathname)) return { to: path, name: "Home" };
   const report = matchPath(ROUTES.analyticsReport, pathname)?.params.report;
-  const named = GROUPS.flatMap((group) => group.reports).find((each) => each.slug === report);
+  // A report the catalog owns is named by its slug; an entry with none is
+  // another screen, never this one.
+  const named =
+    report === undefined
+      ? undefined
+      : GROUPS.flatMap((group) => group.reports).find((each) => each.slug === report);
   return { to: path, name: named?.name ?? "Back" };
 }
