@@ -127,7 +127,7 @@ func (s *Store) OpenReadable(subject access.Subject) (*bun.SelectQuery, bool) {
 // Each half is one indexed lookup, joined by UNION: an OR across the two
 // loses the semijoin. The UNION is read as a derived table, which every engine
 // reads once: MySQL 8.4 runs a UNION directly under IN again for each
-// finding, 4.4 s against 0.1 s over the chart estate's 193,309 open findings.
+// finding (design-docs/analytics-measurements.md § Names by their start).
 func OnComponentsNamed(db bun.IDB, subject access.Subject, names []string, leave bool) (string, []any) {
 	products, all := subject.Products()
 	builds := db.NewSelect().TableExpr(`"build" AS "sb"`).ColumnExpr(`"sb"."id"`)

@@ -255,7 +255,7 @@ covers all of them.
 | Position | The `*` stands last; one anywhere else is refused |
 | Length | A `component` start holds three or more characters; a `purl` start holds `pkg:`, the type and a slash, with no version or qualifiers |
 | Capitals | Ignored, as for a whole name |
-| Other characters | Each matches itself: `%`, `_` and `\` are no wildcards |
+| Other characters | Each matches itself: `%`, `_`, `#` and `\` are no wildcards |
 | `chosen` | Over time, names the packages a start kept |
 
 Everything but the kernel over twelve weeks:
@@ -436,8 +436,9 @@ SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'sonic'
 EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
 ```
 
-Every keyword does what it does in SQL. Anything else SQL offers is refused,
-naming the character it starts at.
+Every keyword does what it does in SQL, but a `component` or `purl` value
+ending in `*`, which is a start of names (§ Names by their start). Anything else
+SQL offers is refused, naming the character it starts at.
 
 | Text | Does | JSON |
 |---|---|---|

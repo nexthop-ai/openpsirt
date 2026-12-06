@@ -869,8 +869,9 @@ milliseconds.
 | Reading | Detail |
 |---|---|
 | A start against its whole name | Open now costs tens of milliseconds more, and 250 ms more on MariaDB; over time it costs little more but on MariaDB, where it costs up to 71 percent more kept |
-| A start left out against no filter | At most 26 percent more than no filter costs |
+| A start open now against no filter | 1.5 to 4.5 times what no filter costs, kept or left out, and 337 ms at most, MariaDB's `lib*` left out |
+| A start left out over time against no filter | 2 to 46 percent more than no filter costs, the most PostgreSQL's `purl` `lib*`; a whole name left out measured up to 34 percent more on the same shared host |
 | The shortest start | `lib*` costs what `linux-image-*` costs open now; over time it reads more rows kept and the same left out |
 | The name subquery as a derived table | MySQL 8.4 ran the `UNION` directly under `IN` again for each finding: 4,291 ms for the kernel kept open now and 4,328 left out, any start or whole name alike, against 47 and 73 read as a derived table. On PostgreSQL the two forms measured within noise of each other; MariaDB and SQLite were measured in the derived form alone |
-| No index | Every start answers within the time no filter takes but MariaDB open now, at a third of a second |
+| No index | Open now, every start answers within 0.35 s; over time, kept within what no filter costs and left out within one and a half times it |
 

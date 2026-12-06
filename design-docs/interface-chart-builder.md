@@ -115,6 +115,7 @@ for the table chosen.
 | A typed field taking several values stays open after each is added | Several components are added in a row |
 | Not leaves every value of its filter out, written `NOT IN`, and pressed again keeps them; a value added or removed keeps the filter's form | One component can hold most of an image's findings |
 | A filter leaving values out is dropped where the new table's field only keeps | The checker refuses it |
+| A value ending in `*` is dropped where the new table's field takes no start, and the filter with it where it held nothing else | The checker refuses it on a code finding table's `component` |
 | A product left out is no one product for a field needing one | The checker refuses it |
 | A count's condition leaving values out says not before each value, and keeps that form through an edit of its values | The text writes it; the form edits values alone |
 | A sort or limit the text wrote is kept and has no control | The form offers what charts need; the text says the rest |
@@ -419,6 +420,7 @@ descriptions define names for the API and are never a hover here.
 | "the burndown chart" | The panels, axes, flows, running totals, marks, readout, dates and paper of the burndown drawn by the renderer |
 | "small multiples", "an answer over time", "an answer without time" | Small multiples moving pointer, zoom and date range together; series named as the query names them; layers on their own axes and in their own panels; no two series of a layered chart in one color in either look; the projection drawn through the server's points; a null as a gap and a dash; each display setting; one period read as now |
 | "leaves a filter's values out and back in, through every value added or removed", "offers no Not on a field that only keeps, and drops a value left out there", "takes a product left out as no one product for a branch", "keeps a count's condition leaving values out through an edit of its values" | A filter's values left out through every edit, `NOT IN` written, Not offered by the catalog, and a product left out naming no product |
+| "drops a start where the new table's field takes none" | A start dropped, and a filter holding only a start dropped, on a move to a table whose field takes none |
 | "offers a start ending in * where the catalog takes one, and leaves it out" | The hover on a typed value the catalog marks `wildcard` and on no other, and a start added and left out, written `NOT IN` |
 | "adds several components in a row and leaves them out, the link following" | Typed names added in a row, Not once per filter, and the text, the run and the link carrying `NOT IN` |
 | "the counts and the projection" | A count's condition and name read and written, every value of a condition held, added and removed, a bare count held as its measure, the fields offered, where a query may project, and a projection dropped with its count or a breakdown |

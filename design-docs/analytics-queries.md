@@ -157,7 +157,9 @@ it.
 The text form a query takes is a strict subset of SQL with clauses of this
 product's own, `EVERY` and `PROJECT`, and a count's own `FILTER (WHERE …)`: every SQL
 keyword it uses does what it does in SQL, anything else SQL offers is a parse
-error, and it writes nothing the tree cannot hold.
+error, and it writes nothing the tree cannot hold. The one difference is a value
+ending in `*` on a field the catalog marks `wildcard`, which is a start of names
+under `=`, `IN` and `NOT IN` alike (§ Names by their start).
 
 ```ebnf
 query     = "SELECT" , columns , "FROM" , table ,
@@ -510,7 +512,7 @@ is. The catalog marks each field taking one `wildcard`.
 | The `*` stands last; one anywhere else is refused | A start is the one pattern; each kernel version is a package name of its own, and a start covers them |
 | A `component` start holds three or more characters | A letter or two starts packages of every kind, so it chooses no one family |
 | A `purl` start holds `pkg:`, the type and a slash, and no version, qualifiers or second `*` | A start of a package names none of those |
-| `component` on `code_findings` and `code_moves` refuses a `*` | It names one source package, and a `*` there would keep nothing |
+| `component` on `code_findings`, `code_moves` and `code_releases` refuses a `*` | It names one source package, and a `*` there would keep nothing |
 | A name starting with the text is chosen however it continues, a separator included | One rule, read one way: `pkg:golang/github.com/sonic-*` takes `pkg:golang/github.com/sonic-net/gnmi` |
 | Capitals are ignored | Whole names match without regard to capitals |
 | A `%`, `_`, `#` or `\` in the text matches itself | The `*` is the one wildcard; package names hold `_` |

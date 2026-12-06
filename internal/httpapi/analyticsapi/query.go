@@ -780,7 +780,8 @@ func registerQuery(api huma.API, in core.Deps) {
 			"you may not read are in no count, so two people asking may get different answers.\n\n" +
 			"A query may be sent as text instead, alone in `text`: " +
 			"`SELECT severity, COUNT(*) FROM open_findings GROUP BY severity`. The text is a subset " +
-			"of SQL over one table, and every SQL keyword in it does what it does in SQL. `EVERY` is this " +
+			"of SQL over one table, and every SQL keyword in it does what it does in SQL, but a value ending in * " +
+			"on a field the catalog marks wildcard, which matches every value starting with the text before it. `EVERY` is this " +
 			"product's own: `SELECT as_of, COUNT(*) FROM backlog EVERY as_of DAY LAST 30 DAYS`, and so is `PROJECT`: " +
 			"`SELECT as_of, COUNT(*) AS open FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD 0`. " +
 			"Any other SQL, such as `OR`, `JOIN` or a subquery, is refused with 422 naming the character " +
