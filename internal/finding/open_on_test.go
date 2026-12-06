@@ -304,3 +304,56 @@ func TestClosedBeforeKeepsWhatHadLeftByThatDay(t *testing.T) {
 		}
 	})
 }
+
+func TestClosedBeforeLeavesOutAGroupWithAnOccurrenceStillOpen(t *testing.T) {
+	// CVE-2026-2 closes on one build three days back and stays open on
+	// another: it has not left, however long ago the first closed.
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		f.shipped(t, through(libnl))
+		f.applied(t, found("CVE-2026-1", libnl), found("CVE-2026-2", libnl))
+		f.applied(t, found("CVE-2026-1", libnl))
+		other := f.anotherBuild(t, "v9.9")
+		f.shippedTo(t, other, through(libnl))
+		if _, err := f.store.Apply(ctx, other, f.runOn(t, other), []finding.Reported{found("CVE-2026-2", libnl)}); err != nil {
+			t.Fatal(err)
+		}
+		day := func(n int) time.Time {
+			return time.Now().UTC().Truncate(24 * time.Hour).Add(time.Duration(n) * 24 * time.Hour)
+		}
+		if _, err := f.db.NewUpdate().Table("finding").Set(`"opened_at" = ?`, day(-5).Add(6*time.Hour)).
+			Where("TRUE").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.db.NewUpdate().Table("finding").Set(`"closed_at" = ?`, day(-3).Add(6*time.Hour)).
+			Where(`"closed_at" IS NOT NULL`).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		who := f.holding(t, access.PublicTriage)
+		filter := finding.Filter{OpenOn: new(day(-4)), ClosedBefore: new(day(-2))}
+		groups, total, err := f.store.Groups(ctx, who, f.wholeProduct(), 50, 0, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if total != 0 || len(groups) != 0 {
+			t.Errorf("closed before the day after one occurrence closed: a total of %d and a page of %d, want none",
+				total, len(groups))
+		}
+		components, err := f.store.CountComponentGroups(ctx, who, f.wholeProduct(), filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if components != 0 {
+			t.Errorf("closed before the day after one occurrence closed: %d components, want none", components)
+		}
+		// Asked without the day, the closed occurrence and the open one are
+		// both there: the group is held back by the rule alone.
+		all, err := f.store.CountComponentGroups(ctx, who, f.wholeProduct(), finding.Filter{OpenOn: new(day(-4))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if all == 0 {
+			t.Fatal("nothing was open on the day, so this checked nothing")
+		}
+	})
+}
