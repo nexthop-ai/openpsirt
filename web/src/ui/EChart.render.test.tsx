@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ECharts, getInstanceByDom } from "echarts/core";
 import type { Paint } from "./chartbase";
 import { EChart } from "./EChart";
+import type { Hit } from "./chart/counted";
 import { mounted } from "../test/mount";
 
 const mount = mounted();
@@ -216,5 +217,124 @@ describe("a chart laid out from its width", () => {
     // The same width again builds nothing.
     act(() => observed?.());
     expect(widths).toHaveLength(calls);
+  });
+});
+
+describe("a chart whose points open", () => {
+  afterEach(() => {
+    document.documentElement.removeAttribute("data-look");
+  });
+
+  // Three days of one series as [x, y] pairs, zoomed from inside the plot
+  // and by a slider beneath it.
+  const day = 24 * 60 * 60 * 1000;
+  const days = () => ({
+    animation: false,
+    grid: { left: 40, right: 20, top: 20, bottom: 60 },
+    xAxis: { type: "time" as const },
+    yAxis: { type: "value" as const },
+    dataZoom: [
+      { type: "inside" as const, moveOnMouseMove: true },
+      { type: "slider" as const, bottom: 10, height: 20 },
+    ],
+    series: [
+      {
+        id: "moves",
+        type: "line" as const,
+        name: "Fixed",
+        triggerEvent: true,
+        showSymbol: false,
+        data: [
+          [day, 3],
+          [2 * day, 1],
+          [3 * day, 4],
+        ],
+      },
+    ],
+  });
+
+  function drawn(onPick: (hit: Hit) => void, onRange?: (hits: Hit[]) => void) {
+    mount.render(
+      <EChart build={days} label="Fixed" height={300} onPick={onPick} onRange={onRange} />,
+    );
+    const host = mount.host().querySelector<HTMLElement>(".echart");
+    const chart = host && getInstanceByDom(host);
+    if (!chart) throw new Error("no chart was drawn");
+    return chart;
+  }
+
+  // The pixel a point of the series sits at.
+  const at = (chart: ECharts, x: number, y: number) =>
+    chart.convertToPixel({ seriesIndex: 0 }, [x, y]) as number[];
+
+  // A press, a move and a release through the chart's own handler.
+  function pressed(chart: ECharts, kind: string, x: number, y: number) {
+    const handler = chart.getZr().handler as unknown as Record<string, (event: unknown) => void>;
+    act(() => {
+      const raw = { type: kind, preventDefault: () => {}, stopPropagation: () => {} };
+      handler[kind]?.({ ...raw, zrX: x, zrY: y, offsetX: x, offsetY: y, event: raw });
+    });
+  }
+
+  it("opens the point nearest a click on its line between points", () => {
+    const onPick = vi.fn();
+    const chart = drawn(onPick);
+    const [x1 = 0, y1 = 0] = at(chart, day, 3);
+    const [x2 = 0, y2 = 0] = at(chart, 2 * day, 1);
+    // Three quarters of the way from the first point to the second.
+    const [x, y] = [x1 + ((x2 - x1) * 3) / 4, y1 + ((y2 - y1) * 3) / 4];
+    pressed(chart, "mousemove", x, y);
+    pressed(chart, "mousedown", x, y);
+    pressed(chart, "mouseup", x, y);
+    pressed(chart, "click", x, y);
+    expect(onPick).toHaveBeenCalledWith({ seriesIndex: 0, seriesId: "moves", dataIndex: 1 });
+  });
+
+  it("opens every point inside a range dragged across the plot, and nothing from a slider drag", () => {
+    const onPick = vi.fn();
+    const onRange = vi.fn();
+    const chart = drawn(onPick, onRange);
+    const [x1 = 0] = at(chart, day, 3);
+    const [x2 = 0] = at(chart, 2 * day, 1);
+    const [x3 = 0] = at(chart, 3 * day, 4);
+    const [, middle = 0] = at(chart, day, 2);
+    // From between the first two points to past the last.
+    pressed(chart, "mousedown", (x1 + x2) / 2, middle);
+    pressed(chart, "mousemove", x3 + 2, middle);
+    pressed(chart, "mouseup", x3 + 2, middle);
+    pressed(chart, "click", x3 + 2, middle);
+    expect(onRange).toHaveBeenCalledWith([
+      { seriesIndex: 0, seriesId: "moves", dataIndex: 1 },
+      { seriesIndex: 0, seriesId: "moves", dataIndex: 2 },
+    ]);
+    expect(onPick).not.toHaveBeenCalled();
+
+    onRange.mockClear();
+    const slider = chart.getHeight() - 20;
+    pressed(chart, "mousedown", x1, slider);
+    pressed(chart, "mousemove", x2, slider);
+    pressed(chart, "mouseup", x2, slider);
+    expect(onRange).not.toHaveBeenCalled();
+  });
+
+  it("keeps a drag from panning after a change of look", async () => {
+    const chart = drawn(vi.fn(), vi.fn());
+    const panning = () =>
+      (chart.getOption() as { dataZoom: { moveOnMouseMove?: boolean }[] }).dataZoom[0]
+        ?.moveOnMouseMove;
+    expect(panning()).toBe(false);
+    document.documentElement.setAttribute("data-look", "dark");
+    await act(async () => {});
+    expect(panning()).toBe(false);
+  });
+
+  it("says each point a key moves to", () => {
+    const chart = drawn(vi.fn());
+    expect(chart).toBeTruthy();
+    const host = mount.host().querySelector<HTMLElement>(".echart");
+    act(() => {
+      host?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    });
+    expect(mount.host().querySelector("[aria-live]")?.textContent).toBe("Fixed, 1970-01-03, 1");
   });
 });

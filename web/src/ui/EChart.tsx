@@ -1,7 +1,7 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { BarChart, HeatmapChart, LineChart, PieChart } from "echarts/charts";
 import {
   DataZoomInsideComponent,
@@ -121,7 +121,7 @@ function restore(drawn: ECharts, reading: Reading) {
 }
 
 // A series' points as the chart holds them, by its place.
-type Held = { id?: string; type?: string; data?: unknown[] };
+type Held = { id?: string; name?: string; type?: string; data?: unknown[] };
 
 function heldSeries(drawn: ECharts): Held[] {
   return ((drawn.getOption() as { series?: Held[] }).series ?? []).map((each) => each ?? {});
@@ -135,6 +135,23 @@ function pointsOf(series: Held | undefined): unknown[] {
 // The x a point sits at, where it is an [x, y] pair.
 function xOf(point: unknown): number | undefined {
   return Array.isArray(point) && typeof point[0] === "number" ? point[0] : undefined;
+}
+
+// readout is a point as a key reaches it: its series, where it sits, and
+// its count.
+function readout(series: Held | undefined, index: number): string {
+  const point = pointsOf(series)[index];
+  const value = (point as { value?: unknown } | null)?.value ?? point;
+  const [at, count] = Array.isArray(value) ? value : [undefined, value];
+  const where =
+    typeof at === "number"
+      ? new Date(at).toISOString().slice(0, 10)
+      : at === undefined
+        ? ""
+        : String(at);
+  return [series?.name, where, count === undefined || count === null ? "" : String(count)]
+    .filter((part) => part)
+    .join(", ");
 }
 
 // The point of a series nearest an x, for a click on a line between points.
@@ -222,6 +239,9 @@ export function EChart({
   const ranged = useRef(onRange);
   // The point a key last moved to, by series and index.
   const cursor = useRef<{ series: number; index: number } | null>(null);
+  // What a key last moved to, said to a screen reader: the image's own
+  // readout is a tooltip inside it, which none reads.
+  const [said, say] = useState("");
   useEffect(() => {
     picked.current = onPick;
     ranged.current = onRange;
@@ -254,7 +274,12 @@ export function EChart({
         if (x !== undefined) index = nearest(heldSeries(drawn)[hit.seriesIndex], x);
       }
       if (index < 0) return;
-      picked.current({ seriesIndex: hit.seriesIndex, seriesId: hit.seriesId, dataIndex: index });
+      // A click on a line carries no series id, so it is read from the series.
+      picked.current({
+        seriesIndex: hit.seriesIndex,
+        seriesId: hit.seriesId ?? heldSeries(drawn)[hit.seriesIndex]?.id,
+        dataIndex: index,
+      });
     });
     // A drag across the plot: where it started, and whether it went far
     // enough to be one, which the click its release sends then ignores.
@@ -263,7 +288,15 @@ export function EChart({
     const zr = drawn.getZr();
     zr.on("mousedown", (event) => {
       dragged = false;
-      pressed = ranged.current ? event.offsetX : null;
+      // A press on the slider, a legend or the toolbox is no range, and a
+      // touch scrolls the page.
+      const touched = (event.event as Event | undefined)?.type === "touchstart";
+      pressed =
+        ranged.current &&
+        !touched &&
+        drawn.containPixel({ gridIndex: "all" }, [event.offsetX, event.offsetY])
+          ? event.offsetX
+          : null;
     });
     zr.on("mousemove", (event) => {
       if (pressed === null || Math.abs(event.offsetX - pressed) < DRAG) return;
@@ -291,9 +324,15 @@ export function EChart({
       );
       if (hits.length > 0) ranged.current(hits);
     });
+    // Merged into what is drawn, an option turns panning back on, so a chart
+    // taking ranges takes them again after each.
+    const merged = () => {
+      drawn.setOption(draw());
+      if (ranged.current) draggable(drawn);
+    };
     // A change of look keeps the zoom and the series switched off: the
     // option is merged into what is drawn, and only its colors differ.
-    const unwatchLook = watchLook(() => drawn.setOption(draw()));
+    const unwatchLook = watchLook(merged);
     // Paper takes the light tokens, the whole span, every series and no
     // controls, at a width the page holds; what the reader had set comes back
     // with the screen.
@@ -321,7 +360,7 @@ export function EChart({
       resized = new ResizeObserver(() => {
         const was = drawn.getWidth();
         drawn.resize(size());
-        if (drawn.getWidth() !== was) drawn.setOption(draw());
+        if (drawn.getWidth() !== was) merged();
       });
       resized.observe(at);
     }
@@ -395,26 +434,35 @@ export function EChart({
     event.preventDefault();
     cursor.current = next;
     drawn.dispatchAction({ type: "showTip", seriesIndex: next.series, dataIndex: next.index });
+    say(readout(held[next.series], next.index));
   };
 
   return (
-    <div
-      ref={host}
-      className={onPick ? "echart picks" : "echart"}
-      role="img"
-      aria-label={label}
-      style={{ height }}
-      {...(onPick
-        ? {
-            tabIndex: 0,
-            "aria-keyshortcuts": "ArrowLeft ArrowRight ArrowUp ArrowDown Enter",
-            onKeyDown: stepped,
-            onBlur: () => {
-              cursor.current = null;
-              chart.current?.dispatchAction({ type: "hideTip" });
-            },
-          }
-        : {})}
-    />
+    <>
+      <div
+        ref={host}
+        className={onPick ? "echart picks" : "echart"}
+        role="img"
+        aria-label={label}
+        style={{ height }}
+        {...(onPick
+          ? {
+              tabIndex: 0,
+              "aria-keyshortcuts": "ArrowLeft ArrowRight ArrowUp ArrowDown Enter",
+              onKeyDown: stepped,
+              onBlur: () => {
+                cursor.current = null;
+                say("");
+                chart.current?.dispatchAction({ type: "hideTip" });
+              },
+            }
+          : {})}
+      />
+      {onPick && (
+        <span className="echart-said" aria-live="polite">
+          {said}
+        </span>
+      )}
+    </>
   );
 }

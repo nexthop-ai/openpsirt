@@ -362,7 +362,10 @@ layer's query, the count, the period and the series' values.
 | A count by build date and a count of a code finding table open as any other | Each table a chart reads has a list |
 | A release's count in a state links to that state's code findings list, ahead of its own list | The code findings list is the screen a state is worked from |
 | On a chart of moves a drag inside the plot draws a range and opens it; the Ctrl wheel and the slider zoom it | A drag cannot both pan and pick a range |
+| A press on the slider, a legend or the toolbox, or a touch, draws no range, and a drag stays no pan after a change of look or width | The slider zooms, and a swipe scrolls the page |
+| A click on a line between points names its series as a click on a point does | A line's own event carries no series id |
 | A chart that opens counts is in the tab order; Left and Right move along a series, Up and Down between series, each showing its readout, and Enter opens the point | A count reached only by pointer is no count a keyboard reaches |
+| Each point a key moves to is said in a polite live region beside the chart: its series, where it sits and its count | The readout is a tooltip inside an image, which no screen reader reads |
 | A number opens as a link | |
 | Every count of a chart's table is a link to its list, but one in a running total | The table is the chart's text equivalent |
 
@@ -438,8 +441,9 @@ descriptions define names for the API and are never a hover here.
 | "a layer over the first query" | Each refusal |
 | "a chart's link" | The definition written and read back; a missing type and panel; a display edited by hand keeping only what the form offers; the bound in characters |
 | "the burndown written as a query and a display" | The burndown drawn from its definition in every projection case, with the series names its query gives, where its legends, panels, titles and slider sit and the id and click target of each series set aside |
-| "a click on a chart over time", "a click on a chart of what is open", "small multiples", "a range dragged across moves", "a chart's table" | Every drawn point of a series over time names its layer, count, period and value; a running total, a chart by build date and one of code findings name nothing; a bar's step and part, a heatmap cell, a ring slice skipping an empty value, a number, a table row, a line of small multiples; a range from its first period inside to its last |
-| "a chart whose counts open" | A chart in the tab order whose keys and Enter open the point moved to; a chart of code findings out of it |
+| "a click on a chart over time", "a click on a chart of what is open", "small multiples", "a range dragged across moves", "a chart's table" | Every drawn point of a series over time names its layer, count, period and value; a running total names nothing, and a chart by build date or of code findings opens as any other; a bar's step and part, a heatmap cell, a ring slice skipping an empty value, a number, a table row, a line of small multiples; a range from its first period inside to its last |
+| "a chart whose counts open" | A chart in the tab order whose keys and Enter open the point moved to; a chart of a table no list is read from out of it |
+| "a chart whose points open" | Through the chart's own pointer handler: a click on a line between points opens the nearest, with its series; a drag across the plot opens every point inside it and no click; a drag on the slider opens nothing; a change of look leaves a drag no pan; a key's point is said in the live region |
 | "a chart of several panels over time" | In every burndown projection case: each panel's legend lists exactly that panel's series and marks, every series in one legend, each legend one scrolling line clear of every panel and above its own, and a panel's title above its legend |
 | "draws the trend, severity over time and the ring in their places", "keeps the trend in its place at a product with releases, and adds a panel of the releases" | Each home panel by its heading and place: the table, the time column and window or the breakdown, and each series drawn with its kind; the trend at a product with releases, and the release panel there alone |
 | "a chart's link" keys and bound | A series key or a value of any spelling read as the display's own, a trailing space kept, and the bound a link holds |
