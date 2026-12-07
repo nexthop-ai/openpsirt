@@ -11,9 +11,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/uptrace/bun"
 
+	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
 	"github.com/nexthop-ai/openpsirt/internal/setting"
 )
@@ -158,11 +160,13 @@ func TestQueriesAskedTogetherWorkOutWhatTheyShareOnce(t *testing.T) {
 			// A backlog and its moves by build date read one trend.
 			{togetherQueries[4], togetherQueries[5]},
 		} {
-			alone := counted.reading(t, over, "/v1/query", pair[0])
+			// A backlog alone reads only what is open at its first period's
+			// end; asked beside its moves it reads what they read alone.
+			alone := counted.reading(t, over, "/v1/query", pair[1])
 			both := counted.reading(t, over, "/v1/queries", `{"queries":[`+pair[0]+`,`+pair[1]+`]}`)
 			if alone == 0 || both != alone {
 				t.Errorf("%s read findings in %d statements alone and %d with %s, want the same",
-					pair[0], alone, both, pair[1])
+					pair[1], alone, both, pair[0])
 			}
 		}
 	})
@@ -208,5 +212,45 @@ func TestARequestPastTheMostAnyRequestHoldsIsRefused(t *testing.T) {
 		set := httpapitest.AsPerson(t, r, "admin", http.MethodPut, "/v1/settings/"+setting.QueryBatch,
 			`{"value":"`+strconv.Itoa(setting.MostQueryBatch+1)+`"}`)
 		httpapitest.RefusedWith(t, set, http.StatusUnprocessableEntity)
+	})
+}
+
+// A backlog asked alone reads only the moments open at its first period's
+// end. Asked beside its moves, both read the whole burndown, and each answers
+// as it does alone: CVE-2026-9999 opened forty days back and left inside the
+// first week, a move the narrower read never holds.
+func TestABacklogAndItsMovesAskedTogetherEachAnswerAsAlone(t *testing.T) {
+	backlog := `{"text":"SELECT as_of, severity, COUNT(*) FROM backlog WHERE product = 'mine' EVERY as_of WEEK LAST 4 WEEKS GROUP BY severity"}`
+	moves := `{"text":"SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'mine' EVERY moved_at WEEK LAST 4 WEEKS GROUP BY move"}`
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		ctx := t.Context()
+		if _, err := r.DB.DB.NewUpdate().Table("finding").
+			Set(`"opened_at" = ?`, time.Now().UTC().AddDate(0, 0, -40)).
+			Where("1 = 1").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.DB.DB.NewUpdate().Table("finding").
+			Set(`"closed_at" = ?`, time.Now().UTC().AddDate(0, 0, -26)).
+			Set(`"closed_because" = ?`, finding.Unexplained).
+			Where(`"vulnerability_id" IN (SELECT "id" FROM "vulnerability" WHERE "identifier" = ?)`, "CVE-2026-9999").
+			Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		together := askTogether(t, r, "private", backlog, moves)
+		for i, q := range []string{backlog, moves} {
+			alone := httpapitest.AsPerson(t, r, "private", http.MethodPost, "/v1/query", q)
+			if alone.Code != http.StatusOK || together.Answers[i].Status != http.StatusOK {
+				t.Fatalf("%s answered %d alone and %d together", q, alone.Code, together.Answers[i].Status)
+			}
+			if !sameJSON(t, together.Answers[i].Answer, alone.Body.Bytes()) {
+				t.Errorf("%s answered differently together:\n%s\nand alone:\n%s", q, together.Answers[i].Answer,
+					alone.Body.String())
+			}
+		}
+		if !strings.Contains(string(together.Answers[1].Answer), `"left_not_done",1]`) {
+			t.Errorf("the moves hold no departure, so nothing here needed the whole burndown: %s",
+				together.Answers[1].Answer)
+		}
 	})
 }
