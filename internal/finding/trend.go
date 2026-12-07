@@ -4,6 +4,7 @@
 package finding
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -335,7 +336,28 @@ func (s *Store) momentsOf(ctx context.Context, narrow trendNarrowing, within Wit
 	if err := s.nameComponents(ctx, rows); err != nil {
 		return nil, err
 	}
-	return chosen(rows, within), nil
+	return byKey(chosen(rows, within)), nil
+}
+
+// byKey is rows in the order of their issue at a component, each key's rows
+// in the order read. The reads group with the opening time first, so the rows
+// arrive in no order of their key, and the walks over them sort by it; the
+// keys are sorted here and each row moved once, because a row is wide: sorted
+// by moving rows, a burndown of the chart estate spent 0.21 s of 1.14 s on
+// PostgreSQL (design-docs/analytics-measurements.md § Moments from the group
+// index).
+func byKey(rows []trendRow) []trendRow {
+	keys := make([]trendKey, len(rows))
+	at := make([]int32, len(rows))
+	for i := range rows {
+		keys[i], at[i] = rows[i].key(), int32(i) //nolint:gosec // a read holds far fewer rows than an int32 counts
+	}
+	slices.SortStableFunc(at, func(a, b int32) int { return keys[a].compare(keys[b]) })
+	out := make([]trendRow, len(rows))
+	for i, from := range at {
+		out[i] = rows[from]
+	}
+	return out
 }
 
 // readMoments is one read of the reduced moments of the builds' chunks, kept
@@ -406,8 +428,17 @@ func (s *Store) readMoments(ctx context.Context, narrow trendNarrowing, chunks [
 // The group index holds the fix columns, so with fixes the moments are still
 // read from the index alone (design-docs/analytics-measurements.md § A
 // twenty-two build estate).
+//
+// The opening time leads the grouping, because no index follows the build
+// with it. Grouped with the issue first, SQLite reads a build through the
+// index on the run that opened each finding, for the order it gives the
+// issue, and fetches every finding from the table: 4.5 s against 2.0 s for
+// the demo's moments. Grouped with the closing time first, PostgreSQL sorts
+// further on the group index's order, 510 to 531 ms against 491 to 500 for a
+// burndown's (design-docs/analytics-measurements.md § Moments from the group
+// index).
 func (s *Store) buildMoments(builds []int64, byBuild, fixes bool) *bun.SelectQuery {
-	group := `"f"."vulnerability_id", "f"."component_id", "f"."opened_at", "f"."opened_run_id", "f"."closed_at", "f"."closed_because", "st"."product_id"`
+	group := `"f"."opened_at", "f"."vulnerability_id", "f"."component_id", "f"."opened_run_id", "f"."closed_at", "f"."closed_because", "st"."product_id"`
 	build := `MIN("f"."build_id") AS "build_id"`
 	if byBuild {
 		group += `, "f"."build_id"`
@@ -608,6 +639,13 @@ type trendKey struct {
 	component     string
 }
 
+func (k trendKey) compare(o trendKey) int {
+	if c := cmp.Compare(k.vulnerability, o.vulnerability); c != 0 {
+		return c
+	}
+	return strings.Compare(k.component, o.component)
+}
+
 func (k trendKey) less(o trendKey) bool {
 	if k.vulnerability != o.vulnerability {
 		return k.vulnerability < o.vulnerability
@@ -630,6 +668,13 @@ func (r trendRow) key() trendKey {
 // The closures are reduced on the finding's own columns, the latest of each
 // build, component and reason, and named after: grouped on the component's
 // names, PostgreSQL sorted every closed finding of the issues on disk.
+//
+// The issues are named presentBeforeIssues to a statement. Every statement
+// reads each build's whole history before the window, the issues being a
+// filter on it, so a statement per BatchSize issues read that history once
+// per batch: four statements of 485 ms together against one of 234 ms for a
+// 12-week backlog of the chart estate on PostgreSQL
+// (design-docs/analytics-measurements.md § Closures before the window).
 func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within Within, since time.Time,
 	pairs []trendKey) (map[trendKey]*trendRow, error) {
 
@@ -642,8 +687,8 @@ func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within
 		}
 	}
 	out := map[trendKey]*trendRow{}
-	for start := 0; start < len(issues); start += database.BatchSize {
-		chunk := issues[start:min(start+database.BatchSize, len(issues))]
+	for start := 0; start < len(issues); start += presentBeforeIssues {
+		chunk := issues[start:min(start+presentBeforeIssues, len(issues))]
 		q := s.db.NewSelect().
 			TableExpr(`"finding" AS "f"`).
 			Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
@@ -678,6 +723,11 @@ func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within
 	}
 	return out, nil
 }
+
+// presentBeforeIssues is how many issues one read of the closures before a
+// window names. A list of 10,000 identifiers is about 100 KB of statement,
+// far inside the smallest cap database.BatchSize describes.
+var presentBeforeIssues = 20 * database.BatchSize
 
 // lastClosure is the row of an issue at a component that closed last at or
 // before a moment, among those read in the window and the one closed before

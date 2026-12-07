@@ -24,6 +24,8 @@ Benchmark runs behind the analytics rules.
 - [Lists behind a count](#lists-behind-a-count)
 - [The upload a run read](#the-upload-a-run-read)
 - [Disclosure dates and fitted pace](#disclosure-dates-and-fitted-pace)
+- [Moments from the group index](#moments-from-the-group-index)
+- [Closures before the window](#closures-before-the-window)
 
 ## Early grouping
 
@@ -1031,3 +1033,74 @@ all published before their builds. The burndown answers differ, by the pace.
 Differences in both directions are within the host's run-to-run spread: a
 build's backlog screen by scan date, which neither change reads, moves by a
 sixth on PostgreSQL and a fifth on MariaDB, in opposite directions.
+
+## Moments from the group index
+
+Justifies the moments grouped with the opening time first and put in the order
+of their issue at a component after (`design-docs/analytics.md` § Computed on
+demand).
+
+### Shape
+
+| Engine | Data | Each figure |
+|---|---|---|
+| SQLite | A copy of the demo `make demo` builds: two builds of the SONiC image, each holding three uploads, 1,198,372 findings, 295,473 open, 10,546 issues | Median of three requests |
+| PostgreSQL 16, MariaDB 11.4 | The estate of § Charts against v0.15.0, each server on a disk-backed volume with 1 GB of buffers | Median of five requests |
+
+Every request went through the handler as one reader, the screen's chart
+queries in one request where a screen sends them so. Two rounds, before then
+after, each engine alone on a shared host; each cell is the first round, then
+the second, in milliseconds. Every answer was the same before and after.
+
+### Results
+
+| Read | Engine | Before | After |
+|---|---|--:|--:|
+| `backlog` by `as_of`, a week, the last 12 weeks | SQLite | 4,799 and 5,128 | 2,354 and 2,320 |
+| | PostgreSQL 16 | 854 and 894 | 595 and 598 |
+| | MariaDB 11.4 | 1,885 and 1,859 | 1,270 and 1,178 |
+| `backlog` by `as_of`, a day, the last 90 days | SQLite | 4,795 and 5,289 | 2,309 and 2,303 |
+| | PostgreSQL 16 | 855 and 920 | 627 and 634 |
+| | MariaDB 11.4 | 1,950 and 2,019 | 1,264 and 1,232 |
+| Home, its three charts | SQLite | 5,075 and 5,585 | 2,448 and 2,479 |
+| | PostgreSQL 16 | 309 and 324 | 304 and 287 |
+| | MariaDB 11.4 | 468 and 485 | 516 and 477 |
+| Burndown, its two charts | SQLite | 5,227 and 5,433 | 2,735 and 2,715 |
+| | PostgreSQL 16 | 1,044 and 1,098 | 1,075 and 1,028 |
+| | MariaDB 11.4 | 1,765 and 1,690 | 1,799 and 1,796 |
+| The moments of the 12-week backlog, alone | SQLite | 4,496 and 4,801 | 2,047 and 2,058 |
+
+On the servers, the 12-week and 90-day backlogs after also read the closures
+before the window as § Closures before the window describes.
+
+| Reading | Detail |
+|---|---|
+| Grouped with the issue first | SQLite reads each build through the index on the run that opened a finding, `SEARCH f USING INDEX finding_opened_run_idx (build_id=?)`, and fetches all 1,198,372 findings from the table, which took half the statement's time |
+| Grouped with the closing time first | SQLite reads the group index alone, and so does PostgreSQL, which then sorts further on the index's order rather than grouping in memory: the burndown's moments took 510 to 531 ms against 505 to 513 grouped with the issue first and 491 to 500 with the opening time first, three runs each |
+| Grouped with the opening time first | No index follows the build with it, so neither engine reads one for its order. SQLite reads the group index alone: one build's moments, read alone, in 1.18 s against 1.02 with the closing time first and 2.99 with the issue first. MariaDB took 1.25 to 1.32 s for the burndown's moments against 1.19 to 1.27, three runs each |
+| The order of the moments | The walks over the moments sort them by issue at a component. Sorting the wide rows took 0.11 s of a burndown on PostgreSQL grouped with the issue first, and 0.21 s of 1.14 s grouped with the opening time first. Sorting the keys and moving each row once, the burndown took 1.04 and 1.07 s against 1.00 and 1.03 before |
+| The demo's windows | Its three uploads a build were applied on one day, so every closure fell on that day and every window holds the whole history: a one-day window reads what twelve weeks read. On the estate, whose history spreads over 600 days, `as_of` over the last day took 0.32 s on PostgreSQL against 1.06 s over the whole history |
+| SQLite's settings | A page cache of 128 MB took the moments' requests about a fifth faster, and temporary storage in memory an eighth; neither is set, because SQLite runs development and the demo |
+
+## Closures before the window
+
+Justifies whether an issue was present before the window read for up to 10,000
+issues a statement (`design-docs/analytics.md` § Computed on demand). The
+shape and runs are those of § Moments from the group index; each cell is the
+first round, then the second, in milliseconds.
+
+| Read | Engine | 500 issues a statement | 10,000 issues a statement |
+|---|---|--:|--:|
+| The closures before a 12-week window | PostgreSQL 16 | 485 and 528, four statements | 234 and 236, one |
+| | MariaDB 11.4 | 1,296 and 1,281, four statements | 644 and 610, one |
+| The closures before a 90-day window | PostgreSQL 16 | 483 and 530, four statements | 289 and 290, one |
+| The backlog by `as_of` over the last 12 weeks, whole | PostgreSQL 16 | 854 and 894 | 595 and 598 |
+| | MariaDB 11.4 | 1,885 and 1,859 | 1,270 and 1,178 |
+
+| Reading | Detail |
+|---|---|
+| Each statement reads the same history | PostgreSQL reads each build's findings closed before the window through the group index and keeps the issues named: 22,500 a build read for 5,092 kept, once per statement |
+| The demo | Its history before any window is empty, so the closures took 27 ms in two statements against 28 ms in 21 |
+| One statement reading every issue | 266 ms on PostgreSQL for the 12-week window, returning 83,808 rows against 18,644 for one statement of 500; naming the issues keeps the answer to the issues asked about |
+| The statement's size | 10,000 identifiers are about 100 KB of statement, inside the smallest statement cap `database.BatchSize` describes |
+
