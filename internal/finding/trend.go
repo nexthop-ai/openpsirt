@@ -165,6 +165,9 @@ type trendRow struct {
 	// is the earliest day a fixed version of one of them became available.
 	FixUnplaced int        `bun:"fix_unplaced"`
 	FixedFrom   *time.Time `bun:"fixed_from"`
+	// Published is the issue's publication date, read for the trend by build
+	// date alone; nil where the issue has none.
+	Published *time.Time `bun:"published_at"`
 }
 
 // fixedAt is whether one of the moment's findings had a fixed version at a
@@ -363,6 +366,12 @@ func (s *Store) readMoments(ctx context.Context, narrow trendNarrowing, chunks [
 	if fixes {
 		outer = outer.ColumnExpr(`"grouped"."fix_unplaced" AS "fix_unplaced"`).
 			ColumnExpr(`"grouped"."fixed_from" AS "fixed_from"`)
+	}
+	if byBuild {
+		// A trend by build date counts an issue from its publication where
+		// that is after the build time (design-docs/analytics-program.md
+		// § Build date axis).
+		outer = outer.ColumnExpr(`"v"."published_at" AS "published_at"`)
 	}
 	if err := outer.
 		TableExpr(`(?) AS "grouped"`, moments).

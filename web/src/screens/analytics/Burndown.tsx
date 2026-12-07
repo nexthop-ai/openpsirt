@@ -242,7 +242,7 @@ export function Burndown() {
                 <p className="hint">
                   {(projected?.start ?? 0) > 0 &&
                     `${(projected?.start ?? 0).toLocaleString()} at the start of day 0, ${(projected?.targets?.find((target) => target.measure)?.start ?? 0).toLocaleString()} with no fix. `}
-                  Pace: the last {projection.days} days. Once per issue in each package.{" "}
+                  Pace: fitted over {projection.days} days. Once per issue in each package.{" "}
                   <span className="noprint">
                     Moves: <Downloads href={movesFile} inline />
                   </span>

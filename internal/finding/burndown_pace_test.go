@@ -31,46 +31,34 @@ func (f *fixture) fixedOn(t *testing.T, n int, at time.Time) {
 	}
 }
 
-func TestThePaceIsTheLinesOwnFallOverTheWindow(t *testing.T) {
+func TestThePaceIsTheBestFitFallOverEveryDayDrawn(t *testing.T) {
+	// Twelve issues from a first scan forty days back; every day since day 0
+	// is read. A lump of eight fixes converges; the same lump with another
+	// build's first scan of five after it reads the same pace, the mark taken
+	// out; eight closures that are no progress read no pace at all.
+	lump := func(t *testing.T, f *fixture) { f.fixedOn(t, 8, ago(5)) }
 	for name, c := range map[string]struct {
 		moved      func(t *testing.T, f *fixture)
-		from, to   int
-		marks      int
+		to, marks  int
 		converging bool
-		// days is how many days from today the line reaches zero, where it
-		// converges.
-		days int
-		// departed is how many left, not done five days back.
-		departed int
+		departed   int
 	}{
-		// One lump of eight fixes five days back: the line falls by eight
-		// over the fourteen days, and the four left take seven more.
-		"a drop inside the window": {func(t *testing.T, f *fixture) {
-			f.fixedOn(t, 8, ago(5))
-		}, 12, 4, 0, true, 7, 0},
-		// The same lump sixteen days back is before the window, which
-		// holds a flat line.
-		"a drop just outside the window": {func(t *testing.T, f *fixture) {
-			f.fixedOn(t, 8, ago(16))
-		}, 4, 4, 0, false, 0, 0},
-		// The same lump, then another build's first scan bringing five in:
-		// the mark is taken out, and the pace is the lump's alone.
-		"a first scan inside the window": {func(t *testing.T, f *fixture) {
-			f.fixedOn(t, 8, ago(5))
+		// Day 0 is the first scan's, which brings the twelve in as a mark.
+		"a lump of fixes": {lump, 4, 12, true, 0},
+		"a lump, then a first scan": {func(t *testing.T, f *fixture) {
+			lump(t, f)
 			other := f.anotherVariant(t, "mellanox")
 			var reported []finding.Reported
 			for i := range 5 {
 				reported = append(reported, found(fmt.Sprintf("CVE-2026-%d", 200+i), teamd))
 			}
 			f.scannedOn(t, other, twoConsumers(), ago(3), reported...)
-		}, 12, 9, 5, true, 16, 0},
-		// Eight closures that are no fix five days back: every one is left,
-		// not done, and the line's fall is the pace.
-		"a drop all left, not done": {func(t *testing.T, f *fixture) {
+		}, 9, 17, true, 0},
+		"a lump left, not done": {func(t *testing.T, f *fixture) {
 			for i := range 8 {
 				f.closeIt(t, fmt.Sprintf("CVE-2026-%d", 100+i), finding.Unexplained, ago(5))
 			}
-		}, 12, 4, 0, true, 7, 8},
+		}, 4, 4, false, 8},
 	} {
 		t.Run(name, func(t *testing.T) {
 			each(t, func(t *testing.T, f *fixture) {
@@ -81,23 +69,55 @@ func TestThePaceIsTheLinesOwnFallOverTheWindow(t *testing.T) {
 					t.Errorf("five days back %d left, not done, want %d", p.Departed, c.departed)
 				}
 				ahead := projectedFrom(b, 0)
-				if ahead.From != c.from || ahead.To != c.to || ahead.Marks != c.marks ||
-					ahead.Converging != c.converging || ahead.Days != finding.ProjectionDays {
-					t.Fatalf("projected %+v, want %d to %d, %+d by marks, converging %v, over %d days",
-						ahead, c.from, c.to, c.marks, c.converging, finding.ProjectionDays)
+				if ahead.Days != len(b.Points) || ahead.From != 0 || ahead.To != c.to || ahead.Marks != c.marks ||
+					ahead.Converging != c.converging {
+					t.Fatalf("projected %+v, want 0 to %d, %+d by marks, converging %v, over all %d days",
+						ahead, c.to, c.marks, c.converging, len(b.Points))
 				}
 				if !c.converging {
-					if ahead.ReachedOn != nil {
-						t.Errorf("a flat window reaches zero on %v, want no date", ahead.ReachedOn)
+					if ahead.PerDay != 0 || ahead.ReachedOn != nil {
+						t.Errorf("a line flat but for closures that are no progress paced %v and reached %v, want none",
+							ahead.PerDay, ahead.ReachedOn)
 					}
 					return
 				}
-				if want := 8.0 / finding.ProjectionDays; math.Abs(ahead.PerDay-want) > 1e-9 {
-					t.Errorf("the pace is %v a day, want the lump of eight over the window, %v", ahead.PerDay, want)
+				// The lump alone, fitted over every day: the same line with
+				// or without the mark.
+				alone, marks := make([]int, len(b.Points)+1), make([]int, len(b.Points))
+				marks[0] = 12
+				for i := 1; i < len(alone); i++ {
+					alone[i] = 12
+					if b.Points[i-1].At.After(ago(5)) {
+						alone[i] = 4
+					}
 				}
-				want := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, c.days)
-				if ahead.ReachedOn == nil || ahead.ReachedOn.Sub(want).Abs() > 24*time.Hour {
-					t.Errorf("reaches zero on %v, want about %s", ahead.ReachedOn, want.Format(time.DateOnly))
+				want := finding.Projected(alone, marks, 0, 0, b.Now)
+				if math.Abs(ahead.PerDay-want.PerDay) > 1e-9 || ahead.PerDay <= 0 {
+					t.Errorf("the pace is %v a day, want the lump's own fitted fall, %v", ahead.PerDay, want.PerDay)
+				}
+			})
+		})
+	}
+}
+
+func TestAPaceWindowReadsOnlyItsLatestDays(t *testing.T) {
+	// PACE LAST 14 DAYS: a lump of eight fixes five days back is inside it
+	// and converges; sixteen days back it is before it, and the window holds a
+	// flat line.
+	for name, c := range map[string]struct {
+		back, from int
+		converging bool
+	}{
+		"a lump inside": {5, 12, true},
+		"a lump before": {16, 4, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			each(t, func(t *testing.T, f *fixture) {
+				f.twelveIssues(t)
+				f.fixedOn(t, 8, ago(c.back))
+				ahead := projectedOver(f.burndown(t, "", finding.Within{}), 14, 0)
+				if ahead.Days != 14 || ahead.From != c.from || ahead.To != 4 || ahead.Converging != c.converging {
+					t.Errorf("projected %+v, want %d to 4 over 14 days, converging %v", ahead, c.from, c.converging)
 				}
 			})
 		})
@@ -111,8 +131,8 @@ func TestAnInventoryPutRightInsideTheWindowNetsToNothingInThePace(t *testing.T) 
 		removed, restored time.Time
 		from, to, marks   int
 	}{
-		// Both inside the window: the line is flat, the departure and the
-		// return are both in the pace, and nothing is taken out.
+		// Both inside the window: the line is flat, and the departure not
+		// done and the return are both taken out, netting to nothing.
 		"removed and restored inside": {ago(5), ago(4), 12, 12, 0},
 		// Removed before the window and restored inside it: the line rises
 		// by twelve, all of it the return, which is taken out.
@@ -131,7 +151,7 @@ func TestAnInventoryPutRightInsideTheWindowNetsToNothingInThePace(t *testing.T) 
 				if p := pointOn(t, b, c.restored); p.Restored != 12 {
 					t.Fatalf("the day libnl came back counted %d restored, want twelve", p.Restored)
 				}
-				ahead := projectedFrom(b, 0)
+				ahead := projectedOver(b, 14, 0)
 				if ahead.From != c.from || ahead.To != c.to || ahead.Marks != c.marks || ahead.PerDay != 0 ||
 					ahead.Converging || ahead.ReachedOn != nil {
 					t.Errorf("projected %+v, want %d to %d, %+d by marks, no pace and no date",
@@ -140,4 +160,29 @@ func TestAnInventoryPutRightInsideTheWindowNetsToNothingInThePace(t *testing.T) 
 			})
 		})
 	}
+}
+
+func TestAFixThatCameBackNetsToNothingInThePace(t *testing.T) {
+	// Eight of the twelve are fixed six days back and found again three days
+	// back: the departure is not done, and the return it reverses is taken
+	// out with it, so the line between reads no pace.
+	each(t, func(t *testing.T, f *fixture) {
+		f.twelveIssues(t)
+		f.fixedOn(t, 8, ago(6))
+		var reported []finding.Reported
+		for i := range 12 {
+			reported = append(reported, found(fmt.Sprintf("CVE-2026-%d", 100+i), libnl))
+		}
+		f.scannedAt(t, twoConsumers(), ago(3), reported...)
+		b := f.burndown(t, "", finding.Within{})
+		if p := pointOn(t, b, ago(6)); p.Departed != 8 {
+			t.Fatalf("six days back %d left, not done, want eight", p.Departed)
+		}
+		if p := pointOn(t, b, ago(3)); p.Returned != 8 {
+			t.Fatalf("three days back %d returned, want eight", p.Returned)
+		}
+		if ahead := projectedFrom(b, 0); ahead.PerDay != 0 || ahead.Converging || ahead.To != 12 {
+			t.Errorf("projected %+v, want twelve left and no pace", ahead)
+		}
+	})
 }

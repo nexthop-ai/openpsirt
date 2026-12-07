@@ -11,11 +11,13 @@ filters from the catalog; the server checks it, translates it and adds the
 reader's visibility, and no caller writes SQL.
 
 REQ-54: a trend counts each issue at a component as one identity and a
-burndown projects from its recent pace. The backlog and its moves are tables a
+burndown projects from its best-fit pace. The backlog and its moves are tables a
 query reads over time, worked out by the burndown's own computation
 (§ Tables over time), with its rules where `design-docs/analytics-program.md`
 states them. The trend charts read the backlog with dismissed issues in it, the
-burndown without them; the build date axis is the backlog by `built_at`; release
+burndown without them; the build date axis is the backlog by `built_at`, each
+finding counted from the later of its build time and its issue's publication
+date (§ Build date); release
 over release is open findings grouped by `release`. The burndown's floor is a
 count with a condition of its own (§ Counts), and its projection is the
 `PROJECT` clause (§ Projection): both are written in the query a chart sends.
@@ -71,7 +73,7 @@ which writes the same object.
 | `where` | Conditions, one per field: `field`, a filter name, `values`, and `exclude`, true where the values are left out. A finding holding any value passes, or with `exclude` fails; every condition holds | Nothing filtered |
 | `sort` | `by`, a breakdown or measure of the same query, and `descending`, true for most first | A breakdown with an order of its own, `release`, in that order; otherwise the first measure, most first |
 | `limit` | The most groups answered, from 1 to the groups bound | The groups bound |
-| `project` | One count of a query over time projected at its recent pace: `measure`, `toward`, `pace` and `as` (§ Projection) | Nothing projected |
+| `project` | One count of a query over time projected at its best-fit pace: `measure`, `toward`, `pace` and `as` (§ Projection) | Nothing projected |
 
 A text value is a string, a boolean value is `true` or `false`, and a limit is
 a whole number.
@@ -248,8 +250,8 @@ Text compares regardless of capitals, as under a case-insensitive collation.
 | `LAST n units` | The last n periods, the last ending today; the units are EVERY's own | No: this product's own |
 | `COUNT(…) FILTER (WHERE …)` | The rows of the group the count's own conditions keep, on top of the query's `WHERE` | Yes. It runs as a `CASE` inside the count, since MySQL and MariaDB lack `FILTER` |
 | `AS name` | Names a count's column | Yes |
-| `PROJECT count TOWARD target, …` | Projects a count at its recent pace toward each target, another count or a number | No: this product's own |
-| `PACE LAST n DAYS` | The latest days the pace is read over | No: this product's own |
+| `PROJECT count TOWARD target, …` | Projects a count at its best-fit pace toward each target, another count or a number | No: this product's own |
+| `PACE LAST n DAYS` | The latest days the pace is read over, where narrower than every day drawn | No: this product's own |
 
 | Rule | Detail |
 |---|---|
@@ -334,7 +336,7 @@ SELECT as_of, COUNT(*) AS open,
 FROM backlog
 WHERE product = 'mine' AND severity IN ('critical', 'high') AND dismissed = FALSE
 EVERY as_of DAY SINCE DATE '2026-01-05'
-PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
+PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace
 ```
 
 ```sql
@@ -647,6 +649,7 @@ compute.
 | By `built_at`, each build in the selection counts as its newest upload stating a build date at or before the period's end, and a period holds the sum over builds | The build date axis plots each build's exposure at the date its inventory states |
 | A build with no upload by a period's end is in no count of it | It did not exist yet |
 | Each upload's findings are its own, recorded when it was scanned; a replaced upload is counted as of its last scan | An upload replaced is never scanned again |
+| A finding counts from the later of its upload's build date and its issue's publication date, or from the build date where the issue has none; an issue published after its upload was built moves as `new` in the period its publication falls in, never as `baseline` | An issue disclosed after a build was made arrives when it was disclosed (REQ-54; `design-docs/analytics-program.md` § Build date axis) |
 | `fix_released` and `dismissed` over `built_at` are refused, naming them | An upload's own findings hold neither at its build date |
 | `severity` over `moves.built_at` is refused | By build date, new, returned and fixed carry a band and baseline and a return after a gap carry none |
 | `left_not_done` over `moves.built_at` is refused where a condition names it; a count keeping it through an exclusion, or none, reads the other moves | A departure not done is no flow between two snapshots by build date |
@@ -728,25 +731,25 @@ compute.
 
 ## Projection
 
-`PROJECT` takes one count of a query over time to its targets at the recent
+`PROJECT` takes one count of a query over time to its targets at its best-fit
 pace, and the answer carries the line drawn. The burndown's dotted line is this
 clause.
 
 ```sql
-PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
+PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace
 ```
 
 | Part | Holds | Absent |
 |---|---|---|
 | The count | A count of the query, by its column's name | Refused |
 | `TOWARD` | One or more targets, each another count of the query or a whole number 0 or more | Refused |
-| `PACE LAST n DAYS` or `WEEKS` | The latest days the pace is read over, 1 to 91 days or 1 to 13 weeks | 14 days |
+| `PACE LAST n DAYS` or `WEEKS` | The latest days the pace is read over, 1 to 91 days or 1 to 13 weeks | Every day the query draws |
 | `AS` | The line's name, under the rules a count's `as` keeps | `projected` |
 
 | Projected | Pace read from |
 |---|---|
-| `backlog` by `as_of`, `dismissed` false | The projected count's fall over the window, less what `baseline`, and `returned_after_gap` whose departure was before the window, brought in, in its bands; `left_not_done` stays in |
-| `code_findings` by `as_of` | The projected count's fall over the window; the table has no marks, and its first day's count is the earliest start |
+| `backlog` by `as_of`, `dismissed` false | The projected count's fitted fall over the window, with `baseline`, `returned_after_gap`, `left_not_done`, and `returned` whose departure was inside the window taken out, in its bands |
+| `code_findings` by `as_of` | The projected count's fitted fall over the window; the table has no marks, and its first day's count is the earliest start |
 
 | Refused | Says |
 |---|---|
@@ -763,9 +766,9 @@ PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
 
 | Rule | Reason |
 |---|---|
-| The pace is the count's own fall over the window, less the marks taken out: the count at the window's start less today's, plus what first scans and returns after a gap from before the window brought in, over the days in it | The date follows the line drawn (`design-docs/analytics-program.md` § The projection) |
+| The pace is the least-squares slope of the count each day over the window, each day's count less what the moves taken out brought in through it, negated; a window of fewer than two counts has none | One day's batch does not swing it (`design-docs/analytics-program.md` § The projection) |
 | The pace is read over the whole selection, never one count's part of it | The marks are counted by band alone; a part's marks are no column of `moves` |
-| The answer's pace names the days read, the count at their start and at their end, and what the marks taken out brought in | A reader checks the rate against the line |
+| The answer's pace names the days read, the count at their start and at their end, and what the moves taken out brought in, net | A reader checks the rate against the line |
 | A target is what its count holds on the last day | The burndown aims at today's floor |
 | Each target is answered with the day the pace reaches it, where that is within ten years | A file and a screen say when, whichever target the line runs to |
 | The line runs from today to the day the pace reaches the first target, or, where that is later, as far past today as the first period starts before it, a day at least | The chart widens by as much again as it draws, at most |
@@ -778,7 +781,7 @@ PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
 |---|---|
 | `measure`, `name`, `label` | The count projected; the line's name, and the name made readable |
 | `start` | On `backlog`, the count at the start of the first period |
-| `pace` | The days read, the count at their start and at their end, what the marks taken out brought in, the pace a day, and whether it converges |
+| `pace` | The days read, the count at their start and at their end, what the moves taken out brought in, net, the fitted pace a day, and whether it converges |
 | `targets` | Each target in order: its count's name, its value today, its start on `backlog`, and the day it is reached |
 | `points` | The line, a day and a count each, from today |
 

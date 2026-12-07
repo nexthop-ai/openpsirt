@@ -6,6 +6,7 @@ package finding
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -18,12 +19,6 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
 
-// ProjectionDays is how many of the latest days a projection reads its pace
-// from where nobody names another number: two weeks, long enough that one quiet weekend does not swing
-// it and short enough that a change of pace shows within the sprint it
-// happened in.
-const ProjectionDays = 14
-
 // MostBurndownDays is the most days a burndown is drawn over: two years, the
 // widest window any trend covers.
 const MostBurndownDays = 730
@@ -32,20 +27,25 @@ const MostBurndownDays = 730
 // years. A date further out says nothing anybody plans by.
 const mostProjectionDays = 10 * 365
 
-// PaceMarks is what the marks a pace over the latest days leaves out
-// brought into the level each day: a first scan, and an inventory put right
-// whose departure was before those days. A severity floor narrows the
-// burndown itself, so every band held is counted. A departure
-// not done is in the pace, since the line it lowers stays lower; one put
-// right inside the window is in it as well, so the pair nets to nothing.
+// PaceMarks is what moves that are no work brought into the level each day,
+// for a pace read over the latest days, every day where days is zero or more
+// than are held. In: a first scan, an inventory put right, and a return whose
+// departure was inside those days. Out, as a negative: a departure not done,
+// a closure that is no progress or one since come back from. A return paired
+// with a departure inside the window is taken out with it, so the pair nets
+// to nothing; a return from before the window is work arriving. A severity
+// floor narrows the burndown itself, so every band held is counted.
 func (b *Burndown) PaceMarks(days int) []int {
-	start := max(0, len(b.Points)-days)
+	start := 0
+	if days > 0 {
+		start = max(0, len(b.Points)-days)
+	}
 	out := make([]int, len(b.Points))
 	for i := range b.Points {
 		p := &b.Points[i]
-		out[i] = p.Baseline
-		for _, left := range p.restoredLeft {
-			if left < start {
+		out[i] = p.Baseline + p.Restored - p.Departed
+		for _, left := range p.returnedLeft {
+			if left >= start {
 				out[i]++
 			}
 		}
@@ -97,9 +97,9 @@ type BurnPoint struct {
 	Baseline   int
 	FirstScans int
 	Departed   int
-	// restoredLeft is the day each of Restored departed on, -1 where that was
-	// before the first day.
-	restoredLeft []int
+	// returnedLeft is the day each of Returned departed on, -1 where that
+	// was before the first day.
+	returnedLeft []int
 	// Moved splits each move by the severity its issue held: a move in at
 	// the day's end, a move out at the day before's. It is keyed by the
 	// move's own field name, New, Returned, Fixed, Dismissed, Restored,
@@ -130,17 +130,17 @@ func (p *BurnPoint) move(name, severity string) {
 type Projection struct {
 	// Target is the count it aims at.
 	Target int
-	// Days is how many days the pace was read over, fewer than asked where
-	// fewer are held.
+	// Days is how many days the pace was read over: every day drawn, or the
+	// latest asked, fewer where fewer are held.
 	Days int
 	// From and To are the level at the start of those days and at the end
-	// of the last, and Marks what the marks a pace leaves out brought into
-	// it over them (Burndown.PaceMarks).
+	// of the last, and Marks what moves that are no work brought into it
+	// over them, net (Burndown.PaceMarks).
 	From, To, Marks int
-	// PerDay is the line's own fall a day, those marks taken out: From less
-	// To, plus Marks, over Days. Converging is whether it is above zero, and
-	// ReachedOn the day the line reaches the target at that pace, where it
-	// does and is above it today.
+	// PerDay is the line's fall a day, those moves taken out: the negated
+	// least-squares slope of the level each day, less the marks so far.
+	// Converging is whether it is above zero, and ReachedOn the day the line
+	// reaches the target at that pace, where it does and is above it today.
 	PerDay     float64
 	Converging bool
 	ReachedOn  *time.Time
@@ -513,6 +513,7 @@ func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scop
 							one.id, is.leftRow})
 					} else {
 						points[k].Returned++
+						points[k].returnedLeft = append(points[k].returnedLeft, left)
 						points[k].move(MovedReturned, is.held)
 						rec.moved(k, MovedReturned, is.held, one.id, is.leftRow,
 							rec.ending(group, answered, bound(k), bound(k+1)))
@@ -575,10 +576,10 @@ func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scop
 		if sharp[r.closure] {
 			points[r.day].Restored++
 			points[r.day].move(MovedRestored, r.severity)
-			points[r.day].restoredLeft = append(points[r.day].restoredLeft, r.left)
 			rec.moved(r.day, MovedRestored, r.severity, r.id, r.row, 0)
 		} else {
 			points[r.day].Returned++
+			points[r.day].returnedLeft = append(points[r.day].returnedLeft, r.left)
 			points[r.day].move(MovedReturned, r.severity)
 			rec.moved(r.day, MovedReturned, r.severity, r.id, r.row, 0)
 		}
@@ -656,28 +657,51 @@ func openAcross(rows []trendRow, closed int) bool {
 	return false
 }
 
-// Projected is the pace of the latest days of a level, and the day it
-// reaches a target from what it holds on the last day. Levels is the level at
-// the start of the first day, then at the end of each; marks is what the
-// marks a pace leaves out moved it by each day; days is how many of the latest are
-// read, every one where fewer are held. Now is the moment the days were worked
-// out at, whose day the date is counted from.
+// Projected is the pace of a level, and the day it reaches a target from
+// what it holds on the last day. Levels is the level at the start of the
+// first day, then at the end of each; marks is what moves that are no work
+// moved it by each day (Burndown.PaceMarks); days is how many of the latest
+// are read, every one where it is zero or more than are held. Now is the
+// moment the days were worked out at, whose day the date is counted from.
 //
-// The pace is the drawn line's own slope over the window, so a lump of work
-// inside it shows at the size the line falls by. The marks given are taken
-// out of it, as no work (Burndown.PaceMarks).
+// The pace is the best-fit rate the line falls over the window, each day's
+// level less the marks so far: a least-squares slope, so a batch of fixes or
+// of disclosures on one day moves it by its share of the window, wherever in
+// the window it falls. A window of fewer than two levels has no pace.
 func Projected(levels, marks []int, days, target int, now time.Time) Projection {
 	n := len(marks)
-	start := max(0, n-days)
+	start := 0
+	if days > 0 {
+		start = max(0, n-days)
+	}
 	out := Projection{Days: n - start, Target: target}
 	if out.Days == 0 || len(levels) != n+1 {
+		out.Days = 0
 		return out
 	}
 	out.From, out.To = levels[start], levels[n]
-	for _, m := range marks[start:] {
-		out.Marks += m
+	// The fitted line through (x, the level less the marks before it).
+	var sumX, sumY, sumXY, sumXX float64
+	adjusted := float64(levels[start])
+	for x := 0; x <= out.Days; x++ {
+		if x > 0 {
+			out.Marks += marks[start+x-1]
+			adjusted = float64(levels[start+x] - out.Marks)
+		}
+		fx := float64(x)
+		sumX += fx
+		sumY += adjusted
+		sumXY += fx * adjusted
+		sumXX += fx * fx
 	}
-	out.PerDay = float64(out.From-out.To+out.Marks) / float64(out.Days)
+	count := float64(out.Days + 1)
+	slope := (count*sumXY - sumX*sumY) / (count*sumXX - sumX*sumX)
+	out.PerDay = -slope
+	// A fit of whole numbers leaves rounding below a millionth; a flat line
+	// is flat.
+	if math.Abs(out.PerDay) < 1e-9 {
+		out.PerDay = 0
+	}
 	out.Converging = out.PerDay > 0
 	if above := out.To - out.Target; out.Converging && above > 0 {
 		ahead := float64(above) / out.PerDay

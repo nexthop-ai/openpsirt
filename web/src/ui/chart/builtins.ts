@@ -18,8 +18,8 @@ function countWhere(measure: string, field: string, values: unknown[], as: strin
 }
 
 // The burndown's queries: the backlog nothing dismissed answers, by band and
-// with no fix yet, projected at the last fortnight's pace toward the no-fix
-// floor and zero, or zero alone; and its moves, those that are no work
+// with no fix yet, projected at its best-fit pace over every day drawn
+// toward the no-fix floor and zero, or zero alone; and its moves, those that are no work
 // marked rather than counted, and what was added and done.
 export function burndownQueries(
   where: Where,
@@ -47,7 +47,6 @@ export function burndownQueries(
         toward: toNoFix
           ? [{ measure: "no_fix_yet" }, { count: 0 }]
           : [{ count: 0 }, { measure: "no_fix_yet" }],
-        pace: { last: 14, unit: "day" },
         as: "at_this_pace",
       },
     },

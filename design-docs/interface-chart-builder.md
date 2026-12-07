@@ -85,7 +85,7 @@ for the table chosen.
 |---|---|
 | From | Open findings, then each table read over time but the one counting open findings over time, by the catalog's labels; under it, the catalog's summary of the table read |
 | Count | A row of counts: each a measure of the table, a condition of its own on one field the catalog marks counted, and a name; "+ Count" adds one, a chip removes one. The condition's values are chips, each removed by its ×, and "+ Value" adds one the field offers |
-| Project | On the first query, where it is read by scan date with no breakdown on a table that projects: the count projected, the targets in order as chips, zero or another count, the pace from the last 7, 14 or 28 days or 4 or 13 weeks, and the line's name |
+| Project | On the first query, where it is read by scan date with no breakdown on a table that projects: the count projected, the targets in order as chips, zero or another count, the pace over every day drawn, or the last 7, 14 or 28 days or 4 or 13 weeks, and the line's name |
 | Over | Now on open findings, and each unit the table's time columns divide by, by the catalog's unit labels; over a period, the time column where more than one counts it, then Last so many periods up to the unit's most, Since a day, or From the start where the table is not read over a window only |
 | By | A chip per breakdown, and the breakdowns every measure asked supports, up to the catalog's bound, or one on a table split one way |
 | Where | A chip per value kept or left out, Not before a field's first chip where the catalog marks it `excludes`, and every field the table filters on that the form keeps on adding it; a closed field offers its values, a boolean Yes and No, an open field a typed value, its hover saying a `*` at the end chooses everything starting with it where the catalog marks it `wildcard` |
@@ -127,7 +127,7 @@ for the table chosen.
 | A count's condition holds every value the text gives, and the form writes back every value it holds; a condition left with no value counts everything | The burndown's added and done each count two moves |
 | A projection goes when its count or a target is no longer asked, or the query stops being projectable | The checker refuses it |
 | A count's conditions past its first, written in the text, are kept through an edit of the form and shown as how many more | The form edits one condition a count; the text edits the rest |
-| The pace of 14 days is written as no PACE | The server's default |
+| The pace over every day drawn is written as no PACE, offered first as Every day drawn | The server's default |
 
 ## Help on the screen
 

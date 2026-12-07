@@ -33,7 +33,7 @@ type Tree struct {
 	Sort *Sort
 	// Limit is the most groups returned; nil is the deployment's cap.
 	Limit *int
-	// Project is where the recent pace takes one count, nil for none.
+	// Project is where the pace takes one count, nil for none.
 	Project *Project
 }
 

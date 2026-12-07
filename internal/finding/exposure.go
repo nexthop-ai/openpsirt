@@ -13,13 +13,15 @@ import (
 )
 
 // Reading is one point of a trend by build date: the moment each build in the
-// scope is read at, and the builds whose first upload the point is.
+// scope is read at, the build time its upload read there states, and the
+// builds whose first upload the point is.
 //
 // A build absent from Builds held no upload by the point's date, so it adds
 // nothing to it.
 type Reading struct {
 	At     time.Time
 	Builds map[int64]time.Time
+	Built  map[int64]time.Time
 	First  map[int64]bool
 }
 
@@ -39,14 +41,18 @@ func (s *Store) TrendBuilds(ctx context.Context, subject access.Subject, scope S
 //
 // An issue is open at a reading when, in some build the reading names, one of
 // its findings opened at or before that build's moment and closed after it, or
-// not at all: the trend's rule, applied to each build at its own moment. The
-// unit, the severity an issue takes and the narrowing are the calendar
-// trend's. The flows compare consecutive readings:
+// not at all: the trend's rule, applied to each build at its own moment. An
+// issue published after the reading's date is open at none of it, so a
+// finding counts from the later of its upload's build time and its issue's
+// publication, or from the build time where the issue has no date. The unit,
+// the severity an issue takes and the narrowing are the calendar trend's. The
+// flows compare consecutive readings:
 //
 //   - new: open now, at no earlier reading, and held by a build that is not
-//     first read here;
+//     first read here, or by one whose upload read here was built before the
+//     issue was published;
 //   - baseline: open now for the first time, held only by builds first read
-//     here;
+//     here, each upload read here built at or after the issue's publication;
 //   - returned: open now, not at the reading before, open at an earlier one,
 //     other than restored;
 //   - restored: a return whose departure was a removal by an upload that
@@ -130,6 +136,11 @@ func (s *Store) trendAtReadings(ctx context.Context, subject access.Subject, sco
 	openAt := func(row trendRow, at time.Time) bool {
 		return !row.OpenedAt.After(at) && (row.ClosedAt == nil || row.ClosedAt.After(at))
 	}
+	// Published after a moment: an issue with no date is published at every
+	// one.
+	publishedAfter := func(row trendRow, at time.Time) bool {
+		return row.Published != nil && row.Published.After(at)
+	}
 	// A return is told from a broken inventory put right by the closure it
 	// reverses, asked once every return is known, as on the burndown.
 	type comeBack struct {
@@ -160,14 +171,16 @@ func (s *Store) trendAtReadings(ctx context.Context, subject access.Subject, sco
 				if !read {
 					continue
 				}
-				if openAt(row, at) {
+				if openAt(row, at) && !publishedAfter(row, reading.At) {
 					// An issue open at two of its components' versions, or in
 					// two builds, takes the strictest band, as the trend's
 					// open does.
 					if !open[k] || r > rank[k] {
 						open[k], rank[k], band[k], openRow[k] = true, r, row.Severity, this
 					}
-					if !reading.First[row.BuildID] {
+					// An issue published after its upload was built arrives
+					// on its publication, never with the inventory.
+					if !reading.First[row.BuildID] || publishedAfter(row, reading.Built[row.BuildID]) {
 						fresh[k] = false
 					}
 				}

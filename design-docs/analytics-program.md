@@ -113,21 +113,29 @@ alike; § Burndown adds what a dismissal answers.
 ## Build date axis
 
 The trend with each period at a build date: one period per week, each build
-read as its newest upload by the period's end left it (REQ-54). An old image
-uploaded beside today's shows the drop between them, which the calendar puts
-inside one step. The query language reads it as `backlog` and `moves` every
-`built_at` (`design-docs/analytics-queries.md` § Build date).
+read as its newest upload by the period's end left it, and each finding counted
+from the later of its upload's build time and its issue's publication date
+(REQ-54). An old image uploaded beside today's shows the drop between them,
+which the calendar puts inside one step, and a back catalogue uploaded on one
+day shows each issue arriving when it was disclosed. The query language reads
+it as `backlog` and `moves` every `built_at` (`design-docs/analytics-queries.md`
+§ Build date).
 
 | Rule | Reason |
 |---|---|
 | Any selection: every product, a product, a branch or tag, or one build, on products the reader may read | The same question at every scope Home offers |
-| A period is a day, a week or a calendar month ending at midnight UTC, the last at the coming one, as on the calendar; every period from the one holding the earliest build time through today is a point unless `last` or `since` bounds them, each dated by its last day; Home asks the last twelve weeks | A chart's axis has every period, and a week with no build reads as the one before; each period reads every build, so the cost follows the window, and twelve weeks read in under two thirds of a second on every engine (`design-docs/analytics-measurements.md` § Build date axis) |
+| A period is a day, a week or a calendar month ending at midnight UTC, the last at the coming one, as on the calendar; every period from the one holding the earliest build time through today is a point unless `last` or `since` bounds them, each dated by its last day; Home asks the last twelve weeks | A chart's axis has every period, and a week with no build reads the uploads the one before read; each period reads every build, so the cost follows the window, and twelve weeks read in under two thirds of a second on every engine (`design-docs/analytics-measurements.md` § Build date axis) |
 | At a point, each build is read as its newest upload built by the step's end; a build with none by then adds nothing | Builds are released at different dates, and each counts as what it shipped then |
 | An inventory is current from its arrival until the next applied one arrives | The replaced-inventory check reads currency the same way (`design-docs/findings-closure.md` § Replaced inventories) |
 | A replaced inventory is read at the start of the last successful scan of its build, other than a check, that started while it was current | What was known of it then; dating it today would cost a scan each (REQ-54) |
 | The inventory a build holds is read now, once a scan has reached it | |
 | An inventory no scan has reached is passed over, held or replaced, and its build read as the upload before it left it | Nothing ever judged it |
-| An issue at a component is open at a point when, in some build, one of its findings opened at or before that build's moment and closed after it, or not at all | The backlog's rule (§ Counts by identity), applied to each build at its own moment |
+| An issue at a component is open at a point when, in some build, one of its findings opened at or before that build's moment and closed after it, or not at all, and the issue was published by the point's end | The backlog's rule (§ Counts by identity), applied to each build at its own moment |
+| A finding counts from the later of its upload's build time and its issue's publication date (REQ-54) | Every scan runs against today's data, so inventories uploaded long after they were built would otherwise show every later disclosure on their first day |
+| An issue with no publication date, never asked of OSV or given none, counts from the build time | Nothing says it was disclosed later |
+| The publication date is the issue's from OSV (`design-docs/findings-issues.md` § Issue dates), read with the findings at every query; nothing is stored on a finding | A date OSV answers later moves the trend at the next query, where a stored copy would need rewriting; the read adds no measurable time (`design-docs/analytics-measurements.md` § Disclosure dates and fitted pace) |
+| An issue published in a period holding no build time moves in that period | It was disclosed then, and the uploads read are the period before's |
+| The trend by calendar time, the burndown by scan date and deadlines count from the first sighting here | They say what this deployment knew, and when (REQ-33) |
 | Each build's findings are reduced apart, never merged with another build's | Each build is read at its own moment; a flaw recorded in two builds at once is otherwise one row read at one build's moment |
 | The unit, the severity split, the never-present closures and the narrowings to a component, a package identifier prefix or a subtree are the backlog's by scan date | One definition of open on one screen |
 
@@ -136,8 +144,8 @@ inside one step. The query language reads it as `backlog` and `moves` every
 | Series | An issue at a component counted at a point |
 |---|---|
 | Open | Open at the point |
-| New | Open, at no earlier point, and held by a build not read for the first time here |
-| Baseline | Open for the first time, held only by builds whose first upload this point is (REQ-54) |
+| New | Open, at no earlier point, and held by a build not read for the first time here, or by one whose upload read here was built before the issue was published |
+| Baseline | Open for the first time, held only by builds whose first upload this point is, each upload read here built at or after the issue's publication (REQ-54) |
 | Returned | Open, not at the point before, and open at an earlier one; not returned after a gap |
 | Returned after a gap | Returned, the closure it reverses a removal by an upload that moved its build's inventory sharply, by the backlog's rule (§ Counts by identity); drawn as a mark, never a bar |
 | Corrected | Open at the point before, not at this one, and every one of its findings that closed in between closed by a resolution (`design-docs/analytics.md` § The counting unit) |
@@ -146,6 +154,7 @@ inside one step. The query language reads it as `backlog` and `moves` every
 |---|---|
 | The first point has nothing before it; only its baseline moves | A flow is a difference between points |
 | A build is first read where its first upload is plotted, and not at a point whose step cuts off its earlier uploads | Baseline is an inventory arriving, never the window starting |
+| An issue published after the upload holding it was built is new at the point its publication falls in, never baseline; there is no move of its own | A deployment scanning daily sees it arrive as new on that day, and a build scanned daily reads the same either way |
 | The closure a return reverses is the latest of its findings to close, in a build the point before reads, by the moment that build is read at | The departure the point before shows |
 | The findings are read once, from the earliest moment any build is read at through now | Cost follows the oldest point plotted (`design-docs/analytics-measurements.md` § Build date axis) |
 
@@ -250,27 +259,29 @@ finding's row.
 
 ### The projection
 
-The pace of the latest 14 days, and the day the line reaches its target at it
-(REQ-54). The burndown's query states both in its `PROJECT` clause
-(`design-docs/analytics-queries.md` § Projection): `PROJECT open TOWARD
-no_fix_yet, 0 PACE LAST 14 DAYS`. The target is today's no-fix floor, or zero
-where the reader turns the floor off.
+The best-fit pace over every day the chart draws, and the day the line reaches
+its target at it (REQ-54). The burndown's query states both in its `PROJECT`
+clause (`design-docs/analytics-queries.md` § Projection): `PROJECT open TOWARD
+no_fix_yet, 0`. The target is today's no-fix floor, or zero where the reader
+turns the floor off.
 
 | Rule | Reason |
 |---|---|
-| The rate is the drawn line's own fall over the latest 14 days, a day: open at the window's start less open today, over the days in it | The date follows the line a reader sees; a lump of work inside the window counts at the size the line fell by |
-| The window is 14 days, or every day from day 0's start where fewer are drawn | Two weeks: a quiet weekend does not swing it, and a change of pace shows within a sprint |
-| The sheet's query writes the 14 days as `PACE LAST 14 DAYS`, the clause's default | The window is read in the query a reader opens |
+| The rate is the least-squares slope of the open count each day, from day 0's start through today, with what moves that are no work brought in taken out of each day's count, negated | A batch of fixes or disclosures on one day does not swing it; the fit adds no measurable time (`design-docs/analytics-measurements.md` § Disclosure dates and fitted pace) |
+| The window is every day the chart draws, so a changed day 0 changes the window | The verdict follows the line a reader sees, all of it |
+| `PACE LAST n DAYS` or `WEEKS` reads the same fit over the latest days it names, every day drawn where fewer are | A narrower window is a question a reader asks on purpose |
+| The sheet's query names no `PACE` | The default is the window drawn |
+| A window of fewer than two counts has no rate, and no date | A slope needs two points |
 | The target is the no-fix floor at the end of today, with the floor on; on is the default | An issue nobody has fixed is not work this team can finish |
 | With the floor off, the target is zero | A reader who wants everything gone asks for it |
 | Where the rate is above zero, the date is today plus what is left above the target over the rate; past ten years no date is given | A date nobody plans by is noise |
 | Where what is left is at the target, no date is given; with the floor on the screen says nothing with a fix is left | The floor is never above what is left, so at it everything with a fix is done |
-| Where the rate is zero or below, there is no date; the screen says it is not converging and how many a day the backlog grows by | A line drawn to a date that never comes reads as a plan |
+| Where the rate is zero or below, a flat line included, there is no date; the screen says it is not converging and how many a day the fitted line grows by | A line drawn to a date that never comes reads as a plan |
 | An issue moving onto or off the floor is no move of the rate | A fix published upstream is not work done here |
-| First scans are out of the rate, and so is a return after a gap whose departure was before the window: what they brought into the line in the window is added back to its fall | The inventory arriving or put right is not work |
-| A return after a gap whose departure was inside the window stays in the rate | The departure is in it too, so a removal put right inside the window nets to nothing |
-| A departure left, not done is in the rate | The line it lowers stays lower, and the date follows the line |
-| The answer states the window's days, the count at its start and today, and what the marks taken out brought in | A reader checks the rate against the line drawn |
+| First scans and returns after a gap are out of the rate | The inventory arriving or put right is not work |
+| A departure left, not done is out of the rate: a closure that is no progress, or one since come back from | A line lowered by a removal or an unexplained closure is no work done |
+| A return whose departure was inside the window is out of the rate with it; one whose departure was before the window is in it | A fix that did not hold nets to nothing, and work coming back from before the window is work arriving |
+| The answer states the window's days, the count at its start and today, and what the moves taken out brought in, net | A reader checks the rate against the line drawn |
 
 ### Narrowing
 
@@ -474,7 +485,7 @@ deferral counts for the part that ran, and overlapping stretches count once.
 | Limit | Detail |
 |---|---|
 | An issue rated differently in two products counts once, in the strictest band | Trends, aging buckets and fixes agree on one screen |
-| A removal before the pace's window put right inside it reads as no change in the pace, and one never put right as progress | The pace reads the line; only the return is a mark it can take out, and the departure before the window is already in the line it starts from |
+| A removal before a narrower pace window, put right inside it, reads as no change in the pace | Only the return is in the window, and the departure is already in the line the window starts from |
 | A band's change in level when one product's rating of an issue stops being its strictest open one is no move or mark | The band an issue counts in follows its strictest open rating; the total is held to its moves and marks, each band only where products agree |
 | By build date, a replaced upload is read as of its last scan, never against today's vulnerability data | An issue published after it was replaced never counts against it, so an old upload can read cleaner than it was; a tag is rescanned daily and is the way to compare releases against today's data |
 | By build date, a point moves when a later scan of an inventory it reads runs, and an upload replaced the moment it arrived is passed over | Each is what was known of it; nothing is stored |

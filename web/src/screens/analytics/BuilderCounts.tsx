@@ -17,14 +17,15 @@ import { labelOf } from "../../ui/chart/definition";
 
 // The builder's Count and Project rows: every count a query asks, each with
 // a condition of its own and a name, and where a query may, the count it
-// projects at its latest pace.
+// projects at its pace.
 
 type Pace = NonNullable<NonNullable<ChartQuery["project"]>["pace"]>;
 
-// The paces offered, the default first.
-const PACES: { pace: Pace; said: string }[] = [
-  { pace: { last: 14, unit: "day" }, said: "Last 14 days" },
+// The paces offered, the default first: every day the chart draws.
+const PACES: { pace?: Pace; said: string }[] = [
+  { said: "Every day drawn" },
   { pace: { last: 7, unit: "day" }, said: "Last 7 days" },
+  { pace: { last: 14, unit: "day" }, said: "Last 14 days" },
   { pace: { last: 28, unit: "day" }, said: "Last 28 days" },
   { pace: { last: 4, unit: "week" }, said: "Last 4 weeks" },
   { pace: { last: 13, unit: "week" }, said: "Last 13 weeks" },
@@ -36,7 +37,7 @@ type Field = NonNullable<QueryCatalog["fields"]>[number];
 const valuesOf = (field: Field | undefined): string[] =>
   field?.kind === "boolean" ? ["true", "false"] : (field?.values ?? []);
 
-const paceKey = (pace: Pace | undefined) => (pace ? `${pace.last} ${pace.unit}` : "14 day");
+const paceKey = (pace: Pace | undefined) => (pace ? `${pace.last} ${pace.unit}` : "every");
 
 export function Counts({
   catalog,
@@ -289,12 +290,12 @@ export function Project({
           </select>
           <select
             aria-label="Pace"
-            title="The latest days the pace is read over"
+            title="The days the pace is fitted over"
             value={paceKey(project.pace)}
             onChange={(event) => {
               const picked = PACES.find((each) => paceKey(each.pace) === event.target.value);
               const next = { ...project };
-              if (picked && paceKey(picked.pace) !== "14 day") next.pace = picked.pace;
+              if (picked?.pace) next.pace = picked.pace;
               else delete next.pace;
               onTree(withProject(tree, next));
             }}

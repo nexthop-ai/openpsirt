@@ -13,9 +13,9 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/refusal"
 )
 
-// Project is where the recent pace takes one count of a query over time:
-// the count, the targets it is projected toward, the latest days the pace
-// is read over, and the name of the line it draws.
+// Project is where the pace takes one count of a query over time: the count,
+// the targets it is projected toward, the latest days the pace is read over
+// where narrower than every day drawn, and the name of the line it draws.
 type Project struct {
 	// Measure is the count projected, by its column's name.
 	Measure string
@@ -23,8 +23,8 @@ type Project struct {
 	// The line runs to the first; each is answered with the day it is
 	// reached.
 	Toward []Target
-	// Pace is the latest periods the pace is read over, nil for the
-	// shipped window.
+	// Pace is the latest periods the pace is read over, nil for every day
+	// the query draws.
 	Pace *Pace
 	// As is the name of the projected line, empty for "projected".
 	As string
@@ -46,13 +46,14 @@ type Pace struct {
 // projectedName is the name a projection's line takes where none is given.
 const projectedName = "projected"
 
-// mostPaceDays is the most days a pace is read over: a quarter. A pace over
-// more says what the backlog did, never what it does.
+// mostPaceDays is the most days a narrower window names: a quarter. A
+// window wider than that is every day drawn, which is the default.
 const mostPaceDays = 91
 
 // projectChecked is PROJECT checked: the count projected and its targets
 // as indexes into the query's counts, a target number where it is one, the
-// days the pace is read over, and the line's name.
+// latest days the pace is read over, zero for every day drawn, and the
+// line's name.
 type projectChecked struct {
 	measure int
 	targets []targetChecked
@@ -108,7 +109,7 @@ func checkProject(c *Checked, t Tree, lim Limits) error {
 				"COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet")
 		}
 	}
-	out := &projectChecked{measure: at, days: finding.ProjectionDays, name: projectedName}
+	out := &projectChecked{measure: at, name: projectedName}
 	if len(p.Toward) == 0 {
 		return refusal.Errorf("PROJECT names no target: send TOWARD another count or a number, such as TOWARD 0")
 	}
