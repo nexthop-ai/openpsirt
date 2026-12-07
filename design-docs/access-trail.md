@@ -72,7 +72,7 @@ logged.
 | A PostgreSQL connection string reaches the driver with each `@` in its query escaped | The driver's error masks up to the last `@` |
 | A refusal names the scheme, the host and the kind of fault, and asks for percent-encoding | The parser's own message quotes the URL |
 | The host is named only where one `@` with no `=` or `&` before it, or none, says where it begins, and only when it is shaped like a host | |
-| The upgrade rehearsal reads the URL from the environment and passes it to its container through the environment | An argument is readable by every local user and logged |
+| The upgrade rehearsal reads a named server's URL from the environment, and passes it and its own server's password to its containers through the environment | An argument is readable by every local user and logged |
 | A URL the parser refuses is judged by the database package before any other parser reads it | Other parsers quote it |
 | Every configured address is shown through one redaction rule: the database server, the object store endpoint, the published directory, the deployment address, the chat server and the identity provider's issuer | |
 | A spilled address is refused at startup as the object store endpoint, the published directory, the deployment address, the chat server and the identity provider's issuer; by the upload client as its deployment's address; and as a webhook destination or an upstream an administrator names | The client would be pointed at part of the password |

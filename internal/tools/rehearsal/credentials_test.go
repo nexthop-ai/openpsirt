@@ -77,9 +77,18 @@ func TestTheReleaseWrapperPassesTheDatabaseThroughTheEnvironment(t *testing.T) {
 
 func TestTheEngineURLIsReadFromTheEnvironmentRatherThanTheCommandLine(t *testing.T) {
 	// A command line is readable by every local user for the whole run.
-	env := map[string]string{"OPENPSIRT_TEST_POSTGRES_URL": "postgres://app:" + rehearsalSecret + "@db/x"}
-	if got := engineURL("postgres", func(name string) string { return env[name] }); got != env["OPENPSIRT_TEST_POSTGRES_URL"] {
+	env := map[string]string{"OPENPSIRT_REHEARSAL_POSTGRES_URL": "postgres://app:" + rehearsalSecret + "@db/x"}
+	if got := engineURL("postgres", func(name string) string { return env[name] }); got != env["OPENPSIRT_REHEARSAL_POSTGRES_URL"] {
 		t.Errorf("the environment's URL was not read: %q", got)
+	}
+}
+
+func TestTheTestSuitesServerIsNeverTheRehearsals(t *testing.T) {
+	// The test servers keep their data in memory, capped below what a
+	// release's demo seeds, and other runs share them.
+	env := map[string]string{"OPENPSIRT_TEST_POSTGRES_URL": "postgres://app:" + rehearsalSecret + "@db/x"}
+	if got := engineURL("postgres", func(name string) string { return env[name] }); got != "" {
+		t.Errorf("the test suite's URL was read as the rehearsal's: %q", got)
 	}
 }
 
