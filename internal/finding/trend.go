@@ -668,7 +668,13 @@ func (r trendRow) key() trendKey {
 // The closures are reduced on the finding's own columns, the latest of each
 // build, component and reason, and named after: grouped on the component's
 // names, PostgreSQL sorted every closed finding of the issues on disk.
-
+//
+// The issues are named presentBeforeIssues to a statement. Every statement
+// reads each build's whole history before the window, the issues being a
+// filter on it, so a statement per BatchSize issues read that history once
+// per batch: four statements of 485 ms together against one of 234 ms for a
+// 12-week backlog of the chart estate on PostgreSQL
+// (design-docs/analytics-measurements.md § Closures before the window).
 func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within Within, since time.Time,
 	pairs []trendKey) (map[trendKey]*trendRow, error) {
 
@@ -681,8 +687,8 @@ func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within
 		}
 	}
 	out := map[trendKey]*trendRow{}
-	for start := 0; start < len(issues); start += database.BatchSize {
-		chunk := issues[start:min(start+database.BatchSize, len(issues))]
+	for start := 0; start < len(issues); start += presentBeforeIssues {
+		chunk := issues[start:min(start+presentBeforeIssues, len(issues))]
 		q := s.db.NewSelect().
 			TableExpr(`"finding" AS "f"`).
 			Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
@@ -717,6 +723,11 @@ func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within
 	}
 	return out, nil
 }
+
+// presentBeforeIssues is how many issues one read of the closures before a
+// window names. A list of 10,000 identifiers is about 100 KB of statement,
+// far inside the smallest cap database.BatchSize describes.
+const presentBeforeIssues = 20 * database.BatchSize
 
 // lastClosure is the row of an issue at a component that closed last at or
 // before a moment, among those read in the window and the one closed before

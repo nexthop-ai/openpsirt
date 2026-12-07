@@ -82,6 +82,7 @@ then the grain is one row per product per day, the grain access is granted at.
 | A dependency finding in the lists of held and unheld work is never asked whether it is a flaw | A flaw records a code finding's occurrence; asked of every finding, the occurrence was read from the table for each |
 | The trend and the burndown name each component once, after reducing | 198,198 moments over 7,137 components; named per moment, the names were 1.2 s of a 1.9 s trend |
 | Whether an issue was present before the window reads the latest closure of each build, component and closing reason, and names the components after | Grouped on the names, PostgreSQL sorted every closed finding of the issues on disk: the product's 90-day backlog took 1.27 s against 706 ms (`design-docs/analytics-measurements.md` § Charts against v0.15.0) |
+| Whether an issue was present before the window names up to 10,000 issues a statement | Each statement reads every build's history before the window and keeps the issues it names; asked 500 at a time, a 12-week backlog of the chart estate read it four times (`design-docs/analytics-measurements.md` § Closures before the window) |
 
 ## The period a report covers
 

@@ -25,6 +25,7 @@ Benchmark runs behind the analytics rules.
 - [The upload a run read](#the-upload-a-run-read)
 - [Disclosure dates and fitted pace](#disclosure-dates-and-fitted-pace)
 - [Moments from the group index](#moments-from-the-group-index)
+- [Closures before the window](#closures-before-the-window)
 
 ## Early grouping
 
@@ -1070,7 +1071,7 @@ the second, in milliseconds. Every answer was the same before and after.
 | The moments of the 12-week backlog, alone | SQLite | 4,496 and 4,801 | 2,047 and 2,058 |
 
 On the servers, the 12-week and 90-day backlogs after also read the closures
-before the window 10,000 issues a statement, which the next change brings.
+before the window as § Closures before the window describes.
 
 | Reading | Detail |
 |---|---|
@@ -1080,4 +1081,26 @@ before the window 10,000 issues a statement, which the next change brings.
 | The order of the moments | The walks over the moments sort them by issue at a component. Sorting the wide rows took 0.11 s of a burndown on PostgreSQL grouped with the issue first, and 0.21 s of 1.14 s grouped with the opening time first. Sorting the keys and moving each row once, the burndown took 1.04 and 1.07 s against 1.00 and 1.03 before |
 | The demo's windows | Its three uploads a build were applied on one day, so every closure fell on that day and every window holds the whole history: a one-day window reads what twelve weeks read. On the estate, whose history spreads over 600 days, `as_of` over the last day took 0.32 s on PostgreSQL against 1.06 s over the whole history |
 | SQLite's settings | A page cache of 128 MB took the moments' requests about a fifth faster, and temporary storage in memory an eighth; neither is set, because SQLite runs development and the demo |
+
+## Closures before the window
+
+Justifies whether an issue was present before the window read for up to 10,000
+issues a statement (`design-docs/analytics.md` § Computed on demand). The
+shape and runs are those of § Moments from the group index; each cell is the
+first round, then the second, in milliseconds.
+
+| Read | Engine | 500 issues a statement | 10,000 issues a statement |
+|---|---|--:|--:|
+| The closures before a 12-week window | PostgreSQL 16 | 485 and 528, four statements | 234 and 236, one |
+| | MariaDB 11.4 | 1,296 and 1,281, four statements | 644 and 610, one |
+| The closures before a 90-day window | PostgreSQL 16 | 483 and 530, four statements | 289 and 290, one |
+| The backlog by `as_of` over the last 12 weeks, whole | PostgreSQL 16 | 854 and 894 | 595 and 598 |
+| | MariaDB 11.4 | 1,885 and 1,859 | 1,270 and 1,178 |
+
+| Reading | Detail |
+|---|---|
+| Each statement reads the same history | PostgreSQL reads each build's findings closed before the window through the group index and keeps the issues named: 22,500 a build read for 5,092 kept, once per statement |
+| The demo | Its history before any window is empty, so the closures took 27 ms in two statements against 28 ms in 21 |
+| One statement reading every issue | 266 ms on PostgreSQL for the 12-week window, returning 83,808 rows against 18,644 for one statement of 500; naming the issues keeps the answer to the issues asked about |
+| The statement's size | 10,000 identifiers are about 100 KB of statement, inside the smallest statement cap `database.BatchSize` describes |
 
