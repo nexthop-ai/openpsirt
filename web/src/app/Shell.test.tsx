@@ -601,10 +601,9 @@ describe("the scope across the rail", () => {
         await settle();
         expect(bar(), `${label} opened ${location()}`).toEqual(picked);
       }
-      // The shell is drawn afresh for every entry, so a case does a few dozen
-      // mounts: about a second on an idle machine, and past the default five on a
-      // loaded one.
     },
+    // The shell is drawn afresh for every entry: about a second on an idle
+    // machine, and past the default five on a loaded one.
     30_000,
   );
 });
