@@ -143,7 +143,7 @@ func TestAnIssuePublishedOnItsBuildsFirstDayAfterTheBuildIsNew(t *testing.T) {
 	})
 }
 
-func TestADailyScannedBuildTrendsAlikeWithAndWithoutPublicationDates(t *testing.T) {
+func TestABuildUploadedAndScannedDailyTrendsAlikeWithAndWithoutPublicationDates(t *testing.T) {
 	// A build uploaded every day and scanned the same night: an issue
 	// published on the third day is first seen by that night's scan, one
 	// published long before is in every upload, and one is fixed by the

@@ -149,7 +149,8 @@ func checkProject(c *Checked, t Tree, lim Limits) error {
 			return refusal.Errorf("PACE counts days or weeks: send LAST n DAYS or LAST n WEEKS")
 		}
 		if p.Pace.Last < 1 || p.Pace.Last > mostPaceDays/days {
-			return refusal.Errorf("PACE reads from 1 to %d days, or %d weeks, back: send a number in that range",
+			return refusal.Errorf("PACE reads from 1 to %d days, or %d weeks, back: send a number in that range, "+
+				"or leave PACE out to read every day drawn",
 				mostPaceDays, mostPaceDays/7)
 		}
 		out.days = p.Pace.Last * days

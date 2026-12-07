@@ -186,3 +186,37 @@ func TestAFixThatCameBackNetsToNothingInThePace(t *testing.T) {
 		}
 	})
 }
+
+func TestAReturnWhoseDepartureIsBeforeThePaceWindowCountsAsAnArrival(t *testing.T) {
+	// Eight of the twelve leave twenty days back and are found again five
+	// days back. Over every day drawn the departure and the return net to
+	// nothing; over the last fourteen days the departure is outside, so the
+	// return is eight issues arriving and the line rises.
+	each(t, func(t *testing.T, f *fixture) {
+		f.twelveIssues(t)
+		f.fixedOn(t, 8, ago(20))
+		var reported []finding.Reported
+		for i := range 12 {
+			reported = append(reported, found(fmt.Sprintf("CVE-2026-%d", 100+i), libnl))
+		}
+		f.scannedAt(t, twoConsumers(), ago(5), reported...)
+		b := f.burndown(t, "", finding.Within{})
+		if p := pointOn(t, b, ago(5)); p.Returned != 8 {
+			t.Fatalf("five days back %d returned, want eight", p.Returned)
+		}
+		if ahead := projectedOver(b, 0, 0); ahead.PerDay != 0 || ahead.Converging {
+			t.Errorf("over every day projected %+v, want no pace", ahead)
+		}
+		const window = 14
+		marks, all := 0, b.PaceMarks(window)
+		for _, m := range all[len(all)-window:] {
+			marks += m
+		}
+		if marks != 0 {
+			t.Errorf("the last %d days mark %d, want none: the return's departure is before them", window, marks)
+		}
+		if ahead := projectedOver(b, window, 0); ahead.PerDay >= 0 || ahead.Converging {
+			t.Errorf("over the last %d days projected %+v, want the line rising", window, ahead)
+		}
+	})
+}

@@ -519,7 +519,7 @@ func TestMeasureTheEstate(t *testing.T) {
 				"COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, "+
 				"COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = '"+
 				e.w.Product.Name+"' AND dismissed = FALSE EVERY as_of DAY "+
-				"PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"))},
+				"PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace"))},
 			{"burndown text, moves", chart(t, e, db, parsed(t, "SELECT moved_at, "+
 				"COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, "+
 				"COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, "+

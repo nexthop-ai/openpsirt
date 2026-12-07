@@ -42,7 +42,7 @@ type BuiltTrended struct {
 // before it left it. A step holding no build time reads the uploads the step
 // before it read. A finding counts from the later of its upload's build time
 // and the earlier of its issue's publication and its first sighting here, so
-// an issue published in such a step moves in it
+// an issue published or first seen in such a step moves in it
 // (finding.Store.TrendAtReadings).
 //
 // Steps end at midnight UTC, the last at the coming one, as the backlog's

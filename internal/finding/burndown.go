@@ -126,7 +126,7 @@ func (p *BurnPoint) move(name, severity string) {
 	p.Moved[name][severity]++
 }
 
-// Projection is where the recent pace takes a level, toward a target.
+// Projection is where the pace takes a level, toward a target.
 type Projection struct {
 	// Target is the count it aims at.
 	Target int
@@ -155,7 +155,7 @@ type ChosenPackage struct {
 }
 
 // Burndown is the backlog of one selection from a day 0: what was left at the
-// start, each day after it, and where the recent pace takes it.
+// start, each day after it, and where the pace takes it.
 type Burndown struct {
 	// Since is day 0's start, a midnight UTC, Start what was left then and
 	// StartNoFix the floor then, each split by the severity it held.

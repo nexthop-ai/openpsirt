@@ -1024,8 +1024,10 @@ every request, changed or not, about a tenth slower after.
 | The list behind an open count by build date | 375 | 340 | 463 | 474 |
 | A product's burndown | 1,131 | 1,052 | 1,743 | 2,020 |
 | The estate's burndown | 1,199 | 1,000 | 1,700 | 1,775 |
+| A build's backlog screen by scan date, which neither change reads | 205 | 170 | 177 | 214 |
 
 The answers by build date are the same before and after: the seed's issues are
 all published before their builds. The burndown answers differ, by the pace.
-Differences in both directions are within the host's run-to-run spread, which
-moves untouched requests by as much.
+Differences in both directions are within the host's run-to-run spread: a
+build's backlog screen by scan date, which neither change reads, moves by a
+sixth on PostgreSQL and a fifth on MariaDB, in opposite directions.
