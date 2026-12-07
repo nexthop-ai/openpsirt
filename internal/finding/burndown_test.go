@@ -182,10 +182,17 @@ func (f *fixture) burndownBy(t *testing.T, who access.Subject, since time.Time, 
 }
 
 // projectedFrom is where a burndown's pace takes what is left today, over
-// the shipped window, toward a target: the line of what is left, and its
-// marks in every band.
+// every day drawn, toward a target: the line of what is left, and its marks
+// in every band.
 func projectedFrom(b *finding.Burndown, target int) finding.Projection {
-	return projectedOver(b, finding.ProjectionDays, target)
+	return projectedOver(b, 0, target)
+}
+
+// reachedAfter is the day a pace takes a level above its target to it, from
+// today: what is above over the pace, as the projection counts it.
+func reachedAfter(ahead finding.Projection, above int) time.Time {
+	at := time.Duration(float64(above) / ahead.PerDay * 24 * float64(time.Hour))
+	return time.Now().UTC().Truncate(24 * time.Hour).Add(at.Truncate(time.Hour))
 }
 
 // projectedOver is projectedFrom over a window of days.
@@ -312,14 +319,13 @@ func TestTheProjectionReachesItsTargetOnlyWhereTheLineFalls(t *testing.T) {
 		f.closeIt(t, "CVE-2026-1", finding.Upgraded, ago(10))
 		f.closeIt(t, "CVE-2026-2", finding.Upgraded, ago(9))
 
-		ahead := projectedFrom(f.burndown(t, "", finding.Within{}), 0)
-		if ahead.Days != finding.ProjectionDays || ahead.From != 4 || ahead.To != 2 || !ahead.Converging {
-			t.Fatalf("projected %+v, want four to two over %d days", ahead, finding.ProjectionDays)
+		b := f.burndown(t, "", finding.Within{})
+		ahead := projectedFrom(b, 0)
+		if ahead.Days != len(b.Points) || ahead.From != 0 || ahead.To != 2 || !ahead.Converging {
+			t.Fatalf("projected %+v, want from day 0's start to two over all %d days", ahead, len(b.Points))
 		}
-		// Two left at two in fourteen days is fourteen days.
-		want := time.Now().UTC().Truncate(24 * time.Hour).Add(14 * 24 * time.Hour)
-		if ahead.ReachedOn == nil || ahead.ReachedOn.Sub(want).Abs() > 24*time.Hour {
-			t.Errorf("reaches its target on %v, want about %s", ahead.ReachedOn, want)
+		if want := reachedAfter(ahead, 2); ahead.ReachedOn == nil || ahead.ReachedOn.Sub(want).Abs() > time.Hour {
+			t.Errorf("reaches its target on %v, want %s, two left at %.3f a day", ahead.ReachedOn, want, ahead.PerDay)
 		}
 	})
 }
@@ -602,16 +608,14 @@ func TestAFixStateTheScannerDidNotGiveIsNotOnTheNoFixFloor(t *testing.T) {
 }
 
 func TestTheProjectionAimsAtTodaysNoFixCount(t *testing.T) {
-	today := time.Now().UTC().Truncate(24 * time.Hour)
 	for _, c := range []struct {
 		name   string
 		noFix  []string
 		target int
-		// after is the days to the target, or -1 for no date.
-		after int
+		// above is how many are left above the target, or -1 for no date.
+		above int
 	}{
-		// Two done in fourteen days is one a week, and two are left.
-		{"one above the no-fix count", []string{"CVE-2026-2"}, 1, 7},
+		{"one above the no-fix count", []string{"CVE-2026-2"}, 1, 1},
 		{"at the no-fix count", []string{"CVE-2026-2", "CVE-2026-4"}, 2, -1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -626,18 +630,19 @@ func TestTheProjectionAimsAtTodaysNoFixCount(t *testing.T) {
 				b := f.burndownBy(t, f.holding(t, access.PublicTriage), time.Time{}, "", finding.Within{})
 				noFix := b.Points[len(b.Points)-1].NoFix
 				ahead := projectedFrom(b, noFix)
-				// Toward zero at the same pace: two left at one a week.
-				if z := projectedFrom(b, 0); z.ReachedOn == nil || !z.ReachedOn.Equal(today.AddDate(0, 0, 14)) {
-					t.Errorf("projected toward zero %+v, want two weeks away", z)
+				// Toward zero at the same pace, two left.
+				if z := projectedFrom(b, 0); z.PerDay != ahead.PerDay || z.ReachedOn == nil ||
+					z.ReachedOn.Sub(reachedAfter(z, 2)).Abs() > time.Hour {
+					t.Errorf("projected toward zero %+v, want the same pace and two left", z)
 				}
 				if noFix != c.target || ahead.Target != c.target || !ahead.Converging {
 					t.Fatalf("projected %+v from %d with no fix, want a target of %d, converging", ahead, noFix, c.target)
 				}
 				switch {
-				case c.after < 0 && ahead.ReachedOn != nil:
+				case c.above < 0 && ahead.ReachedOn != nil:
 					t.Errorf("at the no-fix count already, reached on %s, want no date", ahead.ReachedOn)
-				case c.after >= 0 && (ahead.ReachedOn == nil || !ahead.ReachedOn.Equal(today.AddDate(0, 0, c.after))):
-					t.Errorf("reached on %v, want %s", ahead.ReachedOn, today.AddDate(0, 0, c.after))
+				case c.above >= 0 && (ahead.ReachedOn == nil || ahead.ReachedOn.Sub(reachedAfter(ahead, c.above)).Abs() > time.Hour):
+					t.Errorf("reached on %v, want %s", ahead.ReachedOn, reachedAfter(ahead, c.above))
 				}
 			})
 		})

@@ -6513,7 +6513,7 @@ export interface paths {
          * Run a chart query
          * @description Counts what is open now among the findings you may read, grouped by the breakdowns asked for and narrowed by the filters, and answers a table: the breakdown columns, then the measure columns, then a row per group.
          *
-         *     `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot, a dismissed one included and marked `dismissed`; `moves`, each move into or out of the backlog; `code_findings`, each code finding not fixed at a snapshot; or `code_moves`, each code finding opened or fixed. These four are read only with `every`, which divides a time column into days, weeks or calendar months and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A period of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by `built_at`, the backlog of the newest build by build date in it. A period of `moves` is every move in it. On `open_findings`, `every` divides `opened_at`: an issue at a component, by its identifying name, is in the period its earliest open finding opened in, with every later finding of it, and in none where that is before the first period.
+         *     `from` names the table read: `open_findings`, what is open now, where absent; `backlog`, each issue at a component in the backlog at a snapshot, a dismissed one included and marked `dismissed`; `moves`, each move into or out of the backlog; `code_findings`, each code finding not fixed at a snapshot; or `code_moves`, each code finding opened or fixed. These four are read only with `every`, which divides a time column into days, weeks or calendar months and answers a row for each period, and each value of a breakdown in it, zeros included: the time column first, then the breakdowns, then the measure. A period of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by `built_at`, the backlog of the newest build by build date in it, an issue counted from the later of that build date and the earlier of its publication date and its first sighting here. A period of `moves` is every move in it. On `open_findings`, `every` divides `opened_at`: an issue at a component, by its identifying name, is in the period its earliest open finding opened in, with every later finding of it, and in none where that is before the first period.
          *
          *     `code_findings` and `code_moves` are read by a reader of security testing material, with `since` or `last`: in the product named, where anybody else reading that product is refused with 403, or with no product named, in every product whose security testing material you read. Their `notes` carry the analyzer changes in the periods and how many code findings are no longer detected now. A breakdown by `release` counts each tag of one product, in the order the tags went out. Each filter names one product, branch or tag, variant or component, and one you may not read contributes no rows. `notes` carries what is not a row: the day the first period starts, and the packages a component name chose.
          *
@@ -6521,7 +6521,7 @@ export interface paths {
          *
          *     A count may hold conditions of its own and a name: `{"measure":"issues_at_components","where":[{"field":"fix_released","values":[false]}],"as":"no_fix_yet"}`, in text `COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet`. A screen heads each column with its name.
          *
-         *     `project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward one or more targets, each another count or a number, and answers `projection`: the pace, the day each target is reached, and the projected line's points. The pace is the count's own fall over the latest days, less what first scans, and returns after a gap from before those days, brought in. On `backlog` the query keeps `dismissed` false and holds no `fix_released` filter, since a published fix moves that line with no work done.
+         *     `project` projects one count of `backlog` or `code_findings` by `as_of` at its pace toward one or more targets, each another count or a number, and answers `projection`: the pace, the day each target is reached, and the projected line's points. The pace is the best-fit rate the count falls over every day the query draws, or over the latest days `pace` names: a least-squares slope of each day's count, with first scans, returns after a gap, departures not done and the returns they pair with taken out. On `backlog` the query keeps `dismissed` false and holds no `fix_released` filter, since a published fix moves that line with no work done.
          *
          *     Every name is one the catalog lists; an unknown name, a value of the wrong type or outside a field's values, and a query past the deployment's bounds are refused with 422, saying what to send instead. A breakdown or filter on branch or tag, or on variant, needs a filter on product naming exactly one.
          *
@@ -14217,7 +14217,7 @@ export interface components {
             columns: components["schemas"]["QueryColumnBody"][] | null;
             /** @description What the answer says about itself */
             notes: components["schemas"]["QueryNotesBody"];
-            /** @description Where the latest pace takes the count the query projects. Absent where it projects none */
+            /** @description Where the pace takes the count the query projects. Absent where it projects none */
             projection?: components["schemas"]["QueryProjectionBody"];
             /** @description The query answered, as members: what its text wrote where it was sent as text */
             query: components["schemas"]["QueryBody"];
@@ -14246,7 +14246,7 @@ export interface components {
             limit?: number;
             /** @description The counts asked for, at least one, each a measure by its catalog name or a count with conditions and a name of its own. Each becomes a column after the breakdowns. A measure is named once unless each count of it has its own name */
             measures?: (string | components["schemas"]["QueryCount"])[] | null;
-            /** @description Where the latest pace takes one count of a query over time. On backlog by as_of kept to dismissed false with no fix_released filter, or on code_findings by as_of, with no breakdown */
+            /** @description Where the pace takes one count of a query over time. On backlog by as_of kept to dismissed false with no fix_released filter, or on code_findings by as_of, with no breakdown */
             project?: components["schemas"]["QueryProject"];
             /** @description The order of the groups. Absent, the order of a breakdown that has one, such as release, and otherwise the first measure, most first */
             sort?: components["schemas"]["QuerySort"];
@@ -14432,11 +14432,11 @@ export interface components {
             unit: string;
         };
         QueryPaceBody: {
-            /** @description Whether the count fell over those days, the marks taken out */
+            /** @description Whether the fitted count fell over those days, the marks taken out */
             converging: boolean;
             /**
              * Format: int64
-             * @description The latest days the pace is read over: those asked, or every day where fewer are answered
+             * @description The days the pace is read over: every day answered, or the latest asked where fewer
              */
             days: number;
             /**
@@ -14446,12 +14446,12 @@ export interface components {
             from: number;
             /**
              * Format: int64
-             * @description What first scans, and returns after a gap whose departure was before those days, brought into the count over them: the marks the pace leaves out. Zero on code_findings
+             * @description What moves that are no work brought into the count over those days, net: first scans, returns after a gap, and returns whose departure was in those days, less departures not done. The pace leaves them out. Zero on code_findings
              */
             marks: number;
             /**
              * Format: double
-             * @description How far the count falls a day, the marks taken out: from less to, plus marks, over the days. Zero or below is a level not converging
+             * @description How far the count falls a day: the least-squares slope of each day's count, the marks so far taken out, negated. Zero or below is a level not converging, and below zero is how fast it grows
              */
             per_day: number;
             /**
@@ -14465,7 +14465,7 @@ export interface components {
             as?: string;
             /** @description The count projected, by its column's name. It holds no where of its own */
             measure: string;
-            /** @description The latest days the pace is read over. Absent, 14 days */
+            /** @description The latest days the pace is read over. Absent, every day the query draws */
             pace?: components["schemas"]["QueryPace"];
             /** @description The targets, in order. The projected line runs to the first; each is answered with the day the pace reaches it */
             toward: components["schemas"]["QueryTarget"][] | null;
@@ -14489,7 +14489,7 @@ export interface components {
             measure: string;
             /** @description The projected line's name, as the query gives it */
             name: string;
-            /** @description The latest pace, read over the whole selection toward the first target */
+            /** @description The pace, read over the whole selection toward the first target */
             pace: components["schemas"]["QueryPaceBody"];
             /** @description The projected line, from today to the day it reaches the first target or, where that is later, as far past today as the first period starts before it. Empty where the level does not converge or is at the first target */
             points: components["schemas"]["QueryProjectedPointBody"][] | null;

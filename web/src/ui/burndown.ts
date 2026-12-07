@@ -6,7 +6,7 @@ import type { Answer } from "../api/chartQuery";
 // What the burndown says in words of its projection: where the pace takes
 // what is open, read from the answer the backlog query gives.
 
-// Where the recent pace takes what is left: toward the no-fix floor, or toward
+// Where the pace takes what is left: toward the no-fix floor, or toward
 // zero with the floor off.
 export type Projection = {
   to_floor: boolean;

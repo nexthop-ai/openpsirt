@@ -97,7 +97,7 @@ WHERE product = 'sonic' AND component NOT IN ('linux-image-*') GROUP BY severity
 |---|---|
 | Name | `backlog` |
 | One row | An issue at a component open at a snapshot, once however many builds hold it |
-| Time columns | `as_of`, each day's end; `built_at`, each build as its newest upload by build date left it |
+| Time columns | `as_of`, each day's end; `built_at`, each build as its newest upload by build date left it, an issue counted from the later of that date and the earlier of its publication date and its first sighting here |
 | Answers | How many are open, and how that moves; the burndown with `dismissed = FALSE` |
 | Breaks down by | `severity`, `fix_released`, `dismissed`; by `built_at`, `severity` alone |
 
@@ -112,7 +112,7 @@ WHERE dismissed = FALSE EVERY as_of WEEK LAST 26 WEEKS GROUP BY fix_released
 |---|---|
 | Name | `moves` |
 | One row | A move of an issue at a component into or out of the backlog no dismissal answers |
-| Time columns | `moved_at`, the day it moved; `built_at`, the build date it came with |
+| Time columns | `moved_at`, the day it moved; `built_at`, the build date it came with, or the earlier of its publication date and its first sighting here where that is later |
 | Answers | What arrives and what leaves each period: `new`, `returned`, `fixed`, `dismissed`, `baseline`, `returned_after_gap`, `left_not_done` |
 | Breaks down by | `move`, `severity`; by `built_at`, `move` alone |
 
@@ -308,12 +308,12 @@ with nothing in it as zero; the time column comes first.
 | Column | Holds | Use |
 |---|---|---|
 | `as_of` | The day a `backlog` or `code_findings` row was read at; a week or a month holds its last day | `every` |
-| `built_at` | On `backlog`, each build as its newest upload by build date left it at the period's end; on `moves`, the build date a move came with | `every` |
+| `built_at` | On `backlog`, each build as its newest upload by build date left it at the period's end, an issue counted from the later of that date and the earlier of its publication date and its first sighting here; on `moves`, the build date a move came with, or that earlier date where it is later | `every` |
 | `moved_at` | The day a move happened; a week or a month holds every move in it | `every` |
 | `severity` | `critical`, `high`, `medium`, `low` | Break down `backlog` and `moves`; filter either as a band and every worse one: `["critical", "high"]` |
 | `fix_released` | `true` where a fixed version was out | Break down or filter `backlog` |
 | `dismissed` | `true` where a dismissal answered the issue at the component | Break down or filter `backlog` |
-| `move` | `new`, `returned`, `fixed`, `dismissed`, `baseline` (a first scan's), `returned_after_gap`, `left_not_done` (out by a closure that is no progress, or out and since back; refused by `built_at`) on `moves`; `opened`, `fixed` on `code_moves` | Break down or filter `moves` and `code_moves` |
+| `move` | `new`, `returned`, `fixed`, `dismissed`, `baseline` (a first scan's; by `built_at`, an issue published and first seen after its upload was built is `new` at the earlier of the two instead), `returned_after_gap`, `left_not_done` (out by a closure that is no progress, or out and since back; refused by `built_at`) on `moves`; `opened`, `fixed` on `code_moves` | Break down or filter `moves` and `code_moves` |
 | `tier`, `series`, `method` | The rule's tier, the analyzer series, the testing method | Break down `code_findings`, one at a time; filter either code finding table on `series` or `method` |
 | `ecosystem`, `component`, `purl` on `backlog` and `moves` | One value or several, kept or left out; a `component` or `purl` ending in `*` is a start (§ Names by their start) | Filter |
 | `product`, `branch_or_tag`, `variant`, `beneath` and its refinements, and `component` and `component_version` on the code finding tables | One value each | Filter; the code finding tables take `component`, `component_version`, `beneath` and its refinements but `beneath_purl` |
@@ -449,7 +449,7 @@ SQL offers is refused, naming the character it starts at.
 | `COUNT(DISTINCT product, issue, component)` | Counts issues at components, once in each product | `issues_at_components` |
 | `COUNT(*) FILTER (WHERE severity = 'high') AS high` | A filtered count: only what its own conditions keep, on top of the query's `WHERE`, in a column of its own name | A count's `where` and `as` |
 | `AS name` after a count | The count's column name: a lower-case letter, then lower-case letters, digits and underscores, 60 at most | A count's `as` |
-| `PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace` | Where the latest pace takes one count, and the day it reaches each target; after `EVERY` | `project` |
+| `PROJECT open TOWARD no_fix_yet, 0 PACE LAST 28 DAYS AS at_this_pace` | Where the pace takes one count, and the day it reaches each target; after `EVERY`. `PACE` narrows the days the pace is fitted over | `project` |
 | `FROM open_findings`, `FROM backlog`, `FROM moves`, `FROM code_findings`, `FROM code_moves` | The one table | `from` |
 | `EVERY as_of DAY`, `EVERY moved_at WEEK`, `EVERY opened_at MONTH` | Divides the time column into periods; this product's own, not SQL | `every` |
 | `SINCE DATE '2026-03-01'` | The first period starts that day | `every.since` |
@@ -475,7 +475,7 @@ SQL offers is refused, naming the character it starts at.
 | `EVERY` | After `WHERE`, before `GROUP BY`; its column needs no `GROUP BY`; no `ORDER BY` or `LIMIT` beside it |
 | A count's own `FILTER` | Names only the fields the catalog marks `counted`; a severity there keeps the bands named, or leaves them out, never a band and every worse one; a true or false field is never left out |
 | A measure counted twice | Each count but one needs its own `AS` |
-| `PROJECT` | On `backlog` by `as_of` with `dismissed = FALSE` and no `fix_released` filter, or on `code_findings` by `as_of`, with no `GROUP BY`; the projected count holds no `FILTER` of its own; each target is another count or a whole number; the pace is 1 to 91 days or 1 to 13 weeks, 14 days where `PACE` is left out |
+| `PROJECT` | On `backlog` by `as_of` with `dismissed = FALSE` and no `fix_released` filter, or on `code_findings` by `as_of`, with no `GROUP BY`; the projected count holds no `FILTER` of its own; each target is another count or a whole number; the pace is 1 to 91 days or 1 to 13 weeks, every day the query draws where `PACE` is left out |
 
 Not offered, each refused by name: `OR`, `NOT` anywhere but in `NOT IN`,
 comparisons other than `=`, `IN` and `NOT IN` (`<>`, `!=`, `<`, `LIKE`,
@@ -501,7 +501,7 @@ comments, and a second statement.
 |---|---|
 | `columns` | Over time, the step first; the breakdowns, then the measures, each with its name, kind (`text`, `boolean`, `count` or `date`) and `label`; a breakdown with words of its own carries `labels`, one per value, such as a tag's shown name for a release |
 | `rows` | One row per group, each value in its column's kind; a count of moves is `null` where the period holds nothing to compare against |
-| `projection` | Where the query projects: the count projected, the line's name, the pace read (`days`, the count at their start as `from` and at their end as `to`, what first scans, and returns after a gap from before the window, brought in as `marks`, and `per_day`, which is `from` less `to` plus `marks` over `days`), each target with its value today and the day it is reached, and the line's points from today |
+| `projection` | Where the query projects: the count projected, the line's name, the pace read (`days`, the count at their start as `from` and at their end as `to`, what moves that are no work brought in, net, as `marks`, and `per_day`, the best-fit fall a day of each day's count less the marks so far), each target with its value today and the day it is reached, and the line's points from today |
 | `truncated` | Whether more groups matched than the limit let through |
 | `notes.limit` | The limit in force: the one asked for, or the deployment's bound. Not over time |
 | `query` | The query answered, as JSON members: the one its text wrote where it was sent as text |
@@ -566,7 +566,8 @@ issue, component, build and run that moved it, the upload that run read, why
 it closed and which dismissal answered it; each issue at a component on the
 backlog at that snapshot; each one open now; or each code finding, with its
 rule, file and line. By build date, a move is an issue in one period's snapshot
-and not the one before, or the reverse. A focused chart steps through its
+and not the one before, or the reverse, and an issue published and first seen
+after its build is new in the period of the earlier. A focused chart steps through its
 points with the arrow keys, and Enter opens one.
 
 Drag across days of a chart of moves, on either panel of the burndown, and the
@@ -725,7 +726,7 @@ SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = T
 
 The Findings burndown sheet is two queries and a display, and opens whole in
 the chart builder. The first is what is open each day since day 0, by band and
-with no fix yet, projected at the last fortnight's pace:
+with no fix yet, projected at its best-fit pace over every day drawn:
 
 ```sql
 SELECT as_of, COUNT(*) AS open,
@@ -736,7 +737,7 @@ SELECT as_of, COUNT(*) AS open,
        COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet
 FROM backlog WHERE product = 'mine' AND dismissed = FALSE
 EVERY as_of DAY SINCE DATE '2026-11-01'
-PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
+PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace
 ```
 
 The second is each day's moves, one filtered count a move, with what was added
@@ -761,7 +762,7 @@ EVERY moved_at DAY SINCE DATE '2026-11-01'
 |---|---|
 | Open, each band, No fix yet | The first query's columns, each named by its `AS` made readable |
 | At this pace, dotted | The first answer's `projection.points`; the line runs to `no_fix_yet` and stops there |
-| The pace | The line's own fall over the latest 14 days, less what first scans, and returns after a gap from before those days, brought in |
+| The pace | The best-fit rate the line falls over every day drawn, a least-squares slope, with first scans, returns after a gap, departures left not done and the returns they pair with taken out, so one day's batch does not swing it |
 | The day the floor is reached | `projection.targets[0].reached_on` |
 | New and returned above a zero line, fixed and dismissed below it | The second query's columns, the display setting fixed and dismissed below zero |
 | First scan, Returned after a gap and Left not done as dashed rules | The display marking `first_scan`, `returned_after_a_gap` and `left_not_done` |

@@ -23,6 +23,7 @@ Benchmark runs behind the analytics rules.
 - [Names by their start](#names-by-their-start)
 - [Lists behind a count](#lists-behind-a-count)
 - [The upload a run read](#the-upload-a-run-read)
+- [Disclosure dates and fitted pace](#disclosure-dates-and-fitted-pace)
 
 ## Early grouping
 
@@ -996,3 +997,37 @@ what they read and names none.
 | An upload applied | Unchanged: nothing in the apply reads or writes the run's record |
 | The lists | Within the spread of their charts, whose code is unchanged: the MySQL figures are the second of two passes, the first having read 1,457 and 1,595 for the page of fixes and 1,404 and 1,553 for its unchanged chart |
 | The upgrade | Seconds, once. SQLite checks every reference in the database before it commits |
+
+## Disclosure dates and fitted pace
+
+Justifies reading each issue's publication date with the findings at every
+query by build date, and fitting the burndown pace over every day drawn
+(`design-docs/analytics-program.md` § Build date axis;
+`design-docs/analytics-program.md` § The projection).
+
+The estate of § Charts against v0.15.0, seeded once per engine on a
+disk-backed volume, one engine at a time. Before is the branch without either
+change; after is the same database read by the change. `TestMeasureTheChartRequests`
+runs each request of the chart set five times a round; each figure is the
+median of two rounds in milliseconds. The MariaDB rounds ran in both orders,
+before then after and after then before, because the first order alone read
+every request, changed or not, about a tenth slower after.
+
+| Request | PostgreSQL 16, before | PostgreSQL 16, after | MariaDB 11.4, before | MariaDB 11.4, after |
+|---|--:|--:|--:|--:|
+| The estate's open count by build date | 384 | 303 | 471 | 442 |
+| The estate's moves by build date | 398 | 309 | 445 | 454 |
+| A product's open count by build date | 394 | 308 | 448 | 473 |
+| A branch's open count by build date | 328 | 292 | 421 | 420 |
+| A build's open count by build date | 77 | 63 | 33 | 31 |
+| The list behind a count of moves by build date | 400 | 357 | 483 | 480 |
+| The list behind an open count by build date | 375 | 340 | 463 | 474 |
+| A product's burndown | 1,131 | 1,052 | 1,743 | 2,020 |
+| The estate's burndown | 1,199 | 1,000 | 1,700 | 1,775 |
+| A build's backlog screen by scan date, which neither change reads | 205 | 170 | 177 | 214 |
+
+The answers by build date are the same before and after: the seed's issues are
+all published before their builds. The burndown answers differ, by the pace.
+Differences in both directions are within the host's run-to-run spread: a
+build's backlog screen by scan date, which neither change reads, moves by a
+sixth on PostgreSQL and a fifth on MariaDB, in opposite directions.

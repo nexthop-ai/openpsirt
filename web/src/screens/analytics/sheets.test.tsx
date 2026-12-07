@@ -445,7 +445,7 @@ describe("the findings burndown", () => {
     (path: string, init: unknown) => {
       if (path !== "/v1/query") return undefined;
       const text = textOf(init);
-      const toward = (/TOWARD (.*?) PACE/.exec(text)?.[1] ?? "").split(", ");
+      const toward = (/TOWARD (.*?) AS /.exec(text)?.[1] ?? "").split(", ");
       return { data: text.includes("FROM moves") ? moves : backlog(pace, chosen, more, toward) };
     };
   // The backlog queries the screen asked for, in order: each one's conditions
@@ -492,9 +492,7 @@ describe("the findings burndown", () => {
       .filter((link) => link.textContent === "Open in builder")
       .flatMap((link) => new URL(link.href, "http://here").searchParams.getAll("q"));
     const backlog = opened.find((text) => text.includes("FROM backlog")) ?? "";
-    expect(backlog).toContain(
-      "PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace",
-    );
+    expect(backlog).toContain("PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace");
     const moves = opened.find((text) => text.includes("FROM moves")) ?? "";
     expect(moves).toContain("COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed");
   });

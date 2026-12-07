@@ -154,12 +154,11 @@ func closedNoFix(t *testing.T, r *httpapitest.Reach, identifier string) {
 	}
 }
 
-func TestADropLeftNotDoneMovesTheProjectedDate(t *testing.T) {
+func TestADropLeftNotDoneIsTakenOutOfThePace(t *testing.T) {
 	// Both issues open ten days back; CVE-2026-9999 leaves two days back by a
 	// closure that is no fix, a departure left, not done. The line falls
-	// from two to one over the four days read, so the pace is a quarter a
-	// day and zero is reached; the departure is a mark and still in the
-	// pace.
+	// from two to one over the four days read, all of it the departure,
+	// which is taken out: no pace, and no date.
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		r.ScannedTwoIssues(t)
 		openedTenDaysBack(t, r)
@@ -177,11 +176,43 @@ func TestADropLeftNotDoneMovesTheProjectedDate(t *testing.T) {
 		if left != 1 || done != 0 {
 			t.Fatalf("the moves answered %v, want one left, not done and nothing done", moves.Rows)
 		}
-		p := askOver(t, r, "private", `{"text":"SELECT as_of, COUNT(*) AS open FROM backlog WHERE product = 'mine' `+
-			`AND dismissed = FALSE EVERY as_of DAY SINCE DATE '`+since+`' PROJECT open TOWARD 0"}`).Projection
-		if p == nil || p.Pace.Days != 4 || p.Pace.From != 2 || p.Pace.To != 1 || p.Pace.Marks != 0 ||
-			p.Pace.PerDay != 0.25 || !p.Pace.Converging || len(p.Targets) != 1 || p.Targets[0].ReachedOn == "" {
-			t.Errorf("the projection answered %+v, want two to one over four days, a quarter a day, and a date", p)
+		for _, pace := range []string{"", " PACE LAST 3 DAYS"} {
+			p := askOver(t, r, "private", `{"text":"SELECT as_of, COUNT(*) AS open FROM backlog WHERE product = 'mine' `+
+				`AND dismissed = FALSE EVERY as_of DAY SINCE DATE '`+since+`' PROJECT open TOWARD 0`+pace+`"}`).Projection
+			if p == nil || p.Pace.From != 2 || p.Pace.To != 1 || p.Pace.Marks != -1 || p.Pace.PerDay != 0 ||
+				p.Pace.Converging || len(p.Targets) != 1 || p.Targets[0].ReachedOn != "" {
+				t.Errorf("projected%s answered %+v, want two to one, -1 by marks, no pace and no date", pace, p)
+			}
+		}
+	})
+}
+
+func TestThePaceReadsEveryDayDrawnUnlessAWindowIsNamed(t *testing.T) {
+	// CVE-2026-9999 is fixed by an upgrade three days back, inside a drawn
+	// range of six days. Read over every day, the pace is the fit of all six
+	// and converges; read over the latest two, the line is flat and there is
+	// none.
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTwoIssues(t)
+		openedTenDaysBack(t, r)
+		if _, err := r.DB.DB.NewUpdate().Table("finding").
+			Set(`"closed_at" = ?`, time.Now().UTC().AddDate(0, 0, -3)).Set(`"closed_because" = ?`, finding.Upgraded).
+			Where(`"vulnerability_id" IN (SELECT "id" FROM "vulnerability" WHERE "identifier" = ?)`, "CVE-2026-9999").
+			Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		since := time.Now().UTC().AddDate(0, 0, -5).Format(time.DateOnly)
+		ask := func(pace string) overAnswer {
+			return askOver(t, r, "private", `{"text":"SELECT as_of, COUNT(*) AS open FROM backlog WHERE product = 'mine' `+
+				`AND dismissed = FALSE EVERY as_of DAY SINCE DATE '`+since+`' PROJECT open TOWARD 0`+pace+`"}`)
+		}
+		if p := ask("").Projection; p == nil || p.Pace.Days != 6 || p.Pace.From != p.Pace.To+1 || !p.Pace.Converging ||
+			p.Pace.PerDay <= 0 {
+			t.Errorf("over every day the projection answered %+v, want six days, one fixed, converging", p)
+		}
+		if p := ask(" PACE LAST 2 DAYS").Projection; p == nil || p.Pace.Days != 2 || p.Pace.From != p.Pace.To ||
+			p.Pace.Converging || p.Pace.PerDay != 0 {
+			t.Errorf("over the latest two days the projection answered %+v, want a flat line and no pace", p)
 		}
 	})
 }

@@ -284,7 +284,7 @@ describe("the burndown chart", () => {
         "COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, " +
         "COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet " +
         "FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY SINCE DATE '2026-10-01' " +
-        "PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace",
+        "PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace",
     );
     expect(queryText(asked.moves)).toBe(
       "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, " +

@@ -102,18 +102,19 @@ type QueryTarget struct {
 	Count   *int   `json:"count,omitempty" minimum:"0" doc:"A number, 0 or more. Send this or measure"`
 }
 
-// QueryPace is the latest days a projection's pace is read over.
+// QueryPace is the latest days a projection's pace is read over, where
+// narrower than every day drawn.
 type QueryPace struct {
 	Last int    `json:"last" minimum:"1" doc:"How many days or weeks back: up to 91 days or 13 weeks"`
 	Unit string `json:"unit" doc:"Whether last counts days or weeks: day or week"`
 }
 
-// QueryProject projects one count of a query over time at its latest pace,
-// as PROJECT does in text.
+// QueryProject projects one count of a query over time at its pace, as
+// PROJECT does in text.
 type QueryProject struct {
 	Measure string        `json:"measure" doc:"The count projected, by its column's name. It holds no where of its own"`
 	Toward  []QueryTarget `json:"toward" minItems:"1" doc:"The targets, in order. The projected line runs to the first; each is answered with the day the pace reaches it"`
-	Pace    *QueryPace    `json:"pace,omitempty" doc:"The latest days the pace is read over. Absent, 14 days"`
+	Pace    *QueryPace    `json:"pace,omitempty" doc:"The latest days the pace is read over. Absent, every day the query draws"`
 	As      string        `json:"as,omitempty" doc:"The name of the projected line, as a count's as is written. Absent, projected"`
 }
 
@@ -126,7 +127,7 @@ type QueryBody struct {
 	Where    []QueryCondition `json:"where,omitempty" doc:"The filters, each on a different field. Every one must hold. A product you cannot read holds nothing, as one never declared"`
 	Sort     *QuerySort       `json:"sort,omitempty" doc:"The order of the groups. Absent, the order of a breakdown that has one, such as release, and otherwise the first measure, most first"`
 	Limit    *int             `json:"limit,omitempty" doc:"The most groups answered, from 1 to the deployment's cap. Absent, the cap"`
-	Project  *QueryProject    `json:"project,omitempty" doc:"Where the latest pace takes one count of a query over time. On backlog by as_of kept to dismissed false with no fix_released filter, or on code_findings by as_of, with no breakdown"`
+	Project  *QueryProject    `json:"project,omitempty" doc:"Where the pace takes one count of a query over time. On backlog by as_of kept to dismissed false with no fix_released filter, or on code_findings by as_of, with no breakdown"`
 	Text     *string          `json:"text,omitempty" doc:"The query written as text, a subset of SQL over one table with EVERY and PROJECT clauses of its own, up to 4096 characters. Sent alone, in place of from, every, measures, by, where, sort, limit and project. Without a LIMIT, a query matching more groups than the deployment's cap is refused: add a LIMIT, or narrow it with WHERE"`
 
 	// Product, BranchOrTag and Variant are keys a query no longer takes,
@@ -169,14 +170,14 @@ type QueryNotesBody struct {
 	NoLongerDetected *int                      `json:"no_longer_detected,omitempty" doc:"On code_findings and code_moves, how many code findings in the selection a comparable run did not see, now. Absence closes nothing, so these are counted as not fixed; a return clears an absence, so the count has no history"`
 }
 
-// QueryPaceBody is the latest pace a projection reads.
+// QueryPaceBody is the pace a projection reads.
 type QueryPaceBody struct {
-	Days       int     `json:"days" doc:"The latest days the pace is read over: those asked, or every day where fewer are answered"`
+	Days       int     `json:"days" doc:"The days the pace is read over: every day answered, or the latest asked where fewer"`
 	From       int     `json:"from" doc:"The projected count at the start of those days"`
 	To         int     `json:"to" doc:"The projected count at the end of the last of those days"`
-	Marks      int     `json:"marks" doc:"What first scans, and returns after a gap whose departure was before those days, brought into the count over them: the marks the pace leaves out. Zero on code_findings"`
-	PerDay     float64 `json:"per_day" doc:"How far the count falls a day, the marks taken out: from less to, plus marks, over the days. Zero or below is a level not converging"`
-	Converging bool    `json:"converging" doc:"Whether the count fell over those days, the marks taken out"`
+	Marks      int     `json:"marks" doc:"What moves that are no work brought into the count over those days, net: first scans, returns after a gap, and returns whose departure was in those days, less departures not done. The pace leaves them out. Zero on code_findings"`
+	PerDay     float64 `json:"per_day" doc:"How far the count falls a day: the least-squares slope of each day's count, the marks so far taken out, negated. Zero or below is a level not converging, and below zero is how fast it grows"`
+	Converging bool    `json:"converging" doc:"Whether the fitted count fell over those days, the marks taken out"`
 }
 
 // QueryReachedBody is one target of a projection.
@@ -199,7 +200,7 @@ type QueryProjectionBody struct {
 	Name    string                    `json:"name" doc:"The projected line's name, as the query gives it"`
 	Label   string                    `json:"label" doc:"The words a screen names the line by: its name with underscores as spaces and its first letter in capitals"`
 	Start   *int                      `json:"start,omitempty" doc:"On backlog, what the count held at the start of the first period"`
-	Pace    QueryPaceBody             `json:"pace" doc:"The latest pace, read over the whole selection toward the first target"`
+	Pace    QueryPaceBody             `json:"pace" doc:"The pace, read over the whole selection toward the first target"`
 	Targets []QueryReachedBody        `json:"targets" doc:"Every target, in the order the query names them"`
 	Points  []QueryProjectedPointBody `json:"points" doc:"The projected line, from today to the day it reaches the first target or, where that is later, as far past today as the first period starts before it. Empty where the level does not converge or is at the first target"`
 }
@@ -219,7 +220,7 @@ type QueryAnswerBody struct {
 	Truncated bool              `json:"truncated" doc:"Whether more groups matched than the limit let through"`
 	Notes     QueryNotesBody    `json:"notes" doc:"What the answer says about itself"`
 	// Projection is set where the query projects.
-	Projection *QueryProjectionBody `json:"projection,omitempty" doc:"Where the latest pace takes the count the query projects. Absent where it projects none"`
+	Projection *QueryProjectionBody `json:"projection,omitempty" doc:"Where the pace takes the count the query projects. Absent where it projects none"`
 }
 
 // QueryMeasureBody is one measure of the catalog.
@@ -704,7 +705,7 @@ func projectionStated(p *query.Projected) []core.Stated {
 		}
 	}
 	out = append(out, core.Stated{Label: p.Name + " pace", Value: fmt.Sprintf(
-		"%d to %d over %d days, %+d by first scans and returns, %.2f a day", p.Pace.From, p.Pace.To, p.Pace.Days, p.Pace.Marks,
+		"%d to %d over %d days, %+d by moves that are no work, %.2f a day fitted", p.Pace.From, p.Pace.To, p.Pace.Days, p.Pace.Marks,
 		p.Pace.PerDay)})
 	for _, t := range p.Targets {
 		target := strconv.Itoa(t.Count)
@@ -760,7 +761,9 @@ func registerQuery(api huma.API, in core.Deps) {
 			"column into days, weeks or calendar months and answers a row for each period, and each value of a breakdown " +
 			"in it, zeros included: the time column first, then the breakdowns, then the measure. A period " +
 			"of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by " +
-			"`built_at`, the backlog of the newest build by build date in it. A period of `moves` is every " +
+			"`built_at`, the backlog of the newest build by build date in it, an issue counted from the later of " +
+			"that build date and the earlier of its publication date and its first sighting here. A period of " +
+			"`moves` is every " +
 			"move in it. On `open_findings`, `every` divides `opened_at`: an issue at a component, by its " +
 			"identifying name, is in the period its earliest open finding opened in, with every later " +
 			"finding of it, and in none where that is before the first period.\n\n" +
@@ -783,10 +786,12 @@ func registerQuery(api huma.API, in core.Deps) {
 			"A count may hold conditions of its own and a name: `{\"measure\":\"issues_at_components\"," +
 			"\"where\":[{\"field\":\"fix_released\",\"values\":[false]}],\"as\":\"no_fix_yet\"}`, in text " +
 			"`COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet`. A screen heads each column with its name.\n\n" +
-			"`project` projects one count of `backlog` or `code_findings` by `as_of` at its latest pace toward " +
+			"`project` projects one count of `backlog` or `code_findings` by `as_of` at its pace toward " +
 			"one or more targets, each another count or a number, and answers `projection`: the pace, the day " +
-			"each target is reached, and the projected line's points. The pace is the count's own fall over the " +
-			"latest days, less what first scans, and returns after a gap from before those days, brought in. On " +
+			"each target is reached, and the projected line's points. The pace is the best-fit rate the count falls " +
+			"over every day the query draws, or over the latest days `pace` names: a least-squares slope of each " +
+			"day's count, with first scans, returns after a gap, departures not done and the returns they pair " +
+			"with taken out. On " +
 			"`backlog` the query keeps `dismissed` false and holds no `fix_released` filter, since a published fix " +
 			"moves that line with no work done.\n\n" +
 			"Every name is one the catalog lists; an unknown name, a value of the wrong type or " +

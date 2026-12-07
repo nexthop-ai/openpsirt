@@ -86,7 +86,7 @@ function projection(days: BurnDay[], pace: Pace): NonNullable<Answer["projection
     label: "At this pace",
     start: 130,
     pace: {
-      days: 14,
+      days: days.length,
       from: 160,
       to: 130,
       marks: 0,

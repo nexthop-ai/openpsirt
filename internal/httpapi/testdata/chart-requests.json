@@ -234,7 +234,7 @@
   "body": {
    "queries": [
     {
-     "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+     "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace"
     },
     {
      "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves WHERE product = 'sonic' EVERY moved_at DAY"
@@ -266,7 +266,7 @@
   "body": {
    "queries": [
     {
-     "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+     "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace"
     },
     {
      "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' EVERY moved_at DAY"
@@ -282,7 +282,7 @@
   "body": {
    "queries": [
     {
-     "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+     "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace"
     },
     {
      "text": "SELECT moved_at, COUNT(*) FILTER (WHERE move = 'new') AS new, COUNT(*) FILTER (WHERE move = 'returned') AS returned, COUNT(*) FILTER (WHERE move = 'fixed') AS fixed, COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed, COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan, COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap, COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added, COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done FROM moves EVERY moved_at DAY"
@@ -400,7 +400,7 @@
   "method": "POST",
   "path": "/v1/query",
   "body": {
-   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE AND product = 'sonic' EVERY as_of DAY LAST 90 DAYS PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE AND product = 'sonic' EVERY as_of DAY LAST 90 DAYS PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace"
   }
  },
  {
@@ -679,7 +679,7 @@
   "method": "POST",
   "path": "/v1/query",
   "body": {
-   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace"
   }
  },
  {
@@ -715,7 +715,7 @@
   "method": "POST",
   "path": "/v1/query",
   "body": {
-   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE product = 'sonic' AND branch_or_tag = 'master' AND variant = 'broadcom' AND dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace"
   }
  },
  {
@@ -733,7 +733,7 @@
   "method": "POST",
   "path": "/v1/query",
   "body": {
-   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace"
+   "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE EVERY as_of DAY PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace"
   }
  },
  {

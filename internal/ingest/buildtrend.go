@@ -39,8 +39,11 @@ type BuiltTrended struct {
 // check, that started while it was current: what was known of it then, never
 // rescanned against today's data. The inventory a build holds is read now. An
 // inventory no scan reached is passed over, so its build is read as the upload
-// before it left it. A step holding no build time reads what the step before
-// it read, so nothing moves in it.
+// before it left it. A step holding no build time reads the uploads the step
+// before it read. A finding counts from the later of its upload's build time
+// and the earlier of its issue's publication and its first sighting here, so
+// an issue published or first seen in such a step moves in it
+// (finding.Store.TrendAtReadings).
 //
 // Steps end at midnight UTC, the last at the coming one, as the backlog's
 // days do, and a point is dated by its step's end.
@@ -166,7 +169,8 @@ func (s *Store) builtTrend(ctx context.Context, subject access.Subject, scope fi
 
 	readings := make([]finding.Reading, len(ends))
 	for k, at := range ends {
-		r := finding.Reading{At: at, Builds: map[int64]time.Time{}, First: map[int64]bool{}}
+		r := finding.Reading{At: at, Builds: map[int64]time.Time{}, Built: map[int64]time.Time{},
+			First: map[int64]bool{}}
 		for build, ups := range byBuild {
 			// The newest upload built by the step's end.
 			n := sort.Search(len(ups), func(i int) bool { return ups[i].BuiltAt.After(at) })
@@ -174,6 +178,7 @@ func (s *Store) builtTrend(ctx context.Context, subject access.Subject, scope fi
 				continue
 			}
 			r.Builds[build] = ups[n-1].read
+			r.Built[build] = ups[n-1].BuiltAt
 			// Its first upload is plotted here: a step holding two of its
 			// uploads still holds its first, and a step cutting off its
 			// earlier uploads does not.

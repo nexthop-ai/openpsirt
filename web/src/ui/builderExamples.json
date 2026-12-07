@@ -173,14 +173,10 @@
                 "count": 0
               }
             ],
-            "pace": {
-              "last": 14,
-              "unit": "day"
-            },
             "as": "at_this_pace"
           }
         },
-        "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE EVERY as_of DAY LAST 90 DAYS PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace",
+        "text": "SELECT as_of, COUNT(*) AS open, COUNT(*) FILTER (WHERE severity = 'critical') AS critical, COUNT(*) FILTER (WHERE severity = 'high') AS high, COUNT(*) FILTER (WHERE severity = 'medium') AS medium, COUNT(*) FILTER (WHERE severity = 'low') AS low, COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet FROM backlog WHERE dismissed = FALSE EVERY as_of DAY LAST 90 DAYS PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace",
         "show": "lines"
       },
       {

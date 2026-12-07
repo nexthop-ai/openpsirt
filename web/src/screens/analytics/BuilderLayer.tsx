@@ -49,7 +49,7 @@ export const ROW_HELP = {
   From: "What to count: open findings, new and fixed ones, or code findings",
   Count:
     "Count findings, issues at components, issues or components. Add another count, say only the critical ones",
-  Project: "Where the latest pace takes one count over time, and the day it reaches each target",
+  Project: "Where the pace takes one count over time, and the day it reaches each target",
   Over: "Now, or a line over time: every day, week or month",
   By: "Split it up, say one line or bar per severity",
   Where: "Only count what matches, say one product, or critical and high",
