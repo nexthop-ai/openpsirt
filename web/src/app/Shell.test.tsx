@@ -583,23 +583,30 @@ describe("the scope across the rail", () => {
     ["a product and a branch", "/products/sonic/findings?branch_or_tag=main"],
     ["a product and a variant", "/products/sonic/findings?variant=x86"],
     ["a product", "/products/sonic/findings"],
-  ])("keeps %s picked through every entry", async (_, at) => {
-    // An entry scrolls to the top on arrival, and jsdom has no scroll.
-    vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
-    await shellAt(at, 0);
-    const picked = bar();
-    expect(picked[0]).toContain("sonic");
-    const count = links().length;
-    expect(count, "the rail drew no link, so this checked nothing").toBeGreaterThan(0);
-    for (let each = 0; each < count; each++) {
-      await shellAt(at, each + 1);
-      const link = links()[each];
-      const label = link?.textContent?.trim() || link?.getAttribute("href");
-      await act(async () => link?.click());
-      await settle();
-      expect(bar(), `${label} opened ${location()}`).toEqual(picked);
-    }
-  });
+  ])(
+    "keeps %s picked through every entry",
+    async (_, at) => {
+      // An entry scrolls to the top on arrival, and jsdom has no scroll.
+      vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+      await shellAt(at, 0);
+      const picked = bar();
+      expect(picked[0]).toContain("sonic");
+      const count = links().length;
+      expect(count, "the rail drew no link, so this checked nothing").toBeGreaterThan(0);
+      for (let each = 0; each < count; each++) {
+        await shellAt(at, each + 1);
+        const link = links()[each];
+        const label = link?.textContent?.trim() || link?.getAttribute("href");
+        await act(async () => link?.click());
+        await settle();
+        expect(bar(), `${label} opened ${location()}`).toEqual(picked);
+      }
+      // The shell is drawn afresh for every entry, so a case does a few dozen
+      // mounts: about a second on an idle machine, and past the default five on a
+      // loaded one.
+    },
+    30_000,
+  );
 });
 
 describe("the phone tab bar", () => {
