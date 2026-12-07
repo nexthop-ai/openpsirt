@@ -7,18 +7,20 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 )
 
 // An issue at a component that closed before day 0 and opened again after it
 // is a return, and one with no history before day 0 is new, however many
 // issues the window holds. The closures before day 0 are read for every issue
-// first seen in the window, so the window here holds more issues than one
-// statement of database.BatchSize names, and every one of them must be told
-// apart.
+// first seen in the window, so one statement here names database.BatchSize
+// of them and the window holds more than one statement names, and every one of
+// them must be told apart.
 func TestEveryIssueBackAfterDayZeroIsAReturnHoweverManyTheWindowHolds(t *testing.T) {
 	const back, fresh = 1200, 3
 	each(t, func(t *testing.T, f *fixture) {
+		finding.PresentBeforeAtMost(t, database.BatchSize)
 		var before, after []finding.Reported
 		for i := range back {
 			before = append(before, found(fmt.Sprintf("CVE-2026-%05d", i), libnl))

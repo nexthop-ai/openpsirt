@@ -107,3 +107,11 @@ func ListClosingAtMost(t interface{ Cleanup(func()) }, n int) {
 	mostClosingListed = n
 	t.Cleanup(func() { mostClosingListed = was })
 }
+
+// PresentBeforeAtMost bounds how many issues one read of the closures before a
+// window names, until the test ends, so a test reaches the read after the first.
+func PresentBeforeAtMost(t interface{ Cleanup(func()) }, n int) {
+	was := presentBeforeIssues
+	presentBeforeIssues = n
+	t.Cleanup(func() { presentBeforeIssues = was })
+}
