@@ -68,11 +68,14 @@ DEMO_CAST ?= 8081:ana:public-read,public-triage,approver \
 # product is what exercises decisions carrying across variants
 # (REQ-25), which the two switch-image builds are. A build named twice receives
 # both inventories, the second newer, so it carries real change between
-# uploads: the September images, then the November ones.
+# uploads: the September images, then the November ones, then the December
+# ones.
 DEMO_BUILDS ?= internal/sbom/testdata/switch-image.cdx.json.xz,sonic,SONiC,master,broadcom \
                internal/sbom/testdata/switch-image-mellanox.cdx.json.xz,sonic,SONiC,master,mellanox \
                internal/sbom/testdata/switch-image-20261117.cdx.json.xz,sonic,SONiC,master,broadcom \
-               internal/sbom/testdata/switch-image-mellanox-20261118.cdx.json.xz,sonic,SONiC,master,mellanox
+               internal/sbom/testdata/switch-image-mellanox-20261118.cdx.json.xz,sonic,SONiC,master,mellanox \
+               internal/sbom/testdata/switch-image-20261205.cdx.json.xz,sonic,SONiC,master,broadcom \
+               internal/sbom/testdata/switch-image-mellanox-20261204.cdx.json.xz,sonic,SONiC,master,mellanox
 # The first build's fields, split: inventory, product, product name, stream
 # and variant. The demo's single-product acts are about that build.
 comma := ,

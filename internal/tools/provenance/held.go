@@ -151,6 +151,8 @@ var Held = []Entry{
 	{"internal/sbom/testdata/switch-image-mellanox.cdx.json.xz", Ours, ""},
 	{"internal/sbom/testdata/switch-image-20261117.cdx.json.xz", Ours, ""},
 	{"internal/sbom/testdata/switch-image-mellanox-20261118.cdx.json.xz", Ours, ""},
+	{"internal/sbom/testdata/switch-image-20261205.cdx.json.xz", Ours, ""},
+	{"internal/sbom/testdata/switch-image-mellanox-20261204.cdx.json.xz", Ours, ""},
 	{"internal/scanner/testdata/grype-output.json", Ours, ""},
 	{"internal/scanner/testdata/grype-known-exploited.json", Ours, ""},
 	{"testdata/link-schemes.json", Ours, ""},
