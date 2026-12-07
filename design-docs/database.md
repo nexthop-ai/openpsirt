@@ -98,7 +98,7 @@ every engine. Engine-specific code lives in these places and no others.
 | A release's upgrade | Changing an existing table is spelled per engine (`design-docs/database-upgrades.md` § Release upgrades). The catalog is asked which indexes, columns and foreign keys a table holds |
 | When PostgreSQL vacuums the finding table | A storage setting of PostgreSQL's alone (`design-docs/database-schema.md` § Indexes) |
 | Asking each engine what words it reserves | Each publishes them somewhere of its own. It regenerates the quoting gate's word list and is not a query the application runs |
-| Rehearsing an upgrade | The rehearsal makes its database as a file on SQLite and beside the named one on a server engine. It is a tool and runs no application query |
+| Rehearsing an upgrade | The rehearsal makes its database as a file on SQLite, and on a server engine on a server it starts with that engine's settings, or beside one somebody named. It is a tool and runs no application query |
 
 | Rule | Reason |
 |---|---|

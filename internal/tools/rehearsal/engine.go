@@ -9,18 +9,24 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"os"
 	"os/exec"
 	"strings"
 )
 
-// docker runs one docker command and answers what it printed. A failure
-// carries what docker said on standard error.
-type docker func(ctx context.Context, args ...string) (string, error)
+// docker runs one docker command, with the environment entries given beside
+// this process's own, and answers what it printed. A failure carries what
+// docker said on standard error. A secret reaches docker through the
+// environment, never as an argument, which every local user can read.
+type docker func(ctx context.Context, env []string, args ...string) (string, error)
 
-func runDocker(ctx context.Context, args ...string) (string, error) {
+func runDocker(ctx context.Context, env []string, args ...string) (string, error) {
 	var stderr bytes.Buffer
 	c := exec.CommandContext(ctx, "docker", args...) //nolint:gosec // G204: arguments this tool built itself
 	c.Stderr = &stderr
+	if len(env) > 0 {
+		c.Env = append(os.Environ(), env...)
+	}
 	out, err := c.Output()
 	if err != nil {
 		return "", fmt.Errorf("docker %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
@@ -28,11 +34,11 @@ func runDocker(ctx context.Context, args ...string) (string, error) {
 	return string(out), nil
 }
 
-// reachEngine is where a container on the rehearsal's network reaches the
-// engine, and the container it attached to get there, or empty.
+// reachEngine is where a container on the rehearsal's network reaches a
+// server somebody named, and the container it attached to get there, or empty.
 //
-// An engine `make engines-up` made is a container publishing its port on this
-// machine's loopback alone, which no other container can reach. So the
+// A server named on loopback is usually a container publishing its port on
+// this machine's loopback alone, which no other container can reach. So the
 // container publishing the port the URL names is attached to the rehearsal's
 // network and addressed by its name and its own port. That holds on Docker
 // Desktop, rootless Docker and Podman alike, where an address on the host
@@ -53,7 +59,7 @@ func reachEngine(ctx context.Context, u *url.URL, run docker) (host, attached st
 	if u.Port() == "" {
 		return "", "", fmt.Errorf("the engine URL names %s and no port, so no container publishing it can be found", u.Hostname())
 	}
-	out, err := run(ctx, "ps", "--filter", "publish="+u.Port(), "--format", "{{.Names}}")
+	out, err := run(ctx, nil, "ps", "--filter", "publish="+u.Port(), "--format", "{{.Names}}")
 	if err != nil {
 		return "", "", err
 	}
@@ -66,7 +72,7 @@ func reachEngine(ctx context.Context, u *url.URL, run docker) (host, attached st
 		return "", "", fmt.Errorf("%d containers publish port %s (%s), so which is the engine is unknown",
 			len(names), u.Port(), strings.Join(names, ", "))
 	}
-	ports, err := run(ctx, "port", names[0])
+	ports, err := run(ctx, nil, "port", names[0])
 	if err != nil {
 		return "", "", err
 	}
@@ -74,15 +80,10 @@ func reachEngine(ctx context.Context, u *url.URL, run docker) (host, attached st
 	if inside == "" {
 		return "", "", fmt.Errorf("%s does not say which of its ports is published on %s", names[0], u.Port())
 	}
-	// The network is the release demo's, made here first so the engine can
-	// join it before the release's container starts. Every release's demo
-	// leaves a network that already exists alone.
-	if _, err := run(ctx, "network", "create", "--subnet", subnet, network); err != nil {
-		if _, exists := run(ctx, "network", "inspect", network); exists != nil {
-			return "", "", err
-		}
+	if err := ensureNetwork(ctx, run); err != nil {
+		return "", "", err
 	}
-	if _, err := run(ctx, "network", "connect", network, names[0]); err != nil && !connected(ctx, run, names[0]) {
+	if _, err := run(ctx, nil, "network", "connect", network, names[0]); err != nil && !connected(ctx, run, names[0]) {
 		return "", "", err
 	}
 	return net.JoinHostPort(names[0], inside), names[0], nil
@@ -95,7 +96,7 @@ func reachEngine(ctx context.Context, u *url.URL, run docker) (host, attached st
 // host.docker.internal reaches, so the rehearsal would fail minutes in on a
 // refused connection.
 func hostNetworked(ctx context.Context, port, fallback string, run docker) (host, attached string, err error) {
-	out, err := run(ctx, "ps", "--format", "{{.Names}}", "--filter", "network=host")
+	out, err := run(ctx, nil, "ps", "--format", "{{.Names}}", "--filter", "network=host")
 	if err != nil {
 		return "", "", err
 	}
@@ -135,6 +136,6 @@ func publishedAs(ports, hostPort string) string {
 // connected reports whether a container is on the rehearsal's network already,
 // which is what a second connect answers as an error.
 func connected(ctx context.Context, run docker, name string) bool {
-	out, err := run(ctx, "inspect", "--format", "{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}", name)
+	out, err := run(ctx, nil, "inspect", "--format", "{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}", name)
 	return err == nil && strings.Contains(" "+out, " "+network+" ")
 }

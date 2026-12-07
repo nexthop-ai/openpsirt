@@ -848,13 +848,21 @@ demo-reset: demo-down
 #
 #   make upgrade-rehearsal FROM=v0.15.1 ENGINE=postgres
 #
-# The engine's URL is the one make engines-up wrote, read by the tool from the
-# environment rather than its command line, and the rehearsal makes a
-# database of its own beside it. Local only: it builds the release's image and
-# this tree's, and scans every inventory the release's demo seeds, so it takes
-# minutes per run rather than seconds. The scanner's database is copied from
-# the demo's once and shared by every run after.
+# A server engine runs on a server of the rehearsal's own, started from the
+# image the test server of that engine runs (mk/engines.mk), with its data on
+# a docker volume, and removed with it at the end. The test servers keep their
+# data in memory, capped below what a release's demo seeds, and other runs
+# share them. OPENPSIRT_REHEARSAL_<ENGINE>_URL in the environment names a
+# server of somebody's own instead, and the rehearsal makes its database beside
+# the one it names. Local only: it builds the release's image and this tree's,
+# and scans every inventory the release's demo seeds, so it takes minutes per
+# run rather than seconds. The scanner's database is copied from the demo's
+# once and shared by every run after.
 REHEARSAL_DIR ?= $(DEMO_DIR)/rehearsal
+REHEARSAL_SERVER_IMAGE = $(or \
+  $(if $(filter postgres,$(ENGINE)),$(ENGINE_PG_IMAGE)), \
+  $(if $(filter mysql,$(ENGINE)),$(ENGINE_MYSQL_IMAGE)), \
+  $(if $(filter mariadb,$(ENGINE)),$(ENGINE_MARIADB_IMAGE)))
 upgrade-rehearsal:
 	@test -n "$(FROM)" && test -n "$(ENGINE)" \
 	  || { echo "usage: make upgrade-rehearsal FROM=v0.15.1 ENGINE=sqlite|postgres|mysql|mariadb"; exit 2; }
@@ -862,7 +870,7 @@ upgrade-rehearsal:
 	@[ -d $(REHEARSAL_DIR)/grype ] || [ ! -d $(DEMO_DIR)/grype ] || cp -a $(DEMO_DIR)/grype $(REHEARSAL_DIR)/grype
 	@$(MAKE) --no-print-directory demo-image DEMO_IMAGE=openpsirt-rehearsal:current
 	@$(GO) run ./internal/tools/rehearsal -from $(FROM) -engine $(ENGINE) -dir $(REHEARSAL_DIR) \
-	  -image openpsirt-rehearsal:current
+	  -image openpsirt-rehearsal:current -server-image "$(REHEARSAL_SERVER_IMAGE)"
 
 # The developer loop: this machine's binary and the interface's dev server, for
 # editing the interface and seeing it reload. Needs Go, node and a scanner

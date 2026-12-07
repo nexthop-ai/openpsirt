@@ -199,7 +199,9 @@ refuses a tag whose release is not frozen, before building anything.
 earlier release built and filled itself. It is step 2 of § Release records, run
 from the newest patch of every release line from v0.15 on, on each engine,
 since a line's patches share its schema. It builds images and scans the demo's
-inventories, so it runs locally, outside the gate.
+inventories, so it runs locally, outside the gate. A server engine runs on a
+server the rehearsal starts for itself, never on a test server
+`make engines-up` started.
 
 | Stage | What it does |
 |---|---|
@@ -218,8 +220,17 @@ inventories, so it runs locally, outside the gate.
 | A table that must exist and cannot be counted stops the run, naming it | An uncounted table reads as absent, and a table absent before and empty after passes. Before the upgrade every table the release's schema record names must exist; after it, every table this tree declares. A name only the release used may be gone after the upgrade and is left out |
 | A sweep in which no GET answered 2xx is refused | A refusal says nothing about whether the query behind it works. A GET that fails or answers 5xx is a fault; any other answer is logged |
 | This tree is served with the release's configuration | The environment the release's server started with, less its image's own and the database URL, reaches every container of this tree |
-| An engine `make engines-up` made joins the rehearsal's network | It publishes on loopback, which no container reaches. The container publishing the URL's port joins and is addressed by name, on Docker Desktop, rootless Docker and Podman. A failing docker command, or two containers publishing the port, refuses with docker's words. Another host, or a port no container publishes, is reached through `host.docker.internal`. A port no container publishes is refused while a container runs on the host network, where `ENGINE_NETWORK=host` starts the engines on loopback, out of a container's reach |
-| Everything it made is removed on pass, fail or interrupt | Its containers, network and database. The worktree, both images, the run's logs and the scanner's database are kept. `-keep` keeps everything. A second interrupt stops the removal |
+| A server engine runs on a server of the rehearsal's own | A test server keeps its data in memory under a cap a release's demo seed outgrows, and other runs share it. A full test server stops every run on it |
+| The server runs the image its engine's test server runs | `mk/engines.mk` pins each image once, by digest, and `make upgrade-rehearsal` passes the engine's on |
+| The server keeps its data on a docker volume | On disk, where a demo seed of two SONiC inventories fits |
+| The server's commits are relaxed | It is removed when the run ends, and a crash is answered by running again. PostgreSQL runs without `fsync`, synchronous commit or full-page writes; MySQL and MariaDB flush no log per commit, write no doublewrite buffer and keep no binary log. MySQL also runs without its X protocol and performance schema |
+| MySQL and MariaDB run with a 2 GB buffer pool | At the images' 128 MB default with commits durable, v0.15.1's demo scan did not finish in two hours; with 2 GB and commits relaxed, each run took 9 to 18 minutes |
+| The server joins the rehearsal's network and publishes its port on loopback | A container reaches it by name; this process reaches it at the port docker picks |
+| The server's password is made for the run and reaches docker through its environment | An argument is readable by every local user |
+| A server that fails to start or to answer within five minutes is removed with its volume | Nothing of it outlives the refusal |
+| `OPENPSIRT_REHEARSAL_<ENGINE>_URL` names a server of somebody's own instead | The rehearsal makes its database beside the one it names. The test suite's `OPENPSIRT_TEST_<ENGINE>_URL` is never read |
+| A named server on loopback joins the rehearsal's network | It publishes on loopback, which no container reaches. The container publishing the URL's port joins and is addressed by name, on Docker Desktop, rootless Docker and Podman. A failing docker command, or two containers publishing the port, refuses with docker's words. Another host, or a port no container publishes, is reached through `host.docker.internal`. A port no container publishes is refused while a container runs on the host network, where `ENGINE_NETWORK=host` starts servers on loopback, out of a container's reach |
+| Everything it made is removed on pass, fail or interrupt | Its containers, its server and the server's volume, the network, and its database on a named server. A server an earlier run left is removed by name. The worktree, both images, the run's logs and the scanner's database are kept. `-keep` keeps everything. A second interrupt stops the removal |
 
 ## Statement lock waits
 

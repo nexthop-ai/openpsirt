@@ -124,7 +124,7 @@ func TestAPauseEndsWhenTheRunIsInterrupted(t *testing.T) {
 
 // fakeDocker answers each docker command by its first two words.
 func fakeDocker(answers map[string]string, failing ...string) docker {
-	return func(_ context.Context, args ...string) (string, error) {
+	return func(_ context.Context, _ []string, args ...string) (string, error) {
 		key := strings.Join(args[:min(2, len(args))], " ")
 		for _, f := range failing {
 			if f == key {

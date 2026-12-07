@@ -6,8 +6,10 @@
 //
 //	rehearsal -from v0.15.1 -engine postgres -dir .demo/rehearsal
 //
-// A server engine's URL is read from OPENPSIRT_TEST_<ENGINE>_URL, the variable
-// the test suite reads, so the password is never on the command line.
+// A server engine runs on a server the rehearsal starts for itself from the
+// image -server-image names, with its data on disk, and removes at the end.
+// OPENPSIRT_REHEARSAL_<ENGINE>_URL names a server of somebody's own instead,
+// read from the environment so the password is never on the command line.
 //
 // The release seeds its own database: its image is built from its own tag,
 // and its own demo targets declare the products, upload the inventories, let
@@ -85,6 +87,9 @@ type run struct {
 	hostURL      string   // the rehearsal database, as this process reaches it
 	appURL       string   // the same database, as a container reaches it
 	attached     string   // the engine's container, joined to the rehearsal's network
+	serverImage  string   // the image a server engine's own server is started from
+	own          bool     // whether the server is the rehearsal's own
+	docker       docker   // how a docker command is run
 	env          []string // what the release's demo started its server with, beyond its image
 	base         string   // where the proxy answers, as the administrator
 	client       *http.Client
@@ -92,7 +97,7 @@ type run struct {
 }
 
 func main() {
-	r := run{client: proxyClient()}
+	r := run{client: proxyClient(), docker: runDocker}
 	var dir string
 	var keep bool
 	flag.StringVar(&r.from, "from", "", "the release to upgrade from, as v0.15.1")
@@ -100,6 +105,7 @@ func main() {
 	flag.StringVar(&dir, "dir", ".demo/rehearsal", "where the run keeps what it makes")
 	flag.StringVar(&r.grype, "grype", "", "the scanner's database directory, shared between runs")
 	flag.StringVar(&r.image, "image", "openpsirt-rehearsal:current", "this tree's image")
+	flag.StringVar(&r.serverImage, "server-image", "", "the image a server engine's own server is started from")
 	flag.BoolVar(&keep, "keep", false, "leave the containers and the database behind")
 	flag.Parse()
 
@@ -112,8 +118,8 @@ func main() {
 		os.Exit(2)
 	}
 	r.adminURL = engineURL(r.engine, os.Getenv)
-	if r.engine != "sqlite" && r.adminURL == "" {
-		fmt.Fprintf(os.Stderr, "%s needs %s: the rehearsal makes its database beside the one it names\n",
+	if r.engine != "sqlite" && r.adminURL == "" && r.serverImage == "" {
+		fmt.Fprintf(os.Stderr, "%s needs -server-image to start a server of its own, or %s naming one\n",
 			r.engine, engineVariable(r.engine))
 		os.Exit(2)
 	}
@@ -300,14 +306,17 @@ func (r *run) rehearse(ctx context.Context) ([]string, error) {
 	return faults, nil
 }
 
-// engineVariable is the environment variable holding an engine's URL.
+// engineVariable is the environment variable naming a server of somebody's
+// own for an engine. It is never the test suite's variable: the test servers
+// keep their data in memory, capped below what a release's demo seeds.
 func engineVariable(engine string) string {
-	return "OPENPSIRT_TEST_" + strings.ToUpper(engine) + "_URL"
+	return "OPENPSIRT_REHEARSAL_" + strings.ToUpper(engine) + "_URL"
 }
 
-// engineURL is the URL the environment holds for the engine. Never an
-// argument: a command line is readable by every local user for the whole run
-// and is written to the rehearsal's log.
+// engineURL is the URL the environment holds for the engine, or empty where
+// the rehearsal starts a server of its own. Never an argument: a command line
+// is readable by every local user for the whole run and is written to the
+// rehearsal's log.
 func engineURL(engine string, getenv func(string) string) string {
 	if engine == "sqlite" {
 		return ""
@@ -315,13 +324,23 @@ func engineURL(engine string, getenv func(string) string) string {
 	return getenv(engineVariable(engine))
 }
 
-// database makes an empty database for the release to build, and works out
-// how a container and this process each reach it.
+// database makes an empty database for the release to build, on a server of
+// the rehearsal's own unless one is named, and works out how a container and
+// this process each reach it.
 func (r *run) database(ctx context.Context) error {
 	if r.engine == "sqlite" {
 		r.appURL = "sqlite:///data/dev.db"
 		r.hostURL = "sqlite://" + filepath.Join(r.demo, "data", "dev.db")
 		return nil
+	}
+	var inside string
+	if r.adminURL == "" {
+		var err error
+		r.own = true
+		if r.adminURL, inside, err = startServer(ctx, r.docker, connects, r.engine, r.serverImage); err != nil {
+			return err
+		}
+		r.note("a server of its own from %s", r.serverImage)
 	}
 	// Parsed by the database package first. The URL parser's own error
 	// quotes the text it could not read, and that text holds the password.
@@ -333,18 +352,23 @@ func (r *run) database(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	own := *u
-	own.Path = "/" + dbName
-	r.hostURL = own.String()
-	inside := own
-	if inside.Host, r.attached, err = reachEngine(ctx, u, runDocker); err != nil {
-		return fmt.Errorf("reaching the engine from a container: %w", err)
+	rehearsal := *u
+	rehearsal.Path = "/" + dbName
+	r.hostURL = rehearsal.String()
+	reached := rehearsal
+	switch {
+	case inside != "":
+		reached.Host = inside
+	default:
+		if reached.Host, r.attached, err = reachEngine(ctx, u, r.docker); err != nil {
+			return fmt.Errorf("reaching the engine from a container: %w", err)
+		}
 	}
-	r.appURL = inside.String()
-	if r.attached != "" {
-		r.note("reached as %s, on the rehearsal's network", inside.Host)
+	r.appURL = reached.String()
+	if inside != "" || r.attached != "" {
+		r.note("reached as %s, on the rehearsal's network", reached.Host)
 	} else {
-		r.note("reached as %s", inside.Host)
+		r.note("reached as %s", reached.Host)
 	}
 
 	db, err := database.Open(ctx, target)
@@ -728,20 +752,25 @@ func (r *run) do(ctx context.Context, method, path string) (int, []byte, error) 
 	return res.StatusCode, body, err
 }
 
-// clean removes the containers, the network and the database. The worktree
-// of the release and the scanner's database are kept for the next run.
+// clean removes the containers, the rehearsal's own server and its volume,
+// the network, and the database on a server somebody named. The worktree of
+// the release and the scanner's database are kept for the next run.
+//
+// The server is removed by its name whether or not this run started one, so
+// one an earlier run left behind goes too.
 func (r *run) clean(ctx context.Context) {
 	if r.client != nil {
 		r.client.CloseIdleConnections()
 	}
-	_ = exec.CommandContext(ctx, "docker", "rm", "-f", app, proxy).Run()
+	_, _ = r.docker(ctx, nil, "rm", "-f", app, proxy)
+	removeServer(ctx, r.docker)
 	// The engine leaves the network rather than going with it: a network with
 	// a container on it is not removed.
 	if r.attached != "" {
-		_ = exec.CommandContext(ctx, "docker", "network", "disconnect", "-f", network, r.attached).Run() //nolint:gosec // G204: the container this run attached
+		_, _ = r.docker(ctx, nil, "network", "disconnect", "-f", network, r.attached)
 	}
-	_ = exec.CommandContext(ctx, "docker", "network", "rm", network).Run()
-	if r.engine != "sqlite" && r.adminURL != "" {
+	_, _ = r.docker(ctx, nil, "network", "rm", network)
+	if r.engine != "sqlite" && !r.own && r.adminURL != "" {
 		if db, err := connect(ctx, r.adminURL); err == nil {
 			_, _ = db.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+dbName+`"`)
 			_ = db.Close()

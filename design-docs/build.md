@@ -88,7 +88,7 @@ Satisfies REQ-43, REQ-61, REQ-62, REQ-63, REQ-75.
 | `assets/` | Logo files |
 | `tools/` | One module per pinned Go tool. See `design-docs/build-dependencies.md` § Tool pins |
 | `Makefile` | Build, tests, linter, gate, `check`, interface build, measurements, cleanup. It includes every other makefile after its own targets, so its first target stays the default |
-| `mk/engines.mk` | The test database servers, and `check-engines` |
+| `mk/engines.mk` | The test database servers and their images, which the upgrade rehearsal's servers run too, and `check-engines` |
 | `mk/gates.mk` | Vulnerabilities, licenses, inventory, credentials, gate programs, generated-file drift, pinned pairs |
 | `mk/dist.mk` | Release assets and the release migration record |
 | `mk/packaging.mk` | Image and chart checks |
