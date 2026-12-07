@@ -3812,12 +3812,16 @@ request per name asked, and nothing about a build, a component or a product.</p>
 <td>An issue OSV holds no record of has no date, and the issue page says so</td>
 </tr>
 <tr>
+<td>Trends by build date</td>
+<td>An issue counts from the later of the build date and the earlier of its publication date and its first sighting here, so inventories uploaded long after they were built show each issue arriving when it was disclosed. An issue with no date counts from the build date</td>
+</tr>
+<tr>
 <td>Patch links</td>
 <td>A fix reference on the record, and each fixed commit on github.com, gitlab.com or git.kernel.org as a link to its commit page; added beside a report's links and never removed</td>
 </tr>
 <tr>
 <td>Turned off</td>
-<td>Nothing is asked. A replaced inventory's check dates an issue never dated by when this deployment first saw it; dates already held stay</td>
+<td>Nothing is asked. A replaced inventory's check dates an issue never dated by when this deployment first saw it, and a trend by build date counts it from the build date; dates already held stay</td>
 </tr>
 <tr>
 <td>Egress</td>

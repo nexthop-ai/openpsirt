@@ -1323,7 +1323,7 @@ WHERE product = 'sonic' AND component NOT IN ('linux-image-*') GROUP BY severity
 </tr>
 <tr>
 <td>Time columns</td>
-<td><code>as_of</code>, each day's end; <code>built_at</code>, each build as its newest upload by build date left it</td>
+<td><code>as_of</code>, each day's end; <code>built_at</code>, each build as its newest upload by build date left it, an issue counted from the later of that date and the earlier of its publication date and its first sighting here</td>
 </tr>
 <tr>
 <td>Answers</td>
@@ -1357,7 +1357,7 @@ WHERE dismissed = FALSE EVERY as_of WEEK LAST 26 WEEKS GROUP BY fix_released
 </tr>
 <tr>
 <td>Time columns</td>
-<td><code>moved_at</code>, the day it moved; <code>built_at</code>, the build date it came with</td>
+<td><code>moved_at</code>, the day it moved; <code>built_at</code>, the build date it came with, or the earlier of its publication date and its first sighting here where that is later</td>
 </tr>
 <tr>
 <td>Answers</td>
@@ -1813,7 +1813,7 @@ with nothing in it as zero; the time column comes first.</p>
 </tr>
 <tr>
 <td><code>built_at</code></td>
-<td>On <code>backlog</code>, each build as its newest upload by build date left it at the period's end; on <code>moves</code>, the build date a move came with</td>
+<td>On <code>backlog</code>, each build as its newest upload by build date left it at the period's end, an issue counted from the later of that date and the earlier of its publication date and its first sighting here; on <code>moves</code>, the build date a move came with, or that earlier date where it is later</td>
 <td><code>every</code></td>
 </tr>
 <tr>
@@ -1838,7 +1838,7 @@ with nothing in it as zero; the time column comes first.</p>
 </tr>
 <tr>
 <td><code>move</code></td>
-<td><code>new</code>, <code>returned</code>, <code>fixed</code>, <code>dismissed</code>, <code>baseline</code> (a first scan's), <code>returned_after_gap</code>, <code>left_not_done</code> (out by a closure that is no progress, or out and since back; refused by <code>built_at</code>) on <code>moves</code>; <code>opened</code>, <code>fixed</code> on <code>code_moves</code></td>
+<td><code>new</code>, <code>returned</code>, <code>fixed</code>, <code>dismissed</code>, <code>baseline</code> (a first scan's; by <code>built_at</code>, an issue published and first seen after its upload was built is <code>new</code> at the earlier of the two instead), <code>returned_after_gap</code>, <code>left_not_done</code> (out by a closure that is no progress, or out and since back; refused by <code>built_at</code>) on <code>moves</code>; <code>opened</code>, <code>fixed</code> on <code>code_moves</code></td>
 <td>Break down or filter <code>moves</code> and <code>code_moves</code></td>
 </tr>
 <tr>
@@ -2075,8 +2075,8 @@ SQL offers is refused, naming the character it starts at.</p>
 <td>A count's <code>as</code></td>
 </tr>
 <tr>
-<td><code>PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace</code></td>
-<td>Where the latest pace takes one count, and the day it reaches each target; after <code>EVERY</code></td>
+<td><code>PROJECT open TOWARD no_fix_yet, 0 PACE LAST 28 DAYS AS at_this_pace</code></td>
+<td>Where the pace takes one count, and the day it reaches each target; after <code>EVERY</code>. <code>PACE</code> narrows the days the pace is fitted over</td>
 <td><code>project</code></td>
 </tr>
 <tr>
@@ -2190,7 +2190,7 @@ SQL offers is refused, naming the character it starts at.</p>
 </tr>
 <tr>
 <td><code>PROJECT</code></td>
-<td>On <code>backlog</code> by <code>as_of</code> with <code>dismissed = FALSE</code> and no <code>fix_released</code> filter, or on <code>code_findings</code> by <code>as_of</code>, with no <code>GROUP BY</code>; the projected count holds no <code>FILTER</code> of its own; each target is another count or a whole number; the pace is 1 to 91 days or 1 to 13 weeks, 14 days where <code>PACE</code> is left out</td>
+<td>On <code>backlog</code> by <code>as_of</code> with <code>dismissed = FALSE</code> and no <code>fix_released</code> filter, or on <code>code_findings</code> by <code>as_of</code>, with no <code>GROUP BY</code>; the projected count holds no <code>FILTER</code> of its own; each target is another count or a whole number; the pace is 1 to 91 days or 1 to 13 weeks, every day the query draws where <code>PACE</code> is left out</td>
 </tr>
 </tbody>
 </table>
@@ -2228,7 +2228,7 @@ comments, and a second statement.</p>
 </tr>
 <tr>
 <td><code>projection</code></td>
-<td>Where the query projects: the count projected, the line's name, the pace read (<code>days</code>, the count at their start as <code>from</code> and at their end as <code>to</code>, what first scans, and returns after a gap from before the window, brought in as <code>marks</code>, and <code>per_day</code>, which is <code>from</code> less <code>to</code> plus <code>marks</code> over <code>days</code>), each target with its value today and the day it is reached, and the line's points from today</td>
+<td>Where the query projects: the count projected, the line's name, the pace read (<code>days</code>, the count at their start as <code>from</code> and at their end as <code>to</code>, what moves that are no work brought in, net, as <code>marks</code>, and <code>per_day</code>, the best-fit fall a day of each day's count less the marks so far), each target with its value today and the day it is reached, and the line's points from today</td>
 </tr>
 <tr>
 <td><code>truncated</code></td>
@@ -2286,7 +2286,8 @@ issue, component, build and run that moved it, the upload that run read, why
 it closed and which dismissal answered it; each issue at a component on the
 backlog at that snapshot; each one open now; or each code finding, with its
 rule, file and line. By build date, a move is an issue in one period's snapshot
-and not the one before, or the reverse. A focused chart steps through its
+and not the one before, or the reverse, and an issue published and first seen
+after its build is new in the period of the earlier. A focused chart steps through its
 points with the arrow keys, and Enter opens one.</p>
 <p>Drag across days of a chart of moves, on either panel of the burndown, and the
 list explains the change: "Open fell from 140 on 2026-03-01 to 128 on
@@ -2410,7 +2411,7 @@ LIMIT 10
 <h3 id="the-burndown">The burndown<a class="headerlink" href="#the-burndown" title="Permanent link">&para;</a></h3>
 <p>The Findings burndown sheet is two queries and a display, and opens whole in
 the chart builder. The first is what is open each day since day 0, by band and
-with no fix yet, projected at the last fortnight's pace:</p>
+with no fix yet, projected at its best-fit pace over every day drawn:</p>
 <pre><code class="language-sql">SELECT as_of, COUNT(*) AS open,
        COUNT(*) FILTER (WHERE severity = 'critical') AS critical,
        COUNT(*) FILTER (WHERE severity = 'high') AS high,
@@ -2419,7 +2420,7 @@ with no fix yet, projected at the last fortnight's pace:</p>
        COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet
 FROM backlog WHERE product = 'mine' AND dismissed = FALSE
 EVERY as_of DAY SINCE DATE '2026-11-01'
-PROJECT open TOWARD no_fix_yet, 0 PACE LAST 14 DAYS AS at_this_pace
+PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace
 </code></pre>
 <p>The second is each day's moves, one filtered count a move, with what was added
 and what was done:</p>
@@ -2454,7 +2455,7 @@ EVERY moved_at DAY SINCE DATE '2026-11-01'
 </tr>
 <tr>
 <td>The pace</td>
-<td>The line's own fall over the latest 14 days, less what first scans, and returns after a gap from before those days, brought in</td>
+<td>The best-fit rate the line falls over every day drawn, a least-squares slope, with first scans, returns after a gap, departures left not done and the returns they pair with taken out, so one day's batch does not swing it</td>
 </tr>
 <tr>
 <td>The day the floor is reached</td>
