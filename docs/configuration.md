@@ -1044,7 +1044,7 @@ request per name asked, and nothing about a build, a component or a product.
 | Asked | Each published vulnerability once, then again monthly. An issue OSV does not know is asked daily for its first two weeks here, then monthly |
 | Names | The issue's own identifier first, then its other names, until OSV knows one. A name OSV holds as another record's alias is answered by that record |
 | Unknown | An issue OSV holds no record of has no date, and the issue page says so |
-| Trends by build date | An issue counts from the later of the build date and its publication date, so inventories uploaded long after they were built show each issue arriving when it was disclosed. An issue with no date counts from the build date |
+| Trends by build date | An issue counts from the later of the build date and the earlier of its publication date and its first sighting here, so inventories uploaded long after they were built show each issue arriving when it was disclosed. An issue with no date counts from the build date |
 | Patch links | A fix reference on the record, and each fixed commit on github.com, gitlab.com or git.kernel.org as a link to its commit page; added beside a report's links and never removed |
 | Turned off | Nothing is asked. A replaced inventory's check dates an issue never dated by when this deployment first saw it, and a trend by build date counts it from the build date; dates already held stay |
 | Egress | Allow `api.osv.dev`. Nothing else is reached and a redirect is not followed. A pass that cannot reach it stops, and the issues stay due |

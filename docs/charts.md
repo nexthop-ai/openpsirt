@@ -97,7 +97,7 @@ WHERE product = 'sonic' AND component NOT IN ('linux-image-*') GROUP BY severity
 |---|---|
 | Name | `backlog` |
 | One row | An issue at a component open at a snapshot, once however many builds hold it |
-| Time columns | `as_of`, each day's end; `built_at`, each build as its newest upload by build date left it, an issue counted from the later of that date and its publication date |
+| Time columns | `as_of`, each day's end; `built_at`, each build as its newest upload by build date left it, an issue counted from the later of that date and the earlier of its publication date and its first sighting here |
 | Answers | How many are open, and how that moves; the burndown with `dismissed = FALSE` |
 | Breaks down by | `severity`, `fix_released`, `dismissed`; by `built_at`, `severity` alone |
 
@@ -112,7 +112,7 @@ WHERE dismissed = FALSE EVERY as_of WEEK LAST 26 WEEKS GROUP BY fix_released
 |---|---|
 | Name | `moves` |
 | One row | A move of an issue at a component into or out of the backlog no dismissal answers |
-| Time columns | `moved_at`, the day it moved; `built_at`, the build date it came with, or its publication date where that is later |
+| Time columns | `moved_at`, the day it moved; `built_at`, the build date it came with, or the earlier of its publication date and its first sighting here where that is later |
 | Answers | What arrives and what leaves each period: `new`, `returned`, `fixed`, `dismissed`, `baseline`, `returned_after_gap`, `left_not_done` |
 | Breaks down by | `move`, `severity`; by `built_at`, `move` alone |
 
@@ -308,12 +308,12 @@ with nothing in it as zero; the time column comes first.
 | Column | Holds | Use |
 |---|---|---|
 | `as_of` | The day a `backlog` or `code_findings` row was read at; a week or a month holds its last day | `every` |
-| `built_at` | On `backlog`, each build as its newest upload by build date left it at the period's end, an issue counted from the later of that date and its publication date; on `moves`, the build date a move came with, or the issue's publication date where that is later | `every` |
+| `built_at` | On `backlog`, each build as its newest upload by build date left it at the period's end, an issue counted from the later of that date and the earlier of its publication date and its first sighting here; on `moves`, the build date a move came with, or that earlier date where it is later | `every` |
 | `moved_at` | The day a move happened; a week or a month holds every move in it | `every` |
 | `severity` | `critical`, `high`, `medium`, `low` | Break down `backlog` and `moves`; filter either as a band and every worse one: `["critical", "high"]` |
 | `fix_released` | `true` where a fixed version was out | Break down or filter `backlog` |
 | `dismissed` | `true` where a dismissal answered the issue at the component | Break down or filter `backlog` |
-| `move` | `new`, `returned`, `fixed`, `dismissed`, `baseline` (a first scan's; by `built_at`, an issue published after its upload was built is `new` at its publication date instead), `returned_after_gap`, `left_not_done` (out by a closure that is no progress, or out and since back; refused by `built_at`) on `moves`; `opened`, `fixed` on `code_moves` | Break down or filter `moves` and `code_moves` |
+| `move` | `new`, `returned`, `fixed`, `dismissed`, `baseline` (a first scan's; by `built_at`, an issue published and first seen after its upload was built is `new` at the earlier of the two instead), `returned_after_gap`, `left_not_done` (out by a closure that is no progress, or out and since back; refused by `built_at`) on `moves`; `opened`, `fixed` on `code_moves` | Break down or filter `moves` and `code_moves` |
 | `tier`, `series`, `method` | The rule's tier, the analyzer series, the testing method | Break down `code_findings`, one at a time; filter either code finding table on `series` or `method` |
 | `ecosystem`, `component`, `purl` on `backlog` and `moves` | One value or several, kept or left out; a `component` or `purl` ending in `*` is a start (§ Names by their start) | Filter |
 | `product`, `branch_or_tag`, `variant`, `beneath` and its refinements, and `component` and `component_version` on the code finding tables | One value each | Filter; the code finding tables take `component`, `component_version`, `beneath` and its refinements but `beneath_purl` |
@@ -566,8 +566,8 @@ issue, component, build and run that moved it, the upload that run read, why
 it closed and which dismissal answered it; each issue at a component on the
 backlog at that snapshot; each one open now; or each code finding, with its
 rule, file and line. By build date, a move is an issue in one period's snapshot
-and not the one before, or the reverse, and an issue published after its build
-is new in the period of its publication. A focused chart steps through its
+and not the one before, or the reverse, and an issue published and first seen
+after its build is new in the period of the earlier. A focused chart steps through its
 points with the arrow keys, and Enter opens one.
 
 Drag across days of a chart of moves, on either panel of the burndown, and the

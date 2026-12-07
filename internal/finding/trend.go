@@ -369,8 +369,8 @@ func (s *Store) readMoments(ctx context.Context, narrow trendNarrowing, chunks [
 	}
 	if byBuild {
 		// A trend by build date counts an issue from its publication where
-		// that is after the build time (design-docs/analytics-program.md
-		// § Build date axis).
+		// that is after the build time and before its first sighting
+		// (design-docs/analytics-program.md § Build date axis).
 		outer = outer.ColumnExpr(`"v"."published_at" AS "published_at"`)
 	}
 	if err := outer.

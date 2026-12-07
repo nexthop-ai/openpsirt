@@ -16,8 +16,8 @@ query reads over time, worked out by the burndown's own computation
 (§ Tables over time), with its rules where `design-docs/analytics-program.md`
 states them. The trend charts read the backlog with dismissed issues in it, the
 burndown without them; the build date axis is the backlog by `built_at`, each
-finding counted from the later of its build time and its issue's publication
-date (§ Build date); release
+finding counted from the later of its build time and the earlier of its issue's
+publication date and its first sighting here (§ Build date); release
 over release is open findings grouped by `release`. The burndown's floor is a
 count with a condition of its own (§ Counts), and its projection is the
 `PROJECT` clause (§ Projection): both are written in the query a chart sends.
@@ -649,7 +649,7 @@ compute.
 | By `built_at`, each build in the selection counts as its newest upload stating a build date at or before the period's end, and a period holds the sum over builds | The build date axis plots each build's exposure at the date its inventory states |
 | A build with no upload by a period's end is in no count of it | It did not exist yet |
 | Each upload's findings are its own, recorded when it was scanned; a replaced upload is counted as of its last scan | An upload replaced is never scanned again |
-| A finding counts from the later of its upload's build date and its issue's publication date, or from the build date where the issue has none; an issue published after its upload was built moves as `new` in the period its publication falls in, never as `baseline` | An issue disclosed after a build was made arrives when it was disclosed (REQ-54; `design-docs/analytics-program.md` § Build date axis) |
+| A finding counts from the later of its upload's build date and the earlier of its issue's publication date and its first sighting here, or from the build date where the issue has none; an issue published and first seen after its upload was built moves as `new` in the period the earlier falls in, never as `baseline` | An issue disclosed after a build was made arrives when it was disclosed (REQ-54; `design-docs/analytics-program.md` § Build date axis) |
 | `fix_released` and `dismissed` over `built_at` are refused, naming them | An upload's own findings hold neither at its build date |
 | `severity` over `moves.built_at` is refused | By build date, new, returned and fixed carry a band and baseline and a return after a gap carry none |
 | `left_not_done` over `moves.built_at` is refused where a condition names it; a count keeping it through an exclusion, or none, reads the other moves | A departure not done is no flow between two snapshots by build date |

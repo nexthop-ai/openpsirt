@@ -762,7 +762,8 @@ func registerQuery(api huma.API, in core.Deps) {
 			"in it, zeros included: the time column first, then the breakdowns, then the measure. A period " +
 			"of a snapshot column is its last snapshot: by `as_of`, the backlog at midnight UTC; by " +
 			"`built_at`, the backlog of the newest build by build date in it, an issue counted from the later of " +
-			"that build date and its publication date. A period of `moves` is every " +
+			"that build date and the earlier of its publication date and its first sighting here. A period of " +
+			"`moves` is every " +
 			"move in it. On `open_findings`, `every` divides `opened_at`: an issue at a component, by its " +
 			"identifying name, is in the period its earliest open finding opened in, with every later " +
 			"finding of it, and in none where that is before the first period.\n\n" +

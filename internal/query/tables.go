@@ -290,7 +290,8 @@ func Tables() []VirtualTable {
 				Name: fieldBuiltAt, Label: "Build date", Kind: Snapshot, Units: []string{UnitDay, UnitWeek, UnitMonth},
 				Description: "The build date the backlog is read at: at each period's end, every build is read as its newest " +
 					"upload built by then leaves it, a replaced upload as of its last scan and the current one now. An issue " +
-					"counts from the later of its upload's build date and its publication date, or from the build date where " +
+					"counts from the later of its upload's build date and the earlier of its publication date and its first " +
+					"sighting here, or from the build date where " +
 					"it has none. A period holds its last snapshot, so a period holding no build time reads the uploads the " +
 					"one before read. Neither fix_released nor dismissed is known by build date",
 				lacks: []string{fieldFixReleased, fieldDismissed},
@@ -318,7 +319,8 @@ func Tables() []VirtualTable {
 					"out by a dismissal or a statement that it is not affected; baseline is in through a build's first scan; " +
 					"returned_after_gap is back after an upload that removed a sharp share of its build's inventory; " +
 					"left_not_done is out by a closure that is no progress, or out and since back. Refused by build date. By " +
-					"build date, an issue published after its upload was built is new at its publication date, never baseline",
+					"build date, an issue published and first seen after its upload was built is new at the earlier of the " +
+					"two, never baseline",
 			},
 			severityOf(true, "when it moved: on the way in, at the day's end; on the way out, at the day before's"),
 		}, selection()...),
@@ -332,7 +334,7 @@ func Tables() []VirtualTable {
 				Description: "The build date a move is seen at: each move between one period's snapshot of the backlog by " +
 					"build date and the next, which holds every open issue at a component, dismissed or not. A dismissal is " +
 					"no move by build date, and fixed counts an issue that left by a fix whether a dismissal answered it. " +
-					"An issue published after its upload was built moves in at its publication date. " +
+					"An issue published and first seen after its upload was built moves in at the earlier of the two. " +
 					"The first period has nothing before it, so only its baseline moves. Moves are not split by severity " +
 					"by build date",
 				lacks: []string{fieldSeverity},

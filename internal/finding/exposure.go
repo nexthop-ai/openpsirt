@@ -42,17 +42,19 @@ func (s *Store) TrendBuilds(ctx context.Context, subject access.Subject, scope S
 // An issue is open at a reading when, in some build the reading names, one of
 // its findings opened at or before that build's moment and closed after it, or
 // not at all: the trend's rule, applied to each build at its own moment. An
-// issue published after the reading's date is open at none of it, so a
-// finding counts from the later of its upload's build time and its issue's
-// publication, or from the build time where the issue has no date. The unit,
+// issue published after the reading's date, and first seen here after it, is
+// open at none of it, so a finding counts from the later of its upload's build
+// time and the earlier of its issue's publication and its opening, or from the
+// build time where the issue has no date. The unit,
 // the severity an issue takes and the narrowing are the calendar trend's. The
 // flows compare consecutive readings:
 //
 //   - new: open now, at no earlier reading, and held by a build that is not
 //     first read here, or by one whose upload read here was built before the
-//     issue was published;
+//     issue was published and before it was first seen;
 //   - baseline: open now for the first time, held only by builds first read
-//     here, each upload read here built at or after the issue's publication;
+//     here, each upload read here built at or after the issue's publication or
+//     its first sighting;
 //   - returned: open now, not at the reading before, open at an earlier one,
 //     other than restored;
 //   - restored: a return whose departure was a removal by an upload that
@@ -136,10 +138,12 @@ func (s *Store) trendAtReadings(ctx context.Context, subject access.Subject, sco
 	openAt := func(row trendRow, at time.Time) bool {
 		return !row.OpenedAt.After(at) && (row.ClosedAt == nil || row.ClosedAt.After(at))
 	}
-	// Published after a moment: an issue with no date is published at every
-	// one.
-	publishedAfter := func(row trendRow, at time.Time) bool {
-		return row.Published != nil && row.Published.After(at)
+	// Undisclosed at a moment: published after it and first seen here after
+	// it too. An issue with no date is disclosed at every moment, and one a
+	// scan found before its publication counts from the sighting, so an
+	// upload replaced before the publication still shows it.
+	undisclosed := func(row trendRow, at time.Time) bool {
+		return row.Published != nil && row.Published.After(at) && row.OpenedAt.After(at)
 	}
 	// A return is told from a broken inventory put right by the closure it
 	// reverses, asked once every return is known, as on the burndown.
@@ -171,16 +175,16 @@ func (s *Store) trendAtReadings(ctx context.Context, subject access.Subject, sco
 				if !read {
 					continue
 				}
-				if openAt(row, at) && !publishedAfter(row, reading.At) {
+				if openAt(row, at) && !undisclosed(row, reading.At) {
 					// An issue open at two of its components' versions, or in
 					// two builds, takes the strictest band, as the trend's
 					// open does.
 					if !open[k] || r > rank[k] {
 						open[k], rank[k], band[k], openRow[k] = true, r, row.Severity, this
 					}
-					// An issue published after its upload was built arrives
-					// on its publication, never with the inventory.
-					if !reading.First[row.BuildID] || publishedAfter(row, reading.Built[row.BuildID]) {
+					// An issue disclosed after its upload was built arrives
+					// on its disclosure, never with the inventory.
+					if !reading.First[row.BuildID] || undisclosed(row, reading.Built[row.BuildID]) {
 						fresh[k] = false
 					}
 				}

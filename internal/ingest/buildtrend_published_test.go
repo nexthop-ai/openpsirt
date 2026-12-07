@@ -186,3 +186,55 @@ func TestADailyScannedBuildTrendsAlikeWithAndWithoutPublicationDates(t *testing.
 		}
 	})
 }
+
+func TestAnIssueSeenHereBeforeItsPublicationCountsFromTheSighting(t *testing.T) {
+	// A build made 60 days back is scanned 50 days back, and the scan finds
+	// an issue OSV publishes 40 days back: it counts from the scan, as new,
+	// never from the publication.
+	world.Each(t, func(t *testing.T, w *world.World) {
+		now := time.Now().UTC().Truncate(time.Second)
+		u := &uploads{t: t, w: w, build: w.Build.ID, now: now}
+		seen := now.Add(-50 * day)
+		u.upload(now.Add(-60*day), seen, kernelOld, curl)
+		u.scan(seen.Add(time.Minute), issue("CVE-2026-0001", "critical", curl))
+		published(t, w, "CVE-2026-0001", now.Add(-40*day))
+
+		points := builtDaily(t, w, finding.Scope{ProductID: &w.Product.ID}).Points
+		atSighting := dayOf(t, points, seen)
+		if p := points[atSighting-1]; p.Open != 0 {
+			t.Errorf("the day before the sighting holds %d open, want 0", p.Open)
+		}
+		if p := points[atSighting]; p.Open != 1 || p.New != 1 || p.Baseline != 0 {
+			t.Errorf("the sighting's day holds %d open, %d new, %d baseline; want 1, 1 and 0",
+				p.Open, p.New, p.Baseline)
+		}
+		if p := points[dayOf(t, points, now.Add(-40*day))]; p.Open != 1 || p.New != 0 {
+			t.Errorf("the publication's day holds %d open and %d new, want 1 and 0", p.Open, p.New)
+		}
+	})
+}
+
+func TestAnIssueOnlyInAnUploadReplacedBeforeItsPublicationStillCounts(t *testing.T) {
+	// The first upload's scan finds an issue at curl; an upload built two
+	// days later drops curl before OSV publishes the issue. The issue counts
+	// for the days the first upload was the build's.
+	world.Each(t, func(t *testing.T, w *world.World) {
+		now := time.Now().UTC().Truncate(time.Second)
+		u := &uploads{t: t, w: w, build: w.Build.ID, now: now}
+		seen := now.Add(-50 * day)
+		u.upload(now.Add(-60*day), seen, kernelOld, curl)
+		u.scan(seen.Add(time.Minute), issue("CVE-2026-0001", "critical", curl))
+		replaced := now.Add(-48 * day)
+		u.upload(replaced, now.Add(-45*day), kernelOld)
+		u.scan(now.Add(-45*day + time.Minute))
+		published(t, w, "CVE-2026-0001", now.Add(-30*day))
+
+		points := builtDaily(t, w, finding.Scope{ProductID: &w.Product.ID}).Points
+		if p := points[dayOf(t, points, seen)]; p.Open != 1 || p.New != 1 {
+			t.Errorf("the sighting's day holds %d open and %d new, want 1 and 1", p.Open, p.New)
+		}
+		if p := points[dayOf(t, points, replaced)]; p.Open != 0 {
+			t.Errorf("the replacing upload's day holds %d open, want 0", p.Open)
+		}
+	})
+}

@@ -114,8 +114,8 @@ alike; § Burndown adds what a dismissal answers.
 
 The trend with each period at a build date: one period per week, each build
 read as its newest upload by the period's end left it, and each finding counted
-from the later of its upload's build time and its issue's publication date
-(REQ-54). An old image uploaded beside today's shows the drop between them,
+from the later of its upload's build time and the earlier of its issue's
+publication date and its first sighting here (REQ-54). An old image uploaded beside today's shows the drop between them,
 which the calendar puts inside one step, and a back catalogue uploaded on one
 day shows each issue arriving when it was disclosed. The query language reads
 it as `backlog` and `moves` every `built_at` (`design-docs/analytics-queries.md`
@@ -131,7 +131,8 @@ it as `backlog` and `moves` every `built_at` (`design-docs/analytics-queries.md`
 | The inventory a build holds is read now, once a scan has reached it | |
 | An inventory no scan has reached is passed over, held or replaced, and its build read as the upload before it left it | Nothing ever judged it |
 | An issue at a component is open at a point when, in some build, one of its findings opened at or before that build's moment and closed after it, or not at all, and the issue was published by the point's end | The backlog's rule (§ Counts by identity), applied to each build at its own moment |
-| A finding counts from the later of its upload's build time and its issue's publication date (REQ-54) | Every scan runs against today's data, so inventories uploaded long after they were built would otherwise show every later disclosure on their first day |
+| A finding counts from the later of its upload's build time and the earlier of its issue's publication date and its opening here (REQ-54) | Every scan runs against today's data, so inventories uploaded long after they were built would otherwise show every later disclosure on their first day |
+| A finding a scan reported before its issue's publication counts from that sighting, an upload replaced before the publication included | This deployment carried it then; the later publication date does not unsee it |
 | An issue with no publication date, never asked of OSV or given none, counts from the build time | Nothing says it was disclosed later |
 | The publication date is the issue's from OSV (`design-docs/findings-issues.md` § Issue dates), read with the findings at every query; nothing is stored on a finding | A date OSV answers later moves the trend at the next query, where a stored copy would need rewriting; the read adds no measurable time (`design-docs/analytics-measurements.md` § Disclosure dates and fitted pace) |
 | An issue published in a period holding no build time moves in that period | It was disclosed then, and the uploads read are the period before's |
@@ -145,7 +146,7 @@ it as `backlog` and `moves` every `built_at` (`design-docs/analytics-queries.md`
 |---|---|
 | Open | Open at the point |
 | New | Open, at no earlier point, and held by a build not read for the first time here, or by one whose upload read here was built before the issue was published |
-| Baseline | Open for the first time, held only by builds whose first upload this point is, each upload read here built at or after the issue's publication (REQ-54) |
+| Baseline | Open for the first time, held only by builds whose first upload this point is, each upload read here built at or after the issue's publication or its first sighting here (REQ-54) |
 | Returned | Open, not at the point before, and open at an earlier one; not returned after a gap |
 | Returned after a gap | Returned, the closure it reverses a removal by an upload that moved its build's inventory sharply, by the backlog's rule (§ Counts by identity); drawn as a mark, never a bar |
 | Corrected | Open at the point before, not at this one, and every one of its findings that closed in between closed by a resolution (`design-docs/analytics.md` § The counting unit) |
@@ -154,7 +155,7 @@ it as `backlog` and `moves` every `built_at` (`design-docs/analytics-queries.md`
 |---|---|
 | The first point has nothing before it; only its baseline moves | A flow is a difference between points |
 | A build is first read where its first upload is plotted, and not at a point whose step cuts off its earlier uploads | Baseline is an inventory arriving, never the window starting |
-| An issue published after the upload holding it was built is new at the point its publication falls in, never baseline; there is no move of its own | A deployment scanning daily sees it arrive as new on that day, and a build scanned daily reads the same either way |
+| An issue published and first seen after the upload holding it was built is new at the point the earlier of the two falls in, never baseline; there is no move of its own | A deployment scanning daily sees it arrive as new on that day, and a build scanned daily reads the same either way |
 | The closure a return reverses is the latest of its findings to close, in a build the point before reads, by the moment that build is read at | The departure the point before shows |
 | The findings are read once, from the earliest moment any build is read at through now | Cost follows the oldest point plotted (`design-docs/analytics-measurements.md` § Build date axis) |
 
