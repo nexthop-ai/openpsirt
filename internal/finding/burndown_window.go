@@ -53,7 +53,7 @@ func (s *Store) BurndownMovesIn(ctx context.Context, subject access.Subject, sco
 	if since.Before(window.after) {
 		since = window.after
 	}
-	b, err := s.burndown(ctx, subject, scope, since, least, within, false, rec, window)
+	b, err := s.burndown(ctx, subject, scope, since, least, within, false, rec, window, nil)
 	if err != nil {
 		return nil, nil, err
 	}

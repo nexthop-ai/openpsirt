@@ -407,7 +407,12 @@ func (s *Store) RunEvery(ctx context.Context, subject access.Subject, q Checked,
 	if e.column.Name == fieldBuiltAt {
 		return s.runBuilt(ctx, subject, q, scope, within)
 	}
-	b, err := s.burndown(ctx, subject, scope, e.since, e.least, within, e.splitsFix(q.measures))
+	var levels *finding.Step
+	if e.levelsOnly(q) {
+		step := unitSteps[e.unit]
+		levels = &step
+	}
+	b, err := s.burndown(ctx, subject, scope, e.since, e.least, within, e.splitsFix(q.measures), levels)
 	if err != nil {
 		return Table{}, err
 	}
@@ -554,6 +559,20 @@ func (e *everyChecked) splitsFix(measures []checkedMeasure) bool {
 		}
 	}
 	return false
+}
+
+// readsBurndown is whether a query is answered from a burndown: backlog or
+// moves by as_of or moved_at, never by build date.
+func (e *everyChecked) readsBurndown() bool {
+	return (e.table.Name == Backlog || e.table.Name == Moves) && e.column.Name != fieldBuiltAt
+}
+
+// levelsOnly is whether a query reads a burndown for its levels at its
+// periods' ends alone: a backlog by as_of with no projection. A move, a
+// projection's pace and the trend by build date each read the history before
+// the first period's end.
+func (e *everyChecked) levelsOnly(q Checked) bool {
+	return e.readsBurndown() && e.table.Name == Backlog && q.project == nil
 }
 
 // backlogKept is the values of each backlog field a query keeps: the bands

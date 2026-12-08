@@ -191,15 +191,28 @@ const mostMatched = 20
 // drawn, today included.
 func (s *Store) Burndown(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
 	least string, within Within, floor bool) (*Burndown, error) {
-	return s.burndown(ctx, subject, scope, since, least, within, floor, nil, nil)
+	return s.burndown(ctx, subject, scope, since, least, within, floor, nil, nil, nil)
+}
+
+// BurndownLevels is Burndown for a reader of its levels at the end of each
+// period of step: what was left at each end, split as Burndown splits it.
+// Where day 0 is asked for and the narrowing chooses no package by name or
+// prefix, only the moments still open at the first period's end are read, and
+// only those levels are whole: the moves and marks, what was left at day 0 and
+// on the days before the first period's end leave out what closed by then.
+// Otherwise it is Burndown.
+func (s *Store) BurndownLevels(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
+	least string, within Within, floor bool, step Step) (*Burndown, error) {
+	return s.burndown(ctx, subject, scope, since, least, within, floor, nil, nil, &step)
 }
 
 // burndown is Burndown, telling rec each issue at a component it counts
 // where rec is set. Where moved is set, only the issues whose state can
 // change inside it are read and walked, so only the moves in it are whole:
-// every count the points hold outside them leaves the rest out.
+// every count the points hold outside them leaves the rest out. Where levels
+// is set, the read is BurndownLevels'.
 func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
-	least string, within Within, floor bool, rec *burnRecorder, moved *movedWindow) (*Burndown, error) {
+	least string, within Within, floor bool, rec *burnRecorder, moved *movedWindow, levels *Step) (*Burndown, error) {
 
 	if subject.Kind != access.Person {
 		return nil, access.Denied("read how the backlog is burning down")
@@ -246,7 +259,16 @@ func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scop
 			return nil, err
 		}
 	}
-	rows, err := s.momentsOf(ctx, narrow, within, builds, since, false, floor, issues)
+	// Read for its levels, a moment closed by the first period's end is open
+	// at none of them. Day 0 is then the day asked, never one the moments
+	// decide, and the packages a name chose are named from every moment read,
+	// so either keeps the whole read.
+	read := since
+	levelsOnly := levels != nil && !fromFirst && !within.chooses() && moved == nil && rec == nil
+	if levelsOnly {
+		read = levels.End(since.Add(24*time.Hour), until)
+	}
+	rows, err := s.momentsOf(ctx, narrow, within, builds, read, false, floor, issues)
 	if err != nil {
 		return nil, err
 	}
@@ -321,9 +343,13 @@ func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scop
 		}
 		rows = kept
 	}
-	first, err := s.firstScans(ctx, rows, since)
-	if err != nil {
-		return nil, err
+	// A first scan, the history before day 0 and a sharp removal tell moves
+	// and marks apart, and a reader of the levels alone reads none of them.
+	var first map[int64]time.Time
+	if !levelsOnly {
+		if first, err = s.firstScans(ctx, rows, since); err != nil {
+			return nil, err
+		}
 	}
 	if answered == nil {
 		if answered, err = s.dismissedSpans(ctx, narrow, since, rows, now); err != nil {
@@ -352,9 +378,11 @@ func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scop
 		}
 		identities = append(identities, one)
 	}
-	before, err := s.presentBefore(ctx, narrow, within, since, unseen)
-	if err != nil {
-		return nil, err
+	var before map[trendKey]*trendRow
+	if !levelsOnly {
+		if before, err = s.presentBefore(ctx, narrow, within, since, unseen); err != nil {
+			return nil, err
+		}
 	}
 	day := 24 * time.Hour
 	// bound(j) is the j-th boundary: day 0's start, then each day's end.
@@ -568,9 +596,11 @@ func (s *Store) burndown(ctx context.Context, subject access.Subject, scope Scop
 	for _, r := range absent {
 		closures = append(closures, r.closure)
 	}
-	sharp, err := s.sharpRemovals(ctx, closures)
-	if err != nil {
-		return nil, err
+	var sharp map[*trendRow]bool
+	if !levelsOnly {
+		if sharp, err = s.sharpRemovals(ctx, closures); err != nil {
+			return nil, err
+		}
 	}
 	for _, r := range absent {
 		if sharp[r.closure] {

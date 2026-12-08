@@ -26,6 +26,7 @@ Benchmark runs behind the analytics rules.
 - [Disclosure dates and fitted pace](#disclosure-dates-and-fitted-pace)
 - [Moments from the group index](#moments-from-the-group-index)
 - [Closures before the window](#closures-before-the-window)
+- [Levels at period ends](#levels-at-period-ends)
 
 ## Early grouping
 
@@ -1048,27 +1049,30 @@ demand).
 | PostgreSQL 16, MariaDB 11.4 | The estate of § Charts against v0.15.0, each server on a disk-backed volume with 1 GB of buffers | Median of five requests |
 
 Every request went through the handler as one reader, the screen's chart
-queries in one request where a screen sends them so. Two rounds, before then
-after, each engine alone on a shared host; each cell is the first round, then
-the second, in milliseconds. Every answer was the same before and after.
+queries in one request where a screen sends them so. Two rounds, each running
+the code before this change, after it and after § Levels at period ends in
+turn, each engine alone on a shared host; each cell is the first round, then
+the second, in milliseconds. The burndown fits its pace and the trend by build
+date dates an issue by its disclosure in every run. Every answer was the same
+before and after.
 
 ### Results
 
 | Read | Engine | Before | After |
 |---|---|--:|--:|
-| `backlog` by `as_of`, a week, the last 12 weeks | SQLite | 4,799 and 5,128 | 2,354 and 2,320 |
-| | PostgreSQL 16 | 854 and 894 | 595 and 598 |
-| | MariaDB 11.4 | 1,885 and 1,859 | 1,270 and 1,178 |
-| `backlog` by `as_of`, a day, the last 90 days | SQLite | 4,795 and 5,289 | 2,309 and 2,303 |
-| | PostgreSQL 16 | 855 and 920 | 627 and 634 |
-| | MariaDB 11.4 | 1,950 and 2,019 | 1,264 and 1,232 |
-| Home, its three charts | SQLite | 5,075 and 5,585 | 2,448 and 2,479 |
-| | PostgreSQL 16 | 309 and 324 | 304 and 287 |
-| | MariaDB 11.4 | 468 and 485 | 516 and 477 |
-| Burndown, its two charts | SQLite | 5,227 and 5,433 | 2,735 and 2,715 |
-| | PostgreSQL 16 | 1,044 and 1,098 | 1,075 and 1,028 |
-| | MariaDB 11.4 | 1,765 and 1,690 | 1,799 and 1,796 |
-| The moments of the 12-week backlog, alone | SQLite | 4,496 and 4,801 | 2,047 and 2,058 |
+| `backlog` by `as_of`, a week, the last 12 weeks | SQLite | 5,225 and 5,119 | 2,422 and 2,343 |
+| | PostgreSQL 16 | 861 and 872 | 594 and 710 |
+| | MariaDB 11.4 | 2,108 and 2,128 | 1,399 and 1,158 |
+| `backlog` by `as_of`, a day, the last 90 days | SQLite | 5,035 and 5,089 | 2,510 and 2,439 |
+| | PostgreSQL 16 | 806 and 1,090 | 632 and 690 |
+| | MariaDB 11.4 | 1,949 and 1,838 | 1,268 and 1,233 |
+| Home, its three charts | SQLite | 5,706 and 5,515 | 2,956 and 3,060 |
+| | PostgreSQL 16 | 329 and 401 | 344 and 367 |
+| | MariaDB 11.4 | 520 and 457 | 553 and 476 |
+| Burndown, its two charts | SQLite | 5,426 and 5,571 | 2,880 and 2,992 |
+| | PostgreSQL 16 | 1,030 and 1,103 | 989 and 976 |
+| | MariaDB 11.4 | 1,908 and 1,935 | 1,767 and 1,689 |
+| The moments of the 12-week backlog, alone | SQLite | 4,910 and 4,761 | 2,126 and 2,024 |
 
 On the servers, the 12-week and 90-day backlogs after also read the closures
 before the window as § Closures before the window describes.
@@ -1091,16 +1095,47 @@ first round, then the second, in milliseconds.
 
 | Read | Engine | 500 issues a statement | 10,000 issues a statement |
 |---|---|--:|--:|
-| The closures before a 12-week window | PostgreSQL 16 | 485 and 528, four statements | 234 and 236, one |
-| | MariaDB 11.4 | 1,296 and 1,281, four statements | 644 and 610, one |
-| The closures before a 90-day window | PostgreSQL 16 | 483 and 530, four statements | 289 and 290, one |
-| The backlog by `as_of` over the last 12 weeks, whole | PostgreSQL 16 | 854 and 894 | 595 and 598 |
-| | MariaDB 11.4 | 1,885 and 1,859 | 1,270 and 1,178 |
+| The closures before a 12-week window | PostgreSQL 16 | 495 and 492, four statements | 256 and 306, one |
+| | MariaDB 11.4 | 1,342 and 1,482, four statements | 703 and 581, one |
+| The closures before a 90-day window | PostgreSQL 16 | 454 and 599, four statements | 257 and 319, one |
+| | MariaDB 11.4 | 1,348 and 1,249, four statements | 660 and 654, one |
+| The backlog by `as_of` over the last 12 weeks, whole | PostgreSQL 16 | 861 and 872 | 594 and 710 |
+| | MariaDB 11.4 | 2,108 and 2,128 | 1,399 and 1,158 |
 
 | Reading | Detail |
 |---|---|
 | Each statement reads the same history | PostgreSQL reads each build's findings closed before the window through the group index and keeps the issues named: 22,500 a build read for 5,092 kept, once per statement |
-| The demo | Its history before any window is empty, so the closures took 27 ms in two statements against 28 ms in 21 |
+| The demo | Its history before any window is empty, so the closures took 30 ms in two statements against 29 ms in 21 |
 | One statement reading every issue | 266 ms on PostgreSQL for the 12-week window, returning 83,808 rows against 18,644 for one statement of 500; naming the issues keeps the answer to the issues asked about |
 | The statement's size | 10,000 identifiers are about 100 KB of statement, inside the smallest statement cap `database.BatchSize` describes |
+
+## Levels at period ends
+
+Justifies a backlog with no projection reading the burndown for its levels
+alone (`design-docs/analytics-queries.md` § Computation). The shape and runs
+are those of § Moments from the group index; before is that section's after.
+Each cell is the first round, then the second, in milliseconds.
+
+| Read | Engine | Before | After |
+|---|---|--:|--:|
+| `backlog` by `as_of`, a week, the last 12 weeks | SQLite | 2,422 and 2,343 | 2,453 and 2,649 |
+| | PostgreSQL 16 | 594 and 710 | 363 and 372 |
+| | MariaDB 11.4 | 1,399 and 1,158 | 633 and 719 |
+| `backlog` by `as_of`, a day, the last 90 days | SQLite | 2,510 and 2,439 | 2,537 and 2,493 |
+| | PostgreSQL 16 | 632 and 690 | 389 and 342 |
+| | MariaDB 11.4 | 1,268 and 1,233 | 639 and 652 |
+| Home, its three charts | SQLite | 2,956 and 3,060 | 2,538 and 2,628 |
+| | PostgreSQL 16 | 344 and 367 | 341 and 354 |
+| | MariaDB 11.4 | 553 and 476 | 578 and 511 |
+| Burndown, its two charts, which read the whole burndown | SQLite | 2,880 and 2,992 | 2,646 and 2,940 |
+| | PostgreSQL 16 | 989 and 976 | 916 and 962 |
+| | MariaDB 11.4 | 1,767 and 1,689 | 1,728 and 1,867 |
+| Home's backlog over the last day, its moments alone | SQLite | 2,592 and 2,614 | 564 and 522 |
+
+| Reading | Detail |
+|---|---|
+| The reads a level never needs | On the servers the gain is the closures before the window, the first scans and the removals no longer read: the 12-week backlog sent 21 statements against 26, and its moments took the same time |
+| The moments closed in the first period | The estate's history spreads over 600 days, so a week's closures are a small part of what any window reads |
+| The demo's one day | Every closure fell on the day its uploads were applied. Read whole, the last day's backlog reads them all; read for its level, only what is open at the day's end |
+| The demo's longer windows | Every closure is after the first period's end of any window longer than a day, so a 12-week backlog reads what it read whole |
 

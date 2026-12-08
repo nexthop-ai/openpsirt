@@ -26,9 +26,12 @@ import (
 //
 // The floor is worked out for every burndown where any query of the request
 // needs it, so a backlog and its moves over one selection share one burndown
-// whichever of them splits by fix_released.
+// whichever of them splits by fix_released. A burndown is read for its
+// levels alone only where no query of the request reads a burndown's moves or
+// projects one, so a backlog and its moves still share one whole burndown.
 type Shared struct {
 	floor bool
+	whole bool
 	mu    sync.Mutex
 	work  map[string]*sharedWork
 }
@@ -48,6 +51,9 @@ func NewShared(asked []Checked) *Shared {
 	for _, q := range asked {
 		if q.every != nil && q.every.splitsFix(q.measures) {
 			out.floor = true
+		}
+		if q.every != nil && q.every.readsBurndown() && !q.every.levelsOnly(q) {
+			out.whole = true
 		}
 	}
 	return out
@@ -79,15 +85,25 @@ func once[T any](s *Store, key string, compute func() (T, error)) (T, error) {
 	return w.value.(T), nil
 }
 
-// burndown is the burndown over a selection and window. Shared, it carries
-// the floor where any query of the request reads it; a query not splitting
-// by fix_released answers the same either way.
+// burndown is the burndown over a selection and window, read for its levels
+// at the end of each period of levels where that is set. Shared, it carries
+// the floor where any query of the request reads it, and is read whole where
+// any query of the request reads a burndown's moves or projects one; a query
+// not splitting by fix_released, or reading levels alone, answers the same
+// either way. The step is part of the key, so a read for levels is never
+// handed to a query reading the whole burndown.
 func (s *Store) burndown(ctx context.Context, subject access.Subject, scope finding.Scope, since time.Time,
-	least string, within finding.Within, floor bool) (*finding.Burndown, error) {
+	least string, within finding.Within, floor bool, levels *finding.Step) (*finding.Burndown, error) {
 	if s.shared != nil {
 		floor = s.shared.floor
+		if s.shared.whole {
+			levels = nil
+		}
 	}
-	return once(s, "burndown "+keyOf(scope, since, least, within, floor), func() (*finding.Burndown, error) {
+	return once(s, "burndown "+keyOf(scope, since, least, within, floor, levels), func() (*finding.Burndown, error) {
+		if levels != nil {
+			return finding.NewStore(s.db).BurndownLevels(ctx, subject, scope, since, least, within, floor, *levels)
+		}
 		return finding.NewStore(s.db).Burndown(ctx, subject, scope, since, least, within, floor)
 	})
 }

@@ -199,7 +199,7 @@ func (r *burnRecorder) spanEdge(rows []trendRow, answered map[momentKey]heldSpan
 func (s *Store) BurndownRows(ctx context.Context, subject access.Subject, scope Scope, since time.Time,
 	least string, within Within, floor bool) (*Burndown, *BurnRows, error) {
 	rec := &burnRecorder{}
-	b, err := s.burndown(ctx, subject, scope, since, least, within, floor, rec, nil)
+	b, err := s.burndown(ctx, subject, scope, since, least, within, floor, rec, nil, nil)
 	if err != nil {
 		return nil, nil, err
 	}
