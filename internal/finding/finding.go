@@ -58,7 +58,9 @@ const (
 	FixAtPackage FixState = "at_package"
 	// FixAwaitingPackage is a component a package built elsewhere installed,
 	// where the scan reports nothing of the issue against that package. A fix
-	// to take is a newer version of the package, and none is known.
+	// to take is a newer version of the package, and none is known. It stands
+	// until the distribution's record says the version installed is fixed or
+	// unaffected, which closes it as unaffected.
 	FixAwaitingPackage FixState = "awaiting_package"
 )
 
@@ -157,7 +159,9 @@ const (
 	Patched Closure = "patched"
 	// Unaffected means the issue's CVE record states that the upstream release
 	// this occurrence holds is not affected, where the scanner's source matched
-	// it from a range that left that statement out (REQ-31). The closed row
+	// it from a range that left that statement out; or that the record of the
+	// distribution whose package installed the component states that package,
+	// at the version installed, fixed or not affected (REQ-31). The closed row
 	// keeps the record's lines that said so, and the finding opens again once a
 	// run no longer reads them.
 	//
@@ -449,8 +453,10 @@ type Finding struct {
 	// whoever typed it that the sentence goes somewhere.
 	ClosedNote    string  `bun:"closed_note"`
 	ClosedBecause Closure `bun:"closed_because"`
-	// UnaffectedBy is the CVE record lines that closed this as unaffected, as
-	// JSON. Empty on every other row.
+	// UnaffectedBy is the record lines that closed this as unaffected, as
+	// JSON: the issue's CVE record's, or those of the distribution whose
+	// package installed the component, in the same shape. Empty on every
+	// other row.
 	UnaffectedBy string `bun:"unaffected_by"`
 	// StatedBy is the supplier's statement answering this finding. On a row
 	// closed as disclaimed it is the statement that closed it. On an open row
@@ -604,6 +610,10 @@ type Store struct {
 	// sweeps is the queue a write opening work asks to place it on, or nothing
 	// where the caller places nothing: a tool or a test applying a fixture.
 	sweeps *queue.Queue
+	// distributions answers what a distribution's record says of an issue at
+	// one of its packages, or nothing where no record is read: a tool or a
+	// test applying a fixture.
+	distributions Distributions
 }
 
 // NewStore returns a store over db.
@@ -626,6 +636,13 @@ func (s *Store) At(moment time.Time) *Store {
 // sweep on q (Arrived).
 func (s *Store) Sweeping(q *queue.Queue) *Store {
 	s.sweeps = q
+	return s
+}
+
+// Distributing has every scan applied ask d what a distribution's record says
+// of an issue at a package it installed (REQ-31).
+func (s *Store) Distributing(d Distributions) *Store {
+	s.distributions = d
 	return s
 }
 

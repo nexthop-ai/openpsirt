@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -105,6 +106,26 @@ func environment(from []string) []string {
 		kept = append(kept, noUpdateCheck+"=false")
 	}
 	return kept
+}
+
+// dataDir is the variable naming where the scanner keeps its database.
+const dataDir = "GRYPE_DB_CACHE_DIR"
+
+// GrypeData is where the scanner keeps its database, given the environment it
+// is run with: where its own variable names, and otherwise its default under
+// the home directory, since it is handed no other variable a default could be
+// read from.
+func GrypeData(from []string) string {
+	home := ""
+	for _, kv := range environment(from) {
+		if dir, ok := strings.CutPrefix(kv, dataDir+"="); ok && strings.TrimSpace(dir) != "" {
+			return dir
+		}
+		if dir, ok := strings.CutPrefix(kv, "HOME="); ok {
+			home = dir
+		}
+	}
+	return filepath.Join(home, ".cache", "grype", "db")
 }
 
 // Name identifies this scanner in everything it finds.

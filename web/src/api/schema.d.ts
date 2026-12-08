@@ -10773,9 +10773,9 @@ export interface components {
             state: "undecided" | "waiting" | "agreed" | "lapsed";
             /** @description The supplier's statement answering this occurrence: the one that closed a row closed as disclaimed, or one answering an open row on the routes through the supplier's product */
             stated?: components["schemas"]["StatedBody"];
-            /** @description The CVE record lines stating this version is unaffected. Only on a row closed as unaffected */
+            /** @description The record lines stating this version is unaffected: the issue's CVE record, or the record of the distribution whose package installed the component. Only on a row closed as unaffected */
             unaffected?: components["schemas"]["RecordLineBody"][] | null;
-            /** @description Whether the CVE record lines this row was closed by were recorded and cannot be read back */
+            /** @description Whether the record lines this row was closed by were recorded and cannot be read back */
             unaffected_unreadable?: boolean;
             version?: string;
             vulnerability: string;
@@ -15111,7 +15111,7 @@ export interface components {
             identity: string;
         };
         RecordLineBody: {
-            /** @description The product the record's line is about, as the record names it */
+            /** @description The product the record's line is about, as the record names it; for a distribution's record, the release and the source package */
             entry: string;
             /** @description The version the line stops before */
             less_than?: string;

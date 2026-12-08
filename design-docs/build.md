@@ -72,6 +72,8 @@ Satisfies REQ-43, REQ-61, REQ-62, REQ-63, REQ-75.
 | `internal/supplier/` | Supplier advisories read on a schedule. See `design-docs/ingest-suppliers.md` |
 | `internal/upstream/` | Trusted upstreams and their VEX pass. See `design-docs/upstream.md` |
 | `internal/cverecord/` | The CVE record snapshot. See `design-docs/findings-closure.md` § CVE record ranges and `design-docs/ingest-scanner.md` § CVE records |
+| `internal/distrorecord/` | A distribution's record of an issue at one of its packages, read from the scanner's database. See `design-docs/findings-installed.md` § Distribution records |
+| `internal/distrorecord/distrotest/` | A scanner database holding a few distribution records, for tests in any package |
 | `internal/patchbranch/` | Branches holding a patch commit, repository copies, git's proxy. See `design-docs/findings-patch-branches.md` |
 | `internal/vercmp/` | Version ordering per ecosystem. See `design-docs/remediation-versions.md` |
 | `internal/outward/` | The one outbound HTTP client. See `design-docs/access-signin.md` |

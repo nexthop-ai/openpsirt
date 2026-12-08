@@ -77,8 +77,10 @@ type Disposed struct {
 	// nobody typed one — which is why the note is not required to be there.
 	ClosedBecause Closure
 	ClosedNote    string
-	// UnaffectedBy is the CVE record lines that closed this as unaffected, as
-	// JSON. Empty on every other row.
+	// UnaffectedBy is the record lines that closed this as unaffected, as
+	// JSON: the issue's CVE record's, or those of the distribution whose
+	// package installed the component, in the same shape. Empty on every
+	// other row.
 	UnaffectedBy string
 	// Stated is the supplier's statement answering this occurrence: on a row
 	// closed as disclaimed, the one that closed it, and on an open row, one

@@ -11,10 +11,10 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/cverecord"
 )
 
-// RecordLineBody is one version line of a CVE record, beside the entry it
-// belongs to.
+// RecordLineBody is one version line of a CVE record, or of a distribution's
+// record written in a CVE record's shape, beside the entry it belongs to.
 type RecordLineBody struct {
-	Entry           string `json:"entry" doc:"The product the record's line is about, as the record names it"`
+	Entry           string `json:"entry" doc:"The product the record's line is about, as the record names it; for a distribution's record, the release and the source package"`
 	Status          string `json:"status" enum:"affected,unaffected" doc:"What the record says of the versions the line covers"`
 	Version         string `json:"version" doc:"The first version the line covers, or the one version where it names no bound"`
 	LessThan        string `json:"less_than,omitempty" doc:"The version the line stops before"`
@@ -22,7 +22,7 @@ type RecordLineBody struct {
 }
 
 // RecordLines reads the lines a finding was closed as unaffected by, as the
-// store keeps them.
+// store keeps them: a CVE record's, or a distribution's in the same shape.
 //
 // Read in the shape the scan wrote them in, the record's own type, so the two
 // cannot drift apart. Lines that cannot be read are an error the caller states
@@ -34,7 +34,7 @@ func RecordLines(stored string) ([]RecordLineBody, error) {
 	}
 	var lines []cverecord.Stated
 	if err := json.Unmarshal([]byte(stored), &lines); err != nil {
-		return nil, fmt.Errorf("read the CVE record lines a finding was closed by: %w", err)
+		return nil, fmt.Errorf("read the record lines a finding was closed by: %w", err)
 	}
 	out := make([]RecordLineBody, 0, len(lines))
 	for _, l := range lines {
@@ -48,7 +48,7 @@ func RecordLines(stored string) ([]RecordLineBody, error) {
 
 // UnreadableLines is what a row says where the lines it was closed by cannot
 // be read.
-const UnreadableLines = "the CVE record lines this was closed by could not be read"
+const UnreadableLines = "the record lines this was closed by could not be read"
 
 // Said is a line as a sentence, for a file rather than a screen: "Linux Linux
 // unaffected from 6.18.27 to 6.18.*".

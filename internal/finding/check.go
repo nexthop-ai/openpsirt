@@ -485,11 +485,11 @@ func (s *Store) CheckReplaced(ctx context.Context, r Replaced, runID int64, repo
 		if err != nil {
 			return err
 		}
-		wantBefore, err := before.wanted(kept)
+		wantBefore, err := before.wanted(ctx, kept)
 		if err != nil {
 			return err
 		}
-		wantAfter, err := after.wanted(kept)
+		wantAfter, err := after.wanted(ctx, kept)
 		if err != nil {
 			return err
 		}

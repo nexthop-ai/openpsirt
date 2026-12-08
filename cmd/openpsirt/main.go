@@ -25,6 +25,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/cverecord"
 	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/directory"
+	"github.com/nexthop-ai/openpsirt/internal/distrorecord"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/core"
@@ -623,7 +624,8 @@ func prepareFrom(ctx context.Context, cfg config.Config, logger *slog.Logger,
 	}, logger, name).
 		Telling(notify.Lapses(db.DB, logger)).
 		TellingSuperseded(notify.Superseded(db.DB, logger)).
-		Narrowing(cverecord.NewHeld(cfg.RecordsDir))
+		Narrowing(cverecord.NewHeld(cfg.RecordsDir)).
+		Distributing(distrorecord.NewHeld(scanner.GrypeData(os.Environ())))
 	// Keeps the CVE record snapshot current with the CVE List, the way the
 	// scanner keeps its own data, in a directory on the scanner's volume: each
 	// replica's own on scratch space, shared where the replicas mount one
