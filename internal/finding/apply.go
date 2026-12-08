@@ -239,12 +239,15 @@ func (s *Store) readRun(ctx context.Context, tx bun.IDB, buildID, runID int64,
 		return nil, err
 	}
 	// Which package built elsewhere installed each component, from the same
-	// edges, against the product's own packages read now.
-	own, err := ownPackagesOf(ctx, tx, productID)
+	// edges, against the product's own packages read now. Unset, none is
+	// worked out.
+	own, stated, err := ownPackagesOf(ctx, tx, productID)
 	if err != nil {
 		return nil, err
 	}
-	run.installed = installing(run.present, run.placed.children, run.occurrences, own)
+	if stated {
+		run.installed = installing(run.present, run.placed.children, run.occurrences, own)
+	}
 	if run.suppliers, err = disclaimers(ctx, tx, productID, issues, issueIDs, run.placed); err != nil {
 		return nil, err
 	}

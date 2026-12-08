@@ -103,7 +103,8 @@ type ProductBody struct {
 	PairApprovers int `json:"pair_approvers,omitempty" doc:"The fewest people who may approve in this product for one pair's share to be raised, where the product states its own. Absent means it follows the deployment"`
 	// OwnPackages is the package identifier prefixes naming the product's own
 	// operating system packages.
-	OwnPackages []string `json:"own_packages,omitempty" doc:"The package identifier prefixes naming this product's own operating system packages, such as pkg:deb/sonic/. A component one of them installs is judged on its own; one any other operating system package installs is judged through that package. Absent names none"`
+	// Nil is unset, and empty names none.
+	OwnPackages *[]string `json:"own_packages,omitempty" doc:"The package identifier prefixes naming this product's own operating system packages, such as pkg:deb/sonic/. A component one of them installs is judged on its own; one any other operating system package installs is judged through that package. Empty names none, so every operating system package is built elsewhere. Absent is unset: nothing is judged through a package"`
 	// Publishes says this product's security documents are served to anybody,
 	// where the deployment publishes at all.
 	Publishes bool `json:"publishes,omitempty" doc:"Whether this product's security documents are served to anybody who asks, without signing in, where the deployment publishes at all"`
@@ -127,10 +128,17 @@ type PairThresholdsBody struct {
 	Approvers int `json:"approvers,omitempty" minimum:"0" maximum:"10000" doc:"The fewest people who may approve here for one pair's share to be raised. Zero or left off follows the deployment"`
 }
 
+// PackageNamespaceBody is one namespace of operating system packages a build
+// holds.
+type PackageNamespaceBody struct {
+	Prefix     string `json:"prefix" doc:"The package identifier prefix naming the namespace, such as pkg:deb/debian/"`
+	Components int    `json:"components" doc:"How many of the build's components sit in the namespace"`
+}
+
 // OwnPackagesBody is the package identifier prefixes naming a product's own
 // operating system packages.
 type OwnPackagesBody struct {
-	Prefixes []string `json:"prefixes" maxItems:"50" doc:"Each a package identifier of a deb, rpm or apk package, a path ending in a slash such as pkg:deb/sonic/, or a start of a name ending in an asterisk such as pkg:deb/debian/sonic-*. Matched without regard to capitals, at any version. Empty names none"`
+	Prefixes []string `json:"prefixes" maxItems:"50" doc:"Each a package identifier of a deb, rpm or apk package, a path ending in a slash such as pkg:deb/sonic/, or a start of a name ending in an asterisk such as pkg:deb/debian/sonic-*. Matched without regard to capitals, at any version. Empty names none, so every operating system package is built elsewhere"`
 }
 
 // CountedOr is a stated threshold, or zero where the product follows the

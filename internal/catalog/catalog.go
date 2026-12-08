@@ -77,7 +77,8 @@ type Product struct {
 	PairShare     *int `bun:"pair_share"`
 	PairApprovers *int `bun:"pair_approvers"`
 	// OwnPackages is the package identifier prefixes naming this product's own
-	// operating system packages, one to a line, or nil where it names none.
+	// operating system packages, one to a line. Empty names none, and nil is
+	// unset: nothing is judged through a package.
 	OwnPackages *string   `bun:"own_packages"`
 	CreatedAt   time.Time `bun:"created_at,notnull"`
 	// RetiredAt is when this was taken out of use, or absent while it is in
@@ -678,14 +679,21 @@ func (s *Store) SetPairThresholds(ctx context.Context, productID int64,
 }
 
 // SetOwnPackages records the package identifier prefixes naming this
-// product's own operating system packages. None clears them, so every
+// product's own operating system packages. None names none, so every
 // operating system package it ships is built elsewhere.
 func (s *Store) SetOwnPackages(ctx context.Context, productID int64, prefixes []string) error {
-	var stated *string
-	if len(prefixes) > 0 {
-		joined := strings.Join(prefixes, "\n")
-		stated = &joined
-	}
+	joined := strings.Join(prefixes, "\n")
+	return s.ownPackages(ctx, productID, &joined)
+}
+
+// UnsetOwnPackages leaves a product's own packages unset, so nothing it ships
+// is judged through an operating system package.
+func (s *Store) UnsetOwnPackages(ctx context.Context, productID int64) error {
+	return s.ownPackages(ctx, productID, nil)
+}
+
+// ownPackages writes a product's own packages as stored: nil is unset.
+func (s *Store) ownPackages(ctx context.Context, productID int64, stated *string) error {
 	res, err := s.db.NewUpdate().Model((*Product)(nil)).
 		Set(`"own_packages" = ?`, stated).
 		Where(`"id" = ?`, productID).
@@ -697,12 +705,16 @@ func (s *Store) SetOwnPackages(ctx context.Context, productID int64, prefixes []
 }
 
 // OwnPrefixes is the prefixes a product names as its own packages, as
-// stored.
-func (p Product) OwnPrefixes() []string {
-	if p.OwnPackages == nil || *p.OwnPackages == "" {
-		return nil
+// stored, and whether it states any answer: unset is nil and false, and none
+// is empty and true.
+func (p Product) OwnPrefixes() ([]string, bool) {
+	switch {
+	case p.OwnPackages == nil:
+		return nil, false
+	case *p.OwnPackages == "":
+		return []string{}, true
 	}
-	return strings.Split(*p.OwnPackages, "\n")
+	return strings.Split(*p.OwnPackages, "\n"), true
 }
 
 // SetPublishes records whether a product's security documents are served to

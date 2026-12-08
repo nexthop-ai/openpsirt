@@ -87,17 +87,19 @@ Migration 52, untagged. One table gains one column.
 
 | Table | Gains |
 |---|---|
-| `product` | The package identifier prefixes naming the product's own operating system packages, one to a line, null where it names none (`design-docs/findings-installed.md` § Packages built elsewhere) |
+| `product` | The package identifier prefixes naming the product's own operating system packages, one to a line: empty where it names none, null where unset (`design-docs/findings-installed.md` § Packages built elsewhere) |
 
 The column is added where the table lacks it, so a start that stopped before
 recording its version finishes. It is nullable with no default, so SQLite adds
-it in place.
+it in place. Every product it reaches is left unset, so the upgrade judges no
+finding differently: nothing is judged through a package until an
+administrator sets a product's own packages.
 
 | Check, on each engine | What it holds |
 |---|---|
 | A v0.17.x database | Upgraded, the table built as declared |
 | The same, upgraded and run again with its version unrecorded | Upgraded the same |
-| A v0.17.x database holding a product | The product names no package as its own |
+| A v0.17.x database holding a product | The product's own packages are unset |
 
 ## Limits
 

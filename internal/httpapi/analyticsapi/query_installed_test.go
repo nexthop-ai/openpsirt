@@ -15,9 +15,14 @@ import (
 )
 
 // scannedThroughAPackage ships a Debian package and the Python package it
-// installs, and reports one issue against both.
+// installs, and reports one issue against both, in a product naming no
+// package its own.
 func scannedThroughAPackage(t *testing.T, r *httpapitest.Reach) {
 	t.Helper()
+	if got := httpapitest.AsPerson(t, r, "admin", http.MethodPut, "/v1/products/mine/own-packages",
+		`{"prefixes":[]}`); got.Code != http.StatusNoContent {
+		t.Fatalf("naming no own packages answered %d: %s", got.Code, got.Body.String())
+	}
 	deb := graph.Described{Purl: "pkg:deb/debian/python3-urllib3@2.3.0-3", Name: "python3-urllib3", Version: "2.3.0-3"}
 	pypi := graph.Described{Purl: "pkg:pypi/urllib3@2.3.0", Name: "urllib3", Version: "2.3.0"}
 	issue := finding.Named{Identifier: "CVE-2025-66471", Severity: "high"}

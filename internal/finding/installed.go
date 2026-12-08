@@ -45,8 +45,10 @@ func parseOwnPackages(typed []string) ownPackages {
 	return out
 }
 
-// ownPackagesOf reads the prefixes a product names as its own packages.
-func ownPackagesOf(ctx context.Context, db bun.IDB, productID int64) (ownPackages, error) {
+// ownPackagesOf reads the prefixes a product names as its own packages, and
+// whether it states them at all. A product that does not judges nothing
+// through a package.
+func ownPackagesOf(ctx context.Context, db bun.IDB, productID int64) (ownPackages, bool, error) {
 	var stated struct {
 		OwnPackages *string `bun:"own_packages"`
 	}
@@ -55,12 +57,12 @@ func ownPackagesOf(ctx context.Context, db bun.IDB, productID int64) (ownPackage
 		ColumnExpr(`"p"."own_packages"`).
 		Where(`"p"."id" = ?`, productID).
 		Scan(ctx, &stated); err != nil {
-		return nil, fmt.Errorf("read this product's own packages: %w", err)
+		return nil, false, fmt.Errorf("read this product's own packages: %w", err)
 	}
 	if stated.OwnPackages == nil {
-		return ownPackages{}, nil
+		return nil, false, nil
 	}
-	return parseOwnPackages(strings.Split(*stated.OwnPackages, "\n")), nil
+	return parseOwnPackages(strings.Split(*stated.OwnPackages, "\n")), true, nil
 }
 
 // owns reports whether a package identifier names one of the product's own
@@ -154,8 +156,11 @@ func installing(inv inventory, children map[int64][]int64, places consumers,
 // under the root or one of the product's own packages. Under a package built
 // elsewhere, that package. Under anything else, the package its consumer was
 // installed by.
+//
+// A product that leaves its own packages unset has no installers, and judges
+// every occurrence on its own.
 func (in *installers) of(componentID, consumerID int64) int64 {
-	if consumerID == 0 || osPackage(in.inv.byID[componentID].Purl) {
+	if in == nil || consumerID == 0 || osPackage(in.inv.byID[componentID].Purl) {
 		return 0
 	}
 	consumer := in.inv.byID[consumerID]

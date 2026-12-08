@@ -87,6 +87,15 @@ func installedImage(nested bool) string {
 ]}`
 }
 
+// namingNone states that the product builds no operating system package of
+// its own, so every one is built elsewhere.
+func (f *fixture) namingNone(t *testing.T) {
+	t.Helper()
+	if err := catalog.NewStore(f.db.DB).SetOwnPackages(t.Context(), f.productID, []string{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // eachShape runs a test over both shapes of the image.
 func eachShape(t *testing.T, fn func(t *testing.T, f *fixture)) {
 	for _, shape := range []struct {
@@ -287,25 +296,45 @@ func TestAnIssueAtItsInstallingPackageIsCountedOnce(t *testing.T) {
 }
 
 func TestTheProductsOwnPackagesAreReadAtEachScan(t *testing.T) {
+	// Unset judges nothing through a package; none judges every operating
+	// system package as built elsewhere; a prefix exempts what it names.
 	each(t, func(t *testing.T, f *fixture) {
 		doc, err := sbom.Read(strings.NewReader(installedImage(false)), sbom.Limits{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		f.shipped(t, doc.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		store := catalog.NewStore(f.db.DB)
 		under := [3]string{underOwn, "click", "sonic-utilities"}
-		f.applied(t, installedScan()...)
-		if got := f.judgedRows(t)[under]; got.state != finding.FixAwaitingPackage {
-			t.Errorf("with no package named its own, click is %s, want %s", got.state, finding.FixAwaitingPackage)
-		}
-		if err := catalog.NewStore(f.db.DB).SetOwnPackages(t.Context(), f.productID,
-			[]string{"pkg:deb/sonic/sonic-*"}); err != nil {
-			t.Fatal(err)
-		}
-		f.applied(t, installedScan()...)
-		if got := f.judgedRows(t)[under]; got.state != finding.FixedUpstream || got.fixed != "8.1.0" {
-			t.Errorf("once sonic-utilities is the product's own, click is %s fixed in %q, want fixed in 8.1.0",
-				got.state, got.fixed)
+		inDeb := [3]string{onChildOnly, "urllib3", "python3-urllib3"}
+		for _, step := range []struct {
+			why          string
+			set          func() error
+			click, deb   finding.FixState
+			clickFixedIn string
+		}{
+			{"unset", func() error { return nil },
+				finding.FixedUpstream, finding.FixedUpstream, "8.1.0"},
+			{"naming none", func() error { return store.SetOwnPackages(t.Context(), f.productID, []string{}) },
+				finding.FixAwaitingPackage, finding.FixAwaitingPackage, ""},
+			{"naming sonic-utilities", func() error {
+				return store.SetOwnPackages(t.Context(), f.productID, []string{"pkg:deb/sonic/sonic-*"})
+			}, finding.FixedUpstream, finding.FixAwaitingPackage, "8.1.0"},
+			{"unset again", func() error { return store.UnsetOwnPackages(t.Context(), f.productID) },
+				finding.FixedUpstream, finding.FixedUpstream, "8.1.0"},
+		} {
+			if err := step.set(); err != nil {
+				t.Fatal(err)
+			}
+			f.applied(t, installedScan()...)
+			got := f.judgedRows(t)
+			if got[under].state != step.click || got[under].fixed != step.clickFixedIn {
+				t.Errorf("%s: click is %s fixed in %q, want %s fixed in %q", step.why,
+					got[under].state, got[under].fixed, step.click, step.clickFixedIn)
+			}
+			if got[inDeb].state != step.deb {
+				t.Errorf("%s: urllib3 under its deb is %s, want %s", step.why, got[inDeb].state, step.deb)
+			}
 		}
 	})
 }
@@ -316,6 +345,7 @@ func TestAProgramTwoPackagesInstallIsJudgedOnItsOwn(t *testing.T) {
 	each(t, func(t *testing.T, f *fixture) {
 		program := graph.Described{Name: "runc", Version: "1.2.5"}
 		cli := graph.Described{Purl: "pkg:deb/docker/docker-ce@28.0.0-1", Name: "docker-ce", Version: "28.0.0-1"}
+		f.namingNone(t)
 		f.shipped(t, graph.Snapshot{
 			Root:       root,
 			Components: []graph.Described{containerd, cli, program, xnet},
@@ -341,6 +371,7 @@ func TestAProgramTheRootAlsoHoldsIsJudgedOnItsOwn(t *testing.T) {
 	// reaches the module inside without crossing a package built elsewhere.
 	each(t, func(t *testing.T, f *fixture) {
 		program := graph.Described{Name: "runc", Version: "1.2.5"}
+		f.namingNone(t)
 		f.shipped(t, graph.Snapshot{
 			Root:       root,
 			Components: []graph.Described{containerd, program, xnet},
@@ -368,6 +399,7 @@ func TestAnIssueAtItsPackageAtOneOccurrenceIsAtItsPackageAtEveryOneJudgedThrough
 		ctx := t.Context()
 		requestsDeb := graph.Described{Purl: "pkg:deb/debian/python3-requests@2.31.0-1",
 			Name: "python3-requests", Version: "2.31.0-1"}
+		f.namingNone(t)
 		f.shipped(t, graph.Snapshot{
 			Root:       root,
 			Components: []graph.Described{urllib3Deb, urllib3, requestsDeb, requests},

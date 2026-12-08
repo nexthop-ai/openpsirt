@@ -165,6 +165,16 @@ export function Products({ who }: { who: Who }) {
     onSuccess: () => void queries.invalidateQueries({ queryKey: ["products"] }),
   });
 
+  const unsetOwnPackages = useMutation({
+    mutationFn: async (product: string) =>
+      unwrap(
+        await api.DELETE("/v1/products/{product}/own-packages", {
+          params: { path: { product } },
+        }),
+      ),
+    onSuccess: () => void queries.invalidateQueries({ queryKey: ["products"] }),
+  });
+
   if (products.isPending) return <Loading />;
   if (products.isError) {
     return <Failed error={products.error} what="The products could not be read." />;
@@ -206,6 +216,9 @@ export function Products({ who }: { who: Who }) {
       )}
       {setOwnPackages.isError && (
         <Failed error={setOwnPackages.error} what="Those packages could not be set." />
+      )}
+      {unsetOwnPackages.isError && (
+        <Failed error={unsetOwnPackages.error} what="Those packages could not be unset." />
       )}
       {setPublishes.isError && (
         <Failed error={setPublishes.error} what="Whether it is published could not be set." />
@@ -315,12 +328,13 @@ export function Products({ who }: { who: Who }) {
                     <td>
                       <OwnPackages
                         product={product.name ?? ""}
-                        prefixes={product.own_packages ?? []}
+                        prefixes={product.own_packages}
                         admin={who.admin}
-                        busy={setOwnPackages.isPending}
+                        busy={setOwnPackages.isPending || unsetOwnPackages.isPending}
                         onSet={(prefixes) =>
                           setOwnPackages.mutateAsync({ product: product.name ?? "", prefixes })
                         }
+                        onUnset={() => unsetOwnPackages.mutateAsync(product.name ?? "")}
                       />
                     </td>
                     <td>
@@ -594,42 +608,106 @@ function Pairs({
 }
 
 // OwnPackages is the package identifier prefixes naming a product's own
-// operating system packages, one to a line. Empty names none.
+// operating system packages. Undefined is unset, which judges nothing through
+// a package; empty names none, so every one is built elsewhere.
 function OwnPackages({
   product,
   prefixes,
   admin,
   busy,
   onSet,
+  onUnset,
 }: {
   product: string;
-  prefixes: string[];
+  prefixes: string[] | undefined;
   admin: boolean;
   busy: boolean;
-  // Settles once the write has. The input stays open on a refusal, so what
-  // was typed is still there to correct.
+  // Each settles once the write has. The editor stays open on a refusal, so
+  // what was ticked and typed is still there to correct.
   onSet: (prefixes: string[]) => Promise<unknown>;
+  onUnset: () => Promise<unknown>;
 }) {
   const [editing, setEditing] = useState(false);
-  const [typed, setTyped] = useState(prefixes.join("\n"));
+  const [ticked, setTicked] = useState<string[]>(prefixes ?? []);
+  const [typed, setTyped] = useState("");
+  // The namespaces of the product's most recent build, read when the editor
+  // opens, never for the table.
+  const namespaces = useQuery({
+    queryKey: ["products", product, "package-namespaces"],
+    enabled: editing,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/v1/products/{product}/own-packages/namespaces", {
+          params: { path: { product } },
+        }),
+      ),
+  });
   const said =
-    prefixes.length > 0 ? (
+    prefixes === undefined ? (
+      <span className="hint" title="Nothing is judged through the package that installed it">
+        not set
+      </span>
+    ) : prefixes.length > 0 ? (
       <span className="id">{prefixes.join(", ")}</span>
     ) : (
-      <span className="hint">none</span>
+      <span className="hint" title="Every OS package is built elsewhere">
+        none
+      </span>
     );
   if (!admin) return said;
   if (!editing) {
     return (
-      <button type="button" className="linkish" onClick={() => setEditing(true)}>
+      <button
+        type="button"
+        className="linkish"
+        onClick={() => {
+          setTicked(prefixes ?? []);
+          setTyped("");
+          setEditing(true);
+        }}
+      >
         {said}
       </button>
     );
   }
+  // What the build holds, then what is set and the build does not hold, so a
+  // prefix set earlier is never dropped by saving.
+  const found = (namespaces.data?.items ?? []).map((one) => ({
+    prefix: one.prefix,
+    components: one.components as number | undefined,
+  }));
+  const rows = [
+    ...found,
+    ...(prefixes ?? [])
+      .filter((prefix) => !found.some((one) => one.prefix === prefix))
+      .map((prefix) => ({ prefix, components: undefined as number | undefined })),
+  ];
+  function toggle(prefix: string, on: boolean) {
+    setTicked((was) => (on ? [...was, prefix] : was.filter((each) => each !== prefix)));
+  }
   return (
     <span>
+      {namespaces.isPending && <span className="hint">Reading packages…</span>}
+      {namespaces.isError && (
+        <span className="hint" title="Type the prefixes below">
+          Packages couldn't be read
+        </span>
+      )}
+      {rows.map((row) => (
+        <label key={row.prefix} style={{ display: "block" }}>
+          <input
+            type="checkbox"
+            checked={ticked.includes(row.prefix)}
+            onChange={(event) => toggle(row.prefix, event.target.checked)}
+          />{" "}
+          <span className="id">{row.prefix}</span>
+          {row.components !== undefined && (
+            <span className="hint"> · {row.components.toLocaleString()}</span>
+          )}
+        </label>
+      ))}
       <textarea
-        aria-label={`Package identifier prefixes of ${product}'s own packages, one to a line`}
+        aria-label={`Further package identifier prefixes of ${product}'s own packages, one to a line`}
         placeholder="pkg:deb/sonic/"
         rows={2}
         style={{ width: "24ch" }}
@@ -641,17 +719,31 @@ function OwnPackages({
         className="linkish"
         disabled={busy}
         onClick={() => {
-          const sent = typed
+          const more = typed
             .split("\n")
             .map((line) => line.trim())
-            .filter((line) => line !== "");
-          onSet(sent).then(
+            .filter((line) => line !== "" && !ticked.includes(line));
+          onSet([...ticked, ...more]).then(
             () => setEditing(false),
             () => undefined,
           );
         }}
       >
         Save
+      </button>{" "}
+      <button
+        type="button"
+        className="linkish"
+        disabled={busy || prefixes === undefined}
+        title="Judge nothing through the package that installed it"
+        onClick={() =>
+          onUnset().then(
+            () => setEditing(false),
+            () => undefined,
+          )
+        }
+      >
+        Unset
       </button>
     </span>
   );

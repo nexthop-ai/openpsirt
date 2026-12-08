@@ -8263,6 +8263,28 @@ components:
       required:
         - items
       type: object
+    ListBodyPackageNamespaceBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ListBodyPackageNamespaceBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/PackageNamespaceBody"
+          type:
+            - array
+            - "null"
+        total:
+          format: int64
+          type: integer
+      required:
+        - items
+      type: object
     ListBodyPendingMovementBody:
       additionalProperties: false
       properties:
@@ -10197,7 +10219,7 @@ components:
           readOnly: true
           type: string
         prefixes:
-          description: Each a package identifier of a deb, rpm or apk package, a path ending in a slash such as pkg:deb/sonic/, or a start of a name ending in an asterisk such as pkg:deb/debian/sonic-*. Matched without regard to capitals, at any version. Empty names none
+          description: Each a package identifier of a deb, rpm or apk package, a path ending in a slash such as pkg:deb/sonic/, or a start of a name ending in an asterisk such as pkg:deb/debian/sonic-*. Matched without regard to capitals, at any version. Empty names none, so every operating system package is built elsewhere
           items:
             type: string
           maxItems: 50
@@ -10239,6 +10261,20 @@ components:
             - "null"
       required:
         - items
+      type: object
+    PackageNamespaceBody:
+      additionalProperties: false
+      properties:
+        components:
+          description: How many of the build's components sit in the namespace
+          format: int64
+          type: integer
+        prefix:
+          description: The package identifier prefix naming the namespace, such as pkg:deb/debian/
+          type: string
+      required:
+        - prefix
+        - components
       type: object
     PairThresholdsBody:
       additionalProperties: false
@@ -10953,12 +10989,10 @@ components:
           format: int64
           type: integer
         own_packages:
-          description: The package identifier prefixes naming this product's own operating system packages, such as pkg:deb/sonic/. A component one of them installs is judged on its own; one any other operating system package installs is judged through that package. Absent names none
+          description: "The package identifier prefixes naming this product's own operating system packages, such as pkg:deb/sonic/. A component one of them installs is judged on its own; one any other operating system package installs is judged through that package. Empty names none, so every operating system package is built elsewhere. Absent is unset: nothing is judged through a package"
           items:
             type: string
-          type:
-            - array
-            - "null"
+          type: array
         pair_approvers:
           description: The fewest people who may approve in this product for one pair's share to be raised, where the product states its own. Absent means it follows the deployment
           format: int64
@@ -33660,11 +33694,37 @@ paths:
         scope: person
         note: Answers only what you may see.
   /v1/products/{product}/own-packages:
+    delete:
+      description: |-
+        Leaves this product's own operating system packages unset, so nothing it ships is judged through an operating system package: every component keeps its own fix state. To say the product builds no packages of its own, set an empty list instead. Each build reads it at its next scan. Recorded in the administrative trail.
+
+        Requires: administrator
+      operationId: unset-product-own-packages
+      parameters:
+        - in: path
+          name: product
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Unset a product's own packages
+      tags:
+        - Catalog
+      x-openpsirt-requires:
+        scope: deployment
     put:
       description: |-
         Sets the package identifier prefixes naming this product's own operating system packages: the deb, rpm and apk packages built here, such as pkg:deb/sonic/. Every other operating system package is built elsewhere, and a component one installs, such as a Python package or the Go modules inside a program it ships, is judged through that package: where a scan reports the same issue against the package, the package's finding is the one counted; otherwise the component's finding stands with no fix to take until a newer version of the package is known.
 
-        Replaced by what is sent, and an empty list names none. Each build reads them at its next scan. A prefix that names nothing, or names a package of another kind, is refused, naming it. Recorded in the administrative trail.
+        Replaced by what is sent. An empty list names none, so every operating system package is built elsewhere; a product whose own packages are unset judges nothing through a package. Each build reads them at its next scan. A prefix that names nothing, names a package of another kind, or holds a space or line break is refused, naming it. Recorded in the administrative trail.
 
         Requires: administrator
       operationId: set-product-own-packages
@@ -33690,6 +33750,37 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Set a product's own packages
+      tags:
+        - Catalog
+      x-openpsirt-requires:
+        scope: deployment
+  /v1/products/{product}/own-packages/namespaces:
+    get:
+      description: |-
+        Lists the namespaces of deb, rpm and apk packages in this product's most recent build, the one whose scan was applied last, each as the package identifier prefix naming it, such as pkg:deb/sonic/, with how many of the build's components sit in it. These are the prefixes a product can name as its own packages. A package whose identifier has no namespace is not listed. Empty where no scan of the product was applied.
+
+        Requires: administrator
+      operationId: list-product-package-namespaces
+      parameters:
+        - in: path
+          name: product
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListBodyPackageNamespaceBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List a product's package namespaces
       tags:
         - Catalog
       x-openpsirt-requires:

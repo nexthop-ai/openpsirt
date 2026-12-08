@@ -29,7 +29,10 @@ action, both opening a drawer; the table is the screen.
 | What is open is dependency findings, drawn under `design-docs/interface.md` § Families a reader holds: the products table draws the column for a reader of them in some product, with a dash in a product's row where they are not read there; a product's branches, tags and variants draw it, and ask for it, only where they are read in the product, with the line otherwise | A zero over work the reader cannot see reads as a clean product |
 | A product row says what it triages from, "deployment's" where it follows the deployment, never the deployment's current word; an administrator changes it there | It explains a number; following and stating differ |
 | A product row says whether its documents are published: a box for an administrator, a word for others (`design-docs/publishing.md`) | |
-| A product row names its own packages, the package identifier prefixes, or "none". An administrator opens them as one prefix to a line and saves; a refusal keeps what was typed (`design-docs/findings-installed.md` § Packages built elsewhere) | |
+| A product row names its own packages: the package identifier prefixes, "none", or "not set" (`design-docs/findings-installed.md` § Packages built elsewhere) | Unset and none judge differently |
+| An administrator opens them as a checkbox per package namespace of the product's most recent build, with its component count, checked where the setting names it; a prefix set and absent from the build is listed checked | The namespaces are what a product could name |
+| Below the boxes, further prefixes are typed one to a line. Saving with none ticked or typed names none; "Unset" is its own control | Naming none and unsetting judge differently |
+| A refusal keeps what was ticked and typed | |
 | An administrator's row action opens the trusted upstream drawer: the upstream as trusted, how reading it goes, a key it offers in place of the trusted one, stop trusting, and a field to name one. Naming is check, then trust, showing the key before anything is read (`design-docs/upstream.md`) | |
 | An administrator's row action opens the repository settings (§ The repositories screen) | |
 | A product, a release and a variant are corrected and retired from the list declaring them; a release's list of variants carries no control | It is what the release was built as |

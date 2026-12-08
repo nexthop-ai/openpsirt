@@ -87,8 +87,10 @@ func registerCatalogPolicy(api huma.API, d core.Declaring) {
 			"is judged through that package: where a scan reports the same issue against the " +
 			"package, the package's finding is the one counted; otherwise the component's " +
 			"finding stands with no fix to take until a newer version of the package is known.\n\n" +
-			"Replaced by what is sent, and an empty list names none. Each build reads them at " +
-			"its next scan. A prefix that names nothing, or names a package of another kind, is " +
+			"Replaced by what is sent. An empty list names none, so every operating system " +
+			"package is built elsewhere; a product whose own packages are unset judges nothing " +
+			"through a package. Each build reads them at its next scan. A prefix that names " +
+			"nothing, names a package of another kind, or holds a space or line break is " +
 			"refused, naming it. Recorded in the administrative trail.",
 		Tags: []string{"Catalog"}, DefaultStatus: http.StatusNoContent,
 	}, core.DeploymentWide, ""), func(ctx context.Context, in *struct {
@@ -108,15 +110,90 @@ func registerCatalogPolicy(api huma.API, d core.Declaring) {
 			if err != nil {
 				return err
 			}
-			was, became := strings.Join(product.OwnPrefixes(), ", "), strings.Join(prefixes, ", ")
-			if was == became {
+			was, became := ownSaid(product.OwnPrefixes()), ownSaid(prefixes, true)
+			if was != nil && *was == *became {
 				return nil
 			}
 			if err := store.SetOwnPackages(ctx, product.ID, prefixes); err != nil {
 				return core.WentWrong(d.Logger, "those packages could not be recorded", err)
 			}
 			if err := core.Noted(ctx, tx, trail.Setting, "own packages of "+product.Name,
-				trail.Said(was, was != ""), trail.Said(became, became != "")); err != nil {
+				was, became); err != nil {
+				return core.NotRecorded(d.Logger, err)
+			}
+			return nil
+		})
+	})
+
+	huma.Register(api, core.Requiring(huma.Operation{
+		OperationID: "list-product-package-namespaces", Method: http.MethodGet,
+		Path:    "/v1/products/{product}/own-packages/namespaces",
+		Summary: "List a product's package namespaces",
+		Description: "Lists the namespaces of deb, rpm and apk packages in this product's most " +
+			"recent build, the one whose scan was applied last, each as the package identifier " +
+			"prefix naming it, such as pkg:deb/sonic/, with how many of the build's components " +
+			"sit in it. These are the prefixes a product can name as its own packages. A package " +
+			"whose identifier has no namespace is not listed. Empty where no scan of the product " +
+			"was applied.",
+		Tags: []string{"Catalog"},
+	}, core.DeploymentWide, ""), func(ctx context.Context, in *struct {
+		Product string `path:"product"`
+	}) (*core.ListOutput[core.PackageNamespaceBody], error) {
+		d := d.In(ctx)
+		if err := core.Administrating(ctx); err != nil {
+			return nil, err
+		}
+		subject, err := core.Reading(ctx)
+		if err != nil {
+			return nil, err
+		}
+		_, product, err := core.ProductIn(ctx, d, d.DB, in.Product)
+		if err != nil {
+			return nil, err
+		}
+		namespaces, err := d.Scans().PackageNamespaces(ctx, subject, product.ID)
+		if err != nil {
+			return nil, core.Refused(d.Logger, err, "cannot read this product's packages")
+		}
+		out := &core.ListOutput[core.PackageNamespaceBody]{}
+		out.Body.Items = make([]core.PackageNamespaceBody, 0, len(namespaces))
+		for _, one := range namespaces {
+			out.Body.Items = append(out.Body.Items,
+				core.PackageNamespaceBody{Prefix: one.Prefix, Components: one.Components})
+		}
+		return out, nil
+	})
+
+	huma.Register(api, core.Requiring(huma.Operation{
+		OperationID: "unset-product-own-packages", Method: http.MethodDelete,
+		Path:    "/v1/products/{product}/own-packages",
+		Summary: "Unset a product's own packages",
+		Description: "Leaves this product's own operating system packages unset, so nothing it " +
+			"ships is judged through an operating system package: every component keeps its own " +
+			"fix state. To say the product builds no packages of its own, set an empty list " +
+			"instead. Each build reads it at its next scan. Recorded in the administrative trail.",
+		Tags: []string{"Catalog"}, DefaultStatus: http.StatusNoContent,
+	}, core.DeploymentWide, ""), func(ctx context.Context, in *struct {
+		Product string `path:"product"`
+	}) (*struct{}, error) {
+		d := d.In(ctx)
+		if err := core.Administrating(ctx); err != nil {
+			return nil, err
+		}
+		return &struct{}{}, core.Changing(ctx, d.DB, func(ctx context.Context, tx bun.Tx) error {
+			store, product, err := core.ProductIn(ctx, d, tx, in.Product)
+			if err != nil {
+				return err
+			}
+			was := ownSaid(product.OwnPrefixes())
+			if was == nil {
+				return nil
+			}
+			if err := store.UnsetOwnPackages(ctx, product.ID); err != nil {
+				return core.WentWrong(d.Logger, "those packages could not be unset", err)
+			}
+			if err := core.Noted(ctx, tx, trail.Setting, "own packages of "+product.Name,
+				was, nil); err != nil {
 				return core.NotRecorded(d.Logger, err)
 			}
 			return nil
@@ -448,6 +525,18 @@ func thresholdsSaid(share, approvers *int) string {
 		parts = append(parts, fmt.Sprintf("%d approvers", *approvers))
 	}
 	return strings.Join(parts, ", ")
+}
+
+// ownSaid is a product's own packages as the trail says them: nil where
+// unset, "none" where it names none.
+func ownSaid(prefixes []string, stated bool) *string {
+	switch {
+	case !stated:
+		return nil
+	case len(prefixes) == 0:
+		return new("none")
+	}
+	return new(strings.Join(prefixes, ", "))
 }
 
 // mostOwnPrefixLength is the longest prefix a product may name as its own,

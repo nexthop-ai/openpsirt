@@ -5496,11 +5496,39 @@ export interface paths {
          * Set a product's own packages
          * @description Sets the package identifier prefixes naming this product's own operating system packages: the deb, rpm and apk packages built here, such as pkg:deb/sonic/. Every other operating system package is built elsewhere, and a component one installs, such as a Python package or the Go modules inside a program it ships, is judged through that package: where a scan reports the same issue against the package, the package's finding is the one counted; otherwise the component's finding stands with no fix to take until a newer version of the package is known.
          *
-         *     Replaced by what is sent, and an empty list names none. Each build reads them at its next scan. A prefix that names nothing, or names a package of another kind, is refused, naming it. Recorded in the administrative trail.
+         *     Replaced by what is sent. An empty list names none, so every operating system package is built elsewhere; a product whose own packages are unset judges nothing through a package. Each build reads them at its next scan. A prefix that names nothing, names a package of another kind, or holds a space or line break is refused, naming it. Recorded in the administrative trail.
          *
          *     Requires: administrator
          */
         put: operations["set-product-own-packages"];
+        post?: never;
+        /**
+         * Unset a product's own packages
+         * @description Leaves this product's own operating system packages unset, so nothing it ships is judged through an operating system package: every component keeps its own fix state. To say the product builds no packages of its own, set an empty list instead. Each build reads it at its next scan. Recorded in the administrative trail.
+         *
+         *     Requires: administrator
+         */
+        delete: operations["unset-product-own-packages"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{product}/own-packages/namespaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a product's package namespaces
+         * @description Lists the namespaces of deb, rpm and apk packages in this product's most recent build, the one whose scan was applied last, each as the package identifier prefix naming it, such as pkg:deb/sonic/, with how many of the build's components sit in it. These are the prefixes a product can name as its own packages. A package whose identifier has no namespace is not listed. Empty where no scan of the product was applied.
+         *
+         *     Requires: administrator
+         */
+        get: operations["list-product-package-namespaces"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -12590,6 +12618,17 @@ export interface components {
             /** Format: int64 */
             total?: number;
         };
+        ListBodyPackageNamespaceBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListBodyPackageNamespaceBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PackageNamespaceBody"][] | null;
+            /** Format: int64 */
+            total?: number;
+        };
         ListBodyPendingMovementBody: {
             /**
              * Format: uri
@@ -13605,7 +13644,7 @@ export interface components {
              * @example https://example.com/schemas/OwnPackagesBody.json
              */
             readonly $schema?: string;
-            /** @description Each a package identifier of a deb, rpm or apk package, a path ending in a slash such as pkg:deb/sonic/, or a start of a name ending in an asterisk such as pkg:deb/debian/sonic-*. Matched without regard to capitals, at any version. Empty names none */
+            /** @description Each a package identifier of a deb, rpm or apk package, a path ending in a slash such as pkg:deb/sonic/, or a start of a name ending in an asterisk such as pkg:deb/debian/sonic-*. Matched without regard to capitals, at any version. Empty names none, so every operating system package is built elsewhere */
             prefixes: string[] | null;
         };
         PackageKindBody: {
@@ -13625,6 +13664,15 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["PackageKindBody"][] | null;
+        };
+        PackageNamespaceBody: {
+            /**
+             * Format: int64
+             * @description How many of the build's components sit in the namespace
+             */
+            components: number;
+            /** @description The package identifier prefix naming the namespace, such as pkg:deb/debian/ */
+            prefix: string;
         };
         PairThresholdsBody: {
             /**
@@ -14087,8 +14135,8 @@ export interface components {
              * @description Issues open against it, counted at components rather than at every occurrence. Absent unless counts were asked for
              */
             open?: number;
-            /** @description The package identifier prefixes naming this product's own operating system packages, such as pkg:deb/sonic/. A component one of them installs is judged on its own; one any other operating system package installs is judged through that package. Absent names none */
-            own_packages?: string[] | null;
+            /** @description The package identifier prefixes naming this product's own operating system packages, such as pkg:deb/sonic/. A component one of them installs is judged on its own; one any other operating system package installs is judged through that package. Empty names none, so every operating system package is built elsewhere. Absent is unset: nothing is judged through a package */
+            own_packages?: string[];
             /**
              * Format: int64
              * @description The fewest people who may approve in this product for one pair's share to be raised, where the product states its own. Absent means it follows the deployment
@@ -26274,6 +26322,66 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "unset-product-own-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-product-package-namespaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListBodyPackageNamespaceBody"];
+                };
             };
             /** @description Error */
             default: {

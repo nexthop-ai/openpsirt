@@ -26,9 +26,14 @@ not build: a Debian, RPM or Alpine package another distributor publishes
 | An operating system package is one whose package identifier type is `deb`, `rpm` or `apk` | The identifier says what installed it; a producer's free-text supplier does not |
 | A product names its own operating system packages as package identifier prefixes, such as `pkg:deb/sonic/` | SONiC builds Debian packages of its own, and their contents are its own work |
 | A prefix is a whole package, a path ending in `/`, or a start of a name ending in `*`, matched as `design-docs/data-model-components.md` § Package identifier prefixes says, at any version | One reading for every typed prefix |
-| A prefix is stored trimmed and in lower case, each once; one naming no `deb`, `rpm` or `apk` package, or longer than 512 characters, is refused naming it | A prefix of another type changes nothing |
-| Every other operating system package is built elsewhere | A product naming none judges everything through its distributor |
-| Changing the prefixes is an administrator's act, recorded in the administrative trail, and read by each build's next scan | The judgment is written by the run (§ Representation) |
+| A prefix is stored trimmed and in lower case, each once; one naming no `deb`, `rpm` or `apk` package, holding a space or line break, or longer than 512 characters, is refused naming it | A prefix of another type changes nothing, and the prefixes are stored one to a line |
+| A product's own packages are in one of three states | Unset judges nothing through a package: every component keeps its own fix state. An empty list says the product builds none, so every operating system package is built elsewhere. A list exempts what its prefixes name |
+| A product's own packages start unset | Judging through a package changes findings, so it starts when an administrator states what the product builds |
+| Every operating system package a stated list does not name is built elsewhere | A product naming none judges everything through its distributor |
+| Setting, naming none and unsetting are an administrator's acts, recorded in the administrative trail, and read by each build's next scan | The judgment is written by the run (§ Representation) |
+| The prefixes offered to an administrator are the namespaces of `deb`, `rpm` and `apk` packages in the product's most recent build, the one whose scan was applied last, each with its component count | The namespace is the grain a distributor's packages share, such as `pkg:deb/debian/`. A package with no namespace is not offered, and is typed as a prefix of its own |
+| The namespaces are grouped from each component's package identifier as the build stated it, in the application, never in the query | Reading a type and a namespace out of an identifier is string work each engine spells differently. Reading every identifier of the full-size image's 6,866 components takes 9 to 17 ms on each engine (`TestMeasureListingAProductsPackageNamespaces`) |
+| The namespaces are offered to an administrator who sees the product | Administering the catalog shows what is in it; the findings in it are a separate question |
 
 ## The installing package
 

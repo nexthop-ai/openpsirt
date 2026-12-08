@@ -183,6 +183,11 @@ var administrativeActs = []trailedAct{
 		body: `{"prefixes":["pkg:deb/sonic/"]}`, kind: "setting", about: "own packages of mine",
 	},
 	{
+		id: "unset-product-own-packages", what: "which packages a product builds itself, unset",
+		method: http.MethodDelete, path: "/v1/products/mine/own-packages",
+		kind: "setting", about: "own packages of mine",
+	},
+	{
 		id: "set-product-repositories", what: "where a product's source links open",
 		method: http.MethodPut, path: "/v1/products/mine/repositories",
 		body: `{"hosts":[{"remote":"github.com","web":"https://github.com","style":"github"}],"paths":[]}`,
