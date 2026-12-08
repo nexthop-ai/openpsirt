@@ -74,9 +74,12 @@ type Product struct {
 	// PairShare and PairApprovers are this product's own thresholds for
 	// raising one pair agreeing to each other's work, where it states them.
 	// Nil follows the deployment.
-	PairShare     *int      `bun:"pair_share"`
-	PairApprovers *int      `bun:"pair_approvers"`
-	CreatedAt     time.Time `bun:"created_at,notnull"`
+	PairShare     *int `bun:"pair_share"`
+	PairApprovers *int `bun:"pair_approvers"`
+	// OwnPackages is the package identifier prefixes naming this product's own
+	// operating system packages, one to a line, or nil where it names none.
+	OwnPackages *string   `bun:"own_packages"`
+	CreatedAt   time.Time `bun:"created_at,notnull"`
 	// RetiredAt is when this was taken out of use, or absent while it is in
 	// use. Beside EOLOn rather than instead of it: a support date hides
 	// nothing, and this takes the product out of every list and refuses new
@@ -672,6 +675,34 @@ func (s *Store) SetPairThresholds(ctx context.Context, productID int64,
 		return fmt.Errorf("record this product's thresholds for one pair: %w", err)
 	}
 	return counted(res, "product", productID, "record this product's thresholds for one pair")
+}
+
+// SetOwnPackages records the package identifier prefixes naming this
+// product's own operating system packages. None clears them, so every
+// operating system package it ships is built elsewhere.
+func (s *Store) SetOwnPackages(ctx context.Context, productID int64, prefixes []string) error {
+	var stated *string
+	if len(prefixes) > 0 {
+		joined := strings.Join(prefixes, "\n")
+		stated = &joined
+	}
+	res, err := s.db.NewUpdate().Model((*Product)(nil)).
+		Set(`"own_packages" = ?`, stated).
+		Where(`"id" = ?`, productID).
+		Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("record this product's own packages: %w", err)
+	}
+	return counted(res, "product", productID, "record this product's own packages")
+}
+
+// OwnPrefixes is the prefixes a product names as its own packages, as
+// stored.
+func (p Product) OwnPrefixes() []string {
+	if p.OwnPackages == nil || *p.OwnPackages == "" {
+		return nil
+	}
+	return strings.Split(*p.OwnPackages, "\n")
 }
 
 // SetPublishes records whether a product's security documents are served to

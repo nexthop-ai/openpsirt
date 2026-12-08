@@ -5,6 +5,7 @@ package finding
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -123,6 +124,9 @@ type Filter struct {
 	// joined: the first level counts the decided occurrences beside itself, and
 	// a page's rows belong to groups the conditions over a group already chose.
 	decidedApart bool
+	// atPackageOnly keeps only the rows a list leaves out as counted at the
+	// package that installed them, so a list can say how many those are.
+	atPackageOnly bool
 	// Ecosystems keeps components of these package kinds — deb, golang,
 	// pypi. Read from the package identifier rather than stored beside it,
 	// because the identifier is what says it and a second copy is a second
@@ -877,7 +881,21 @@ func (f Filter) narrowRows(q *bun.SelectQuery) *bun.SelectQuery {
 	if !f.BelowMinimumSeverity {
 		q = f.MinimumSeverity.narrow(q)
 	}
-	return q
+	return f.atItsPackage(q)
+}
+
+// atItsPackage leaves out an occurrence whose installing package carries the
+// same issue, unless the fix state asked for names it (REQ-31). The package's
+// row is the one counted, and the list and its total count the same set.
+func (f Filter) atItsPackage(q *bun.SelectQuery) *bun.SelectQuery {
+	switch {
+	case f.atPackageOnly:
+		return q.Where(`"f"."fix_state" = ?`, FixAtPackage)
+	case slices.Contains(f.fixStates(), FixAtPackage):
+		return q
+	}
+	counted, args := countedAt("f")
+	return q.Where(counted, args...)
 }
 
 // narrowGroups applies the half of the filter that is asked of a group — one

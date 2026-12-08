@@ -908,6 +908,10 @@ components:
           format: uri
           readOnly: true
           type: string
+        at_package:
+          description: Rows kept out of the list because the package that installed the component carries the same issue, whose row is the one counted. Asking for the fix state at_package lists them
+          format: int64
+          type: integer
         items:
           items:
             $ref: "#/components/schemas/FindingBody"
@@ -5571,6 +5575,8 @@ components:
             - unscheduled
             - unknown
             - mixed
+            - at_package
+            - awaiting_package
           type: string
         fixed_at:
           description: The date that version became available
@@ -5858,6 +5864,8 @@ components:
             - unscheduled
             - unknown
             - mixed
+            - at_package
+            - awaiting_package
           type: string
         fixed_in:
           description: The version that resolves it, where one exists
@@ -6094,6 +6102,8 @@ components:
             - unscheduled
             - unknown
             - mixed
+            - at_package
+            - awaiting_package
           type: string
         fixed_in:
           type: string
@@ -6156,6 +6166,10 @@ components:
           format: uri
           readOnly: true
           type: string
+        at_package:
+          description: Rows kept out of the list because the package that installed the component carries the same issue, whose row is the one counted. Asking for the fix state at_package lists them
+          format: int64
+          type: integer
         hidden:
           description: Findings this product does not consider worth triaging, kept out of the list. Still recorded and still counted
           format: int64
@@ -10172,6 +10186,27 @@ components:
         - flaw
         - added_at
       type: object
+    OwnPackagesBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/OwnPackagesBody.json
+          format: uri
+          readOnly: true
+          type: string
+        prefixes:
+          description: Each a package identifier of a deb, rpm or apk package, a path ending in a slash such as pkg:deb/sonic/, or a start of a name ending in an asterisk such as pkg:deb/debian/sonic-*. Matched without regard to capitals, at any version. Empty names none
+          items:
+            type: string
+          maxItems: 50
+          type:
+            - array
+            - "null"
+      required:
+        - prefixes
+      type: object
     PackageKindBody:
       additionalProperties: false
       properties:
@@ -10917,6 +10952,13 @@ components:
           description: Issues open against it, counted at components rather than at every occurrence. Absent unless counts were asked for
           format: int64
           type: integer
+        own_packages:
+          description: The package identifier prefixes naming this product's own operating system packages, such as pkg:deb/sonic/. A component one of them installs is judged on its own; one any other operating system package installs is judged through that package. Absent names none
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         pair_approvers:
           description: The fewest people who may approve in this product for one pair's share to be raised, where the product states its own. Absent means it follows the deployment
           format: int64
@@ -20456,12 +20498,12 @@ paths:
           schema:
             description: Keep only what is already past its deadline
             type: boolean
-        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
           explode: true
           in: query
           name: fix_state
           schema:
-            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
             items:
               enum:
                 - fixed
@@ -20469,6 +20511,8 @@ paths:
                 - unscheduled
                 - unknown
                 - mixed
+                - at_package
+                - awaiting_package
               type: string
             type:
               - array
@@ -21003,12 +21047,12 @@ paths:
           schema:
             description: Keep only what is already past its deadline
             type: boolean
-        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
           explode: true
           in: query
           name: fix_state
           schema:
-            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
             items:
               enum:
                 - fixed
@@ -21016,6 +21060,8 @@ paths:
                 - unscheduled
                 - unknown
                 - mixed
+                - at_package
+                - awaiting_package
               type: string
             type:
               - array
@@ -29501,12 +29547,12 @@ paths:
           schema:
             description: Keep only what is already past its deadline
             type: boolean
-        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
           explode: true
           in: query
           name: fix_state
           schema:
-            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
             items:
               enum:
                 - fixed
@@ -29514,6 +29560,8 @@ paths:
                 - unscheduled
                 - unknown
                 - mixed
+                - at_package
+                - awaiting_package
               type: string
             type:
               - array
@@ -30170,12 +30218,12 @@ paths:
           schema:
             description: Keep only what is already past its deadline
             type: boolean
-        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
           explode: true
           in: query
           name: fix_state
           schema:
-            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
             items:
               enum:
                 - fixed
@@ -30183,6 +30231,8 @@ paths:
                 - unscheduled
                 - unknown
                 - mixed
+                - at_package
+                - awaiting_package
               type: string
             type:
               - array
@@ -30755,12 +30805,12 @@ paths:
           schema:
             description: Keep only what is already past its deadline
             type: boolean
-        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
           explode: true
           in: query
           name: fix_state
           schema:
-            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
             items:
               enum:
                 - fixed
@@ -30768,6 +30818,8 @@ paths:
                 - unscheduled
                 - unknown
                 - mixed
+                - at_package
+                - awaiting_package
               type: string
             type:
               - array
@@ -31354,12 +31406,12 @@ paths:
           schema:
             description: Keep only what is already past its deadline
             type: boolean
-        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
           explode: true
           in: query
           name: fix_state
           schema:
-            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
             items:
               enum:
                 - fixed
@@ -31367,6 +31419,8 @@ paths:
                 - unscheduled
                 - unknown
                 - mixed
+                - at_package
+                - awaiting_package
               type: string
             type:
               - array
@@ -31963,12 +32017,12 @@ paths:
           schema:
             description: Keep only what is already past its deadline
             type: boolean
-        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+        - description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
           explode: true
           in: query
           name: fix_state
           schema:
-            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in"
+            description: "Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"
             items:
               enum:
                 - fixed
@@ -31976,6 +32030,8 @@ paths:
                 - unscheduled
                 - unknown
                 - mixed
+                - at_package
+                - awaiting_package
               type: string
             type:
               - array
@@ -33603,6 +33659,41 @@ paths:
       x-openpsirt-requires:
         scope: person
         note: Answers only what you may see.
+  /v1/products/{product}/own-packages:
+    put:
+      description: |-
+        Sets the package identifier prefixes naming this product's own operating system packages: the deb, rpm and apk packages built here, such as pkg:deb/sonic/. Every other operating system package is built elsewhere, and a component one installs, such as a Python package or the Go modules inside a program it ships, is judged through that package: where a scan reports the same issue against the package, the package's finding is the one counted; otherwise the component's finding stands with no fix to take until a newer version of the package is known.
+
+        Replaced by what is sent, and an empty list names none. Each build reads them at its next scan. A prefix that names nothing, or names a package of another kind, is refused, naming it. Recorded in the administrative trail.
+
+        Requires: administrator
+      operationId: set-product-own-packages
+      parameters:
+        - in: path
+          name: product
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnPackagesBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Set a product's own packages
+      tags:
+        - Catalog
+      x-openpsirt-requires:
+        scope: deployment
   /v1/products/{product}/pair-thresholds:
     put:
       description: |-

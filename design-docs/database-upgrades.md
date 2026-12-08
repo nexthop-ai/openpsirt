@@ -11,6 +11,7 @@ Satisfies REQ-72.
 - [Release upgrades](#release-upgrades)
 - [The v0.16.0 upgrade](#the-v0160-upgrade)
 - [The v0.17.0 upgrade](#the-v0170-upgrade)
+- [The v0.18.0 upgrade](#the-v0180-upgrade)
 - [Limits](#limits)
 
 ## Release upgrades
@@ -58,7 +59,7 @@ makes it, and a fix state already written is left as it is.
 
 ## The v0.17.0 upgrade
 
-Migration 51, untagged. One table gains two columns, a reference and an
+Migration 51. One table gains two columns, a reference and an
 index.
 
 | Table | Gains |
@@ -79,6 +80,24 @@ it adds no constraint to a table that stands.
 | The same, upgraded and run again with its version unrecorded | Upgraded the same |
 | A v0.16.x database holding a run | The run names no upload and reads as having recorded none |
 | A v0.16.x database whose upgrade fails at its index, on PostgreSQL and SQLite | The schema and the version applied left as v0.16.x left them |
+
+## The v0.18.0 upgrade
+
+Migration 52, untagged. One table gains one column.
+
+| Table | Gains |
+|---|---|
+| `product` | The package identifier prefixes naming the product's own operating system packages, one to a line, null where it names none (`design-docs/findings-installed.md` § Packages built elsewhere) |
+
+The column is added where the table lacks it, so a start that stopped before
+recording its version finishes. It is nullable with no default, so SQLite adds
+it in place.
+
+| Check, on each engine | What it holds |
+|---|---|
+| A v0.17.x database | Upgraded, the table built as declared |
+| The same, upgraded and run again with its version unrecorded | Upgraded the same |
+| A v0.17.x database holding a product | The product names no package as its own |
 
 ## Limits
 

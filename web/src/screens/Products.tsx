@@ -154,6 +154,17 @@ export function Products({ who }: { who: Who }) {
     onSuccess: () => void queries.invalidateQueries({ queryKey: ["products"] }),
   });
 
+  const setOwnPackages = useMutation({
+    mutationFn: async ({ product, prefixes }: { product: string; prefixes: string[] }) =>
+      unwrap(
+        await api.PUT("/v1/products/{product}/own-packages", {
+          params: { path: { product } },
+          body: { prefixes },
+        }),
+      ),
+    onSuccess: () => void queries.invalidateQueries({ queryKey: ["products"] }),
+  });
+
   if (products.isPending) return <Loading />;
   if (products.isError) {
     return <Failed error={products.error} what="The products could not be read." />;
@@ -193,6 +204,9 @@ export function Products({ who }: { who: Who }) {
       {setPairs.isError && (
         <Failed error={setPairs.error} what="Those pair thresholds could not be set." />
       )}
+      {setOwnPackages.isError && (
+        <Failed error={setOwnPackages.error} what="Those packages could not be set." />
+      )}
       {setPublishes.isError && (
         <Failed error={setPublishes.error} what="Whether it is published could not be set." />
       )}
@@ -231,6 +245,9 @@ export function Products({ who }: { who: Who }) {
                 <th>Minimum severity</th>
                 <th title="Raised when one proposer and approver pair makes this share of agreements, with at least this many approvers">
                   One pair
+                </th>
+                <th title="Operating system packages built here. What any other one installs is judged through that package">
+                  Own packages
                 </th>
                 <th>Out of support</th>
                 <th title="Its advisories and VEX documents are served to anyone, without signing in, where this deployment publishes">
@@ -292,6 +309,17 @@ export function Products({ who }: { who: Who }) {
                         busy={setPairs.isPending}
                         onSet={(share, approvers) =>
                           setPairs.mutateAsync({ product: product.name ?? "", share, approvers })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <OwnPackages
+                        product={product.name ?? ""}
+                        prefixes={product.own_packages ?? []}
+                        admin={who.admin}
+                        busy={setOwnPackages.isPending}
+                        onSet={(prefixes) =>
+                          setOwnPackages.mutateAsync({ product: product.name ?? "", prefixes })
                         }
                       />
                     </td>
@@ -554,6 +582,70 @@ function Pairs({
         disabled={busy}
         onClick={() => {
           onSet(Number(shareSaid) || 0, Number(approversSaid) || 0).then(
+            () => setEditing(false),
+            () => undefined,
+          );
+        }}
+      >
+        Save
+      </button>
+    </span>
+  );
+}
+
+// OwnPackages is the package identifier prefixes naming a product's own
+// operating system packages, one to a line. Empty names none.
+function OwnPackages({
+  product,
+  prefixes,
+  admin,
+  busy,
+  onSet,
+}: {
+  product: string;
+  prefixes: string[];
+  admin: boolean;
+  busy: boolean;
+  // Settles once the write has. The input stays open on a refusal, so what
+  // was typed is still there to correct.
+  onSet: (prefixes: string[]) => Promise<unknown>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [typed, setTyped] = useState(prefixes.join("\n"));
+  const said =
+    prefixes.length > 0 ? (
+      <span className="id">{prefixes.join(", ")}</span>
+    ) : (
+      <span className="hint">none</span>
+    );
+  if (!admin) return said;
+  if (!editing) {
+    return (
+      <button type="button" className="linkish" onClick={() => setEditing(true)}>
+        {said}
+      </button>
+    );
+  }
+  return (
+    <span>
+      <textarea
+        aria-label={`Package identifier prefixes of ${product}'s own packages, one to a line`}
+        placeholder="pkg:deb/sonic/"
+        rows={2}
+        style={{ width: "24ch" }}
+        value={typed}
+        onChange={(event) => setTyped(event.target.value)}
+      />{" "}
+      <button
+        type="button"
+        className="linkish"
+        disabled={busy}
+        onClick={() => {
+          const sent = typed
+            .split("\n")
+            .map((line) => line.trim())
+            .filter((line) => line !== "");
+          onSet(sent).then(
             () => setEditing(false),
             () => undefined,
           );

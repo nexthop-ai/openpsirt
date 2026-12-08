@@ -102,6 +102,7 @@ func registerCatalogReading(api huma.API, d core.Declaring) {
 				MinimumSeverity: core.MinimumSeverityWord(minimums[row.ID]),
 				PairShare:       core.CountedOr(row.PairShare),
 				PairApprovers:   core.CountedOr(row.PairApprovers),
+				OwnPackages:     row.OwnPrefixes(),
 				Publishes:       publishes[row.ID],
 				EndOfLife:       core.OnDate(row.EOLOn),
 			})

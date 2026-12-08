@@ -176,6 +176,7 @@ func (s *Store) standing(ctx context.Context, subject access.Subject,
 		Where(`"b"."branch_or_tag_id" = ?`, branchOrTagID).
 		Where(`"b"."variant_id" = ?`, variantID).
 		Where(kinds, args...).
+		Apply(countedHere).
 		GroupExpr(`"f"."vulnerability_id", "f"."component_id"`)
 	pairs = floor.narrow(inOneProduct(pairs, subject, productID, all))
 	inner := s.db.NewSelect().

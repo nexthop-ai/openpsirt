@@ -209,7 +209,7 @@ curl -H "Authorization: Bearer $OPENPSIRT_TOKEN" "$OPENPSIRT/v1/query/catalog"
 | `branch_or_tag` | Branch and tag names | Beside a `product` filter naming one | Beside a `product` filter naming one |
 | `variant` | Variant names | Beside a `product` filter naming one | Beside a `product` filter naming one |
 | `ecosystem` | The type a package identifier names, such as `deb`, `golang` or `pypi`; `none` without one | Yes | Yes |
-| `fix_state` | `fixed`, `none`, `unscheduled`, `unknown` | Yes | Yes |
+| `fix_state` | `fixed`, `none`, `unscheduled`, `unknown`, `awaiting_package` | Yes | Yes |
 | `exploited` | `true`, `false` | Yes | Yes |
 | `held` | `true`, `false`: whether a person or a team holds the finding | Yes | Yes |
 | `release` | The product's tags; groups come in the order the tags went out | Beside a `product` filter naming one | Beside a `product` filter naming one |

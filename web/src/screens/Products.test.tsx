@@ -114,6 +114,22 @@ describe("the products an administrator manages", () => {
     expect(init.body).toEqual({ share: 40, approvers: 0 });
   });
 
+  it("sends own packages one to a line, leaving blank lines out", async () => {
+    const writes = await drawn();
+    await press(host(), "none");
+    change(
+      host().querySelector<HTMLTextAreaElement>(
+        'textarea[aria-label="Package identifier prefixes of sonic\'s own packages, one to a line"]',
+      ),
+      " pkg:deb/sonic/ \n\npkg:deb/debian/sonic-*",
+    );
+    await press(host(), "Save");
+    await settle();
+    const [path, init] = only(writes.put);
+    expect(path).toBe("/v1/products/{product}/own-packages");
+    expect(init.body).toEqual({ prefixes: ["pkg:deb/sonic/", "pkg:deb/debian/sonic-*"] });
+  });
+
   it("opens the product's repository settings from its row", async () => {
     await drawn();
     const links = Array.from(host().querySelectorAll("a")).filter(

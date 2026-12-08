@@ -101,6 +101,9 @@ type ProductBody struct {
 	// the deployment.
 	PairShare     int `json:"pair_share,omitempty" doc:"The share of this product's agreements, as a percentage, at which one pair agreeing to each other's work is raised with administrators, where the product states its own. Absent means it follows the deployment"`
 	PairApprovers int `json:"pair_approvers,omitempty" doc:"The fewest people who may approve in this product for one pair's share to be raised, where the product states its own. Absent means it follows the deployment"`
+	// OwnPackages is the package identifier prefixes naming the product's own
+	// operating system packages.
+	OwnPackages []string `json:"own_packages,omitempty" doc:"The package identifier prefixes naming this product's own operating system packages, such as pkg:deb/sonic/. A component one of them installs is judged on its own; one any other operating system package installs is judged through that package. Absent names none"`
 	// Publishes says this product's security documents are served to anybody,
 	// where the deployment publishes at all.
 	Publishes bool `json:"publishes,omitempty" doc:"Whether this product's security documents are served to anybody who asks, without signing in, where the deployment publishes at all"`
@@ -122,6 +125,12 @@ type EndOfLifeBody struct {
 type PairThresholdsBody struct {
 	Share     int `json:"share,omitempty" minimum:"0" maximum:"100" doc:"The share of this product's agreements, as a percentage, at which one pair agreeing to each other's work is raised with administrators. Zero or left off follows the deployment"`
 	Approvers int `json:"approvers,omitempty" minimum:"0" maximum:"10000" doc:"The fewest people who may approve here for one pair's share to be raised. Zero or left off follows the deployment"`
+}
+
+// OwnPackagesBody is the package identifier prefixes naming a product's own
+// operating system packages.
+type OwnPackagesBody struct {
+	Prefixes []string `json:"prefixes" maxItems:"50" doc:"Each a package identifier of a deb, rpm or apk package, a path ending in a slash such as pkg:deb/sonic/, or a start of a name ending in an asterisk such as pkg:deb/debian/sonic-*. Matched without regard to capitals, at any version. Empty names none"`
 }
 
 // CountedOr is a stated threshold, or zero where the product follows the

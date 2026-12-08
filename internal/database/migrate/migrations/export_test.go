@@ -35,3 +35,8 @@ func ShortLockWaits(ctx context.Context) context.Context {
 func StatementsV0170(engine database.Engine) map[string][]string {
 	return map[string][]string{"scan_run": scanRunV0170(typesFor(engine))}
 }
+
+// StatementsV0180 is v0.18.0's declaration of each table it changes.
+func StatementsV0180(engine database.Engine) map[string][]string {
+	return map[string][]string{"product": productV0180(typesFor(engine))}
+}

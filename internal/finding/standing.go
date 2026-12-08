@@ -141,6 +141,7 @@ func (s *Store) HowItStands(ctx context.Context, subject access.Subject,
 			Where(`"f"."closed_at" IS NULL`).
 			Where(`"f"."visibility" IN (?)`, bun.List(visible)).
 			Where(kinds, kindArgs...).
+			Apply(countedHere).
 			GroupExpr(`"f"."build_id", "f"."vulnerability_id", "f"."component_id"`)
 	}); counted != nil {
 		if err := counted.Scan(ctx, &groups); err != nil {
@@ -161,6 +162,7 @@ func (s *Store) HowItStands(ctx context.Context, subject access.Subject,
 		Where(`"f"."closed_at" IS NULL`).
 		Where(`"f"."visibility" IN (?)`, bun.List(visible)).
 		Where(kinds, kindArgs...).
+		Apply(countedHere).
 		GroupExpr(`"f"."build_id", "f"."vulnerability_id", "f"."component_id"`).
 		Scan(ctx, &decided); err != nil {
 		return nil, whole, fmt.Errorf("read what is decided in this product's builds: %w", err)

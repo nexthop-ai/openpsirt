@@ -112,6 +112,7 @@ catalog.Store.RenameVariant Who is asking: it corrects a variant's name. Its rou
 catalog.Store.Resolve Not varying by reader: resolving the names a scan states to its build, recording the build on first use.
 catalog.Store.SetBranchOrTagEndOfLife Who is asking: it records when a release goes out of support. Its route requires administration.
 catalog.Store.SetMinimumSeverity Who is asking: it records a product's minimum severity. Its route requires administration.
+catalog.Store.SetOwnPackages Who is asking: it records which packages a product builds itself. Its route requires administration.
 catalog.Store.SetPairThresholds Who is asking: it records a product's own pair thresholds. Its route requires administration.
 catalog.Store.SetProductDisplayName Who is asking: it corrects the name a product shows. Its route requires administration.
 catalog.Store.SetProductEndOfLife Who is asking: it records when a product goes out of support. Its route requires administration.

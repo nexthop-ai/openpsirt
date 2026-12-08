@@ -211,7 +211,7 @@ reader would hold it.
 | Column | Type | Use |
 |---|---|---|
 | `severity` | Enumeration: `critical`, `high`, `medium`, `low`, in that order | Select, group, filter, order |
-| `fix_state` | Enumeration: `fixed`, `none`, `unscheduled`, `unknown`, in that order | Select, group, filter, order |
+| `fix_state` | Enumeration: `fixed`, `none`, `unscheduled`, `unknown`, `awaiting_package`, in that order | Select, group, filter, order |
 | `product`, `ecosystem` | Text | Select, group, filter, order |
 | `branch_or_tag`, `variant` | Text | Select, group, filter, order, beside `product` filtered to exactly one value |
 | `exploited`, `held` | Boolean | Select, group, filter, order |
@@ -452,7 +452,7 @@ ecosystems is one group in each.
 | `branch_or_tag` | Branch and tag names | Beside a filter naming one product | Beside a filter naming one product |
 | `variant` | Variant names | Beside a filter naming one product | Beside a filter naming one product |
 | `ecosystem` | The type a package identifier names, in lower case; `none` for a component without one | Yes | Yes |
-| `fix_state` | `fixed`, `none`, `unscheduled`, `unknown`; a finding nobody stated a fix state for, a scanner or a flaw recorded here, is `unknown` | Yes | Yes |
+| `fix_state` | `fixed`, `none`, `unscheduled`, `unknown`, `awaiting_package`; a finding nobody stated a fix state for, a scanner or a flaw recorded here, is `unknown` | Yes | Yes |
 | `exploited` | True or false | Yes | Yes |
 | `held` | True or false: whether a person or a team holds the finding | Yes | Yes |
 | `release` | The product's tags, oldest first by the day each went out, or was declared where nobody said | Beside a filter naming one product | Beside a filter naming one product |
@@ -466,7 +466,7 @@ ecosystems is one group in each.
 | The minimum severity narrows no measure | Below it a finding is still counted (REQ-30); a query asking for less filters on severity |
 | A distinct count over a breakdown does not add up to the total | One issue at two ecosystems is in both groups |
 | A breakdown or filter on branch or tag, or on variant, needs a `product` filter naming exactly one | A branch name means nothing across products: two may each hold a `main` |
-| A closed field's values are the domain's own lists: the severity bands, and the fix states but mixed | Mixed is a group's disagreement, never one finding's state |
+| A closed field's values are the domain's own lists: the severity bands, and the fix states but mixed and `at_package` | Mixed is a group's disagreement, never one finding's state; a finding at its package is counted at the package (`design-docs/findings-installed.md` § Counting) |
 | `release` holds tags alone; a finding on a branch is in no group of it, and a filter naming a branch keeps nothing | Release over release is a question about what went out (REQ-54) |
 | `release` sorts in the order the tags went out, by the day a person stated and the day it was declared otherwise, in both directions; the group answered is the tag's name | Releases read alphabetically put `v10.0` before `v9.0` |
 | A breakdown by `release` counts a component by its identifying name | Release over release is a trend, and a trend counts each issue at a component as one identity (REQ-54) |

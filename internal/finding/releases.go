@@ -87,6 +87,7 @@ func (s *Store) Releases(ctx context.Context, subject access.Subject,
 		Where(`"st"."product_id" = ?`, productID).
 		Where(`"f"."closed_at" IS NULL`).
 		Where(kinds, kindArgs...).
+		Apply(countedHere).
 		GroupExpr(`"f"."build_id", "f"."vulnerability_id", "f"."component_id"`)
 	pairs = inOneProduct(pairs, subject, productID, all)
 	inner := s.db.NewSelect().

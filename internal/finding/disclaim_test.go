@@ -27,8 +27,10 @@ var (
 	acmeYNew = graph.Described{Purl: "pkg:generic/acme-y@4.3", Name: "acme-y", Version: "4.3"}
 	zlib     = graph.Described{Purl: "pkg:generic/zlib@1.2.11", Name: "zlib", Version: "1.2.11"}
 	curl     = at("curl", "8.5.0")
-	libpng   = at("libpng16-16", "1.6.43")
-	other    = at("other-product", "2.0")
+	// Neither is an operating system package, so what sits under them is
+	// judged on its own rather than through a package built elsewhere.
+	libpng = graph.Described{Purl: "pkg:generic/libpng16-16@1.6.43", Name: "libpng16-16", Version: "1.6.43"}
+	other  = graph.Described{Purl: "pkg:generic/other-product@2.0", Name: "other-product", Version: "2.0"}
 )
 
 // The three issues the fixture's statements are about, one per shape.

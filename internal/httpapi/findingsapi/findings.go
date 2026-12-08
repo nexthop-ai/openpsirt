@@ -151,6 +151,7 @@ type FindingsOutput struct {
 		// two people quote different figures for one question.
 		Hidden          int    `json:"hidden,omitempty" doc:"Findings this product does not consider worth triaging, kept out of the list. Still recorded and still counted"`
 		MinimumSeverity string `json:"minimum_severity,omitempty" doc:"The minimum severity they are below"`
+		AtPackage       int    `json:"at_package,omitempty" doc:"Rows kept out of the list because the package that installed the component carries the same issue, whose row is the one counted. Asking for the fix state at_package lists them"`
 	}
 }
 
@@ -237,10 +238,15 @@ func registerFindings(api huma.API, in core.Deps) {
 		if err != nil {
 			return nil, core.Refused(in.Logger, err, "cannot read what is open")
 		}
+		atPackage, err := store.AtPackage(ctx, subject, scope, narrowed)
+		if err != nil {
+			return nil, core.Refused(in.Logger, err, "cannot read what is open")
+		}
 
 		out := &FindingsOutput{}
 		out.Body.Total = total
 		out.Body.Hidden = hidden
+		out.Body.AtPackage = atPackage
 		if hidden > 0 {
 			out.Body.MinimumSeverity = floor.Word
 		}
