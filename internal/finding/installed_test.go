@@ -11,6 +11,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/finding/kind"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/sbom"
 )
@@ -355,6 +356,138 @@ func TestAProgramTheRootAlsoHoldsIsJudgedOnItsOwn(t *testing.T) {
 		if got.state != finding.FixedUpstream {
 			t.Errorf("inside a program the root also holds, the module is %s, want %s",
 				got.state, finding.FixedUpstream)
+		}
+	})
+}
+
+func TestAnIssueAtItsPackageAtOneOccurrenceIsAtItsPackageAtEveryOneJudgedThroughOne(t *testing.T) {
+	// urllib3 sits under its own deb and under requests, which python3-requests
+	// installs. Only the urllib3 deb carries the issue, and the issue at urllib3
+	// is one piece of work, so it is counted at that deb alone.
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		requestsDeb := graph.Described{Purl: "pkg:deb/debian/python3-requests@2.31.0-1",
+			Name: "python3-requests", Version: "2.31.0-1"}
+		f.shipped(t, graph.Snapshot{
+			Root:       root,
+			Components: []graph.Described{urllib3Deb, urllib3, requestsDeb, requests},
+			Dependencies: []graph.Dependency{
+				{Parent: root, Child: urllib3Deb},
+				{Parent: root, Child: requestsDeb},
+				{Parent: urllib3Deb, Child: urllib3},
+				{Parent: requestsDeb, Child: requests},
+				{Parent: requests, Child: urllib3},
+			},
+		})
+		unscheduled := found(onBoth, urllib3Deb)
+		unscheduled.FixState, unscheduled.FixedIn = finding.Unscheduled, ""
+		fixed := found(onBoth, urllib3)
+		fixed.FixedIn = "2.5.0"
+		f.applied(t, unscheduled, fixed)
+
+		got := f.judgedRows(t)
+		for _, at := range [][3]string{
+			{onBoth, "urllib3", "python3-urllib3"},
+			{onBoth, "urllib3", "requests"},
+		} {
+			if got[at].state != finding.FixAtPackage {
+				t.Errorf("%v is %s, want %s", at, got[at].state, finding.FixAtPackage)
+			}
+		}
+		who := f.holding(t, access.PublicRead)
+		byProduct, err := f.store.OpenBy(ctx, who, finding.Scope{}, finding.ByProduct)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if byProduct[f.productID] != 1 {
+			t.Errorf("the catalog counts %d open, want the deb's alone", byProduct[f.productID])
+		}
+		_, listed, err := f.store.Groups(ctx, who, f.scope, 50, 0, finding.Filter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if listed != 1 {
+			t.Errorf("the list shows %d, want the deb's alone", listed)
+		}
+	})
+}
+
+func TestListingWhatIsCountedAtItsPackageListsAGroupAlsoJudgedOnItsOwn(t *testing.T) {
+	// requests is judged on its own under sonic-cfggen and through
+	// python3-requests under that deb, which carries the issue too. The list
+	// says the group's occurrence at the deb is left out, and asking for it
+	// lists it.
+	eachShape(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		requestsDeb := graph.Described{Purl: "pkg:deb/debian/python3-requests@2.31.0-1",
+			Name: "python3-requests", Version: "2.31.0-1"}
+		f.applied(t, append(installedScan(), found(twoWaysReached, requestsDeb))...)
+		if got := f.judgedRows(t)[[3]string{twoWaysReached, "requests", "python3-requests"}]; got.state != finding.FixAtPackage {
+			t.Fatalf("requests under its deb is %s, want %s", got.state, finding.FixAtPackage)
+		}
+		who := f.holding(t, access.PublicRead)
+		left, err := f.store.AtPackage(ctx, who, f.scope, finding.Filter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if left != 2 {
+			t.Errorf("the list says %d are counted at their package, want 2", left)
+		}
+		asked := finding.Filter{FixStates: []finding.FixState{finding.FixAtPackage}}
+		groups, named, err := f.store.Groups(ctx, who, f.scope, 50, 0, asked)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if named != left {
+			t.Errorf("asking for what is at its package listed %d of the %d said to be left out: %+v",
+				named, left, groups)
+		}
+	})
+}
+
+func TestWorkCountedAtItsPackageIsOnePieceInEveryQueue(t *testing.T) {
+	// The deb's issue and the same issue at urllib3 are one piece of work, in
+	// the queue of what nobody holds and in what somebody holds.
+	eachShape(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		f.applied(t, installedScan()...)
+		who := f.holding(t, access.PublicTriage, access.Assigner)
+		const counted = 5
+
+		_, unassigned, err := f.store.Unassigned(ctx, who, finding.Scope{}, "", 50, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if unassigned != counted {
+			t.Errorf("nobody holds %d pieces of work, want %d", unassigned, counted)
+		}
+		_, since, err := f.store.UnassignedSince(ctx, who, finding.Scope{}, time.Time{}, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if since != counted {
+			t.Errorf("the digest of what nobody holds counts %d, want %d", since, counted)
+		}
+
+		for _, row := range f.open(t) {
+			if _, _, err := f.store.Assign(ctx, who, f.build, row.VulnerabilityID, row.ComponentID,
+				ptr(int64(7)), nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		held, err := f.store.HeldBy(ctx, who, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(held) != 1 || held[0].Open != counted {
+			t.Errorf("what is held reads %+v, want one holder of %d", held, counted)
+		}
+		_, mine, err := f.store.AssignedTo(ctx, kind.Assignment, "", who, []int64{7}, finding.Scope{}, 50, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mine != counted {
+			t.Errorf("the holder's own list counts %d, want %d", mine, counted)
 		}
 	})
 }

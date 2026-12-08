@@ -887,14 +887,18 @@ func (f Filter) narrowRows(q *bun.SelectQuery) *bun.SelectQuery {
 // atItsPackage leaves out an occurrence whose installing package carries the
 // same issue, unless the fix state asked for names it (REQ-31). The package's
 // row is the one counted, and the list and its total count the same set.
+//
+// Asked for that fix state alone, the list keeps only those rows, so a group
+// holding one beside an occurrence judged on its own is unanimous in it and
+// listed, as the count of what was left out says it is.
 func (f Filter) atItsPackage(q *bun.SelectQuery) *bun.SelectQuery {
 	switch {
-	case f.atPackageOnly:
+	case f.atPackageOnly, slices.Equal(f.fixStates(), []FixState{FixAtPackage}):
 		return q.Where(`"f"."fix_state" = ?`, FixAtPackage)
 	case slices.Contains(f.fixStates(), FixAtPackage):
 		return q
 	}
-	counted, args := countedAt("f")
+	counted, args := CountedAt("f")
 	return q.Where(counted, args...)
 }
 

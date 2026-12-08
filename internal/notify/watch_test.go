@@ -544,6 +544,29 @@ func TestACriticalASupplierAnswersIsNotTold(t *testing.T) {
 	})
 }
 
+// An occurrence counted at the package that installed it is told at that
+// package's finding, so its own copy is not told again.
+func TestACriticalCountedAtItsPackageIsNotToldAgain(t *testing.T) {
+	fixture.Each(t, func(t *testing.T, w *fixture.World) {
+		db := w.DB
+		ctx := t.Context()
+		rights := access.NewStore(db.DB)
+		released := w.BuildFor(w.Tag, w.Customer)
+		triager := recordPerson(t, rights, "triager@example.com", false, w.Product.ID, access.PublicTriage)
+
+		critical(t, db, released.ID, "CVE-2026-AT-PACKAGE", "critical")
+		if _, err := db.DB.NewUpdate().Table("finding").
+			Set(`"fix_state" = ?`, finding.FixAtPackage).
+			Where(`"build_id" = ?`, released.ID).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		sweep(t, db)
+		if told := openFor(t, db, triager, notify.CriticalOnRelease); len(told) != 0 {
+			t.Errorf("the triager was told %q about an occurrence counted at its package", told)
+		}
+	})
+}
+
 // An alert standing over a finding is identified by the component, so a build
 // restating the component's name moves what the alert says and leaves the
 // alert standing, rather than clearing it and telling everybody again.

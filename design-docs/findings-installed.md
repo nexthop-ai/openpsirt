@@ -67,24 +67,30 @@ per occurrence, from the occurrence's consumer.
 | The consumer is the root | On its own |
 | The consumer is a package built elsewhere | Through that package |
 | The consumer is one of the product's own packages | On its own |
-| The consumer is anything else | Through the consumer's installing package, where it has one; on its own otherwise |
+| The consumer is anything else | Through the consumer's installing package, where it has one; on its own otherwise. Judged through a package, an occurrence is `at_package` where any occurrence of the issue at the component is, because the issue at the component is the counting unit |
 
 One component can be judged both ways in one build: `requests` pulled in by a
 program the root holds is judged on its own at that occurrence, and through
 `python3-requests` at the occurrence beneath that package.
 
+With `python3-urllib3 -> urllib3` and `requests -> urllib3` under
+`python3-requests`, an issue the urllib3 deb carries makes urllib3
+`at_package` at both occurrences, although `python3-requests` carries nothing
+of it. An occurrence judged on its own keeps its own fix state.
+
 Judged through a package, an occurrence takes one of two fix states.
 
 | Fix state | Where | Meaning |
 |---|---|---|
-| `at_package` | The run reports the same issue against the installing package | The package's finding is the one counted, however it stands: open, patched, cleared or answered |
-| `awaiting_package` | The run reports nothing of the issue against the installing package | A fix to take is a newer version of that package. None is known (§ Limits), so it has no fix to take |
+| `at_package` | The run reports the same issue against the installing package, or the issue at the component is `at_package` at another occurrence | The package's finding is the one counted, however it stands: open, patched, cleared or answered |
+| `awaiting_package` | Every other occurrence judged through a package | A fix to take is a newer version of that package. None is known (§ Limits), so it has no fix to take |
 
 Both carry no fixed version, no date one became available and no deadline,
 whatever the component's own ecosystem says: the version a Python index names
 is not one a Debian system takes. Both are among the states with no version to
-take, so neither is fixable, both count toward a backlog's floor, and neither
-carries a deadline. The occurrence stays open and visible as where the issue
+take, so neither is fixable, `awaiting_package` counts toward a backlog's
+floor (`at_package` is left out of it with the rest of the burndown), and
+neither carries a deadline. The occurrence stays open and visible as where the issue
 sits; this rule never closes or dismisses it.
 
 ## Representation
@@ -113,6 +119,8 @@ package's finding is counted.
 | Trend and burndown | Left out |
 | Charts over open findings | Left out; the fix state is not offered as a chart value |
 | Compliance, remediation, aging, readiness, release and comparison figures | Left out |
+| Assignment queues, what each person holds and the digest of unassigned work | Left out |
+| The released-tag critical notice and the absent-holder notice | Left out |
 
 A finding at `awaiting_package` is counted where it sits, with no fix to take.
 

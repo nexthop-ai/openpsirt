@@ -472,7 +472,14 @@ func (run *applyRun) wanted(reported []Reported) (wantedSet, error) {
 // take only in a newer version of the package, which nothing here knows of. A
 // fixed version the component's own ecosystem names is not one to take, so
 // neither keeps a fixed version, a date one became available or a deadline.
+//
+// The counting unit is an issue at a component, so where one occurrence judged
+// through a package is counted at it, every occurrence of that issue at that
+// component judged through a package is: `requests -> urllib3` beside
+// `python3-urllib3 -> urllib3` would otherwise count urllib3's issue under
+// requests as well as at the deb.
 func (run *applyRun) judgeThroughInstallers(w wantedSet, carried map[[2]int64]bool) {
+	atPackage := map[[2]int64]bool{}
 	for k, entry := range w.findings {
 		installer := run.installed.of(k.occurrence.componentID, k.occurrence.consumerID)
 		if installer == 0 {
@@ -481,9 +488,17 @@ func (run *applyRun) judgeThroughInstallers(w wantedSet, carried map[[2]int64]bo
 		entry.FixState = FixAwaitingPackage
 		if carried[[2]int64{k.vulnerabilityID, installer}] {
 			entry.FixState = FixAtPackage
+			atPackage[[2]int64{k.vulnerabilityID, k.occurrence.componentID}] = true
 		}
 		entry.FixedIn, entry.FixedAt, entry.DueAt = "", nil, nil
 		w.findings[k] = entry
+	}
+	for k, entry := range w.findings {
+		if entry.FixState == FixAwaitingPackage &&
+			atPackage[[2]int64{k.vulnerabilityID, k.occurrence.componentID}] {
+			entry.FixState = FixAtPackage
+			w.findings[k] = entry
+		}
 	}
 }
 

@@ -181,19 +181,19 @@ func (in *installers) installer(componentID int64) int64 {
 	return 0
 }
 
-// countedAt is the condition that a finding under an alias is counted at its own
+// CountedAt is the condition that a finding under an alias is counted at its own
 // component: every finding but one whose installing package carries the same
 // issue, which is counted there (REQ-31). A fix state is held on every row the
 // group index holds, so a count asks it from the index alone.
-func countedAt(alias string) (string, []any) {
+func CountedAt(alias string) (string, []any) {
 	return fmt.Sprintf(`("%[1]s"."fix_state" IS NULL OR "%[1]s"."fix_state" <> ?)`, alias),
 		[]any{FixAtPackage}
 }
 
 // countedHere narrows a statement over finding AS "f" to the findings counted
-// at their own component (countedAt).
+// at their own component (CountedAt).
 func countedHere(q *bun.SelectQuery) *bun.SelectQuery {
-	where, args := countedAt("f")
+	where, args := CountedAt("f")
 	return q.Where(where, args...)
 }
 

@@ -68,6 +68,7 @@ func (s *Store) HeldBy(ctx context.Context, subject access.Subject,
 			Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 			Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
 			Where(kinds, kindArgs...).
+			Apply(countedHere).
 			Where(`"f"."closed_at" IS NULL`).
 			Where(notRecordedAsFlaw).
 			Where(`"f"."assigned_to" IS NOT NULL`)
@@ -339,6 +340,7 @@ func (s *Store) workSince(ctx context.Context, c kind.Consumer, family kind.Fami
 			Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 			Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
 			Where(kinds, kindArgs...).
+			Apply(countedHere).
 			Where(`"f"."closed_at" IS NULL`)
 		if since != nil {
 			q = q.Where(`"f"."opened_at" > ?`, *since)
@@ -410,6 +412,8 @@ func (s *Store) workSince(ctx context.Context, c kind.Consumer, family kind.Fami
 	if len(holders) > 0 {
 		held, heldArgs = `"f"."closed_at" IS NULL AND "f"."assigned_to" IN (?)`, []any{bun.List(holders)}
 	}
+	counted, countedArgs := CountedAt("f")
+	held, heldArgs = held+` AND `+counted, append(heldArgs, countedArgs...)
 	chunks, err := s.chunks(ctx, inScope, held, heldArgs...)
 	if err != nil {
 		return nil, 0, err
