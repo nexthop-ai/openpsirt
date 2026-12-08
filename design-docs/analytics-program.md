@@ -248,14 +248,16 @@ finding's row.
 | Fix state the row holds | No fix at a moment |
 |---|---|
 | No fix released, or no fix scheduled | At every moment |
+| Awaiting its installing package (`design-docs/findings-installed.md` § Judgment at an occurrence) | At every moment |
 | A fixed version, with the day it became available | Until that day's end |
 | A fixed version with no date | At no moment |
-| Not given by the scanner | At no moment |
+| Not given by the scanner, and no package judgment written | At no moment |
 
 | Rule | Reason |
 |---|---|
 | An issue at a component has no fix where no open finding of it in the selection has one, whether a dismissal answers that finding or not | A fixed version anywhere in the selection is work this team can do |
 | A fix state the scanner did not give is no claim that nothing is fixed | The floor is the part of the backlog nobody can finish, and a gap in a report proves nothing |
+| A finding counted at its installing package is in no line of the burndown | Its package's finding is the one counted (`design-docs/findings-installed.md` § Counting) |
 | The floor reads each finding through the same narrowing as left, visibility included (REQ-43) | An undisclosed finding moves no count for a reader who cannot see it |
 
 ### The projection

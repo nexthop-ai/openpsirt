@@ -329,9 +329,14 @@ export function Findings() {
   // no single count to give and no single value to name, and the notice is not
   // drawn. The cross-product response does not carry the two fields at all,
   // which is what makes reading them through a narrowing here rather than off
-  // the response the honest form.
+  // the response the honest form. What is counted at its package is one
+  // answer across products too, and both responses carry it.
   const line = spanning
-    ? { hidden: 0, minimum_severity: "", at_package: 0 }
+    ? {
+        hidden: 0,
+        minimum_severity: "",
+        at_package: (findings.data as { at_package?: number } | undefined)?.at_package ?? 0,
+      }
     : ((findings.data ?? {}) as {
         hidden?: number;
         minimum_severity?: string;

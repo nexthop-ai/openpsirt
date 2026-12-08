@@ -385,7 +385,7 @@ func Current() Catalog {
 		},
 		{
 			Name: fieldFixState, Label: "Fix", Kind: Text,
-			Description: "What upstream has done: fixed is a fixed version released, none is no fix released, unscheduled is no fix planned, unknown is nobody said, as for a flaw recorded here",
+			Description: "What upstream has done: fixed is a fixed version released, none is no fix released, unscheduled is no fix planned, unknown is nobody said, as for a flaw recorded here, awaiting_package is a component a package built elsewhere installed, waiting on a newer version of that package",
 			Values:      fixStates, Breakdown: true, Filter: true, Excludes: true, Labels: fixStateLabels,
 			carried: `"f"."fix_state"`, value: carriedValue(fieldFixState),
 		},

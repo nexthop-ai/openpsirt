@@ -4,7 +4,7 @@ The findings list: what a row is and carries, the list across products, sorting,
 paging and selection, the two other views, walking from one finding to the next,
 and the restored scroll position.
 
-Satisfies REQ-13, REQ-27, REQ-32, REQ-33, REQ-55, REQ-57, REQ-60, REQ-64, REQ-66.
+Satisfies REQ-13, REQ-27, REQ-30, REQ-32, REQ-33, REQ-55, REQ-57, REQ-60, REQ-64, REQ-66.
 
 ## Contents
 
@@ -48,6 +48,7 @@ on the component they are 7,648.
 | The deadline is on the row (REQ-33): the date while far off, days left as it nears, days over once passed. A row without one says which of the two reasons applies | A blank would mean two things |
 | A match from comparing a published identifier against an upstream range is marked "not confirmed" (REQ-13), and the filters narrow to those | |
 | A minimum severity in force is announced, with how many rows it hides | |
+| Rows counted at their installing package are announced at the foot, "N counted at their package", per product and across products, with "List them" asking for the fix state `at_package` (`design-docs/findings-installed.md` § Counting) | A list hiding rows says how many (REQ-30) |
 | The row carries the source package and how many other rows on this page are the same issue at another of its binaries, linking to the component | Counted over the page, so it agrees with the total beside it |
 
 Both ends of the way down cost one recursive statement for the page: the database

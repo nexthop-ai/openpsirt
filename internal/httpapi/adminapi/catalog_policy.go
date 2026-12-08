@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/uptrace/bun"
@@ -463,6 +464,10 @@ func ownPackages(sent []string) ([]string, error) {
 		typed := strings.ToLower(strings.TrimSpace(one))
 		if typed == "" {
 			continue
+		}
+		if strings.ContainsFunc(typed, unicode.IsSpace) {
+			return nil, huma.Error422UnprocessableEntity(fmt.Sprintf(
+				"%q holds a space or line break: send one prefix to an item", one))
 		}
 		if len(typed) > mostOwnPrefixLength {
 			return nil, huma.Error422UnprocessableEntity(fmt.Sprintf(

@@ -65,3 +65,20 @@ func TestAPrefixNamingNoOperatingSystemPackageIsRefused(t *testing.T) {
 		}
 	})
 }
+
+func TestAPrefixHoldingASpaceOrLineBreakIsRefused(t *testing.T) {
+	// Prefixes are stored one to a line, so a line break inside one would read
+	// back as a second prefix nothing checked.
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		for _, sent := range []string{`pkg:deb/acme/\npkg:pypi/`, `pkg:deb/acme/ pkg:pypi/`, `pkg:deb/acme/\tx`} {
+			got := httpapitest.AsPerson(t, r, "admin", http.MethodPut, "/v1/products/mine/own-packages",
+				`{"prefixes":["`+sent+`"]}`)
+			if got.Code != http.StatusUnprocessableEntity {
+				t.Errorf("%q answered %d, want 422: %s", sent, got.Code, got.Body.String())
+			}
+		}
+		if got := ownPackagesOf(t, r, "mine"); len(got) != 0 {
+			t.Errorf("a refused prefix was stored: %q", got)
+		}
+	})
+}

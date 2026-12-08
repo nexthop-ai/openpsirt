@@ -11149,7 +11149,7 @@ export interface components {
             /** @description The source package the scanner matched this through, where every detail of the match was through it. Absent where the match was on the package's own name, a CPE or more than one source, or where the scan that last applied it did not record sources */
             matched_through?: string;
             /**
-             * @description The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported
+             * @description The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, or an operating system package built elsewhere installed the component, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported
              * @enum {string}
              */
             no_deadline?: "not-rated" | "below-minimum-severity" | "nothing-to-take" | "out-of-support";
@@ -11270,7 +11270,7 @@ export interface components {
             /** @description Somebody is known to be exploiting this */
             exploited?: boolean;
             /**
-             * @description Upstream's answer about it
+             * @description Upstream's answer about it, or how its installing package answers for it
              * @enum {string}
              */
             fix_state?: "fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package";
@@ -11300,7 +11300,7 @@ export interface components {
             /** @description The namespace the package identifier names, where it names one. With the ecosystem it tells apart two components one build holds at one name and one version */
             namespace?: string;
             /**
-             * @description The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported
+             * @description The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, or an operating system package built elsewhere installed the component, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported
              * @enum {string}
              */
             no_deadline?: "not-rated" | "below-minimum-severity" | "nothing-to-take" | "out-of-support";
