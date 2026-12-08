@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
@@ -102,6 +103,62 @@ func TestABurndownReadForItsLevelsHoldsTheWholeBacklogAtEveryPeriodEnd(t *testin
 			if len(ends) < 6 {
 				t.Errorf("at least %q: %d period ends compared, want every week of the window", least, len(ends))
 			}
+		}
+	})
+}
+
+// A burndown read for its levels names every package the narrowing chose by
+// name, as the whole burndown does, though one of them closed everywhere
+// inside the first period and is open at none of the levels.
+func TestABurndownReadForItsLevelsNamesEveryPackageTheNarrowingChose(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.scannedAt(t, twoConsumers(), ago(60), found("CVE-2026-0001", teamd), found("CVE-2026-0002", libnl))
+		f.scannedAt(t, twoConsumers(), ago(44), found("CVE-2026-0002", libnl))
+		who := f.holding(t, access.PublicTriage)
+		within := finding.Within{Components: []string{teamd.Name, libnl.Name}}
+		whole, err := f.store.Burndown(t.Context(), who, finding.Scope{}, ago(45), "", within, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		levels, err := f.store.BurndownLevels(t.Context(), who, finding.Scope{}, ago(45), "", within, false,
+			finding.Step{Days: 7})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(whole.Chosen) != 2 {
+			t.Fatalf("the whole burndown names %+v, want both packages", whole.Chosen)
+		}
+		if !reflect.DeepEqual(levels.Chosen, whole.Chosen) || levels.MoreChosen != whole.MoreChosen {
+			t.Errorf("read for its levels the burndown names %+v, and whole %+v", levels.Chosen, whole.Chosen)
+		}
+	})
+}
+
+// With no day 0 asked for, a burndown read for its levels starts on the day
+// the whole burndown starts: the earliest day drawn, where a finding open then
+// closed on that day's first period, which a read of what is still open at
+// the period's end never sees.
+func TestABurndownReadForItsLevelsStartsWhereTheWholeOneDoesWithNoDayAsked(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.scannedAt(t, twoConsumers(), ago(800), found("CVE-2026-0001", teamd))
+		f.scannedAt(t, twoConsumers(), ago(729))
+		f.scannedAt(t, twoConsumers(), ago(100), found("CVE-2026-0002", libnl))
+		who := f.holding(t, access.PublicTriage)
+		whole, err := f.store.Burndown(t.Context(), who, finding.Scope{}, time.Time{}, "", finding.Within{}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		levels, err := f.store.BurndownLevels(t.Context(), who, finding.Scope{}, time.Time{}, "", finding.Within{},
+			false, finding.Daily)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(whole.Points) != finding.MostBurndownDays {
+			t.Fatalf("the whole burndown draws %d days from %s, want the most drawn", len(whole.Points), whole.Since)
+		}
+		if !levels.Since.Equal(whole.Since) || len(levels.Points) != len(whole.Points) {
+			t.Errorf("read for its levels the burndown starts on %s over %d days, and whole on %s over %d",
+				levels.Since.Format(time.DateOnly), len(levels.Points), whole.Since.Format(time.DateOnly), len(whole.Points))
 		}
 	})
 }
