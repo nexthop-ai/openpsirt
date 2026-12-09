@@ -2891,7 +2891,7 @@ products = [&quot;router-os&quot;, &quot;switch-os&quot;]
 <tr>
 <td><code>GRYPE_DB_CACHE_DIR</code></td>
 <td>—</td>
-<td>Where the scanner keeps its vulnerability data. The image sets it, and the chart sets it from <code>scanner.cacheDir</code>, where it mounts the volume; outside the chart, a deployment that moves it moves the volume with it, or the data lands on the read-only root filesystem where it cannot be written</td>
+<td>Where the scanner keeps its vulnerability data. OpenPSIRT reads the same data after each scan, for what a distribution's record says of an issue at one of its packages, and a scan fails where it cannot. The image sets it, and the chart sets it from <code>scanner.cacheDir</code>, where it mounts the volume; outside the chart, a deployment that moves it moves the volume with it, or the data lands on the read-only root filesystem where it cannot be written</td>
 <td><code>/var/cache/openpsirt/grype</code></td>
 </tr>
 <tr>
