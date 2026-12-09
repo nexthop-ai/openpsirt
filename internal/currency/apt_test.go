@@ -102,6 +102,43 @@ func TestWhereADebianPackageIsAskedAboutIsReadFromWhatItsBuildStated(t *testing.
 	}
 }
 
+// The architecture is the package identifier's qualifier, else a second word
+// of the comment, as an apt source line states it. A comment of any other
+// shape states none, and a package stating none anywhere is not asked about.
+func TestADebianPackagesArchitectureIsItsQualifierElseItsSuitesSecondWord(t *testing.T) {
+	const (
+		bare    = "pkg:deb/docker/containerd.io@1.7.27-1"
+		stating = bare + "?arch=amd64"
+	)
+	for _, c := range []struct {
+		why, purl, suite, arch string
+	}{
+		{"the qualifier alone", stating, "trixie/stable", "amd64"},
+		{"the comment alone", bare, "trixie/stable amd64", "amd64"},
+		{"the comment's all", bare, "trixie/stable all", "all"},
+		{"the qualifier before the comment", stating, "trixie/stable arm64", "amd64"},
+		{"the qualifier beside a comment of three words", stating, "trixie/stable amd64 extra", "amd64"},
+	} {
+		index, _, err := currency.AptSourceOf(c.purl, docker, c.suite)
+		if err != nil {
+			t.Errorf("%s: %v", c.why, err)
+			continue
+		}
+		if index.Arch != c.arch || index.Suite != "trixie" || index.Component != "stable" {
+			t.Errorf("%s: read %+v, want %s", c.why, index, c.arch)
+		}
+	}
+	for _, c := range []struct{ why, suite string }{
+		{"neither", "trixie/stable"},
+		{"a comment of three words", "trixie/stable amd64 extra"},
+		{"an architecture outside apt's characters", "trixie/stable amd64/.."},
+	} {
+		if _, _, err := currency.AptSourceOf(bare, docker, c.suite); !errors.Is(err, currency.ErrUnaskable) {
+			t.Errorf("%s: read as askable (%v)", c.why, err)
+		}
+	}
+}
+
 // The repository an inventory names is reached through the client for hosts
 // a document chooses: never inside this network, never on an excluded host,
 // never through a redirect (REQ-69).
@@ -396,7 +433,7 @@ func TestADebianPackageNothingCanAskAboutIsReportedUnreadable(t *testing.T) {
 		server := httptest.NewTLSServer(http.HandlerFunc((&apt{}).handler))
 		defer server.Close()
 		r, w := seedDebs(t, db, server, []deb{
-			// The shape sonic-buildimage states, with no architecture.
+			// No architecture stated anywhere.
 			{"pkg:deb/docker/containerd.io@1.7.27-1", docker, "bookworm/stable"},
 			{"pkg:deb/docker/docker-ce@5:28.0.0-1?arch=amd64", docker, "bookworm/stable"},
 		})

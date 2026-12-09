@@ -26,13 +26,13 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/setting"
 )
 
-// aptImage is an image in the shape sonic-buildimage's inventory gives a
-// package from a third-party apt repository: a distribution reference naming
-// the repository, its suite and component in the comment. Debian's own
+// aptImage is an image whose inventory states where a package from a
+// third-party apt repository came from: a distribution reference naming the
+// repository, its suite and component in the comment. Debian's own
 // package states no repository. Both packages carry the architecture the apt
 // index is read for.
 const aptImage = `{"bomFormat":"CycloneDX","specVersion":"1.6",
-"metadata":{"component":{"type":"operating-system","name":"sonic","version":"1.0","bom-ref":"root"}},
+"metadata":{"component":{"type":"operating-system","name":"image","version":"1.0","bom-ref":"root"}},
 "components":[
  {"type":"library","name":"containerd.io","version":"1.7.27-1","bom-ref":"d-containerd",
   "purl":"pkg:deb/docker/containerd.io@1.7.27-1?arch=amd64","supplier":{"name":"Docker"},
@@ -173,7 +173,7 @@ func TestAFindingWaitingOnItsPackageTakesTheNewerVersionItsAptRepositoryLists(t 
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.shipped(t, doc.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.shipped(t, doc.Snapshot(graph.Described{Name: "image", Version: "1.0"}))
 		f.namingNone(t)
 
 		repo := newAptRepository(t, dockerIndex)
@@ -311,7 +311,7 @@ func TestAPackageItsRepositoryListsNoNewerVersionOfLeavesItsFindingWaiting(t *te
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.shipped(t, doc.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.shipped(t, doc.Snapshot(graph.Described{Name: "image", Version: "1.0"}))
 		f.namingNone(t)
 		repo := newAptRepository(t, "Package: containerd.io\nVersion: 1.7.27-1\n")
 		if _, err := f.asking(t, repo).Once(ctx); err != nil {
@@ -333,7 +333,7 @@ func TestTheDistributionsRecordIsAskedBeforeANewerPackage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.shipped(t, doc.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.shipped(t, doc.Snapshot(graph.Described{Name: "image", Version: "1.0"}))
 		if err := catalog.NewStore(f.db.DB).SetOwnPackages(ctx, f.productID, []string{}); err != nil {
 			t.Fatal(err)
 		}
@@ -391,7 +391,7 @@ func TestABuildStatingNoAptRepositoryTakesNoNewerPackage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.shipped(t, stating.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.shipped(t, stating.Snapshot(graph.Described{Name: "image", Version: "1.0"}))
 		f.namingNone(t)
 		repo := newAptRepository(t, dockerIndex)
 		if _, err := f.asking(t, repo).Once(ctx); err != nil {
@@ -407,7 +407,7 @@ func TestABuildStatingNoAptRepositoryTakesNoNewerPackage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.shipped(t, unstated.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.shipped(t, unstated.Snapshot(graph.Described{Name: "image", Version: "1.0"}))
 		f.applied(t, aptScan()...)
 		if row := f.judgedRows(t)[[3]string{inProgram, "golang.org/x/net", "runc"}]; row.state != finding.FixAwaitingPackage ||
 			row.fixed != "" {
@@ -433,7 +433,7 @@ func TestARowWhoseOccurrencesNameDifferentPackagesNamesNoFix(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.shipped(t, doc.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.shipped(t, doc.Snapshot(graph.Described{Name: "image", Version: "1.0"}))
 		f.namingNone(t)
 		repo := newAptRepository(t, dockerIndex)
 		if _, err := f.asking(t, repo).Once(ctx); err != nil {
@@ -485,4 +485,51 @@ func TestARowWhoseOccurrencesNameDifferentPackagesNamesNoFix(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The architecture is read from the comment where the package identifier
+// states none, as an apt source line states it, and a package stating it
+// nowhere is not asked about: its finding waits on its package as before,
+// and the pass and the scan carry on.
+func TestAPackagesArchitectureIsReadFromItsCommentAndItsAbsenceAsksNothing(t *testing.T) {
+	const ref = `"comment":"bookworm/stable"`
+	unqualified := strings.Replace(aptImage, "containerd.io@1.7.27-1?arch=amd64", "containerd.io@1.7.27-1", 1)
+	if unqualified == aptImage || !strings.Contains(unqualified, ref) {
+		t.Fatal("the image's package states no qualifier to leave out")
+	}
+	for _, c := range []struct {
+		why, image string
+		asked      bool
+	}{
+		{"the comment's architecture", strings.Replace(unqualified, ref, `"comment":"bookworm/stable amd64"`, 1), true},
+		{"no architecture anywhere", unqualified, false},
+	} {
+		t.Run(c.why, func(t *testing.T) {
+			each(t, func(t *testing.T, f *fixture) {
+				ctx := t.Context()
+				doc, err := sbom.Read(strings.NewReader(c.image), sbom.Limits{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				f.shipped(t, doc.Snapshot(graph.Described{Name: "image", Version: "1.0"}))
+				f.namingNone(t)
+				repo := newAptRepository(t, dockerIndex)
+				if _, err := f.asking(t, repo).Once(ctx); err != nil {
+					t.Fatalf("the pass failed: %v", err)
+				}
+				if got := repo.requested(); (len(got) > 0) != c.asked {
+					t.Errorf("the repository was asked for %v, want asked %v", got, c.asked)
+				}
+				f.applied(t, aptScan()...)
+				row := f.judgedRows(t)[[3]string{inProgram, "golang.org/x/net", "runc"}]
+				switch {
+				case c.asked && (row.state != finding.FixedUpstream || row.fixed != "containerd.io 1.7.28-1"):
+					t.Errorf("the module is %s, fixed in %q; want containerd.io 1.7.28-1", row.state, row.fixed)
+				case !c.asked && (row.state != finding.FixAwaitingPackage || row.fixed != "" || row.dueSet):
+					t.Errorf("the module is %s, fixed in %q, deadline %v; want it waiting on its package",
+						row.state, row.fixed, row.dueSet)
+				}
+			})
+		})
+	}
 }

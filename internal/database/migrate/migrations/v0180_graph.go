@@ -21,7 +21,8 @@ func graphNodeV0180(t *columnTypes) []string {
 	made = withColumn(made, `"repository"       `+t.free+` NULL,`,
 		`-- The apt repository this build stated a Debian package was
 			-- installed from, without credentials: its base address, and
-			-- its suite and component as suite/component. The
+			-- its suite and component as suite/component, with the
+			-- architecture after a space where it was stated. The
 			-- upstream-currency pass reads the repository's index for the
 			-- newest version of the package.
 			"apt_repository"   `+t.free+` NULL,

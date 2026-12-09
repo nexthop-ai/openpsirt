@@ -67,12 +67,13 @@ finding waiting on the package has to take (`design-docs/findings-installed.md`
 
 | Rule | Reason |
 |---|---|
-| The repository is the one a build states for the package: a CycloneDX `distribution` reference with the suite and component as its comment, `{"type":"distribution","url":"https://download.docker.com/linux/debian","comment":"bookworm/stable"}` (`design-docs/ingest-formats.md` § Format spellings) | sonic-buildimage states one so on each package another repository installed; Debian's own packages and a download from a release page state none |
+| The repository is the one a build states for the package: a CycloneDX `distribution` reference with the suite and component as its comment, `{"type":"distribution","url":"https://download.docker.com/linux/debian","comment":"bookworm/stable"}` (`design-docs/ingest-formats.md` § Format spellings) | A producer states one on each package a third-party repository installed; Debian's own packages and a download from a release page state none |
 | It is held on the build's node, never on the component, without a credential | One build's statement of where its copy came from is not another's, and identity is derived from content (REQ-08) |
 | A component several builds state a repository for is asked about at the newest open node's | |
-| The architecture is the package identifier's `arch` qualifier | The index is per architecture |
+| The architecture is the package identifier's `arch` qualifier, else the comment's second word, `bookworm/stable amd64`, as an apt source line spells it | The index is per architecture; the qualifier is the standard place, and a producer that writes none may still know which index held the version |
+| A comment of any other shape than `suite/component` or `suite/component arch` states no architecture, and is never refused for it | The second word is an addition to the suite, read only where present |
 | The index read is `dists/<suite>/<component>/binary-<arch>/Packages.gz`, else `Packages`, under the repository's address | |
-| Refused before anything is sent, and reported as unreadable: an address that is not absolute https with a host, or carries a user, a query or a fragment; a dot segment; a suite or component segment outside letters, digits and `._+~-`; a flat repository; no architecture; a name Debian would not give a package | Each names another place, or none |
+| Refused before anything is sent, and reported as unreadable: an address that is not absolute https with a host, or carries a user, a query or a fragment; a dot segment; a suite or component segment outside letters, digits and `._+~-`; a flat repository; no architecture in either place; a name Debian would not give a package | Each names another place, or none |
 | One index is read at most once a pass, however many of its packages are due | |
 | A request names the repository's address, suite, component and architecture, and no package | The index lists every package; which ones a build holds never leaves |
 | The newest version of a package is the furthest its index lists by the Debian ordering (`design-docs/remediation-versions.md`); a stanza naming no valid package or version is passed over | |
@@ -159,9 +160,9 @@ promoted from the second appears in the first afterwards.
 |---|---|
 | Holding back is a better default, never a control | Certainty about what leaves needs the feature off, which is how it ships |
 | An apt repository's signature is not verified | The `Release` and `InRelease` files are not read, and nothing here holds a third-party repository's key. An index served over https by the host the inventory names is taken as what that host lists |
-| A repository reached over plain http is not read | Without a signature checked, https is all that ties the index to the host; sonic-buildimage's third-party repositories are https |
+| A repository reached over plain http is not read | Without a signature checked, https is all that ties the index to the host |
 | An index compressed with xz alone is not read | The repository's `Packages.gz` or `Packages` is; reading xz needs a dependency |
-| A package identifier stating no `arch` qualifier is not asked about | sonic-buildimage writes none, from the architecture it was configured for, so its packages are reported unreadable until it states the architecture of the index that held the version |
+| A package stating its architecture in neither its identifier nor its comment is not asked about | Nothing is fetched for it, its finding keeps waiting on its package with no fix to take, and it is listed as unreadable among the unanswered; guessing an architecture reads another index |
 | A package of architecture `all` is read from `binary-all` | A repository listing such packages only under each architecture serves no `binary-all` index, and the package is asked with no version |
 | A flat repository is not read | It has no component and no `dists` tree |
 | An answer reaches a finding at the build's next scan | The judgment is written by the run applying a scan (`design-docs/findings-installed.md` § Representation) |

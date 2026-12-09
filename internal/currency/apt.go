@@ -58,13 +58,15 @@ var debianName = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]+$`)
 
 // AptSourceOf is the index a Debian package is asked about in, and the name it
 // is listed under, from what a build stated for it: its package identifier,
-// with an `arch` qualifier, and the apt repository and `suite/component` it
-// was installed from.
+// and the apt repository and `suite/component` it was installed from. The
+// architecture is the identifier's `arch` qualifier, else a second word of the
+// suite, `suite/component arch`.
 //
 // Refused, never guessed: an address that is not absolute https with a host,
 // or that carries a user, a query or a fragment; a suite or component segment
 // outside the characters apt writes, or `.` or `..`; a flat repository, which
-// has no component; an identifier of another type, naming no architecture, or
+// has no component; an identifier of another type, an architecture stated in
+// neither place, or
 // a name Debian would not give a package.
 func AptSourceOf(purl, repository, suite string) (AptIndex, string, error) {
 	rest, found := strings.CutPrefix(strings.TrimSpace(purl), "pkg:")
@@ -78,6 +80,17 @@ func AptSourceOf(purl, repository, suite string) (AptIndex, string, error) {
 		if key, value, ok := strings.Cut(pair, "="); ok && strings.EqualFold(key, "arch") {
 			arch, _ = url.QueryUnescape(value)
 		}
+	}
+	// The comment is the suite and component, then the architecture after a
+	// space where one is stated, as an apt source line spells them. The
+	// package identifier's qualifier is read first; a comment of any other
+	// shape states no architecture.
+	fields := strings.Fields(suite)
+	if len(fields) > 0 {
+		suite = fields[0]
+	}
+	if arch == "" && len(fields) == 2 && aptWord.MatchString(fields[1]) {
+		arch = fields[1]
 	}
 	ecosystem, name, ok := Asked("pkg:" + body)
 	if !ok || ecosystem != "deb" {

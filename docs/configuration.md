@@ -977,7 +977,9 @@ has announced, and a public index records every request made of it.
 A Debian package installed from a third-party apt repository is asked about in
 that repository's own index, where the inventory states the repository: a
 CycloneDX `distribution` reference on the package, its suite and component in
-the comment, and the package identifier's `arch` qualifier. One index is read
+the comment, and the package identifier's `arch` qualifier, else an
+architecture after a space in the comment, `bookworm/stable amd64`. A package
+stating its architecture in neither is not asked about. One index is read
 once a pass, `dists/<suite>/<component>/binary-<arch>/Packages.gz` or
 `Packages`, and names no package. The host is the one the inventory names, so
 nothing inside this network and nothing in `OPENPSIRT_OUTBOUND_EXCLUDED` is

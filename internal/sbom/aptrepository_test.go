@@ -6,12 +6,11 @@ package sbom_test
 import "testing"
 
 // A Debian package from a third-party apt repository states the repository as
-// a distribution reference, its suite and component in the comment, as
-// sonic-buildimage's inventory does. Either encoding reads it, on a Debian
-// package alone.
+// a distribution reference, its suite and component in the comment. Either
+// encoding reads it, on a Debian package alone.
 func TestADebianPackageStatesTheAptRepositoryItCameFrom(t *testing.T) {
 	json := `{"bomFormat":"CycloneDX","specVersion":"1.6",
-"metadata":{"component":{"type":"operating-system","name":"sonic","version":"1.0","bom-ref":"root"}},
+"metadata":{"component":{"type":"operating-system","name":"image","version":"1.0","bom-ref":"root"}},
 "components":[
  {"type":"library","name":"containerd.io","version":"1.7.27-1","bom-ref":"a",
   "externalReferences":[
@@ -25,7 +24,7 @@ func TestADebianPackageStatesTheAptRepositoryItCameFrom(t *testing.T) {
 "dependencies":[{"ref":"root","dependsOn":["a","b"]}]}`
 	xml := `<?xml version="1.0"?>
 <bom xmlns="http://cyclonedx.org/schema/bom/1.6" version="1">
-  <metadata><component type="operating-system" bom-ref="root"><name>sonic</name><version>1.0</version></component></metadata>
+  <metadata><component type="operating-system" bom-ref="root"><name>image</name><version>1.0</version></component></metadata>
   <components>
     <component type="library" bom-ref="a">
       <name>containerd.io</name><version>1.7.27-1</version>

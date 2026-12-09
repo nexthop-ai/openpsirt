@@ -52,7 +52,8 @@ type Node struct {
 	Repository string `bun:"repository,nullzero"`
 	// AptRepository and AptSuite are the apt repository this build stated a
 	// Debian package was installed from, without credentials: the base
-	// address, and `suite/component`. The upstream-currency pass reads the
+	// address, and `suite/component`, with the architecture after a space
+	// where it was stated. The upstream-currency pass reads the
 	// repository's index for the newest version of the package.
 	AptRepository string `bun:"apt_repository,nullzero"`
 	AptSuite      string `bun:"apt_suite,nullzero"`

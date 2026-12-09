@@ -155,7 +155,8 @@ type Described struct {
 	Repository string
 	// AptRepository and AptSuite are the apt repository the producer states a
 	// Debian package was installed from: its base address, and the suite and
-	// component as `suite/component`. Read only on a `deb` package. Not part
+	// component as `suite/component`, with the architecture after a space
+	// where it was stated. Read only on a `deb` package. Not part
 	// of identity, and held on the build's node for the reason Repository is:
 	// they are data about where one build's copy came from.
 	AptRepository string
