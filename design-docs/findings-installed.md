@@ -159,10 +159,15 @@ Red Hat's.
 |---|---|
 | None | Stands |
 | An entry stating the package affected over a range containing the version installed | Stands |
-| An entry stating it affected over a range nothing orders, or one holding for some builds of the package only, such as one module stream | Stands |
+| An entry stating it affected over a range nothing orders, or one holding for some builds of the package only | Stands |
+| A module stream's build installed: a version naming `.module` | Stands, whatever the entries say: no record states which stream an installed build is from |
+| An entry stating it not affected for some builds of the package only | Read as saying nothing |
 | Otherwise, an entry stating a fix at or before the version installed | Closes: unaffected from the fix on |
 | Otherwise, an entry stating it not affected over a range containing the version | Closes: unaffected over that range |
 | Otherwise | Stands: a range the version falls outside says nothing of the version |
+
+An entry holds for some builds only where it names a module stream, or names a
+module build in its range or fix; AlmaLinux's module advisories name no stream.
 
 A range is comparisons joined by commas, all of which hold, in alternatives
 joined by `||`, any of which may; an empty range is every version. Versions are
@@ -178,7 +183,7 @@ compared by the package type's ordering (`design-docs/remediation-versions.md`).
 The lines are kept in a CVE record's shape: the entry names the record read,
 as the database names its distribution and release, and the package,
 `debian-13 python-urllib3`; a Rocky Linux 9.4 package closed on Red Hat's
-record reads `rhel-9.4 python-urllib3`. A fix at 2.3.0-3 is the line a fix at 2.3.0-3 is the line
+record reads `rhel-9.4 python-urllib3`. A fix at 2.3.0-3 is the line
 unaffected from 2.3.0-3 to `*`; not affected at every version is from `0` to
 `*`. The register shows them as it shows a CVE record's.
 

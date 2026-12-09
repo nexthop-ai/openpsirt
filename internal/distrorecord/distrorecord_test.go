@@ -219,6 +219,40 @@ func TestADistributionsAdvisoryIsReadUnderTheIssuesName(t *testing.T) {
 	}
 }
 
+func TestAModuleStreamsBuildIsExcludedByNoOtherStreamsAdvisory(t *testing.T) {
+	// AlmaLinux 8's advisories for two ruby streams, neither naming its
+	// stream: ruby:2.5 fixed at 2.5.9-112, ruby:3.1 at 3.1.5-143.
+	alma := func(issue, constraint string) distrotest.Entry {
+		return distrotest.Entry{Issue: issue, Aliases: []string{"CVE-2024-27280"}, Distribution: "almalinux",
+			Major: "8", Ecosystem: "rpm", Package: "ruby",
+			Ranges: `{"ranges":[{"version":{"type":"rpm","constraint":"` + constraint + `"}}]}`}
+	}
+	data := open(t, distrotest.Database{Entries: []distrotest.Entry{
+		alma("ALSA-2024:4499", ">= 2.5.9-112.module_el8.10.0+3871+342e2c2f"),
+		alma("ALSA-2024:3500", ">= 3.1.5-143.module_el8.10.0+3812+8f2fef84"),
+		alma("ALSA-2024:9000", ">= 3.0"),
+	}})
+	for _, c := range []struct{ name, version string }{
+		{"a ruby:3.1 build below its own stream's fix", "3.1.2-141.module_el8.6.0+1316+7a1c2ea4"},
+		{"a build of no stream above a stream's fix", "2.6.0-1.el8"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			libs := graph.Component{
+				Purl: "pkg:rpm/almalinux/ruby-libs@" + c.version + "?arch=x86_64&distro=almalinux-8.10" +
+					"&upstream=ruby-" + c.version + ".src.rpm",
+				Name: "ruby-libs", Version: c.version,
+			}
+			said, err := data.Excludes(t.Context(), libs, []string{"CVE-2024-27280"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if said != "" {
+				t.Errorf("%s was excluded by %q", c.version, said)
+			}
+		})
+	}
+}
+
 func TestAPackageNamingNoReleaseIsAnsweredByNothing(t *testing.T) {
 	data := open(t, distrotest.Database{Entries: []distrotest.Entry{
 		debian13("CVE-2025-50181", false, notAffected),

@@ -398,8 +398,15 @@ type handle struct {
 }
 
 // qualified reports whether the entry holds for only some builds of the
-// package, such as one module stream, which nothing here can tell apart.
+// package, such as one module stream, which nothing here can tell apart. An
+// entry naming a module build in a range or a fix is one stream's, whether or
+// not it says which: a distribution does not always name the stream.
 func (h handle) qualified() bool {
+	for _, r := range h.Ranges {
+		if moduleBuild(r.Version.Constraint) || (r.Fix != nil && moduleBuild(r.Fix.Version)) {
+			return true
+		}
+	}
 	for _, value := range h.Qualifiers {
 		switch v := value.(type) {
 		case nil:
@@ -418,12 +425,21 @@ func (h handle) qualified() bool {
 	return false
 }
 
+// moduleBuild reports whether an RPM version, or a range of them, names a
+// build of a module stream: "3.1.2-141.module_el8.6.0+1316+7a1c2ea4",
+// "8.0.30-1.module+el8.6.0+14741+48f9bcc0".
+func moduleBuild(version string) bool {
+	return strings.Contains(version, ".module")
+}
+
 // decide reads the record's entries for the package in the release and says
 // whether they exclude the version installed.
 //
 // An entry stating the package affected is one that could cover the version:
 // where its range contains the version, where its range cannot be ordered,
 // or where it holds for only some builds of the package, nothing is excluded.
+// An entry stating it not affected for only some builds is read as saying
+// nothing, and a module build installed is excluded by nothing.
 // Otherwise the record excludes the version where an entry says a fix arrived
 // at or before it, or that the package is not affected at it.
 func (d *Data) decide(ctx context.Context, parts graph.Parts, systems release,
@@ -431,7 +447,12 @@ func (d *Data) decide(ctx context.Context, parts graph.Parts, systems release,
 
 	scheme := vercmp.SchemeOf(parts.Type)
 	packages := make([]string, 0, len(installed))
-	for name := range installed {
+	for name, version := range installed {
+		// A module build is one stream's, and no record says which stream an
+		// installed package is from.
+		if moduleBuild(version) {
+			return "", nil
+		}
 		packages = append(packages, name)
 	}
 	sort.Strings(packages)
