@@ -488,9 +488,10 @@ func TestARowWhoseOccurrencesNameDifferentPackagesNamesNoFix(t *testing.T) {
 }
 
 // The architecture is read from the comment where the package identifier
-// states none, as an apt source line states it, and a package stating it
-// nowhere is not asked about: its finding waits on its package as before,
-// and the pass and the scan carry on.
+// states none, as an apt source line states it. A package stating it nowhere,
+// in a suite whose repository serves no Release file, is read from no index:
+// its finding waits on its package as before, and the pass and the scan
+// carry on.
 func TestAPackagesArchitectureIsReadFromItsCommentAndItsAbsenceAsksNothing(t *testing.T) {
 	const ref = `"comment":"bookworm/stable"`
 	unqualified := strings.Replace(aptImage, "containerd.io@1.7.27-1?arch=amd64", "containerd.io@1.7.27-1", 1)
@@ -517,8 +518,12 @@ func TestAPackagesArchitectureIsReadFromItsCommentAndItsAbsenceAsksNothing(t *te
 				if _, err := f.asking(t, repo).Once(ctx); err != nil {
 					t.Fatalf("the pass failed: %v", err)
 				}
-				if got := repo.requested(); (len(got) > 0) != c.asked {
-					t.Errorf("the repository was asked for %v, want asked %v", got, c.asked)
+				indexed := false
+				for _, path := range repo.requested() {
+					indexed = indexed || strings.Contains(path, "/binary-")
+				}
+				if indexed != c.asked {
+					t.Errorf("the repository was asked for %v, want an index read %v", repo.requested(), c.asked)
 				}
 				f.applied(t, aptScan()...)
 				row := f.judgedRows(t)[[3]string{inProgram, "golang.org/x/net", "runc"}]

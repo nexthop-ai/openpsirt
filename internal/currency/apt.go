@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,7 +24,8 @@ import (
 
 // AptIndex is one index of a third-party apt repository: the packages one
 // suite's component publishes for one architecture. A pass reads each at most
-// once, however many of its packages it asks about.
+// once, however many of its packages it asks about. An empty Arch is a package
+// stating no architecture, asked about in every index its suite lists.
 type AptIndex struct {
 	// Repository is the base address, without a trailing slash.
 	Repository string
@@ -60,13 +62,13 @@ var debianName = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]+$`)
 // is listed under, from what a build stated for it: its package identifier,
 // and the apt repository and `suite/component` it was installed from. The
 // architecture is the identifier's `arch` qualifier, else a second word of the
-// suite, `suite/component arch`.
+// suite, `suite/component arch`, else none.
 //
 // Refused, never guessed: an address that is not absolute https with a host,
 // or that carries a user, a query or a fragment; a suite or component segment
 // outside the characters apt writes, or `.` or `..`; a flat repository, which
-// has no component; an identifier of another type, an architecture stated in
-// neither place, or
+// has no component; an identifier of another type, an architecture outside
+// those characters, or
 // a name Debian would not give a package.
 func AptSourceOf(purl, repository, suite string) (AptIndex, string, error) {
 	rest, found := strings.CutPrefix(strings.TrimSpace(purl), "pkg:")
@@ -102,7 +104,7 @@ func AptSourceOf(purl, repository, suite string) (AptIndex, string, error) {
 	switch {
 	case !debianName.MatchString(name):
 		return AptIndex{}, "", fmt.Errorf("%w: %q is not a Debian package name", ErrUnaskable, name)
-	case !aptWord.MatchString(arch):
+	case arch != "" && !aptWord.MatchString(arch):
 		return AptIndex{}, "", fmt.Errorf("%w: %q is not an architecture", ErrUnaskable, arch)
 	}
 
@@ -141,6 +143,14 @@ const (
 	mostIndexLine = 64 << 10
 	// aptTimeout bounds one index fetch, end to end.
 	aptTimeout = 2 * time.Minute
+)
+
+// Bounds on a suite's Release file, also a third party's document. Debian's
+// own is about 200 KB, almost all of it checksums, and lists nine
+// architectures.
+const (
+	mostReleaseBytes  = 4 << 20
+	mostArchitectures = 16
 )
 
 // mostIndexBytes is how much of an index is read, compressed and again
@@ -187,8 +197,106 @@ func (a *AptIndexes) Newest(ctx context.Context, index AptIndex) (map[string]str
 	return nil, ErrUnknown
 }
 
+// releaseFiles are the names a suite's Release file is fetched under. Its
+// signature is not checked, so the unsigned one is asked first.
+var releaseFiles = []string{"Release", "InRelease"}
+
+// Architectures reads a suite's Release file and answers the architectures it
+// lists, other than `all`, which every suite may serve.
+//
+// Classified as Newest is: ErrUnknown where the repository serves no Release
+// file, or one listing no architecture, and ErrUnaskable for one past its
+// bounds or listing a word outside what an index's path may hold.
+func (a *AptIndexes) Architectures(ctx context.Context, index AptIndex) ([]string, error) {
+	for _, file := range releaseFiles {
+		at := index.Repository + "/dists/" + url.PathEscape(index.Suite) + "/" + file
+		body, err := a.open(ctx, at)
+		if errors.Is(err, ErrUnknown) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		arches, err := ParseRelease(&bounded{r: body, left: mostReleaseBytes})
+		_ = body.Close()
+		switch {
+		case errors.Is(err, errTooLarge), errors.Is(err, errUnreadable):
+			return nil, fmt.Errorf("%w: %s: %w", ErrUnaskable, at, err)
+		case err != nil:
+			return nil, fmt.Errorf("%w: %s: %w", ErrNotAnswering, at, err)
+		case len(arches) == 0:
+			return nil, ErrUnknown
+		}
+		return arches, nil
+	}
+	return nil, ErrUnknown
+}
+
+// ParseRelease reads a suite's Release file and answers its `Architectures`
+// field, less `all`. Every other field is passed over. More architectures than
+// the bound, or a word outside what an index's path may hold, refuses the
+// file.
+func ParseRelease(r io.Reader) ([]string, error) {
+	reader := bufio.NewScanner(r)
+	reader.Buffer(make([]byte, 0, 4096), mostIndexLine)
+	var arches []string
+	for reader.Scan() {
+		listed, found := strings.CutPrefix(reader.Text(), "Architectures:")
+		if !found {
+			continue
+		}
+		arches = arches[:0]
+		for _, arch := range strings.Fields(listed) {
+			switch {
+			case !aptWord.MatchString(arch):
+				return nil, errUnreadable
+			case arch == "all" || slices.Contains(arches, arch):
+			case len(arches) >= mostArchitectures:
+				return nil, errTooLarge
+			default:
+				arches = append(arches, arch)
+			}
+		}
+	}
+	if err := reader.Err(); err != nil {
+		if errors.Is(err, bufio.ErrTooLong) || errors.Is(err, errTooLarge) {
+			return nil, errTooLarge
+		}
+		return nil, err
+	}
+	return arches, nil
+}
+
 // read fetches and parses one index file.
 func (a *AptIndexes) read(ctx context.Context, at string, compressed bool) (map[string]string, error) {
+	body, err := a.open(ctx, at)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = body.Close() }()
+	reader := io.Reader(&bounded{r: body, left: mostIndexBytes})
+	if compressed {
+		unpacked, err := gzip.NewReader(reader)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %s: %w", ErrUnaskable, at, err)
+		}
+		defer func() { _ = unpacked.Close() }()
+		reader = &bounded{r: unpacked, left: mostIndexBytes}
+	}
+	newest, err := ParsePackages(reader)
+	switch {
+	case errors.Is(err, errTooLarge), errors.Is(err, errUnreadable):
+		return nil, fmt.Errorf("%w: %s: %w", ErrUnaskable, at, err)
+	case err != nil:
+		// Cut off part way: the repository stopped answering.
+		return nil, fmt.Errorf("%w: %s: %w", ErrNotAnswering, at, err)
+	}
+	return newest, nil
+}
+
+// open fetches one file of a repository and answers its body, classifying a
+// refusal as Newest does.
+func (a *AptIndexes) open(ctx context.Context, at string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, at, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s: %w", ErrUnaskable, at, err)
@@ -203,33 +311,20 @@ func (a *AptIndexes) read(ctx context.Context, at string, compressed bool) (map[
 		}
 		return nil, err
 	}
-	defer func() { _ = resp.Body.Close() }()
+	var refused error
 	switch {
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
-		return nil, ErrUnknown
+		refused = ErrUnknown
 	case resp.StatusCode == http.StatusTooManyRequests, resp.StatusCode >= 500:
-		return nil, fmt.Errorf("%w: %s answered %s", ErrNotAnswering, at, resp.Status)
+		refused = fmt.Errorf("%w: %s answered %s", ErrNotAnswering, at, resp.Status)
 	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("%w: %s answered %s", ErrUnaskable, at, resp.Status)
+		refused = fmt.Errorf("%w: %s answered %s", ErrUnaskable, at, resp.Status)
 	}
-	body := io.Reader(&bounded{r: resp.Body, left: mostIndexBytes})
-	if compressed {
-		unpacked, err := gzip.NewReader(body)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %s: %w", ErrUnaskable, at, err)
-		}
-		defer func() { _ = unpacked.Close() }()
-		body = &bounded{r: unpacked, left: mostIndexBytes}
+	if refused != nil {
+		_ = resp.Body.Close()
+		return nil, refused
 	}
-	newest, err := ParsePackages(body)
-	switch {
-	case errors.Is(err, errTooLarge), errors.Is(err, errUnreadable):
-		return nil, fmt.Errorf("%w: %s: %w", ErrUnaskable, at, err)
-	case err != nil:
-		// Cut off part way: the repository stopped answering.
-		return nil, fmt.Errorf("%w: %s: %w", ErrNotAnswering, at, err)
-	}
-	return newest, nil
+	return resp.Body, nil
 }
 
 // errTooLarge says an index passed one of its bounds.

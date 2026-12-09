@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -85,7 +86,6 @@ func TestWhereADebianPackageIsAskedAboutIsReadFromWhatItsBuildStated(t *testing.
 		t.Errorf("read %q in %+v", name, index)
 	}
 	for _, refused := range []struct{ why, purl, repository, suite string }{
-		{"no architecture", "pkg:deb/docker/containerd.io@1.7.27-1", "https://download.docker.com/linux/debian", "bookworm/stable"},
 		{"another type", "pkg:rpm/docker/containerd.io@1.7.27-1?arch=x86_64", "https://download.docker.com/linux/debian", "bookworm/stable"},
 		{"plain http", "pkg:deb/docker/containerd.io@1.7.27-1?arch=amd64", "http://download.docker.com/linux/debian", "bookworm/stable"},
 		{"a user", "pkg:deb/docker/containerd.io@1.7.27-1?arch=amd64", "https://me:secret@download.docker.com/linux/debian", "bookworm/stable"},
@@ -104,7 +104,7 @@ func TestWhereADebianPackageIsAskedAboutIsReadFromWhatItsBuildStated(t *testing.
 
 // The architecture is the package identifier's qualifier, else a second word
 // of the comment, as an apt source line states it. A comment of any other
-// shape states none, and a package stating none anywhere is not asked about.
+// shape states none, and is never refused for it.
 func TestADebianPackagesArchitectureIsItsQualifierElseItsSuitesSecondWord(t *testing.T) {
 	const (
 		bare    = "pkg:deb/docker/containerd.io@1.7.27-1"
@@ -133,8 +133,9 @@ func TestADebianPackagesArchitectureIsItsQualifierElseItsSuitesSecondWord(t *tes
 		{"a comment of three words", "trixie/stable amd64 extra"},
 		{"an architecture outside apt's characters", "trixie/stable amd64/.."},
 	} {
-		if _, _, err := currency.AptSourceOf(bare, docker, c.suite); !errors.Is(err, currency.ErrUnaskable) {
-			t.Errorf("%s: read as askable (%v)", c.why, err)
+		index, _, err := currency.AptSourceOf(bare, docker, c.suite)
+		if err != nil || index.Arch != "" || index.Suite != "trixie" || index.Component != "stable" {
+			t.Errorf("%s: read %+v (%v), want trixie/stable stating no architecture", c.why, index, err)
 		}
 	}
 }
@@ -322,9 +323,16 @@ func TestAPackageFromAThirdPartyAptRepositoryIsAskedAboutInItsIndexOnceAPass(t *
 		if _, err := r.Once(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		// The compressed index first, then the plain one: one index read.
-		if len(repo.asked) != 2 {
-			t.Errorf("the repository was asked for %v, want its index once", repo.asked)
+		// The compressed index first, then the plain one, for each index
+		// read: the architecture's, and `binary-all` for the package the
+		// architecture's does not list.
+		if want := []string{
+			"/linux/debian/dists/bookworm/stable/binary-amd64/Packages.gz",
+			"/linux/debian/dists/bookworm/stable/binary-amd64/Packages",
+			"/linux/debian/dists/bookworm/stable/binary-all/Packages.gz",
+			"/linux/debian/dists/bookworm/stable/binary-all/Packages",
+		}; !slices.Equal(repo.asked, want) {
+			t.Errorf("the repository was asked for %v, want each index once", repo.asked)
 		}
 		got := read(t, db)
 		for purl, want := range map[string]string{
@@ -433,9 +441,11 @@ func TestADebianPackageNothingCanAskAboutIsReportedUnreadable(t *testing.T) {
 		server := httptest.NewTLSServer(http.HandlerFunc((&apt{}).handler))
 		defer server.Close()
 		r, w := seedDebs(t, db, server, []deb{
-			// No architecture stated anywhere.
-			{"pkg:deb/docker/containerd.io@1.7.27-1", docker, "bookworm/stable"},
+			{"pkg:deb/docker/containerd.io@1.7.27-1?arch=amd64%2F..", docker, "bookworm/stable"},
 			{"pkg:deb/docker/docker-ce@5:28.0.0-1?arch=amd64", docker, "bookworm/stable"},
+			// No architecture stated anywhere, and no Release file to list
+			// the suite's.
+			{"pkg:deb/docker/docker-compose-plugin@2.30.0-1", docker, "bookworm/stable"},
 		})
 		if _, err := r.Once(t.Context()); err != nil {
 			t.Fatal(err)
@@ -449,10 +459,176 @@ func TestADebianPackageNothingCanAskAboutIsReportedUnreadable(t *testing.T) {
 			why[row.Purl] = row.Why
 		}
 		if why["pkg:deb/docker/containerd.io@1.7.27-1"] != currency.WhyUnreadable {
-			t.Errorf("a package stating no architecture is reported %q, want unreadable", why["pkg:deb/docker/containerd.io@1.7.27-1"])
+			t.Errorf("a package stating an architecture outside apt's characters is reported %q, want unreadable",
+				why["pkg:deb/docker/containerd.io@1.7.27-1"])
+		}
+		if why["pkg:deb/docker/docker-compose-plugin@2.30.0-1"] != currency.WhyUnknown {
+			t.Errorf("a package stating no architecture in a suite listing none is reported %q, want unknown",
+				why["pkg:deb/docker/docker-compose-plugin@2.30.0-1"])
 		}
 		if why["pkg:deb/docker/docker-ce@5:28.0.0-1"] != currency.WhyUnknown {
 			t.Errorf("a package its repository serves no index for is reported %q, want unknown", why["pkg:deb/docker/docker-ce@5:28.0.0-1"])
 		}
 	})
+}
+
+// release is a suite's Release file listing the architectures given.
+func release(arches string) string {
+	return "Origin: Docker\nSuite: bookworm\nArchitectures: " + arches + "\nComponents: stable\n" +
+		"SHA256:\n 0123 456 stable/binary-amd64/Packages\n"
+}
+
+// A package stating no architecture is read from every architecture its
+// suite's Release file lists and from `binary-all`, and takes the lowest of
+// their newest versions, which every architecture has or has passed. A suite
+// with no Release file asks about it in no index.
+func TestAPackageStatingNoArchitectureTakesTheLowestNewestOfItsSuitesArchitectures(t *testing.T) {
+	const dists = "/linux/debian/dists/bookworm/"
+	for _, c := range []struct {
+		why   string
+		serve map[string]string
+		want  string
+	}{
+		{"agreeing architectures", map[string]string{
+			dists + "Release":                      release("amd64 arm64"),
+			dists + "stable/binary-amd64/Packages": "Package: containerd.io\nVersion: 1.7.28-1\n",
+			dists + "stable/binary-arm64/Packages": "Package: containerd.io\nVersion: 1.7.28-1\n",
+		}, "1.7.28-1"},
+		{"architectures released apart", map[string]string{
+			dists + "Release":                      release("amd64 arm64 all"),
+			dists + "stable/binary-amd64/Packages": "Package: containerd.io\nVersion: 1.7.29-1\n",
+			dists + "stable/binary-arm64/Packages": "Package: containerd.io\nVersion: 1.7.28-1\n",
+		}, "1.7.28-1"},
+		{"an architecture not listing it", map[string]string{
+			dists + "Release":                      release("amd64 arm64"),
+			dists + "stable/binary-amd64/Packages": "Package: containerd.io\nVersion: 1.7.29-1\n",
+			dists + "stable/binary-arm64/Packages": "Package: runc\nVersion: 1.2.0-1\n",
+		}, "1.7.29-1"},
+		{"only in binary-all", map[string]string{
+			dists + "InRelease":                    release("amd64"),
+			dists + "stable/binary-amd64/Packages": "Package: runc\nVersion: 1.2.0-1\n",
+			dists + "stable/binary-all/Packages":   "Package: containerd.io\nVersion: 1.7.28-1\n",
+		}, "1.7.28-1"},
+		{"no Release file", map[string]string{
+			dists + "stable/binary-amd64/Packages": "Package: containerd.io\nVersion: 1.7.28-1\n",
+		}, ""},
+	} {
+		t.Run(c.why, func(t *testing.T) {
+			dbtest.Each(t, func(t *testing.T, db *database.DB) {
+				repo := &apt{serve: c.serve}
+				server := httptest.NewTLSServer(http.HandlerFunc(repo.handler))
+				defer server.Close()
+				r, _ := seedDebs(t, db, server, []deb{
+					{"pkg:deb/docker/containerd.io@1.7.27-1", docker, "bookworm/stable"},
+				})
+				if _, err := r.Once(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+				row := read(t, db)["pkg:deb/docker/containerd.io@1.7.27-1"]
+				got := "none"
+				if row.Version != nil {
+					got = *row.Version
+				}
+				switch {
+				case row.Checked == nil:
+					t.Error("the package was left unasked")
+				case c.want == "" && row.Version != nil:
+					t.Errorf("recorded %s, want no version", got)
+				case c.want != "" && (row.Version == nil || *row.Version != c.want):
+					t.Errorf("recorded %s, want %s", got, c.want)
+				}
+				if c.want == "" {
+					for _, path := range repo.asked {
+						if strings.Contains(path, "/binary-") {
+							t.Errorf("an index was read with no architecture listed: %s", path)
+						}
+					}
+				}
+			})
+		})
+	}
+}
+
+// A package stating its architecture is read from that architecture's index,
+// else from `binary-all`, never from another architecture's.
+func TestAPackageStatingItsArchitectureIsReadFromItsIndexElseBinaryAll(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		const dists = "/linux/debian/dists/bookworm/"
+		repo := &apt{serve: map[string]string{
+			dists + "Release":                      release("amd64 arm64"),
+			dists + "stable/binary-amd64/Packages": "Package: runc\nVersion: 1.2.0-1\n",
+			dists + "stable/binary-arm64/Packages": "Package: containerd.io\nVersion: 1.7.29-1\n",
+			dists + "stable/binary-all/Packages":   "Package: containerd.io\nVersion: 1.7.28-1\n",
+		}}
+		server := httptest.NewTLSServer(http.HandlerFunc(repo.handler))
+		defer server.Close()
+		r, _ := seedDebs(t, db, server, []deb{
+			{"pkg:deb/docker/containerd.io@1.7.27-1?arch=amd64", docker, "bookworm/stable"},
+		})
+		if _, err := r.Once(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if row := read(t, db)["pkg:deb/docker/containerd.io@1.7.27-1"]; row.Version == nil || *row.Version != "1.7.28-1" {
+			t.Errorf("recorded %v, want binary-all's 1.7.28-1", row.Version)
+		}
+		for _, path := range repo.asked {
+			if strings.Contains(path, "binary-arm64") || strings.HasSuffix(path, "Release") {
+				t.Errorf("read %s for a package stating amd64", path)
+			}
+		}
+	})
+}
+
+// A package of architecture `all` is read from `binary-all` and from each
+// architecture its suite lists, since a repository may list it only there.
+func TestAPackageOfArchitectureAllIsReadWhereverItsRepositoryListsIt(t *testing.T) {
+	const dists = "/linux/debian/dists/bookworm/"
+	for why, serve := range map[string]map[string]string{
+		"under each architecture": {
+			dists + "Release":                      release("amd64 arm64"),
+			dists + "stable/binary-amd64/Packages": "Package: docker-ce-rootless-extras\nVersion: 5:28.0.1-1\n",
+			dists + "stable/binary-arm64/Packages": "Package: docker-ce-rootless-extras\nVersion: 5:28.0.1-1\n",
+		},
+		"in binary-all with no Release file": {
+			dists + "stable/binary-all/Packages": "Package: docker-ce-rootless-extras\nVersion: 5:28.0.1-1\n",
+		},
+	} {
+		t.Run(why, func(t *testing.T) {
+			dbtest.Each(t, func(t *testing.T, db *database.DB) {
+				server := httptest.NewTLSServer(http.HandlerFunc((&apt{serve: serve}).handler))
+				defer server.Close()
+				r, _ := seedDebs(t, db, server, []deb{
+					{"pkg:deb/docker/docker-ce-rootless-extras@5:28.0.0-1?arch=all", docker, "bookworm/stable"},
+				})
+				if _, err := r.Once(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+				if row := read(t, db)["pkg:deb/docker/docker-ce-rootless-extras@5:28.0.0-1"]; row.Version == nil ||
+					*row.Version != "5:28.0.1-1" {
+					t.Errorf("recorded %v, want 5:28.0.1-1", row.Version)
+				}
+			})
+		})
+	}
+}
+
+// A Release file is a third party's document: the architectures it lists are
+// bounded in number and in the characters an index's path may hold.
+func TestASuitesArchitecturesAreBoundedAndReadFromItsReleaseFile(t *testing.T) {
+	arches, err := currency.ParseRelease(strings.NewReader(release("amd64 all arm64 amd64")))
+	if err != nil || !slices.Equal(arches, []string{"amd64", "arm64"}) {
+		t.Errorf("read %v (%v), want amd64 and arm64", arches, err)
+	}
+	var many []string
+	for i := range 17 {
+		many = append(many, fmt.Sprintf("arch%d", i))
+	}
+	for why, listed := range map[string]string{
+		"more architectures than the bound": strings.Join(many, " "),
+		"a word naming another place":       "amd64 ../x",
+	} {
+		if _, err := currency.ParseRelease(strings.NewReader(release(listed))); err == nil {
+			t.Errorf("%s: read", why)
+		}
+	}
 }

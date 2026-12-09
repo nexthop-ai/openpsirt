@@ -24,6 +24,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/outward"
 	"github.com/nexthop-ai/openpsirt/internal/queue"
 	"github.com/nexthop-ai/openpsirt/internal/setting"
+	"github.com/nexthop-ai/openpsirt/internal/vercmp"
 )
 
 // StaleAfter is how long an answer stands before it is asked again.
@@ -262,7 +263,8 @@ func (r *Refresher) Once(ctx context.Context) (int, error) {
 	answered := map[string]Latest{}
 	// What each apt index answered, read once a pass however many of its
 	// packages are due: the newest version of each package it lists, or the
-	// refusal that stands for all of them.
+	// refusal that stands for all of them. A suite's Release file is held
+	// under the suite with no component, which no index has.
 	indexes := map[AptIndex]aptAnswer{}
 	asked, at := 0, 0
 	renewal := queue.NewRenewal(func(ctx context.Context) (bool, error) {
@@ -548,14 +550,27 @@ func aptStatedOf(ctx context.Context, db bun.IDB, ids []int64) (map[int64]aptSta
 	return out, nil
 }
 
-// aptAnswer is what one apt index said in a pass.
+// aptAnswer is what one apt index, or one suite's Release file, said in a
+// pass.
 type aptAnswer struct {
 	newest map[string]string
+	arches []string
 	err    error
 }
 
 // aptLatest is the newest version of one Debian package its own apt
-// repository lists, reading the repository's index at most once a pass.
+// repository lists, reading each of the repository's files at most once a
+// pass.
+//
+// A package stating its architecture is read from that architecture's index,
+// else from `binary-all`, which holds what is the same on every architecture
+// and which some repositories list nowhere else. A package stating none is
+// read from every architecture its suite's Release file lists and from
+// `binary-all`, and takes the lowest of their newest versions: every
+// architecture has that version or a later one, wherever the image runs. A
+// package of architecture `all` is read the same way, since a repository may
+// list one under each architecture and serve no `binary-all`, and from
+// `binary-all` alone where its suite has no Release file.
 func (r *Refresher) aptLatest(ctx context.Context, stated aptStated,
 	indexes map[AptIndex]aptAnswer) (Latest, error) {
 
@@ -563,20 +578,59 @@ func (r *Refresher) aptLatest(ctx context.Context, stated aptStated,
 	if err != nil {
 		return Latest{}, err
 	}
-	answer, read := indexes[index]
-	if !read {
-		answer.newest, answer.err = r.Apt.Newest(ctx, index)
-		indexes[index] = answer
-		background.Pause(ctx, r.Pause)
+	var arches []string
+	if index.Arch == "" || index.Arch == "all" {
+		suite := AptIndex{Repository: index.Repository, Suite: index.Suite}
+		release, read := indexes[suite]
+		if !read {
+			release.arches, release.err = r.Apt.Architectures(ctx, suite)
+			indexes[suite] = release
+			background.Pause(ctx, r.Pause)
+		}
+		switch {
+		case errors.Is(release.err, ErrUnknown) && index.Arch == "":
+			return Latest{}, fmt.Errorf("%w: %s states no architecture, and its suite lists none",
+				ErrUnaskable, stated.Purl)
+		case errors.Is(release.err, ErrUnknown):
+		case release.err != nil:
+			return Latest{}, release.err
+		}
+		arches = release.arches
+	} else {
+		arches = []string{index.Arch}
 	}
-	if answer.err != nil {
-		return Latest{}, answer.err
+
+	var lowest string
+	for _, arch := range slices.Concat(arches, []string{"all"}) {
+		one := index
+		one.Arch = arch
+		answer, read := indexes[one]
+		if !read {
+			answer.newest, answer.err = r.Apt.Newest(ctx, one)
+			indexes[one] = answer
+			background.Pause(ctx, r.Pause)
+		}
+		if errors.Is(answer.err, ErrUnknown) {
+			continue
+		}
+		if answer.err != nil {
+			return Latest{}, answer.err
+		}
+		version, listed := answer.newest[name]
+		if !listed {
+			continue
+		}
+		if n, ok := vercmp.Order(vercmp.Debian, version, lowest); lowest == "" || (ok && n < 0) {
+			lowest = version
+		}
+		if index.Arch != "" && index.Arch != "all" {
+			break
+		}
 	}
-	version, listed := answer.newest[name]
-	if !listed {
+	if lowest == "" {
 		return Latest{}, ErrUnknown
 	}
-	return Latest{Version: version}, nil
+	return Latest{Version: lowest}, nil
 }
 
 // carried is the condition that some build still carries a component: an open
