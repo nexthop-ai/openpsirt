@@ -3681,7 +3681,21 @@ has announced, and a public index records every request made of it.</p>
 </tr>
 </tbody>
 </table>
-<p>Nothing else is reached, and a redirect is not followed. A distribution
+<p>A Debian package installed from a third-party apt repository is asked about in
+that repository's own index, where the inventory states the repository: a
+CycloneDX <code>distribution</code> reference on the package, its suite and component in
+the comment, and the package identifier's <code>arch</code> qualifier, else an
+architecture after a space in the comment, <code>bookworm/stable amd64</code>. A package
+stating its architecture is read from that architecture's index, else from
+<code>binary-all</code>. A package stating none is read from every architecture the
+suite's <code>Release</code> file lists and from <code>binary-all</code>, and the lowest of their
+newest versions is taken. Each index, <code>dists/&lt;suite&gt;/&lt;component&gt;/binary-&lt;arch&gt;/Packages.gz</code>
+or <code>Packages</code>, is read once a pass and names no package. The host is the one the inventory names, so
+nothing inside this network and nothing in <code>OPENPSIRT_OUTBOUND_EXCLUDED</code> is
+reached; it is fetched over https, and its signature is not checked. Where a
+finding under the package waits on the package, a newer version listed there
+is the fix to take, from the build's next scan.</p>
+<p>Nothing else is reached, and a redirect is not followed. A distribution's own
 package is never asked about, and nor is a component no current build carries:
 it keeps the answer it last had.</p>
 <p>Where egress is restricted, allow the hosts for the ecosystems your builds
@@ -3830,8 +3844,9 @@ request per name asked, and nothing about a build, a component or a product.</p>
 </tbody>
 </table>
 <h2 id="outbound-exclusions">Outbound exclusions<a class="headerlink" href="#outbound-exclusions" title="Permanent link">&para;</a></h2>
-<p>Two fetches go to hosts somebody else chose: the repository a patch link names,
-and the directory and documents a supplier's description names. Both refuse
+<p>Three fetches go to hosts somebody else chose: the repository a patch link
+names, the directory and documents a supplier's description names, and the apt
+repository an inventory names for a Debian package. All three refuse
 loopback, private, link-local and shared address space regardless. An internal
 service on a public address or behind a public name is kept out by this list
 alone.</p>
