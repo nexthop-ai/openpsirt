@@ -176,7 +176,8 @@ func issueDocument(ctx context.Context, in core.Deps, subject access.Subject,
 			fmt.Fprintf(&out, ", due %s", row.DueAt.UTC().Format(time.DateOnly))
 		}
 		if row.FixedIn != "" {
-			fmt.Fprintf(&out, ", fixed upstream in %s", markdown.Literal(row.FixedIn))
+			fmt.Fprintf(&out, ", fixed upstream in %s",
+				markdown.Literal(strings.TrimSpace(row.FixedPackage+" "+row.FixedIn)))
 		}
 		out.WriteString("\n")
 	}

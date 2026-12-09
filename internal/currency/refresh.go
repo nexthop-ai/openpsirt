@@ -4,11 +4,14 @@
 package currency
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,8 +21,10 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/bound"
 	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/markdown"
+	"github.com/nexthop-ai/openpsirt/internal/outward"
 	"github.com/nexthop-ai/openpsirt/internal/queue"
 	"github.com/nexthop-ai/openpsirt/internal/setting"
+	"github.com/nexthop-ai/openpsirt/internal/vercmp"
 )
 
 // StaleAfter is how long an answer stands before it is asked again.
@@ -83,6 +88,9 @@ type Refresher struct {
 	// The zero value holds nothing back, which is a deployment that has
 	// configured no publisher and scanned nothing published under a namespace.
 	Ours Ours
+	// Apt reads a third-party apt repository's index, or nil where none is
+	// read, which leaves every Debian package out of the pass.
+	Apt *AptIndexes
 	// leases is how the replicas decide which of them asks. replica names this
 	// one in the lease it takes, and interval is how long it is taken for —
 	// remembered by Run so the pass can take it again as it goes rather than
@@ -97,10 +105,15 @@ type Refresher struct {
 //
 // The name identifies this replica in the lease. Every replica runs this pass,
 // and only the one holding the lease asks anything.
-func NewRefresher(db *bun.DB, logger *slog.Logger, replica string, ours Ours) *Refresher {
+//
+// A Debian package's own apt repository is reached anywhere outside this
+// network and outside what excluded names, because an inventory chose it
+// (REQ-69).
+func NewRefresher(db *bun.DB, logger *slog.Logger, replica string, ours Ours,
+	excluded outward.Excluded) *Refresher {
 	client := New()
 	return &Refresher{
-		db: db, Index: client.For, logger: logger,
+		db: db, Index: client.For, Apt: NewAptIndexes(excluded), logger: logger,
 		leases: queue.NewLeases(db), replica: replica,
 		Pause: betweenAsks, Now: time.Now, Ours: ours,
 	}
@@ -199,6 +212,18 @@ func (r *Refresher) enabled(ctx context.Context) (bool, error) {
 type stale struct {
 	ID   int64  `bun:"id"`
 	Purl string `bun:"purl"`
+	// apt is where a Debian package says it was installed from: the newest
+	// open node's identifier, apt repository and suite. Empty for every
+	// other component.
+	apt aptStated
+}
+
+// aptStated is what one node states of where a Debian package came from.
+type aptStated struct {
+	ComponentID int64  `bun:"component_id"`
+	Purl        string `bun:"purl"`
+	Repository  string `bun:"apt_repository"`
+	Suite       string `bun:"apt_suite"`
 }
 
 // Once asks about one slice of components and records what came back.
@@ -212,7 +237,14 @@ func (r *Refresher) Once(ctx context.Context) (int, error) {
 	// window full of never-asked components from an index this deployment
 	// cannot reach does not hold back every other ecosystem behind it.
 	failing := map[string]bool{}
-	due, err := r.due(ctx, failing)
+	if r.Apt == nil {
+		failing[aptEcosystem] = true
+	}
+	// The apt repositories and suites with an index that had a bad day this
+	// pass, as an ecosystem's index failing is: every repository is its own
+	// host, so one failing leaves the others asked.
+	failingApt := map[aptSource]bool{}
+	due, err := r.due(ctx, failing, failingApt)
 	if err != nil {
 		return 0, err
 	}
@@ -229,6 +261,11 @@ func (r *Refresher) Once(ctx context.Context) (int, error) {
 	// and the question is about the package, so every version in the window
 	// takes the one answer rather than asking the same name again.
 	answered := map[string]Latest{}
+	// What each apt index answered, read once a pass however many of its
+	// packages are due: the newest version of each package it lists, or the
+	// refusal that stands for all of them. A suite's Release file is held
+	// under the suite with no component, which no index has.
+	indexes := map[AptIndex]aptAnswer{}
 	asked, at := 0, 0
 	renewal := queue.NewRenewal(func(ctx context.Context) (bool, error) {
 		return r.asking(ctx, r.interval)
@@ -285,6 +322,39 @@ func (r *Refresher) Once(ctx context.Context) (int, error) {
 			if err := r.forget(ctx, component.ID); err != nil {
 				return asked, err
 			}
+			continue
+		}
+
+		if component.apt.Repository != "" {
+			latest, err := r.aptLatest(ctx, component.apt, indexes)
+			if err != nil && !errors.Is(err, ErrUnknown) && !errors.Is(err, ErrUnaskable) {
+				if ctx.Err() != nil {
+					return asked, nil
+				}
+				// A bad day at a repository leaves its packages due for the
+				// next pass, as a failing index does its ecosystem, and the
+				// window is read again without them.
+				r.logger.Warn("an apt repository did not answer",
+					"package", component.Purl, "error", err)
+				failingApt[aptSource{component.apt.Repository, component.apt.Suite}] = true
+				if left := MostPerPass - at; left > 0 {
+					if due, err = r.due(ctx, failing, failingApt); err != nil {
+						return asked, err
+					}
+					if len(due) > left {
+						due = due[:left]
+					}
+				}
+				continue
+			}
+			if errors.Is(err, ErrUnaskable) {
+				r.logger.Warn("an apt repository will not answer about this package",
+					"package", component.Purl, "error", err)
+			}
+			if err := r.record(ctx, component.ID, latest); err != nil {
+				return asked, err
+			}
+			asked++
 			continue
 		}
 
@@ -345,7 +415,7 @@ func (r *Refresher) Once(ctx context.Context) (int, error) {
 				"ecosystem", ecosystem, "package", name, "error", err)
 			failing[ecosystem] = true
 			if left := MostPerPass - at; left > 0 {
-				if due, err = r.due(ctx, failing); err != nil {
+				if due, err = r.due(ctx, failing, failingApt); err != nil {
 					return asked, err
 				}
 				if len(due) > left {
@@ -371,9 +441,12 @@ func (r *Refresher) Once(ctx context.Context) (int, error) {
 // Ordered oldest first, with never-asked before everything, so a first run
 // works through the list rather than circling the same slice of it.
 //
-// An ecosystem whose index failed earlier in the pass is left out, and so is a
-// component no build carries any longer: its last answer stays as it was.
-func (r *Refresher) due(ctx context.Context, failing map[string]bool) ([]stale, error) {
+// An ecosystem whose index failed earlier in the pass is left out, as is a
+// Debian package an open node states a failing apt repository and suite for,
+// and a component no build carries any longer: its last answer stays as it
+// was.
+func (r *Refresher) due(ctx context.Context, failing map[string]bool,
+	failingApt map[aptSource]bool) ([]stale, error) {
 	var rows []stale
 	err := r.db.NewSelect().
 		TableExpr(`"component" AS "c"`).
@@ -383,6 +456,23 @@ func (r *Refresher) due(ctx context.Context, failing map[string]bool) ([]stale, 
 		Where(carried).
 		WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 			return askableExcept(q, failing)
+		}).
+		Apply(func(q *bun.SelectQuery) *bun.SelectQuery {
+			if len(failingApt) == 0 {
+				return q
+			}
+			// Sorted, so one set of sources is one statement.
+			sources := slices.SortedFunc(maps.Keys(failingApt), func(a, b aptSource) int {
+				return cmp.Or(cmp.Compare(a.repository, b.repository), cmp.Compare(a.suite, b.suite))
+			})
+			pairs := make([]string, 0, len(sources))
+			args := make([]any, 0, 2*len(sources))
+			for _, source := range sources {
+				pairs = append(pairs, `("fn"."apt_repository" = ? AND "fn"."apt_suite" = ?)`)
+				args = append(args, source.repository, source.suite)
+			}
+			return q.Where(`NOT EXISTS (SELECT 1 FROM "graph_node" AS "fn" WHERE "fn"."component_id" = "c"."id"`+
+				` AND "fn"."closed_scan_id" IS NULL AND (`+strings.Join(pairs, " OR ")+`))`, args...)
 		}).
 		// Never asked, or asked long enough ago — where "long enough" depends
 		// on whether we got an answer. A version we have goes stale in a day;
@@ -401,7 +491,148 @@ func (r *Refresher) due(ctx context.Context, failing map[string]bool) ([]stale, 
 	if err != nil {
 		return nil, fmt.Errorf("read what has not been asked about lately: %w", err)
 	}
+	if failing[aptEcosystem] {
+		return rows, nil
+	}
+	var debs []int64
+	for _, row := range rows {
+		if strings.HasPrefix(strings.ToLower(row.Purl), "pkg:"+aptEcosystem+"/") {
+			debs = append(debs, row.ID)
+		}
+	}
+	stated, err := aptStatedOf(ctx, r.db, debs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i].apt = stated[rows[i].ID]
+	}
 	return rows, nil
+}
+
+// aptSource is an apt repository and the suite and component in it, as a node
+// states them.
+type aptSource struct{ repository, suite string }
+
+// aptEcosystem is the package type whose packages are asked about through
+// the apt repository they state, rather than through an index of the
+// ecosystem's own.
+const aptEcosystem = "deb"
+
+// aptStatedOf is, for each component, where its newest open node says it was
+// installed from. A component no open node states a repository for is absent.
+func aptStatedOf(ctx context.Context, db bun.IDB, ids []int64) (map[int64]aptStated, error) {
+	out := map[int64]aptStated{}
+	err := database.IDsInBatches(ctx, ids, func(ctx context.Context, batch []int64) error {
+		var rows []aptStated
+		if err := db.NewSelect().
+			TableExpr(`"graph_node" AS "n"`).
+			ColumnExpr(`"n"."component_id" AS "component_id"`).
+			ColumnExpr(`COALESCE("n"."purl", '') AS "purl"`).
+			ColumnExpr(`"n"."apt_repository" AS "apt_repository"`).
+			ColumnExpr(`COALESCE("n"."apt_suite", '') AS "apt_suite"`).
+			Where(`"n"."component_id" IN (?)`, bun.List(batch)).
+			Where(`"n"."closed_scan_id" IS NULL`).
+			Where(`"n"."apt_repository" IS NOT NULL`).
+			// Oldest first, so the newest node is the one left.
+			OrderExpr(`"n"."id" ASC`).
+			Scan(ctx, &rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			out[row.ComponentID] = row
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read which apt repository each package came from: %w", err)
+	}
+	return out, nil
+}
+
+// aptAnswer is what one apt index, or one suite's Release file, said in a
+// pass.
+type aptAnswer struct {
+	newest map[string]string
+	arches []string
+	err    error
+}
+
+// aptLatest is the newest version of one Debian package its own apt
+// repository lists, reading each of the repository's files at most once a
+// pass.
+//
+// A package stating its architecture is read from that architecture's index,
+// else from `binary-all`, which holds what is the same on every architecture
+// and which some repositories list nowhere else. A package stating none is
+// read from every architecture its suite's Release file lists and from
+// `binary-all`, and takes the lowest of their newest versions: every
+// architecture has that version or a later one, wherever the image runs. A
+// package of architecture `all` is read the same way, since a repository may
+// list one under each architecture and serve no `binary-all`, and from
+// `binary-all` alone where its suite has no Release file.
+func (r *Refresher) aptLatest(ctx context.Context, stated aptStated,
+	indexes map[AptIndex]aptAnswer) (Latest, error) {
+
+	index, name, err := AptSourceOf(stated.Purl, stated.Repository, stated.Suite)
+	if err != nil {
+		return Latest{}, err
+	}
+	var arches []string
+	if index.Arch == "" || index.Arch == "all" {
+		suite := AptIndex{Repository: index.Repository, Suite: index.Suite}
+		release, read := indexes[suite]
+		if !read {
+			release.arches, release.err = r.Apt.Architectures(ctx, suite)
+			indexes[suite] = release
+			background.Pause(ctx, r.Pause)
+		}
+		switch {
+		case errors.Is(release.err, ErrUnknown) && index.Arch == "":
+			return Latest{}, fmt.Errorf("%w: %s states no architecture, and its suite lists none",
+				ErrUnaskable, stated.Purl)
+		case errors.Is(release.err, ErrUnknown):
+		case release.err != nil:
+			return Latest{}, release.err
+		}
+		arches = release.arches
+	} else {
+		arches = []string{index.Arch}
+	}
+
+	var lowest string
+	for _, arch := range slices.Concat(arches, []string{"all"}) {
+		one := index
+		one.Arch = arch
+		answer, read := indexes[one]
+		if !read {
+			answer.newest, answer.err = r.Apt.Newest(ctx, one)
+			indexes[one] = answer
+			background.Pause(ctx, r.Pause)
+		}
+		// `binary-all` is asked for on the chance it exists, so its absence
+		// leaves what the architectures answered standing.
+		if errors.Is(answer.err, ErrUnknown) || (arch == "all" && absent(answer.err)) {
+			continue
+		}
+		if answer.err != nil {
+			return Latest{}, answer.err
+		}
+		version, listed := answer.newest[name]
+		if !listed {
+			continue
+		}
+		if n, ok := vercmp.Order(vercmp.Debian, version, lowest); lowest == "" || (ok && n < 0) {
+			lowest = version
+		}
+		if index.Arch != "" && index.Arch != "all" {
+			break
+		}
+	}
+	if lowest == "" {
+		return Latest{}, ErrUnknown
+	}
+	return Latest{Version: lowest}, nil
 }
 
 // carried is the condition that some build still carries a component: an open
@@ -437,6 +668,16 @@ func askableExcept(q *bun.SelectQuery, except map[string]bool) *bun.SelectQuery 
 		}
 		q = q.WhereOr(`LOWER("c"."purl") LIKE ?`+database.LikeClause,
 			"pkg:"+database.LikeEscaped(each)+"/%")
+		some = true
+	}
+	// A Debian package is asked about only where a build carrying it states
+	// the apt repository it came from: the distribution's own packages state
+	// none, and are left out.
+	if !except[aptEcosystem] {
+		q = q.WhereOr(`(LOWER("c"."purl") LIKE ?`+database.LikeClause+
+			` AND EXISTS (SELECT 1 FROM "graph_node" AS "an" WHERE "an"."component_id" = "c"."id"`+
+			` AND "an"."closed_scan_id" IS NULL AND "an"."apt_repository" IS NOT NULL))`,
+			"pkg:"+aptEcosystem+"/%")
 		some = true
 	}
 	if !some {

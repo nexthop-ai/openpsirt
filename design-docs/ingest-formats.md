@@ -90,6 +90,7 @@ plugin's two encodings of one build to one build.
 | What a carried patch resolves | a pedigree patch naming the vulnerability | cannot be stated | cannot be stated |
 | Container image | `type` `container` | `primaryPackagePurpose` `CONTAINER` | `software_primaryPurpose` `container` |
 | What it is | `description` | `summary`, else `description` | `summary`, else `description` |
+| The apt repository a Debian package came from | the first `distribution` external reference carrying a comment, `suite/component` in it with an optional architecture after a space, on a `deb` package | not read | not read |
 
 | Rule | Reason |
 |---|---|

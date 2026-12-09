@@ -6,6 +6,7 @@ package graph_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -610,6 +611,52 @@ func TestABuildHoldsTheRepositoryItsNewestInventoryStates(t *testing.T) {
 			}
 			if got := held(); len(got) != step.want {
 				t.Errorf("after an inventory stating %q the build holds %q", step.described.Repository, got)
+			}
+		}
+	})
+}
+
+func TestABuildHoldsTheAptRepositoryItsNewestInventoryStates(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		held := func() [][2]string {
+			t.Helper()
+			var rows []struct {
+				Repository string `bun:"apt_repository"`
+				Suite      string `bun:"apt_suite"`
+			}
+			if err := f.db.NewSelect().TableExpr(`"graph_node" AS "n"`).
+				ColumnExpr(`"n"."apt_repository", "n"."apt_suite"`).
+				Where(`"n"."build_id" = ?`, f.buildID).Where(`"n"."closed_scan_id" IS NULL`).
+				Where(`"n"."apt_repository" IS NOT NULL`).Scan(ctx, &rows); err != nil {
+				t.Fatal(err)
+			}
+			var got [][2]string
+			for _, row := range rows {
+				got = append(got, [2]string{row.Repository, row.Suite})
+			}
+			return got
+		}
+		bare := graph.Described{Purl: "pkg:deb/docker/containerd.io@1.7.27-1", Name: "containerd.io", Version: "1.7.27-1"}
+		stating := bare
+		stating.AptRepository, stating.AptSuite = "https://me:secret@download.docker.com/linux/debian", " bookworm/stable "
+		for _, step := range []struct {
+			described graph.Described
+			want      [][2]string
+		}{
+			{bare, nil},
+			// Held without the credential, and trimmed.
+			{stating, [][2]string{{"https://download.docker.com/linux/debian", "bookworm/stable"}}},
+			{bare, nil},
+		} {
+			snap := graph.Snapshot{Root: root, Components: []graph.Described{step.described},
+				Dependencies: []graph.Dependency{{Parent: root, Child: step.described}}}
+			if _, err := fixtures.ApplyGraph(ctx, f.db, f.buildID, f.scan(t), snap); err != nil {
+				t.Fatal(err)
+			}
+			if got := held(); !slices.Equal(got, step.want) {
+				t.Errorf("after an inventory stating %q %q the build holds %q, want %q",
+					step.described.AptRepository, step.described.AptSuite, got, step.want)
 			}
 		}
 	})

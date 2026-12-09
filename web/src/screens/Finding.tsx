@@ -54,6 +54,7 @@ import {
 } from "../app/routes";
 import { useReseed } from "../ui/reseed";
 import { ACROSS, withoutAcross } from "./list";
+import { fixTaken } from "../ui/fixTaken";
 
 // One finding: what the issue is, how bad, what upstream has done, where it
 // sits, the evidence — and the working screen for deciding it, before and
@@ -516,7 +517,7 @@ export function Finding() {
               </b>
               {it.fixed_in && (
                 <>
-                  ; this issue is fixed in <b>{it.fixed_in}</b>
+                  ; this issue is fixed in <b>{fixTaken(it.fixed_in, it.fixed_package)}</b>
                 </>
               )}
               , so this upgrade didn't fix it.
@@ -528,7 +529,7 @@ export function Finding() {
               {it.fixed_in && (
                 <>
                   <span className="arrow">·</span>
-                  <span className="v need">{it.fixed_in} fixes it</span>
+                  <span className="v need">{fixTaken(it.fixed_in, it.fixed_package)} fixes it</span>
                 </>
               )}
             </div>
@@ -726,7 +727,8 @@ export function Finding() {
             {". "}
             {it.fix_state === "fixed" && it.fixed_in ? (
               <>
-                Fixed upstream in <span className="id">{it.fixed_in}</span>
+                Fixed upstream in{" "}
+                <span className="id">{fixTaken(it.fixed_in, it.fixed_package)}</span>
                 {it.fixed_at && <>, available since {on(it.fixed_at)}</>}.
               </>
             ) : it.fix_state === "unscheduled" ? (

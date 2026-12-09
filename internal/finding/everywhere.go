@@ -52,6 +52,9 @@ type Sighting struct {
 	Recorded bool
 	DueAt    *time.Time
 	FixedIn  string
+	// FixedPackage is the operating system package FixedIn is a version of,
+	// where the fix to take is a newer version of the installing package.
+	FixedPackage string
 }
 
 // Everywhere is every build that carries one issue, across every product the
@@ -126,6 +129,7 @@ func (s *Store) Everywhere(ctx context.Context, subject access.Subject,
 		Recorded    int        `bun:"recorded"`
 		DueAt       *time.Time `bun:"due_at"`
 		FixedIn     string     `bun:"fixed_in"`
+		Package     string     `bun:"fixed_package"`
 	}
 	sightings := narrow(s.db.NewSelect()).
 		Join(graph.StatedJoin("sn", `"f"."build_id"`, `"f"."component_id"`)).
@@ -143,7 +147,8 @@ func (s *Store) Everywhere(ctx context.Context, subject access.Subject,
 		// to the empty string first, a minimum answered "" whenever any
 		// occurrence stated no version — which reads as no fix known, about a
 		// group where one is.
-		ColumnExpr(`COALESCE(MIN(NULLIF("f"."fixed_in", '')), '') AS "fixed_in"`)
+		ColumnExpr(`COALESCE(` + FixedInAgreed(`MIN(NULLIF("f"."fixed_in", ''))`) + `, '') AS "fixed_in"`).
+		ColumnExpr(FixedPackageAgreed + ` AS "fixed_package"`)
 	// The decision state of each occurrence, the same counts the findings list
 	// carries and by the same conditions, so the two agree about what
 	// "agreed" means. Nothing here asks whether a decision is with its author,
@@ -172,12 +177,13 @@ func (s *Store) Everywhere(ctx context.Context, subject access.Subject,
 			Product: row.Product, ProductName: row.ProductName,
 			BranchOrTag: row.BranchOrTag, Variant: row.Variant,
 			Component: row.Component, Version: row.Version,
-			Occurrences: row.Occurrences,
-			State:       stateWord(row.Occurrences, row.Waiting, row.Approved, row.Lapsed),
-			Undisclosed: row.Private > 0,
-			Recorded:    row.Recorded > 0,
-			DueAt:       row.DueAt,
-			FixedIn:     row.FixedIn,
+			Occurrences:  row.Occurrences,
+			State:        stateWord(row.Occurrences, row.Waiting, row.Approved, row.Lapsed),
+			Undisclosed:  row.Private > 0,
+			Recorded:     row.Recorded > 0,
+			DueAt:        row.DueAt,
+			FixedIn:      row.FixedIn,
+			FixedPackage: row.Package,
 		})
 	}
 	// Ordered here as well as in the statement, so two engines that disagree

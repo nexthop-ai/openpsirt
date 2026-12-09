@@ -11,8 +11,11 @@ package finding
 // per component with everything open against it.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -47,6 +50,10 @@ type PlannedUpgrade struct {
 	// have.
 	From string
 	To   string
+	// Package is the operating system package To is a version of, where the
+	// fix to take is a newer version of the package that installed the
+	// components; empty where To is the components' own.
+	Package string
 	// Components are the names this upgrade covers, which is what makes a
 	// upgrade keyed on an upstream readable — somebody declaring a curl bump
 	// should see which packages it moves.
@@ -101,6 +108,7 @@ func (s *Store) PlannedUpgrades(ctx context.Context, subject access.Subject, sco
 		Upstream     string `bun:"upstream"`
 		From         string `bun:"shipped"`
 		To           string `bun:"fixed_in"`
+		Package      string `bun:"fixed_package"`
 		Issues       int    `bun:"issues"`
 		Occurrences  int    `bun:"places"`
 		Builds       int    `bun:"builds"`
@@ -128,6 +136,7 @@ func (s *Store) PlannedUpgrades(ctx context.Context, subject access.Subject, sco
 		ColumnExpr(PerFold(SourceName) + ` AS "upstream"`).
 		ColumnExpr(PerFold(SourceVersion) + ` AS "shipped"`).
 		ColumnExpr(`"f"."fixed_in" AS "fixed_in"`).
+		ColumnExpr(`"f"."fixed_package" AS "fixed_package"`).
 		ColumnExpr(`COUNT(DISTINCT "f"."vulnerability_id") AS "issues"`).
 		ColumnExpr(overParts.occurrences() + ` AS "places"`).
 		ColumnExpr(`COUNT(DISTINCT "f"."build_id") AS "builds"`).
@@ -157,7 +166,7 @@ func (s *Store) PlannedUpgrades(ctx context.Context, subject access.Subject, sco
 	for _, row := range rows {
 		upgrade := PlannedUpgrade{
 			Fold:     row.Fold,
-			Upstream: row.Upstream, From: row.From, To: row.To,
+			Upstream: row.Upstream, From: row.From, To: row.To, Package: row.Package,
 			Issues: row.Issues, Occurrences: row.Occurrences, Builds: row.Builds,
 			Urgency:   row.Urgency,
 			Exploited: row.Exploited == 1, Incident: row.Incident == 1,
@@ -232,7 +241,11 @@ func (s *Store) bumps(buildIDs []int64, visible []access.Visibility, filter Filt
 		ColumnExpr(`"f"."vulnerability_id"`).
 		ColumnExpr(`"f"."build_id"`).
 		ColumnExpr(`"f"."fixed_in"`).
-		GroupExpr(`"f"."component_id", "f"."vulnerability_id", "f"."build_id", "f"."fixed_in"`)
+		// The package a version is of, where it is one: the same version of
+		// two packages is two upgrades.
+		ColumnExpr(`COALESCE("f"."fixed_package", '') AS "fixed_package"`).
+		GroupExpr(`"f"."component_id", "f"."vulnerability_id", "f"."build_id", "f"."fixed_in"`).
+		GroupExpr(`COALESCE("f"."fixed_package", '')`)
 	if filter.PlannedUpgradeSort == PlannedUpgradesByDeadline {
 		// Under the column's own name, so the order reads the same.
 		inner = inner.ColumnExpr(openDue + ` AS "due_at"`)
@@ -240,7 +253,7 @@ func (s *Store) bumps(buildIDs []int64, visible []access.Visibility, filter Filt
 	return s.db.NewSelect().
 		TableExpr(`(?) AS "f"`, filter.asListed(s.db, inner, buildIDs, visible)).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
-		GroupExpr(FoldedOn + `, "f"."fixed_in"`)
+		GroupExpr(FoldedOn + `, "f"."fixed_in", "f"."fixed_package"`)
 }
 
 // pullersOf is how many things pull a component in, given the distinct
@@ -275,6 +288,7 @@ func (s *Store) namesIn(ctx context.Context, buildIDs []int64, visible []access.
 	var rows []struct {
 		Fold        string `bun:"fold"`
 		To          string `bun:"fixed_in"`
+		Package     string `bun:"fixed_package"`
 		Name        string `bun:"name"`
 		BranchOrTag string `bun:"branch_or_tag"`
 		Variant     string `bun:"variant"`
@@ -310,6 +324,7 @@ func (s *Store) namesIn(ctx context.Context, buildIDs []int64, visible []access.
 		Where(inFolds, args...).
 		Where(`"f"."fixed_in" IN (?)`, bun.List(distinct(versions))).
 		ColumnExpr(`"f"."fixed_in"`).
+		ColumnExpr(`COALESCE("f"."fixed_package", '') AS "fixed_package"`).
 		ColumnExpr(`"f"."component_id"`).
 		ColumnExpr(`"f"."build_id"`).
 		// The issue as well where the groups are restricted after grouping,
@@ -320,7 +335,8 @@ func (s *Store) namesIn(ctx context.Context, buildIDs []int64, visible []access.
 			}
 			return q
 		}).
-		GroupExpr(`"f"."component_id", "f"."build_id", "f"."fixed_in"`), buildIDs, visible)
+		GroupExpr(`"f"."component_id", "f"."build_id", "f"."fixed_in"`).
+		GroupExpr(`COALESCE("f"."fixed_package", '')`), buildIDs, visible)
 	q := s.db.NewSelect().
 		TableExpr(`(?) AS "f"`, under).
 		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
@@ -330,6 +346,7 @@ func (s *Store) namesIn(ctx context.Context, buildIDs []int64, visible []access.
 		Join(graph.StatedJoin("sn", `"f"."build_id"`, `"f"."component_id"`)).
 		ColumnExpr(FoldedOn + ` AS "fold"`).
 		ColumnExpr(`"f"."fixed_in" AS "fixed_in"`).
+		ColumnExpr(`"f"."fixed_package" AS "fixed_package"`).
 		// As the build last stated it, its open node else its latest: a
 		// list on a past day holds versions the build has since moved off,
 		// and the row's name can be another product's. Read per inner group
@@ -357,7 +374,7 @@ func (s *Store) namesIn(ctx context.Context, buildIDs []int64, visible []access.
 	seen := map[string]bool{}
 	in := map[string][]Build{}
 	for _, row := range rows {
-		at := row.Fold + "\x00" + row.To
+		at := row.Fold + "\x00" + row.To + "\x00" + row.Package
 		if !seen[at+"\x00c\x00"+row.Name] {
 			seen[at+"\x00c\x00"+row.Name] = true
 			named[at] = append(named[at], row.Name)
@@ -368,7 +385,7 @@ func (s *Store) namesIn(ctx context.Context, buildIDs []int64, visible []access.
 		}
 	}
 	for i := range upgrades {
-		at := upgrades[i].Fold + "\x00" + upgrades[i].To
+		at := upgrades[i].Fold + "\x00" + upgrades[i].To + "\x00" + upgrades[i].Package
 		upgrades[i].Components = named[at]
 		upgrades[i].In = in[at]
 	}
@@ -590,7 +607,7 @@ func PlannedUpgradeSortKeys() []PlannedUpgradeSortKey {
 // byBump is the order an upgrade list has unless somebody asks for another, and
 // the tie-break under every other order: two rows equal on the sorted column
 // must not swap between pages.
-const byBump = `"urgency" DESC, "issues" DESC, "upstream", "fixed_in", "fold"`
+const byBump = `"urgency" DESC, "issues" DESC, "upstream", "fixed_in", "fixed_package", "fold"`
 
 // plannedUpgradeSorted is how the planned-upgrade list is ordered.
 //
@@ -671,6 +688,7 @@ func (s *Store) readAboutPage(ctx context.Context, shipped namedComponents, ids 
 		ComponentID int64  `bun:"component_id"`
 		Issue       int64  `bun:"vulnerability_id"`
 		FixedIn     string `bun:"fixed_in"`
+		Package     string `bun:"fixed_package"`
 		Band        string `bun:"band"`
 	}
 	// Grouped to one row per issue and fix rather than per occurrence, because
@@ -681,8 +699,10 @@ func (s *Store) readAboutPage(ctx context.Context, shipped namedComponents, ids 
 		ColumnExpr(`"f"."component_id"`).
 		ColumnExpr(`"f"."vulnerability_id"`).
 		ColumnExpr(`COALESCE("f"."fixed_in", '') AS "fixed_in"`).
+		ColumnExpr(`COALESCE("f"."fixed_package", '') AS "fixed_package"`).
 		Where(`"f"."component_id" IN (?)`, bun.List(ids)).
-		GroupExpr(`"f"."component_id", "f"."vulnerability_id", COALESCE("f"."fixed_in", '')`)
+		GroupExpr(`"f"."component_id", "f"."vulnerability_id", COALESCE("f"."fixed_in", '')`).
+		GroupExpr(`COALESCE("f"."fixed_package", '')`)
 	query := s.db.NewSelect().
 		TableExpr(`(?) AS "f"`, filter.aboutPage(s.db, pairs, buildIDs, visible)).
 		Join(`JOIN "vulnerability" AS "v" ON "v"."id" = "f"."vulnerability_id"`).
@@ -690,17 +710,25 @@ func (s *Store) readAboutPage(ctx context.Context, shipped namedComponents, ids 
 		ColumnExpr(`"f"."component_id" AS "component_id"`).
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
 		ColumnExpr(`"f"."fixed_in" AS "fixed_in"`).
+		ColumnExpr(`"f"."fixed_package" AS "fixed_package"`).
 		ColumnExpr(rating.EffectiveExpr + ` AS "band"`).
 		// In one order on every read, so an unorderable set of upgrades comes
 		// back the same way twice.
-		OrderExpr(`"f"."component_id", "f"."vulnerability_id", "f"."fixed_in"`)
+		OrderExpr(`"f"."component_id", "f"."vulnerability_id", "f"."fixed_in", "f"."fixed_package"`)
 	if err := query.Scan(ctx, &rows); err != nil {
 		return nil, nil, fmt.Errorf("read where each component could go and how it was rated: %w", err)
 	}
 	bands := make(map[int64]map[string]int, len(ids))
 	rated := map[[2]int64]bool{}
-	per := map[int64][]namedFix{}
-	scheme := map[int64]vercmp.Scheme{}
+	// By component and the package a version is of: a newer version of the
+	// installing package is ordered by the Debian ordering, apart from the
+	// component's own versions.
+	type fixesOf struct {
+		component int64
+		pkg       string
+	}
+	per := map[fixesOf][]namedFix{}
+	scheme := map[fixesOf]vercmp.Scheme{}
 	for _, row := range rows {
 		if at := [2]int64{row.ComponentID, row.Issue}; !rated[at] {
 			rated[at] = true
@@ -719,13 +747,24 @@ func (s *Store) readAboutPage(ctx context.Context, shipped namedComponents, ids 
 		if len(versions) == 0 {
 			continue
 		}
-		per[row.ComponentID] = append(per[row.ComponentID],
-			namedFix{issue: row.Issue, versions: versions})
-		scheme[row.ComponentID] = vercmp.SchemeOf(graph.EcosystemOf(shipped.rows[row.ComponentID].Purl))
+		at := fixesOf{row.ComponentID, row.Package}
+		per[at] = append(per[at], namedFix{issue: row.Issue, versions: versions})
+		scheme[at] = vercmp.SchemeOf(graph.EcosystemOf(shipped.rows[row.ComponentID].Purl))
+		if row.Package != "" {
+			scheme[at] = vercmp.Debian
+		}
 	}
+	// The component's own versions first, then each package's, by name.
+	keys := slices.SortedFunc(maps.Keys(per), func(a, b fixesOf) int {
+		return cmp.Or(cmp.Compare(a.component, b.component), cmp.Compare(a.pkg, b.pkg))
+	})
 	upgrades := make(map[int64][]Candidate, len(per))
-	for component, found := range per {
-		upgrades[component] = candidatesFrom(found, scheme[component])
+	for _, at := range keys {
+		candidates := candidatesFrom(per[at], scheme[at])
+		for i := range candidates {
+			candidates[i].Package = at.pkg
+		}
+		upgrades[at.component] = append(upgrades[at.component], candidates...)
 	}
 	return upgrades, bands, nil
 }

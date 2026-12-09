@@ -94,6 +94,9 @@ type Deciding struct {
 	// go, and somebody claiming a whole component is unreachable should see
 	// which of it is already fixable.
 	FixedIn string
+	// FixedPackage is the operating system package FixedIn is a version of,
+	// where the fix to take is a newer version of the installing package.
+	FixedPackage string
 	// Summary, Exploited and LikelihoodPPM are what the issue is and how
 	// likely it is to be used, for somebody judging many issues at once.
 	// Deciding in bulk on less evidence than deciding singly is the wrong way
@@ -382,6 +385,7 @@ func (s *Store) OccurrencesOnComponentWithin(ctx context.Context, db bun.IDB,
 		OccurrenceIdentity string `bun:"occurrence_identity"`
 		Consumer           string `bun:"consumer"`
 		FixedIn            string `bun:"fixed_in"`
+		FixedPackage       string `bun:"fixed_package"`
 	}
 	kinds, kindArgs := kind.Triage.Where(`"f"."kind"`)
 	query := occurrenceColumns(db.NewSelect().TableExpr(`"finding" AS "f"`), productID).
@@ -392,6 +396,7 @@ func (s *Store) OccurrencesOnComponentWithin(ctx context.Context, db bun.IDB,
 		Join(graph.StatedJoin("sun", `"f"."build_id"`, `"f"."consumer_id"`)).
 		ColumnExpr(`COALESCE(`+graph.NodeName("sun", "uc")+`, '') AS "consumer"`).
 		ColumnExpr(`COALESCE("f"."fixed_in", '') AS "fixed_in"`).
+		ColumnExpr(`COALESCE("f"."fixed_package", '') AS "fixed_package"`).
 		Where(`"f"."build_id" IN (?)`, bun.List(buildIDs)).
 		Where(`"f"."closed_at" IS NULL`).
 		Where(`"f"."visibility" IN (?)`, bun.List(visible)).
@@ -466,6 +471,7 @@ func (s *Store) OccurrencesOnComponentWithin(ctx context.Context, db bun.IDB,
 			SeverityCenti:      row.score(),
 			DueAt:              row.DueAt,
 			FixedIn:            row.FixedIn,
+			FixedPackage:       row.FixedPackage,
 			Consumer:           row.Consumer,
 			OnTag:              row.OnTag == 1,
 			Occurrences:        1,
@@ -507,12 +513,14 @@ func (s *Store) OccurrencesFor(ctx context.Context, subject access.Subject, buil
 		OccurrenceIdentity string `bun:"occurrence_identity"`
 		Consumer           string `bun:"consumer"`
 		FixedIn            string `bun:"fixed_in"`
+		FixedPackage       string `bun:"fixed_package"`
 	}
 	err = occurrenceColumns(s.db.NewSelect().TableExpr(`"finding" AS "f"`), productID).
 		ColumnExpr(`"f"."occurrence_identity" AS "occurrence_identity"`).
 		Join(graph.StatedJoin("sun", `"f"."build_id"`, `"f"."consumer_id"`)).
 		ColumnExpr(`COALESCE(`+graph.StatedName("sun", `"f"."build_id"`, `"f"."consumer_id"`, "uc")+`, '') AS "consumer"`).
 		ColumnExpr(`COALESCE("f"."fixed_in", '') AS "fixed_in"`).
+		ColumnExpr(`COALESCE("f"."fixed_package", '') AS "fixed_package"`).
 		Apply(inFoldOf(buildID, vulnerabilityID, componentID, visible)).
 		OrderExpr(`"consumer", "occurrence_identity", "component_upstream", "consumer_upstream"`).
 		Scan(ctx, &rows)
@@ -523,12 +531,12 @@ func (s *Store) OccurrencesFor(ctx context.Context, subject access.Subject, buil
 	order := []string{}
 	grouped := map[string][]occurrenceRow{}
 	consumers := map[string]string{}
-	fixes := map[string]string{}
+	fixes := map[string][2]string{}
 	for _, row := range rows {
 		if _, seen := grouped[row.OccurrenceIdentity]; !seen {
 			order = append(order, row.OccurrenceIdentity)
 			consumers[row.OccurrenceIdentity] = row.Consumer
-			fixes[row.OccurrenceIdentity] = row.FixedIn
+			fixes[row.OccurrenceIdentity] = [2]string{row.FixedIn, row.FixedPackage}
 		}
 		grouped[row.OccurrenceIdentity] = append(grouped[row.OccurrenceIdentity], row.occurrenceRow)
 	}
@@ -543,7 +551,8 @@ func (s *Store) OccurrencesFor(ctx context.Context, subject access.Subject, buil
 			ConsumerUpstream:  at[0].ConsumerUpstream,
 			SeverityCenti:     at[0].score(),
 			DueAt:             earliestDue(at),
-			FixedIn:           fixes[identity],
+			FixedIn:           fixes[identity][0],
+			FixedPackage:      fixes[identity][1],
 			Consumer:          consumers[identity],
 			OnTag:             at[0].OnTag == 1,
 			Occurrences:       len(at),

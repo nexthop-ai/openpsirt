@@ -140,6 +140,7 @@ func (s *Store) atComponent(ctx context.Context, subject access.Subject, buildID
 		VulnerabilityID int64      `bun:"vulnerability_id"`
 		Severity        int        `bun:"severity_centi"`
 		FixedIn         string     `bun:"fixed_in"`
+		FixedPackage    string     `bun:"fixed_package"`
 		Description     string     `bun:"description"`
 		Exploited       int        `bun:"exploited"`
 		Incident        int        `bun:"incident"`
@@ -155,7 +156,8 @@ func (s *Store) atComponent(ctx context.Context, subject access.Subject, buildID
 			ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
 			// The recording product's own score for a recorded flaw.
 			ColumnExpr(`MAX(COALESCE(`+ScoreHere+`, 0)) AS "severity_centi"`).
-			ColumnExpr(`MIN(COALESCE("f"."fixed_in", '')) AS "fixed_in"`).
+			ColumnExpr(`COALESCE(`+FixedInAgreed(`MIN(COALESCE("f"."fixed_in", ''))`)+`, '') AS "fixed_in"`).
+			ColumnExpr(FixedPackageAgreed+` AS "fixed_package"`).
 			// The issue's own account of itself, whether anybody is known to
 			// be using it, and the published estimate. One row per issue
 			// already, so the aggregate is over one value.
@@ -214,6 +216,7 @@ func (s *Store) atComponent(ctx context.Context, subject access.Subject, buildID
 			occurrence.VulnerabilityID = head.VulnerabilityID
 			occurrence.SeverityCenti = row.Severity
 			occurrence.FixedIn = row.FixedIn
+			occurrence.FixedPackage = row.FixedPackage
 			occurrence.Summary = firstLineOf(row.Description)
 			occurrence.Exploited = row.Exploited == 1
 			occurrence.Incident = row.Incident == 1
@@ -288,6 +291,10 @@ func (s *Store) occurrencesOf(ctx context.Context, buildID int64, fold []int64, 
 // though it were.
 type Candidate struct {
 	To string
+	// Package is the operating system package To is a version of, where the
+	// fix to take is a newer version of the package that installed the
+	// component; empty where To is the component's own.
+	Package string
 	// FixedHere is what this release fixed: the issues naming this exact
 	// version. Sorted on, this reads backwards — a quiet release late on a
 	// maintained line names two of its own while carrying every fix before it.

@@ -2,8 +2,8 @@
 
 A component an operating system package installed is judged through that
 package: which package that is, how its finding and the component's are
-counted, the distribution's record that ends the component's, and what is not
-built.
+counted, the distribution's record that ends the component's, the newer
+package that is its fix, and what is not built.
 
 Satisfies REQ-08, REQ-12, REQ-13, REQ-17, REQ-30, REQ-31.
 
@@ -12,6 +12,7 @@ Satisfies REQ-08, REQ-12, REQ-13, REQ-17, REQ-30, REQ-31.
 - [Packages built elsewhere](#packages-built-elsewhere)
 - [The installing package](#the-installing-package)
 - [Judgment at an occurrence](#judgment-at-an-occurrence)
+- [Newer packages](#newer-packages)
 - [Distribution records](#distribution-records)
 - [Representation](#representation)
 - [Counting](#counting)
@@ -85,21 +86,45 @@ With `python3-urllib3 -> urllib3` and `requests -> urllib3` under
 `at_package` at both occurrences, although `python3-requests` carries nothing
 of it. An occurrence judged on its own keeps its own fix state.
 
-Judged through a package, an occurrence takes one of two fix states.
+Judged through a package, an occurrence takes one of three fix states.
 
 | Fix state | Where | Meaning |
 |---|---|---|
 | `at_package` | The run reports the same issue against the installing package, or the issue at the component is `at_package` at another occurrence | The package's finding is the one counted, however it stands: open, patched, cleared or answered |
-| `awaiting_package` | Every other occurrence judged through a package | A fix to take is a newer version of that package. None is known (§ Limits), so it has no fix to take. It stands until the distribution's record says the version installed is fixed or unaffected (§ Distribution records) |
+| `awaiting_package` | Every other occurrence judged through a package, where no newer version of the package is known | No fix to take. It stands until the distribution's record says the version installed is fixed or unaffected (§ Distribution records), or a newer package is known |
+| `fixed`, in the newer package | Every other occurrence judged through a package, where the package's own apt repository lists a version newer than the one installed (§ Newer packages) | The fix to take is that version of the package |
 
-Both carry no fixed version, no date one became available and no deadline,
-whatever the component's own ecosystem says: the version a Python index names
-is not one a Debian system takes. Both are among the states with no version to
-take, so neither is fixable, `awaiting_package` counts toward a backlog's
-floor (`at_package` is left out of it with the rest of the burndown), and
-neither carries a deadline. The judgment closes or dismisses nothing; the
+`at_package` and `awaiting_package` carry no fixed version, no date one became
+available and no deadline, whatever the component's own ecosystem says: the
+version a Python index names is not one a Debian system takes. Both are among
+the states with no version to take, so neither is fixable, `awaiting_package` counts toward a
+backlog's floor (`at_package` is left out of it with the rest of the burndown),
+and neither carries a deadline. The judgment closes or dismisses nothing; the
 distribution's record closes a finding at `awaiting_package` as a CVE record's
 exclusion does, and the closed row stays in the register with the lines.
+
+## Newer packages
+
+A finding waiting on its package has a fix to take where a newer version of
+that package than the one installed exists (REQ-31). The newer version is the
+upstream-currency pass's answer for the package, read from the package's own
+third-party apt repository (`design-docs/remediation-currency.md` § Apt
+repositories); a distribution's own package has none.
+
+| Rule | Reason |
+|---|---|
+| The distribution's record is asked first; a finding it closes takes no newer package | A record saying the version installed is fixed answers more than a version number does |
+| The newest version is compared with the version installed by the Debian ordering, and only one further along is a fix | |
+| A version installed stating no epoch is read at the newest's | A producer dropping the epoch, `28.0.1-1` for `5:28.0.1-1`, would make every package of an epoch look behind |
+| A pair the ordering refuses is no fix | |
+| Only a build whose own node states the package's apt repository takes a newer version | The newest version is held on the component every build shares, and one build's statement of where its copy came from is not another's |
+| The finding is `fixed`; its fixed version is the package's, `1.7.28-1`, and it names the package to take, `containerd.io` | A fixed version is a version; every surface showing it puts the package before it: "fixed in containerd.io 1.7.28-1" |
+| A row over several occurrences names a fixed version and its package only where every occurrence names the same package, or every one names none; otherwise it names no fix. A finding's own screen names one only where every occurrence names the same version of the same package | As a row whose occurrences disagree on the fix state names none: a version of one package beside another's name, or beside the component's own, is a fix nobody offered |
+| The package to take is stored on the finding | The installing package is worked out by walking the build's graph (§ Representation) |
+| The fix is dated from the run that first saw a newer package, and keeps that date while a newer package stays known, whichever version is newest | The repository dates nothing; dated from the version, a repository publishing faster than the window keeps the deadline from ever arriving |
+| A planned upgrade groups by the component's source package, the package to take and its version, and a component's candidates order a package's versions by the Debian ordering, apart from the component's own | The component's own ordering cannot read a Debian version |
+| It then has a deadline, counts as fixable and joins the planned upgrades, as any finding with a fixed version does | |
+| Once the package installed is the newest its repository lists, the next run writes `awaiting_package` again | Each run judges again |
 
 ## Distribution records
 
@@ -195,6 +220,7 @@ applies the scan.
 | Rule | Reason |
 |---|---|
 | The fix state is the existing column, with two more words | A fix state holds each finding's state as it stands now and is rewritten by every run, which is when the graph and the reports this rule reads change |
+| The package to take is a column of its own beside the fixed version, null unless the fix is a newer version of the installing package | A fixed version names one version; reading a package out of it fails for every ecosystem's ordering |
 | The installing packages are worked out once per run, from the graph the run applies against and the product's prefixes, read in the run's transaction | Nothing the judgment depends on is read outside the transaction |
 | A count leaves out `at_package` by a condition on the fix state | The fix state is in the group index, so totals, burndown and product counts still read from the index alone. That index holds MySQL's maximum of sixteen columns, so a new column cannot join it |
 | Nothing is derived at read time | Every count of open findings would walk the graph per occurrence |
@@ -222,7 +248,10 @@ A finding at `awaiting_package` is counted where it sits, with no fix to take.
 
 | Limit | Detail |
 |---|---|
-| No source of newer package versions | Nothing records which versions of a package built elsewhere its distributor publishes, so a finding at `awaiting_package` never has a fix to take; its reason is that it waits on its package. A currency pass over a distributor's package index, a third-party apt repository included, would supply one, and is not built |
+| Newer packages from a third-party apt repository alone | A distribution's own package, an RPM or an Alpine package has no newer version recorded, so a finding under one never has a fix to take; its reason is that it waits on its package |
+| A newer package reaches a finding at the build's next scan | The upstream-currency pass records it, off unless turned on, and the run applying a scan reads it |
+| A planned upgrade to a newer package is keyed on the component | It reads `golang.org/x/net v0.20.0` to `containerd.io 1.7.28-1`, one row per component the package installed rather than one for the package, and declaring it commits on the component's source package |
+| A component's candidates across a product's builds are its own versions alone | A finding whose fix is a newer package reads there as one with no version, so that screen offers no upgrade to it; the findings list, the by-component view and planned upgrades name it |
 | The record read is the scanner's | A distribution's record the scanner's database does not carry is not read; a distribution's own feed, or OSV's copy of it, is not asked |
 | A database replaced between the scan and the read | On a volume replicas share, another replica's scanner can replace the database after this run's scanner read it; the record is then read from the newer one than the run records |
 | The scanner's own configuration file is not read | A cache directory set there, not in the scanner's variable, is not the one read |

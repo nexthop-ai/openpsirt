@@ -16,6 +16,7 @@ import { SORTS, identityOf, type Row } from "./list";
 import { decisionAt, componentAt, findingAt, productFindingsAt } from "../app/routes";
 import { said, type Recorded } from "../ui/Decide";
 import { bandOf } from "../ui/severities";
+import { fixTaken } from "../ui/fixTaken";
 
 // The findings list as a table, and as cards on a narrow screen.
 //
@@ -499,7 +500,10 @@ export function FindingsTable({
                     <td className="num hint">{row.likelihood ? row.likelihood.toFixed(3) : "—"}</td>
                     <td>
                       {(() => {
-                        const said = upstreamSays(row.fix_state, row.fixed_in);
+                        const said = upstreamSays(
+                          row.fix_state,
+                          fixTaken(row.fixed_in, row.fixed_package),
+                        );
                         return (
                           <>
                             {/* A version is one token to a reader. Left
@@ -621,7 +625,7 @@ export function FindingsTable({
               <div className="hint">
                 {row.packages > 1 && <>{row.packages} packages · </>}
                 {row.consumers} {row.consumers === 1 ? "consumer" : "consumers"} · fixed in{" "}
-                {row.fixed_in ?? "—"}
+                {fixTaken(row.fixed_in, row.fixed_package) || "—"}
               </div>
             </article>
           );

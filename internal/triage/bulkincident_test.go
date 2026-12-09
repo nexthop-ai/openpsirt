@@ -449,3 +449,60 @@ func (l *issueLists) longest(list string) int {
 	defer l.mu.Unlock()
 	return l.most[list]
 }
+
+// The queue's table names a fix only where every occurrence it reads names the
+// same package, as a list row does: a newer containerd.io at one occurrence
+// and the module's own release at the other name none.
+func TestTheQueueNamesNoFixWhereOccurrencesNameDifferentPackages(t *testing.T) {
+	for _, c := range []struct {
+		why                              string
+		otherPackage, otherVersion, want string
+	}{
+		{"one package", "containerd.io", "1.7.28-1", "containerd.io 1.7.28-1"},
+		{"a package beside none", "", "0.23.0", ""},
+	} {
+		t.Run(c.why, func(t *testing.T) {
+			each(t, func(t *testing.T, f *fixture) {
+				ctx := t.Context()
+				at := f.selection(t)
+				if _, err := f.db.DB.NewInsert().Model(&finding.Finding{
+					BuildID: at.BuildID, Kind: finding.Vulnerable, VulnerabilityID: f.issue,
+					Visibility: access.Public, ComponentID: at.ComponentID,
+					OccurrenceIdentity: "place-of-libfoo-under-runc",
+					OpenedAt:           time.Now().Truncate(time.Microsecond),
+				}).Exec(ctx); err != nil {
+					t.Fatal(err)
+				}
+				for identity, fix := range map[string][2]string{
+					"place-of-libfoo":            {"containerd.io", "1.7.28-1"},
+					"place-of-libfoo-under-runc": {c.otherPackage, c.otherVersion},
+				} {
+					var pkg any
+					if fix[0] != "" {
+						pkg = fix[0]
+					}
+					if _, err := f.db.DB.NewUpdate().Model((*finding.Finding)(nil)).
+						Set(`"fix_state" = ?`, finding.FixedUpstream).
+						Set(`"fixed_in" = ?`, fix[1]).
+						Set(`"fixed_package" = ?`, pkg).
+						Where(`"occurrence_identity" = ?`, identity).Exec(ctx); err != nil {
+						t.Fatal(err)
+					}
+				}
+				decisionID, _, _, err := f.store.BulkDecision(ctx, f.triager, at, f.wontFix(),
+					triage.DefaultBounds())
+				if err != nil {
+					t.Fatal(err)
+				}
+				outliers := f.outliersIn(t, decisionID)
+				if outliers == nil || len(outliers.Rows) != 1 || len(outliers.Rows[0].DecisionOccurrenceIDs) != 2 {
+					t.Fatalf("the queue's table reads %+v, want one issue at both occurrences", outliers)
+				}
+				row := outliers.Rows[0]
+				if got := strings.TrimSpace(row.FixedPackage + " " + row.FixedIn); got != c.want {
+					t.Errorf("the queue names the fix %q, want %q", got, c.want)
+				}
+			})
+		})
+	}
+}

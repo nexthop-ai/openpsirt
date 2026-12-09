@@ -20,6 +20,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/dbtest/fixture"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/ingest"
+	"github.com/nexthop-ai/openpsirt/internal/outward"
 	"github.com/nexthop-ai/openpsirt/internal/queue"
 	"github.com/nexthop-ai/openpsirt/internal/setting"
 )
@@ -111,7 +112,7 @@ func seed(t *testing.T, db *database.DB, of []component,
 	}
 	asked := &[]string{}
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-	r := currency.NewRefresher(db.DB, quiet, "the-only-replica", currency.Ours{})
+	r := currency.NewRefresher(db.DB, quiet, "the-only-replica", currency.Ours{}, outward.Excluded{})
 	r.Pause = 0
 	r.Index = func(ecosystem string) currency.Asker {
 		switch ecosystem {
@@ -618,7 +619,7 @@ func TestOneReplicaAsksTheIndexes(t *testing.T) {
 		index := &counted{}
 		replicas := make([]*currency.Refresher, 2)
 		for i := range replicas {
-			r := currency.NewRefresher(db.DB, quiet, fmt.Sprintf("replica-%d", i), currency.Ours{})
+			r := currency.NewRefresher(db.DB, quiet, fmt.Sprintf("replica-%d", i), currency.Ours{}, outward.Excluded{})
 			r.Pause = 0
 			r.Index = func(string) currency.Asker { return index }
 			replicas[i] = r

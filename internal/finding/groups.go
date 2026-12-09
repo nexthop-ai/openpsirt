@@ -76,6 +76,10 @@ type Group struct {
 	Namespace string
 	FixState  FixState
 	FixedIn   string
+	// FixedPackage is the operating system package FixedIn is a version of,
+	// where the fix to take is a newer version of the package that installed
+	// the component; empty where FixedIn is the component's own.
+	FixedPackage string
 	// Fold is what the row is about: the source package at the version it was
 	// built at, in the ecosystem and distribution it came from. It is what a
 	// decision, an assignment and an upgrade all name.
@@ -576,6 +580,7 @@ func groupFrom(row decorated, named map[int64]Vulnerability, rated map[RatedKey]
 		ScoreVersion: row.ScoreVersion,
 		FixState:     agreedFixState(row.FixStateLeast, row.FixStateMost),
 		FixedIn:      agreedFixedIn(row.FixStateLeast, row.FixStateMost, row.FixedIn),
+		FixedPackage: agreedFixedIn(row.FixStateLeast, row.FixStateMost, row.FixedPackage),
 		Matched:      Matched(row.Matched),
 		State:        stateWord(row.Occurrences, row.Waiting, row.Approved, row.Lapsed),
 		SentBack:     row.SentBack > 0,
@@ -779,6 +784,7 @@ type decorated struct {
 	ClosableAny    int    `bun:"closable_any"`
 	UnscheduledAny int    `bun:"unscheduled_any"`
 	FixedIn        string `bun:"fixed_in"`
+	FixedPackage   string `bun:"fixed_package"`
 	Matched        string `bun:"matched"`
 	ConsumerID     *int64 `bun:"consumer_id"`
 	Consumers      int    `bun:"consumers"`
@@ -846,7 +852,9 @@ func groupDecorations(q *bun.SelectQuery) *bun.SelectQuery {
 		ColumnExpr(`MAX(CASE WHEN "f"."fix_state" = ? THEN 1 ELSE 0 END) AS "unscheduled_any"`, Unscheduled).
 		ColumnExpr(`SUM(CASE WHEN "f"."kind" = ? THEN 1 ELSE 0 END) AS "recorded"`, Entered).
 		ColumnExpr(`MAX("f"."fix_state") AS "fix_state_most"`).
-		ColumnExpr(`MIN("f"."fixed_in") AS "fixed_in"`).
+		ColumnExpr(FixedInAgreed(`MIN("f"."fixed_in")`) + ` AS "fixed_in"`).
+		// The package that version is of, from the same occurrences.
+		ColumnExpr(FixedPackageAgreed + ` AS "fixed_package"`).
 		// Any of them: a group is an issue at a component, every occurrence of it
 		// comes from one line of a scanner's report, and the applier writes
 		// that line to all of them.

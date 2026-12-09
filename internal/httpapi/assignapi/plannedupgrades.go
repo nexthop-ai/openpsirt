@@ -34,7 +34,8 @@ func (plannedUpgradeSort) Schema(huma.Registry) *huma.Schema {
 type PlannedUpgradeItemBody struct {
 	Upstream string `json:"upstream" doc:"The upgrade's subject: the source package where one is recorded, and the component's own name otherwise"`
 	From     string `json:"from" doc:"The version in hand"`
-	To       string `json:"to" doc:"The version that fixes it, as whoever packages the component wrote it. Never compared against what ships, only grouped"`
+	To       string `json:"to" doc:"The version that fixes it, as whoever packages the component wrote it, or of package where that is set. Never compared against what ships, only grouped"`
+	Package  string `json:"package,omitempty" doc:"The operating system package to is a version of, where the fix to take is a newer version of the package that installed the component; absent where to is the component's own"`
 	// Components are the names this upgrade moves, which is what makes a
 	// upgrade keyed on a source package readable.
 	Components  []string `json:"components" doc:"The packages this one upgrade moves. More than one where a source package builds several"`
@@ -168,12 +169,9 @@ func registerPlannedUpgrades(api huma.API, in core.Deps) {
 		narrowed := input.narrow(floor)
 		oneBuild := scope.BranchOrTagID != nil && scope.VariantID != nil
 		out := core.Exporting{
-			What:  "findings by upgrade",
-			About: []core.Stated{core.TriagedAtOrAbove(floor)},
-			Header: []string{
-				"upstream", "from", "to", "components", "issues", "occurrences",
-				"builds", "severity", "score", "exploited", "incident", "in",
-			},
+			What:   "findings by upgrade",
+			About:  []core.Stated{core.TriagedAtOrAbove(floor)},
+			Header: plannedUpgradeColumns,
 			// Paged through the store the screen reads, so the file is the
 			// list rather than a second query that will come to disagree
 			// with it.
@@ -184,29 +182,7 @@ func registerPlannedUpgrades(api huma.API, in core.Deps) {
 				}
 				rows := make([][]string, 0, len(upgrades))
 				for _, body := range plannedUpgradeBodies(upgrades, oneBuild) {
-					builds := make([]string, 0, len(body.In))
-					for _, at := range body.In {
-						builds = append(builds, at.BranchOrTag+"/"+at.Variant)
-					}
-					// Empty where the selection is one build, as the list
-					// leaves it out: it is the same number on every row.
-					count := ""
-					if !oneBuild {
-						count = strconv.Itoa(body.Builds)
-					}
-					score := ""
-					if body.Score > 0 {
-						score = strconv.FormatFloat(body.Score, 'f', 1, 64)
-					}
-					rows = append(rows, []string{
-						body.Upstream, body.From, body.To,
-						strings.Join(body.Components, " "),
-						strconv.Itoa(body.Issues), strconv.Itoa(body.Occurrences),
-						count, body.Severity, score,
-						strconv.FormatBool(body.Exploited),
-						strconv.FormatBool(body.Incident),
-						strings.Join(builds, " "),
-					})
+					rows = append(rows, plannedUpgradeCells(body, oneBuild))
 				}
 				return rows, nil
 			},
@@ -215,12 +191,46 @@ func registerPlannedUpgrades(api huma.API, in core.Deps) {
 	})
 }
 
+// plannedUpgradeColumns names the columns of the planned-upgrade file, in the
+// order plannedUpgradeCells fills them.
+var plannedUpgradeColumns = []string{
+	"upstream", "from", "to", "package", "components", "issues", "occurrences",
+	"builds", "severity", "score", "exploited", "incident", "in",
+}
+
+// plannedUpgradeCells is one upgrade as a row of the planned-upgrade file.
+func plannedUpgradeCells(body PlannedUpgradeItemBody, oneBuild bool) []string {
+	builds := make([]string, 0, len(body.In))
+	for _, at := range body.In {
+		builds = append(builds, at.BranchOrTag+"/"+at.Variant)
+	}
+	// Empty where the selection is one build, as the list leaves it out: it
+	// is the same number on every row.
+	count := ""
+	if !oneBuild {
+		count = strconv.Itoa(body.Builds)
+	}
+	score := ""
+	if body.Score > 0 {
+		score = strconv.FormatFloat(body.Score, 'f', 1, 64)
+	}
+	return []string{
+		body.Upstream, body.From, body.To, body.Package,
+		strings.Join(body.Components, " "),
+		strconv.Itoa(body.Issues), strconv.Itoa(body.Occurrences),
+		count, body.Severity, score,
+		strconv.FormatBool(body.Exploited),
+		strconv.FormatBool(body.Incident),
+		strings.Join(builds, " "),
+	}
+}
+
 // plannedUpgradeBodies is the list as it is written, for the screen and for the file.
 func plannedUpgradeBodies(upgrades []finding.PlannedUpgrade, oneBuild bool) []PlannedUpgradeItemBody {
 	out := make([]PlannedUpgradeItemBody, 0, len(upgrades))
 	for _, upgrade := range upgrades {
 		body := PlannedUpgradeItemBody{
-			Upstream: upgrade.Upstream, From: upgrade.From, To: upgrade.To,
+			Upstream: upgrade.Upstream, From: upgrade.From, To: upgrade.To, Package: upgrade.Package,
 			Components: upgrade.Components,
 			Issues:     upgrade.Issues, Occurrences: upgrade.Occurrences,
 			Severity: upgrade.Severity, Score: float64(upgrade.ScoreCenti) / 100,

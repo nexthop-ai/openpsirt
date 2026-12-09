@@ -8534,8 +8534,10 @@ export interface components {
             due?: string;
             /** @description Somebody is known to be exploiting this */
             exploited?: boolean;
-            /** @description The version the report says fixes it, where it names one */
+            /** @description The version the report says fixes it, where it names one, or of fixed_package where that is set */
             fixed_in?: string;
+            /** @description The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component */
+            fixed_package?: string;
             /** @description Whether an incident stands in this product through it. A decision over several issues that sets this one aside or puts it off is refused */
             incident?: boolean;
             /**
@@ -11141,8 +11143,10 @@ export interface components {
             fix_state?: "fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package";
             /** @description The date that version became available */
             fixed_at?: string;
-            /** @description The version that resolves it */
+            /** @description The version that resolves it: of fixed_package where that is set, and of the component otherwise */
             fixed_in?: string;
+            /** @description The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component */
+            fixed_package?: string;
             /** @description The provenance: the scanner, its version, and the vulnerability database it read at the time. Absent on something a person recorded, which no run found */
             found_by?: components["schemas"]["MeasuredBody"];
             /** @description The incidents recorded in this product through this issue, newest first. At most one of them stands; the rest were cleared */
@@ -11177,7 +11181,7 @@ export interface components {
             /** @description The source package the scanner matched this through, where every detail of the match was through it. Absent where the match was on the package's own name, a CPE or more than one source, or where the scan that last applied it did not record sources */
             matched_through?: string;
             /**
-             * @description The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, or an operating system package built elsewhere installed the component, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported
+             * @description The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, or an operating system package built elsewhere installed the component and no newer version of that package is known, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported
              * @enum {string}
              */
             no_deadline?: "not-rated" | "below-minimum-severity" | "nothing-to-take" | "out-of-support";
@@ -11302,8 +11306,10 @@ export interface components {
              * @enum {string}
              */
             fix_state?: "fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package";
-            /** @description The version that resolves it, where one exists */
+            /** @description The version that resolves it, where one exists: of fixed_package where that is set, and of the component otherwise */
             fixed_in?: string;
+            /** @description The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component */
+            fixed_package?: string;
             /** @description The row's subject: the source package at the version it was built at, in the ecosystem and distribution it came from */
             fold: string;
             /** @description Whether an incident stands in this product through this issue */
@@ -11328,7 +11334,7 @@ export interface components {
             /** @description The namespace the package identifier names, where it names one. With the ecosystem it tells apart two components one build holds at one name and one version */
             namespace?: string;
             /**
-             * @description The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, or an operating system package built elsewhere installed the component, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported
+             * @description The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, or an operating system package built elsewhere installed the component and no newer version of that package is known, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported
              * @enum {string}
              */
             no_deadline?: "not-rated" | "below-minimum-severity" | "nothing-to-take" | "out-of-support";
@@ -11450,7 +11456,10 @@ export interface components {
             exploited?: boolean;
             /** @enum {string} */
             fix_state?: "fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package";
+            /** @description The version that resolves it: of fixed_package where that is set, and of the component otherwise */
             fixed_in?: string;
+            /** @description The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component */
+            fixed_package?: string;
             /** @description The namespace its package identifier names, where it names one */
             namespace?: string;
             /**
@@ -13481,7 +13490,10 @@ export interface components {
             /** @description The first two hundred characters of what the report says */
             description?: string;
             exploited?: boolean;
+            /** @description The version that resolves it: of fixed_package where that is set, and of the component otherwise */
             fixed_in?: string;
+            /** @description The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component */
+            fixed_package?: string;
             /** @description Whether an incident stands in this product through it */
             incident?: boolean;
             severity?: string;
@@ -14064,6 +14076,8 @@ export interface components {
              * @description The number of findings those sit at
              */
             occurrences: number;
+            /** @description The operating system package to is a version of, where the fix to take is a newer version of the package that installed the component; absent where to is the component's own */
+            package?: string;
             /**
              * Format: double
              * @description The score of the worst issue it closes, where that issue is unrated and has one
@@ -14071,7 +14085,7 @@ export interface components {
             score?: number;
             /** @description The band of the worst issue it closes, or unrated where that issue has no recognized severity word */
             severity?: string;
-            /** @description The version that fixes it, as whoever packages the component wrote it. Never compared against what ships, only grouped */
+            /** @description The version that fixes it, as whoever packages the component wrote it, or of package where that is set. Never compared against what ships, only grouped */
             to: string;
             /** @description The upgrade's subject: the source package where one is recorded, and the component's own name otherwise */
             upstream: string;
@@ -16099,7 +16113,10 @@ export interface components {
             component: string;
             /** @description The earliest deadline among its occurrences */
             due?: string;
+            /** @description The version that resolves it: of fixed_package where that is set, and of the component otherwise */
             fixed_in?: string;
+            /** @description The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component */
+            fixed_package?: string;
             /**
              * Format: int64
              * @description The number of times that component sits in that build carrying this issue
@@ -16901,12 +16918,14 @@ export interface components {
             fixed_here: number;
             /** @description Whether these versions could be ordered at all. False means the list is not ranked and reached says no more than fixed_here */
             ordered: boolean;
+            /** @description The operating system package to is a version of, where the fix to take is a newer version of the package that installed the component; absent where to is the component's own. A component's builds list only the component's own versions, so it is absent there */
+            package?: string;
             /**
              * Format: int64
              * @description The number moving here would close altogether, counting everything fixed at or before it. Equal to fixed_here where the versions could not be ordered
              */
             reached: number;
-            /** @description The version, as whoever packages the component wrote it */
+            /** @description The version, as whoever packages the component wrote it, or of package where that is set */
             to: string;
         };
         UploadKindBody: {
@@ -19653,7 +19672,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package, where none is known. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -19775,7 +19794,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package, where none is known. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -24680,7 +24699,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package, where none is known. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -24855,7 +24874,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package, where none is known. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -24992,7 +25011,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package, where none is known. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -25134,7 +25153,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package, where none is known. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;
@@ -25274,7 +25293,7 @@ export interface operations {
                 due_within?: number;
                 /** @description Keep only what is already past its deadline */
                 overdue?: boolean;
-                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
+                /** @description Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package, where none is known. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name */
                 fix_state?: ("fixed" | "none" | "unscheduled" | "unknown" | "mixed" | "at_package" | "awaiting_package")[] | null;
                 /** @description Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers */
                 weakness?: string[] | null;

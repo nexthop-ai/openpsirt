@@ -228,7 +228,7 @@ func (c *reader) component() (graph.Described, string, []graph.Described, error)
 		case "pedigree":
 			return c.pedigree(&s.described, &s.carried)
 		case "externalReferences":
-			return c.cdxRepository(&s.described.Repository)
+			return c.cdxReferences(&s.described)
 		case "components":
 			members, err := c.componentArray()
 			if err != nil {
@@ -282,6 +282,12 @@ type cdxComponent struct {
 // else.
 func (c *reader) settle(s cdxComponent) (graph.Described, string, []graph.Described, error) {
 	described := s.described
+	// An apt repository is where a Debian package came from, and says nothing
+	// of any other kind of component: a producer states a distribution
+	// reference on a download too.
+	if graph.EcosystemOf(described.Purl) != "deb" {
+		described.AptRepository, described.AptSuite = "", ""
+	}
 	printable(&described)
 	if err := described.Valid(); err != nil {
 		return graph.Described{}, "", nil, refusal.Errorf("%w, so it cannot be tracked", err)
@@ -325,30 +331,44 @@ func (c *reader) settle(s cdxComponent) (graph.Described, string, []graph.Descri
 	return described, s.ref, s.nested, nil
 }
 
-// cdxRepository reads the first external reference of type vcs, which is
-// the format's statement of the repository a component is built from. Each
-// reference's type and address are read before either is acted on, because a
-// producer chooses the order of its own keys.
-func (c *reader) cdxRepository(dst *string) error {
+// cdxReferences reads two external references: the first of type vcs, which
+// is the format's statement of the repository a component is built from, and
+// the first of type distribution carrying a comment, which is how a producer
+// states the apt repository a Debian package was installed from, its suite
+// and component in the comment. Each reference's fields are read before any
+// is acted on, because a producer chooses the order of its own keys.
+func (c *reader) cdxReferences(d *graph.Described) error {
 	return c.b.Array(func() error {
-		var kind, address string
+		var kind, address, comment string
 		if err := c.b.Object(func(key string) error {
 			switch key {
 			case "type":
 				return c.into(&kind)
 			case "url":
 				return c.into(&address)
+			case "comment":
+				return c.into(&comment)
 			default:
 				return c.b.Skip()
 			}
 		}); err != nil {
 			return err
 		}
-		if *dst == "" && kind == "vcs" {
-			*dst = strings.TrimSpace(address)
-		}
+		referenced(d, kind, address, comment)
 		return nil
 	})
+}
+
+// referenced keeps one external reference where it is the first of its kind
+// a component states, in either encoding.
+func referenced(d *graph.Described, kind, address, comment string) {
+	address, comment = strings.TrimSpace(address), strings.TrimSpace(comment)
+	switch {
+	case kind == "vcs" && d.Repository == "":
+		d.Repository = address
+	case kind == "distribution" && d.AptRepository == "" && address != "" && comment != "":
+		d.AptRepository, d.AptSuite = address, comment
+	}
 }
 
 // cdxLicenses reads the licenses a component states.

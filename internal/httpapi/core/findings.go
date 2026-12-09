@@ -61,7 +61,8 @@ func daysAhead(days int, overdue bool) *time.Time {
 
 // UpgradeBody is a version a component could move to, and what that would fix.
 type UpgradeBody struct {
-	To string `json:"to" doc:"The version, as whoever packages the component wrote it"`
+	To      string `json:"to" doc:"The version, as whoever packages the component wrote it, or of package where that is set"`
+	Package string `json:"package,omitempty" doc:"The operating system package to is a version of, where the fix to take is a newer version of the package that installed the component; absent where to is the component's own. A component's builds list only the component's own versions, so it is absent there"`
 	// Two counts, because they answer different questions and confusing them
 	// reads backwards: a quiet release late on a maintained line fixes two of
 	// its own while carrying every fix before it.
@@ -222,7 +223,7 @@ type Narrowing struct {
 	OpenUnder     int                    `query:"open_under" minimum:"1" doc:"Keep only what has been open here for fewer than this many days. With open_for, the stretch between the two"`
 	DueWithin     int                    `query:"due_within" minimum:"1" doc:"Keep only what runs out within this many days. What is already past its deadline is asked for with overdue instead"`
 	Overdue       bool                   `query:"overdue" doc:"Keep only what is already past its deadline"`
-	FixState      []FixState             `query:"fix_state,explode" uniqueItems:"true" doc:"Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"`
+	FixState      []FixState             `query:"fix_state,explode" uniqueItems:"true" doc:"Keep only what upstream has done one of these about. 'none' and 'unscheduled' are the rows that need a decision rather than an upgrade, and the fixable flag cannot ask for either. 'unknown' is nobody having said: the scanner gave no answer, or the flaw was recorded here, which is not the same as upstream having released nothing. 'mixed' is a group whose occurrences disagree — fixed in one build and not another — which has no single answer and is the population a half-landed upgrade shows up in. 'awaiting_package' is a component an operating system package built elsewhere installed, whose fix is a newer version of that package, where none is known. 'at_package' is one whose installing package carries the same issue: the package's row is the one counted, and these rows are left out of a list unless asked for by name"`
 	Weakness      []string               `query:"weakness,explode" maxItems:"200" maxLength:"32" doc:"Keep only issues of these kinds of flaw, by CWE identifier — CWE-79. Any of them, not all: a class of flaw is usually several identifiers"`
 	SentBack      bool                   `query:"sent_back" doc:"Keep only groups where a decision is with its author, sent back for more"`
 	Decision      int64                  `query:"decision" minimum:"1" doc:"Keep only what sits at an occurrence this decision covers, by the decision's identifier"`

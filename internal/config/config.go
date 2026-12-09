@@ -299,7 +299,8 @@ type Config struct {
 	RecordsDir    string
 	RecordsUpdate bool
 	// OutboundExcluded is where nothing is fetched from — no repository a
-	// patch link names and no supplier's directory: host names, each
+	// patch link names, no supplier's directory and no apt repository an
+	// inventory names: host names, each
 	// covering the hosts under it, and networks. On top of this network,
 	// which is refused regardless (REQ-69).
 	//

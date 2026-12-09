@@ -83,23 +83,30 @@ it adds no constraint to a table that stands.
 
 ## The v0.18.0 upgrade
 
-Migration 52, untagged. One table gains one column.
+Migration 52, untagged. Three tables gain columns.
 
 | Table | Gains |
 |---|---|
 | `product` | The package identifier prefixes naming the product's own operating system packages, one to a line: empty where it names none, null where unset (`design-docs/findings-installed.md` § Packages built elsewhere) |
+| `graph_node` | The apt repository the build stated a Debian package was installed from, and its suite and component, both null where none was stated (`design-docs/remediation-currency.md` § Apt repositories) |
+| `finding` | The package whose newer version is the fix to take, null where the fixed version is the component's own (`design-docs/findings-installed.md` § Newer packages) |
 
-The column is added where the table lacks it, so a start that stopped before
-recording its version finishes. It is nullable with no default, so SQLite adds
-it in place. Every product it reaches is left unset, so the upgrade judges no
-finding differently: nothing is judged through a package until an
-administrator sets a product's own packages.
+Each column is added where its table lacks it, so a start that stopped before
+recording its version, or between two columns on MySQL and MariaDB, finishes.
+Each is nullable with no default, so SQLite adds it in place. Every product it
+reaches is left unset, so the upgrade judges no finding differently: nothing is
+judged through a package until an administrator sets a product's own packages.
+Every node states no apt repository until its build is scanned again, and no
+finding names a package to take until a run judges it.
 
 | Check, on each engine | What it holds |
 |---|---|
 | A v0.17.x database | Upgraded, the table built as declared |
 | The same, upgraded and run again with its version unrecorded | Upgraded the same |
 | A v0.17.x database holding a product | The product's own packages are unset |
+| The same, stopped between the graph node's two columns | Upgraded, the table built as declared |
+| A v0.17.x database holding a node | The node states no apt repository |
+| A v0.17.x database holding a finding | The finding names no package to take |
 
 ## Limits
 

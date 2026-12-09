@@ -635,7 +635,10 @@ func (s *Store) openAcross(ctx context.Context, productID int64, buildIDs []int6
 		ColumnExpr(`"f"."build_id" AS "build_id"`).
 		ColumnExpr(`"f"."component_id" AS "component_id"`).
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
-		ColumnExpr(`"f"."fixed_in" AS "fixed_in"`).
+		// A newer version of the installing package is read as no version:
+		// these candidates are the component's own, ordered as its own, and
+		// name no package.
+		ColumnExpr(ownFixedIn+` AS "fixed_in"`).
 		ColumnExpr(`COUNT(*) AS "places"`).
 		ColumnExpr(`MIN("f"."due_at") AS "due_at"`).
 		ColumnExpr(exploitedAcross+` AS "exploited"`).
@@ -647,7 +650,7 @@ func (s *Store) openAcross(ctx context.Context, productID int64, buildIDs []int6
 		Where(`"f"."closed_at" IS NULL`).
 		Where(`"f"."visibility" IN (?)`, bun.List(visible)).
 		Where(`"f"."component_id" IN (?)`, bun.List(ids)).
-		GroupExpr(`"f"."build_id", "f"."component_id", "f"."vulnerability_id", "f"."fixed_in"`)
+		GroupExpr(`"f"."build_id", "f"."component_id", "f"."vulnerability_id", ` + ownFixedIn)
 	// The fix an issue names across its fold, as the lowest and the highest
 	// string: equal where it names one. An empty string is no fix, and is
 	// left out of both.
@@ -937,6 +940,7 @@ func (s *Store) severalFixes(ctx context.Context, buildIDs []int64, visible []ac
 		Where(`"f"."vulnerability_id" IN (?)`, bun.List(issues)).
 		Where(`"f"."fixed_in" IS NOT NULL`).
 		Where(`"f"."fixed_in" <> ?`, "").
+		Where(`"f"."fixed_package" IS NULL`).
 		GroupExpr(`"f"."build_id", "f"."component_id", "f"."vulnerability_id", "f"."fixed_in"`).
 		Scan(ctx, &rows)
 	if err != nil {
@@ -968,6 +972,10 @@ func (s *Store) severalFixes(ctx context.Context, buildIDs []int64, visible []ac
 	}
 	return nil
 }
+
+// ownFixedIn is a finding's fixed version where it is one of the component's
+// own, and empty where it is a newer version of the installing package.
+const ownFixedIn = `CASE WHEN "f"."fixed_package" IS NULL THEN "f"."fixed_in" ELSE '' END`
 
 // pullersAcross is how many things outside each fold pull it in, per build.
 //

@@ -12,6 +12,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/graph"
+	"github.com/nexthop-ai/openpsirt/internal/vercmp"
 )
 
 // A component an operating system package installed is judged through that
@@ -184,6 +185,51 @@ func (in *installers) installer(componentID int64) int64 {
 		return id
 	}
 	return 0
+}
+
+// packageToTake is the fix a finding at an occurrence this package installed
+// has to take, where the package's own apt repository lists a newer version
+// than the one installed: that version of the package. Empty where none is
+// known (REQ-31).
+//
+// The newest version is the upstream-currency pass's answer, which only a
+// Debian package stating its apt repository has. An installed version stating
+// no epoch is read at the newest's: a producer that drops the epoch would
+// otherwise make every package of an epoch look behind its repository.
+func packageToTake(installer graph.Component) string {
+	if graph.EcosystemOf(installer.Purl) != "deb" || installer.LatestVersion == nil {
+		return ""
+	}
+	newest, installed := strings.TrimSpace(*installer.LatestVersion), strings.TrimSpace(installer.Version)
+	if epoch, _, stated := strings.Cut(newest, ":"); stated && !strings.Contains(installed, ":") {
+		installed = epoch + ":" + installed
+	}
+	if n, ok := vercmp.Order(vercmp.Debian, newest, installed); !ok || n <= 0 {
+		return ""
+	}
+	return newest
+}
+
+// statingAptRepository is each component the build's node at a moment states
+// an apt repository for.
+func statingAptRepository(ctx context.Context, db bun.IDB, buildID int64,
+	at graph.Moment) (map[int64]bool, error) {
+
+	holding, args := at.Held("n")
+	var ids []int64
+	if err := db.NewSelect().TableExpr(`"graph_node" AS "n"`).
+		ColumnExpr(`DISTINCT "n"."component_id"`).
+		Where(`"n"."build_id" = ?`, buildID).
+		Where(holding, args...).
+		Where(`"n"."apt_repository" IS NOT NULL`).
+		Scan(ctx, &ids); err != nil {
+		return nil, fmt.Errorf("read which packages the build states an apt repository for: %w", err)
+	}
+	stating := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		stating[id] = true
+	}
+	return stating, nil
 }
 
 // Distributions answers what a distribution's own record says of an issue at

@@ -32,3 +32,24 @@ func Examining(t *testing.T, most int) {
 	mostExamined = most
 	t.Cleanup(func() { mostExamined = was })
 }
+
+// IndexBounds lowers the bounds on one apt index, its bytes and its distinct
+// packages, and puts them back when the test ends.
+func IndexBounds(t *testing.T, bytes int64, packages int) {
+	t.Helper()
+	wasBytes, wasPackages := mostIndexBytes, mostIndexPackages
+	mostIndexBytes, mostIndexPackages = bytes, packages
+	t.Cleanup(func() { mostIndexBytes, mostIndexPackages = wasBytes, wasPackages })
+}
+
+// ReleaseBound lowers the bound on the bytes of a Release file read, and puts
+// it back when the test ends.
+func ReleaseBound(t *testing.T, bytes int64) {
+	t.Helper()
+	was := mostReleaseBytes
+	mostReleaseBytes = bytes
+	t.Cleanup(func() { mostReleaseBytes = was })
+}
+
+// MostIndexLine is the longest line of an apt index read.
+const MostIndexLine = mostIndexLine

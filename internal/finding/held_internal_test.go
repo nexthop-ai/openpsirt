@@ -44,6 +44,7 @@ func TestFindingsShareAnUpdateOnlyWhereEveryValueWrittenIsTheSame(t *testing.T) 
 	}{
 		{"fix_state", "described", func(m *moving) { m.f.FixState = "" }},
 		{"fixed_in", "described", func(m *moving) { m.f.FixedIn = "2.0" }},
+		{"fixed_package", "described", func(m *moving) { m.f.FixedPackage = "containerd.io" }},
 		{"fixed_at", "described", func(m *moving) { m.f.FixedAt = &later }},
 		{"matched", "described", func(m *moving) { m.f.Matched = "upstream" }},
 		{"matched_from", "described", func(m *moving) { m.f.MatchedFrom = "c" }},

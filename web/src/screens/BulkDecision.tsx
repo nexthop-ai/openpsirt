@@ -30,6 +30,7 @@ import { useOutcomes } from "../ui/outcomes";
 import { Editor, forget } from "../ui/Editor";
 import { Paged } from "../ui/Paged";
 import { decisionAt, decisionOccurrenceAt, issueAt } from "../app/routes";
+import { fixTaken } from "../ui/fixTaken";
 
 // A page of issues at one component. A kernel carries thousands, and a list
 // drawn as if it were all of them says "select all" against a number that is
@@ -385,7 +386,13 @@ export function BulkDecision() {
                             : ""}
                         </td>
                         <td>
-                          {issue.fixed_in ? <span className="id">{issue.fixed_in}</span> : ""}
+                          {issue.fixed_in ? (
+                            <span className="id">
+                              {fixTaken(issue.fixed_in, issue.fixed_package)}
+                            </span>
+                          ) : (
+                            ""
+                          )}
                         </td>
                         <td className="num">{issue.occurrences}</td>
                         <td>{issue.due ? on(issue.due) : <span className="hint">none</span>}</td>

@@ -145,14 +145,17 @@ type applyRun struct {
 	claims          []Claim
 	placed          *placer
 	installed       *installers
-	distributions   Distributions
-	suppliers       *disclaiming
-	byName          claimsByName
-	fixing          map[int64]bool
-	windows         Windows
-	startedAt       time.Time
-	floor           MinimumSeverity
-	onTheClock      bool
+	// fromApt is each component this build's own node states an apt
+	// repository for: the packages whose newer version can be the fix to take.
+	fromApt       map[int64]bool
+	distributions Distributions
+	suppliers     *disclaiming
+	byName        claimsByName
+	fixing        map[int64]bool
+	windows       Windows
+	startedAt     time.Time
+	floor         MinimumSeverity
+	onTheClock    bool
 	// claimsReaching and claimsReachingNothing say how many of the build's
 	// claims land on something it ships.
 	claimsReaching, claimsReachingNothing int
@@ -206,6 +209,9 @@ func (s *Store) readRun(ctx context.Context, tx bun.IDB, buildID, runID int64,
 	}
 
 	if run.present, err = openComponents(ctx, tx, buildID, at); err != nil {
+		return nil, err
+	}
+	if run.fromApt, err = statingAptRepository(ctx, tx, buildID, at); err != nil {
 		return nil, err
 	}
 	if run.occurrences, err = openOccurrences(ctx, tx, buildID, at); err != nil {
@@ -341,6 +347,9 @@ type wantedSet struct {
 	// the tree, by the statement. Wanted, and closing: the supplier says the
 	// product they sit in is not affected.
 	disclaimed map[key]int64
+	// byPackage is those whose fix to take is a newer version of their
+	// installing package, which is dated from the first run that saw it.
+	byPackage map[key]bool
 	// windowFor is the time each of them has, where it is on the clock at
 	// all. Carried beside the finding rather than on it: a deadline is worked
 	// out from the finding's own opening, and one already open opened before
@@ -357,6 +366,7 @@ func (run *applyRun) wanted(ctx context.Context, reported []Reported) (wantedSet
 	w := wantedSet{
 		findings: map[key]Finding{}, patched: map[key]bool{}, cleared: map[key]string{},
 		disclaimed: map[key]int64{}, windowFor: map[key]time.Duration{},
+		byPackage: map[key]bool{},
 	}
 	// Each issue at each component the run reported, which is what says a
 	// package carries the issue an occurrence beneath it is judged through.
@@ -484,9 +494,9 @@ func (run *applyRun) wanted(ctx context.Context, reported []Reported) (wantedSet
 //
 // Where the run reported the same issue against that package, the package's
 // finding is the one counted, however it stands. Otherwise there is a fix to
-// take only in a newer version of the package, which nothing here knows of. A
-// fixed version the component's own ecosystem names is not one to take, so
-// neither keeps a fixed version, a date one became available or a deadline.
+// take only in a newer version of the package. A fixed version the
+// component's own ecosystem names is not one to take, so neither keeps a
+// fixed version, a date one became available or a deadline.
 //
 // The counting unit is an issue at a component, so where one occurrence judged
 // through a package is counted at it, every occurrence of that issue at that
@@ -498,7 +508,9 @@ func (run *applyRun) wanted(ctx context.Context, reported []Reported) (wantedSet
 // record says the package, at the version installed, is fixed or unaffected;
 // then it closes as unaffected, by the record's lines, as a CVE record's
 // exclusion does. A patch the build declares and the CVE record are asked
-// first, and a supplier's statement after.
+// first, and a supplier's statement after. One the record leaves standing is
+// fixed in a newer version of its package where the package's own apt
+// repository lists one (packageToTake), and keeps waiting otherwise.
 func (run *applyRun) judgeThroughInstallers(ctx context.Context, w wantedSet,
 	carried map[[2]int64]bool, names map[int64][]string) error {
 
@@ -515,7 +527,7 @@ func (run *applyRun) judgeThroughInstallers(ctx context.Context, w wantedSet,
 			entry.FixState = FixAtPackage
 			atPackage[[2]int64{k.vulnerabilityID, k.occurrence.componentID}] = true
 		}
-		entry.FixedIn, entry.FixedAt, entry.DueAt = "", nil, nil
+		entry.FixedIn, entry.FixedPackage, entry.FixedAt, entry.DueAt = "", "", nil, nil
 		w.findings[k] = entry
 	}
 	for k, entry := range w.findings {
@@ -525,12 +537,10 @@ func (run *applyRun) judgeThroughInstallers(ctx context.Context, w wantedSet,
 			w.findings[k] = entry
 		}
 	}
-	if run.distributions == nil {
-		return nil
-	}
 	for k, entry := range w.findings {
 		installer, judged := installedBy[k]
-		if !judged || entry.FixState != FixAwaitingPackage || w.patched[k] || w.cleared[k] != "" {
+		if run.distributions == nil || !judged || entry.FixState != FixAwaitingPackage ||
+			w.patched[k] || w.cleared[k] != "" {
 			continue
 		}
 		lines, err := run.distributions.Excludes(ctx, run.present.byID[installer], names[k.vulnerabilityID])
@@ -543,6 +553,33 @@ func (run *applyRun) judgeThroughInstallers(ctx context.Context, w wantedSet,
 			entry.StatedBy = nil
 			w.findings[k] = entry
 		}
+	}
+	// What still waits on its package has a fix to take where the package's
+	// own repository lists a newer version of it than the one installed: that
+	// version of the package, from when a run first saw it.
+	for k, entry := range w.findings {
+		installer, judged := installedBy[k]
+		if !judged || entry.FixState != FixAwaitingPackage || w.patched[k] || w.cleared[k] != "" {
+			continue
+		}
+		// The newest version is held on the component, which every build
+		// shares; only a build stating the repository itself takes it.
+		if !run.fromApt[installer] {
+			continue
+		}
+		taken := packageToTake(run.present.byID[installer])
+		if taken == "" {
+			continue
+		}
+		at := run.startedAt
+		entry.FixState, entry.FixedIn, entry.FixedAt = FixedUpstream, taken, &at
+		entry.FixedPackage = run.present.byID[installer].Name
+		if window, onClock := w.windowFor[k]; onClock {
+			entry.DueAt = Deadline(entry.FixState, entry.RankExploited || entry.RankIncident,
+				run.startedAt, run.startedAt, entry.ExploitedLearnedAt, entry.FixedAt, window)
+		}
+		w.byPackage[k] = true
+		w.findings[k] = entry
 	}
 	return nil
 }
@@ -762,6 +799,14 @@ func diffOpen(run *applyRun, want wantedSet, held map[key]heldFinding,
 		// that re-learned it nightly would move the deadline forward every
 		// night and never arrive.
 		learned := already.ExploitedLearnedAt
+		// A newer package has been there to take since the run that first saw
+		// one, whichever version is newest now: the repository dates nothing,
+		// and a repository publishing faster than the window would otherwise
+		// keep the deadline from ever arriving.
+		if want.byPackage[k] && already.FixState == FixedUpstream &&
+			already.FixedPackage == f.FixedPackage && already.FixedAt != nil {
+			f.FixedAt = already.FixedAt
+		}
 		if exploitationMoved {
 			learned = learnedExploitation(f, run.ratings[f.VulnerabilityID].ExploitedOn, run.startedAt)
 		}
@@ -1183,6 +1228,7 @@ func closeIDs(ctx context.Context, tx bun.IDB, ids []int64, startedAt time.Time,
 func same(held heldFinding, found Finding) bool {
 	return held.FixState == found.FixState &&
 		held.FixedIn == found.FixedIn &&
+		held.FixedPackage == found.FixedPackage &&
 		sameDate(held.FixedAt, found.FixedAt) &&
 		// The match method moves for a real reason: a distribution
 		// recording an advisory for something reached only by an upstream

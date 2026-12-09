@@ -50,6 +50,13 @@ type Node struct {
 	// component is built from, without credentials. An analyzer's result in
 	// that repository is placed on the component.
 	Repository string `bun:"repository,nullzero"`
+	// AptRepository and AptSuite are the apt repository this build stated a
+	// Debian package was installed from, without credentials: the base
+	// address, and `suite/component`, with the architecture after a space
+	// where it was stated. The upstream-currency pass reads the
+	// repository's index for the newest version of the package.
+	AptRepository string `bun:"apt_repository,nullzero"`
+	AptSuite      string `bun:"apt_suite,nullzero"`
 	// Name and Version are what this build stated the component is called
 	// and at which version. The component row holds what the first report
 	// of it stated, and a package identifier names one component whatever
@@ -225,6 +232,8 @@ func ApplyWithin(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 					upstreamName:    strings.TrimSpace(stored.UpstreamName),
 					upstreamVersion: strings.TrimSpace(stored.UpstreamVersion),
 					repository:      statedRepository(stored.Repository),
+					aptRepository:   statedRepository(stored.AptRepository),
+					aptSuite:        bound.HeadRunes(strings.TrimSpace(stored.AptSuite), statedWidth),
 					name:            strings.TrimSpace(stored.Name),
 					version:         strings.TrimSpace(stored.Version),
 				}

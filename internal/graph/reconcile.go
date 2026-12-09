@@ -94,6 +94,7 @@ func reconcileNodes(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 				node.UpstreamName != says.upstreamName ||
 				node.UpstreamVersion != says.upstreamVersion ||
 				node.Repository != says.repository ||
+				node.AptRepository != says.aptRepository || node.AptSuite != says.aptSuite ||
 				node.Name != says.name || node.Version != says.version ||
 				node.SourceFolded != says.sourceFolded() {
 				restated[node.ID] = says
@@ -113,8 +114,9 @@ func reconcileNodes(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 			IsRoot: says.isRoot, OpenedScanID: scanID,
 			Purl: says.purl, CPE: says.cpe,
 			UpstreamName: says.upstreamName, UpstreamVersion: says.upstreamVersion,
-			Repository: says.repository,
-			Name:       says.name, Version: says.version, NameFolded: Folded(says.name),
+			Repository:    says.repository,
+			AptRepository: says.aptRepository, AptSuite: says.aptSuite,
+			Name: says.name, Version: says.version, NameFolded: Folded(says.name),
 			SourceFolded: says.sourceFolded(),
 		})
 	}
@@ -128,6 +130,8 @@ func reconcileNodes(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 			Set(`"upstream_name" = ?`, nullable(says.upstreamName)).
 			Set(`"upstream_version" = ?`, nullable(says.upstreamVersion)).
 			Set(`"repository" = ?`, nullable(says.repository)).
+			Set(`"apt_repository" = ?`, nullable(says.aptRepository)).
+			Set(`"apt_suite" = ?`, nullable(says.aptSuite)).
 			Set(`"name" = ?`, says.name).
 			Set(`"version" = ?`, says.version).
 			Set(`"name_folded" = ?`, Folded(says.name)).
@@ -192,6 +196,7 @@ type stated struct {
 	purl, cpe                     string
 	upstreamName, upstreamVersion string
 	repository                    string
+	aptRepository, aptSuite       string
 	name, version                 string
 }
 

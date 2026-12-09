@@ -643,7 +643,7 @@ func prepareFrom(ctx context.Context, cfg config.Config, logger *slog.Logger,
 	// Started on every replica and asking on one: the politeness this pass
 	// is built around is a rate per deployment, so which replica asks is
 	// settled by a lease rather than by all of them asking at once.
-	current := currency.NewRefresher(db.DB, logger, name, ours)
+	current := currency.NewRefresher(db.DB, logger, name, ours, cfg.OutboundExcluded)
 	// Asks OSV when each issue was published and last modified. On unless
 	// the deployment turns it off, read each cycle; one replica asks, under
 	// a lease of its own.

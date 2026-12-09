@@ -57,10 +57,11 @@ const (
 	// finding is the one counted, and its fix state is the one to read.
 	FixAtPackage FixState = "at_package"
 	// FixAwaitingPackage is a component a package built elsewhere installed,
-	// where the scan reports nothing of the issue against that package. A fix
-	// to take is a newer version of the package, and none is known. It stands
-	// until the distribution's record says the version installed is fixed or
-	// unaffected, which closes it as unaffected.
+	// where the scan reports nothing of the issue against that package, and
+	// no newer version of the package is known. Where the package's own apt
+	// repository lists one, the finding is FixedUpstream in that version of
+	// the package instead. It stands until the distribution's record says the
+	// version installed is fixed or unaffected, which closes it as unaffected.
 	FixAwaitingPackage FixState = "awaiting_package"
 )
 
@@ -83,6 +84,24 @@ func agreedFixState(least, most string) FixState {
 	}
 	return FixState(least)
 }
+
+// onePackage is the condition, over the occurrences an aggregate reads, that
+// every one names the same package to take, or every one names none.
+const onePackage = `MIN(COALESCE("f"."fixed_package", '')) = MAX(COALESCE("f"."fixed_package", ''))`
+
+// FixedInAgreed is an aggregate of the fixed version over finding AS "f",
+// null where the occurrences name different packages to take, or a package
+// beside none: a version of one package beside another, or beside the
+// component's own, names a fix nobody offered. FixedPackageAgreed is the
+// package beside it, from the same condition, so the two always come from
+// the same occurrences.
+func FixedInAgreed(aggregate string) string {
+	return `CASE WHEN ` + onePackage + ` THEN ` + aggregate + ` END`
+}
+
+// FixedPackageAgreed is the package to take FixedInAgreed's version is of,
+// empty where it names none.
+const FixedPackageAgreed = `CASE WHEN ` + onePackage + ` THEN MIN(COALESCE("f"."fixed_package", '')) ELSE '' END`
 
 // agreedFixedIn is the version upstream fixed it in, or nothing where the
 // group's occurrences disagree about whether it did.
@@ -313,6 +332,10 @@ type Finding struct {
 	OccurrenceIdentity string   `bun:"occurrence_identity,notnull"`
 	FixState           FixState `bun:"fix_state"`
 	FixedIn            string   `bun:"fixed_in"`
+	// FixedPackage is the operating system package FixedIn is a version of,
+	// where the fix to take is a newer version of the package that installed
+	// the component (REQ-31); empty where FixedIn is the component's own.
+	FixedPackage string `bun:"fixed_package,nullzero"`
 	// FixedAt is when that version became available. How long a fix has
 	// existed is a different question from which version carries it, and it is
 	// the one that says whether an upgrade is overdue or fresh.

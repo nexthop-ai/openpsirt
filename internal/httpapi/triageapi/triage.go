@@ -121,7 +121,8 @@ type OutlierBody struct {
 	Vulnerability         string   `json:"vulnerability"`
 	Severity              string   `json:"severity,omitempty"`
 	Exploited             bool     `json:"exploited,omitempty"`
-	FixedIn               string   `json:"fixed_in,omitempty"`
+	FixedIn               string   `json:"fixed_in,omitempty" doc:"The version that resolves it: of fixed_package where that is set, and of the component otherwise"`
+	FixedPackage          string   `json:"fixed_package,omitempty" doc:"The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component"`
 	Description           string   `json:"description,omitempty" doc:"The first two hundred characters of what the report says"`
 	Why                   []string `json:"why" doc:"The signals that made it stand out"`
 }

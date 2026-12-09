@@ -15,6 +15,7 @@ import { useRowOpener } from "../ui/opens";
 import { Wide } from "../ui/Wide";
 import { on } from "../ui/when";
 import { findingAt } from "../app/routes";
+import { fixTaken } from "../ui/fixTaken";
 
 // One issue, everywhere it sits.
 //
@@ -208,7 +209,8 @@ export function Issue() {
                       {row.fixed_in && (
                         <>
                           {" "}
-                          · fixed in <span className="id">{row.fixed_in}</span>
+                          · fixed in{" "}
+                          <span className="id">{fixTaken(row.fixed_in, row.fixed_package)}</span>
                         </>
                       )}
                     </td>
