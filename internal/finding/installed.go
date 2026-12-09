@@ -12,6 +12,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/graph"
+	"github.com/nexthop-ai/openpsirt/internal/vercmp"
 )
 
 // A component an operating system package installed is judged through that
@@ -184,6 +185,29 @@ func (in *installers) installer(componentID int64) int64 {
 		return id
 	}
 	return 0
+}
+
+// packageToTake is the fix a finding at an occurrence this package installed
+// has to take, where the package's own apt repository lists a newer version
+// than the one installed: the package and that version, as
+// "python3-urllib3 2.3.0-4". Empty where none is known (REQ-31).
+//
+// The newest version is the upstream-currency pass's answer, which only a
+// Debian package stating its apt repository has. An installed version stating
+// no epoch is read at the newest's: a producer that drops the epoch would
+// otherwise make every package of an epoch look behind its repository.
+func packageToTake(installer graph.Component) string {
+	if graph.EcosystemOf(installer.Purl) != "deb" || installer.LatestVersion == nil {
+		return ""
+	}
+	newest, installed := strings.TrimSpace(*installer.LatestVersion), strings.TrimSpace(installer.Version)
+	if epoch, _, stated := strings.Cut(newest, ":"); stated && !strings.Contains(installed, ":") {
+		installed = epoch + ":" + installed
+	}
+	if n, ok := vercmp.Order(vercmp.Debian, newest, installed); !ok || n <= 0 {
+		return ""
+	}
+	return installer.Name + " " + newest
 }
 
 // Distributions answers what a distribution's own record says of an issue at

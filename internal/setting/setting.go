@@ -230,7 +230,9 @@ const (
 	// how much history is worth asking for is a judgment about a deployment.
 	SupplierHistory = "scanning.supplier-history"
 	// UpstreamCurrency is whether this deployment asks public package
-	// indexes what the newest version of a component is.
+	// indexes what the newest version of a component is, and a Debian
+	// package's own third-party apt repository what the newest version of it
+	// is.
 	//
 	// Off unless somebody turns it on, and the only setting here that sends
 	// anything to a service nobody configured. Everything a scan needs

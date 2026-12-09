@@ -166,7 +166,7 @@ func (c *reader) xmlComponent(el xml.StartElement) (graph.Described, string, []g
 		case "pedigree":
 			return c.xmlPedigree(&s.described, &s.carried)
 		case "externalReferences":
-			return c.xmlRepository(&s.described.Repository)
+			return c.xmlReferences(&s.described)
 		case "components":
 			members, err := c.xmlComponents()
 			if err != nil {
@@ -184,25 +184,26 @@ func (c *reader) xmlComponent(el xml.StartElement) (graph.Described, string, []g
 	return c.settle(s)
 }
 
-// xmlRepository reads the first reference of type vcs, as cdxRepository
-// does. The type is an attribute and the address an element.
-func (c *reader) xmlRepository(dst *string) error {
+// xmlReferences reads the references cdxReferences does. The type is an
+// attribute and the address and comment elements.
+func (c *reader) xmlReferences(d *graph.Described) error {
 	return c.x.children(func(el xml.StartElement) error {
 		if el.Name.Local != "reference" {
 			return c.x.skip()
 		}
-		var address string
+		var address, comment string
 		if err := c.x.children(func(field xml.StartElement) error {
-			if field.Name.Local == "url" {
+			switch field.Name.Local {
+			case "url":
 				return c.x.into(&address)
+			case "comment":
+				return c.x.into(&comment)
 			}
 			return c.x.skip()
 		}); err != nil {
 			return err
 		}
-		if *dst == "" && attr(el, "type") == "vcs" {
-			*dst = strings.TrimSpace(address)
-		}
+		referenced(d, attr(el, "type"), address, comment)
 		return nil
 	})
 }

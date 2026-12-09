@@ -1,0 +1,294 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package finding_test
+
+import (
+	"bytes"
+	"compress/gzip"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/catalog"
+	"github.com/nexthop-ai/openpsirt/internal/currency"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
+	"github.com/nexthop-ai/openpsirt/internal/outward"
+	"github.com/nexthop-ai/openpsirt/internal/outward/outwardtest"
+	"github.com/nexthop-ai/openpsirt/internal/sbom"
+	"github.com/nexthop-ai/openpsirt/internal/setting"
+)
+
+// aptImage is an image in the shape sonic-buildimage's inventory gives a
+// package from a third-party apt repository: a distribution reference naming
+// the repository, its suite and component in the comment. Debian's own
+// package states no repository. Both packages carry the architecture the apt
+// index is read for.
+const aptImage = `{"bomFormat":"CycloneDX","specVersion":"1.6",
+"metadata":{"component":{"type":"operating-system","name":"sonic","version":"1.0","bom-ref":"root"}},
+"components":[
+ {"type":"library","name":"containerd.io","version":"1.7.27-1","bom-ref":"d-containerd",
+  "purl":"pkg:deb/docker/containerd.io@1.7.27-1?arch=amd64","supplier":{"name":"Docker"},
+  "externalReferences":[{"type":"distribution","url":"https://download.docker.com/linux/debian","comment":"bookworm/stable"}]},
+ {"type":"application","name":"runc","version":"1.2.5","bom-ref":"runc"},
+ {"type":"library","name":"golang.org/x/net","version":"v0.20.0","purl":"pkg:golang/golang.org/x/net@v0.20.0","bom-ref":"g-net"},
+ {"type":"library","name":"python3-urllib3","version":"2.3.0-3","bom-ref":"d-urllib3",
+  "purl":"pkg:deb/debian/python3-urllib3@2.3.0-3?arch=all&distro=debian-13","supplier":{"name":"Debian"}},
+ {"type":"library","name":"urllib3","version":"2.3.0","purl":"pkg:pypi/urllib3@2.3.0","bom-ref":"p-urllib3"}
+],
+"dependencies":[
+ {"ref":"root","dependsOn":["d-containerd","d-urllib3"]},
+ {"ref":"d-containerd","dependsOn":["runc"]},
+ {"ref":"runc","dependsOn":["g-net"]},
+ {"ref":"d-urllib3","dependsOn":["p-urllib3"]}
+]}`
+
+// dockerIndex is Docker's index for bookworm's stable component on amd64,
+// listing a newer containerd.io than the image installed.
+const dockerIndex = `Package: containerd.io
+Version: 1.7.27-1
+Architecture: amd64
+
+Package: containerd.io
+Version: 1.7.28-1
+Architecture: amd64
+Description: An open and reliable container runtime
+ continued on a line of its own
+
+Package: docker-ce
+Version: 5:28.0.1-1~debian.12~bookworm
+Architecture: amd64
+`
+
+// aptRepository serves an index at the path Docker's repository holds it,
+// compressed, and counts every request.
+type aptRepository struct {
+	server *httptest.Server
+	mu     sync.Mutex
+	paths  []string
+	index  string
+}
+
+func newAptRepository(t *testing.T, index string) *aptRepository {
+	t.Helper()
+	repo := &aptRepository{index: index}
+	repo.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		repo.mu.Lock()
+		repo.paths = append(repo.paths, r.URL.Path)
+		index := repo.index
+		repo.mu.Unlock()
+		if r.URL.Path != "/linux/debian/dists/bookworm/stable/binary-amd64/Packages.gz" {
+			http.NotFound(w, r)
+			return
+		}
+		var packed bytes.Buffer
+		zipped := gzip.NewWriter(&packed)
+		_, _ = zipped.Write([]byte(index))
+		_ = zipped.Close()
+		_, _ = w.Write(packed.Bytes())
+	}))
+	t.Cleanup(repo.server.Close)
+	return repo
+}
+
+func (r *aptRepository) requested() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.paths...)
+}
+
+// asking is the upstream-currency pass, turned on, reading apt indexes from
+// the repository and asking no other index.
+func (f *fixture) asking(t *testing.T, repo *aptRepository) *currency.Refresher {
+	t.Helper()
+	if _, _, err := setting.NewStore(f.db.DB).Change(t.Context(), setting.UpstreamCurrency, setting.On); err != nil {
+		t.Fatal(err)
+	}
+	r := currency.NewRefresher(f.db.DB, slog.New(slog.NewTextHandler(io.Discard, nil)),
+		"the-only-replica", currency.Ours{}, outward.Excluded{})
+	r.Pause = 0
+	r.Index = func(string) currency.Asker { return nil }
+	// The guarded client, with its connections sent to the local server.
+	r.Apt.Client = outward.Open(time.Minute, outward.Excluded{})
+	r.Apt.Client.Transport = outwardtest.Hosted(repo.server.Listener.Addr().String(),
+		repo.server.Client().Transport)
+	return r
+}
+
+// aptScan is what a scan of the image reports: an issue in the Go module
+// inside the program Docker's package installed, and one in urllib3 beneath
+// Debian's package, neither of which the package carries.
+func aptScan() []finding.Reported {
+	net := found(inProgram, graph.Described{Purl: "pkg:golang/golang.org/x/net@v0.20.0",
+		Name: "golang.org/x/net", Version: "v0.20.0"})
+	net.FixedIn = "0.23.0"
+	py := found(onChildOnly, urllib3)
+	py.FixedIn = "2.6.0"
+	return []finding.Reported{net, py}
+}
+
+// fixedAt is each open finding's date a fix became available and deadline,
+// by issue.
+func (f *fixture) fixedAt(t *testing.T) map[string][2]*time.Time {
+	t.Helper()
+	var rows []struct {
+		Issue   string     `bun:"issue"`
+		FixedAt *time.Time `bun:"fixed_at"`
+		DueAt   *time.Time `bun:"due_at"`
+	}
+	if err := f.db.DB.NewSelect().
+		TableExpr(`"finding" AS "f"`).
+		Join(`JOIN "vulnerability" AS "v" ON "v"."id" = "f"."vulnerability_id"`).
+		ColumnExpr(`"v"."identifier" AS "issue", "f"."fixed_at", "f"."due_at"`).
+		Where(`"f"."build_id" = ?`, f.build).
+		Where(`"f"."closed_at" IS NULL`).
+		Scan(t.Context(), &rows); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][2]*time.Time{}
+	for _, row := range rows {
+		out[row.Issue] = [2]*time.Time{row.FixedAt, row.DueAt}
+	}
+	return out
+}
+
+func TestAFindingWaitingOnItsPackageTakesTheNewerVersionItsAptRepositoryLists(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		doc, err := sbom.Read(strings.NewReader(aptImage), sbom.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.shipped(t, doc.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.namingNone(t)
+
+		repo := newAptRepository(t, dockerIndex)
+		if _, err := f.asking(t, repo).Once(ctx); err != nil {
+			t.Fatal(err)
+		}
+		// One index read for Docker's package, and nothing asked for
+		// Debian's, which names no repository.
+		if got := repo.requested(); len(got) != 1 {
+			t.Errorf("the repository was asked for %v, want its one index", got)
+		}
+
+		f.applied(t, aptScan()...)
+		got := f.judgedRows(t)
+		if row := got[[3]string{inProgram, "golang.org/x/net", "runc"}]; row.state != finding.FixedUpstream ||
+			row.fixed != "containerd.io 1.7.28-1" || !row.dueSet {
+			t.Errorf("the module inside Docker's package is %s, fixed in %q, deadline %v; "+
+				"want fixed in containerd.io 1.7.28-1 with a deadline", row.state, row.fixed, row.dueSet)
+		}
+		if row := got[[3]string{onChildOnly, "urllib3", "python3-urllib3"}]; row.state != finding.FixAwaitingPackage ||
+			row.fixed != "" || row.dueSet {
+			t.Errorf("urllib3 beneath Debian's package is %s, fixed in %q, deadline %v; "+
+				"want it waiting on its package with no deadline", row.state, row.fixed, row.dueSet)
+		}
+
+		// Fixable: the package's version is a version to take.
+		listed, _, err := f.store.Groups(ctx, f.holding(t, access.PublicRead), f.scope, 50, 0,
+			finding.Filter{HasFix: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(listed) != 1 || listed[0].Vulnerability != inProgram {
+			t.Errorf("the fixable list holds %+v, want the module inside Docker's package alone", listed)
+		}
+
+		// A later run dates the fix from the first run that saw it, so the
+		// deadline stays where it was.
+		first := f.fixedAt(t)[inProgram]
+		f.applied(t, aptScan()...)
+		again := f.fixedAt(t)[inProgram]
+		if first[0] == nil || again[0] == nil || !first[0].Equal(*again[0]) ||
+			first[1] == nil || again[1] == nil || !first[1].Equal(*again[1]) {
+			t.Errorf("the fix was dated %v due %v, then %v due %v; want both unmoved",
+				first[0], first[1], again[0], again[1])
+		}
+	})
+}
+
+func TestAPackageItsRepositoryListsNoNewerVersionOfLeavesItsFindingWaiting(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		doc, err := sbom.Read(strings.NewReader(aptImage), sbom.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.shipped(t, doc.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.namingNone(t)
+		repo := newAptRepository(t, "Package: containerd.io\nVersion: 1.7.27-1\n")
+		if _, err := f.asking(t, repo).Once(ctx); err != nil {
+			t.Fatal(err)
+		}
+		f.applied(t, aptScan()...)
+		if row := f.judgedRows(t)[[3]string{inProgram, "golang.org/x/net", "runc"}]; row.state != finding.FixAwaitingPackage ||
+			row.fixed != "" || row.dueSet {
+			t.Errorf("with the version installed the newest listed, the module is %s, fixed in %q, deadline %v; "+
+				"want it waiting on its package", row.state, row.fixed, row.dueSet)
+		}
+	})
+}
+
+func TestTheDistributionsRecordIsAskedBeforeANewerPackage(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		doc, err := sbom.Read(strings.NewReader(aptImage), sbom.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.shipped(t, doc.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		if err := catalog.NewStore(f.db.DB).SetOwnPackages(ctx, f.productID, []string{}); err != nil {
+			t.Fatal(err)
+		}
+		repo := newAptRepository(t, dockerIndex)
+		if _, err := f.asking(t, repo).Once(ctx); err != nil {
+			t.Fatal(err)
+		}
+		f.store.Distributing(&distribution{says: func(installer graph.Component, _ []string) string {
+			if installer.Name == "containerd.io" {
+				return debianFixed
+			}
+			return ""
+		}})
+		f.applied(t, aptScan()...)
+		at := [3]string{inProgram, "golang.org/x/net", "runc"}
+		if _, open := f.judgedRows(t)[at]; open {
+			t.Errorf("%v is open although the record says the package installed is fixed", at)
+		}
+	})
+}
+
+// The epoch a producer leaves out of the version installed is read as the
+// newest's, so the same release is not taken for an older one.
+func TestAPackageStatingNoEpochIsComparedAtItsRepositorysEpoch(t *testing.T) {
+	for _, c := range []struct {
+		installed, newest, want string
+	}{
+		{"28.0.1-1~debian.12~bookworm", "5:28.0.1-1~debian.12~bookworm", ""},
+		{"28.0.0-1~debian.12~bookworm", "5:28.0.1-1~debian.12~bookworm", "docker-ce 5:28.0.1-1~debian.12~bookworm"},
+		{"5:28.0.1-1~debian.12~bookworm", "5:28.0.1-1~debian.12~bookworm", ""},
+		{"1.7.27-1", "1.7.27-1", ""},
+		{"1.7.27-1", "1.7.26-1", ""},
+		{"1.7.27-1", "not a version", ""},
+	} {
+		newest := c.newest
+		got := finding.PackageToTake(graph.Component{Purl: "pkg:deb/docker/docker-ce@" + c.installed,
+			Name: "docker-ce", Version: c.installed, LatestVersion: &newest})
+		if got != c.want {
+			t.Errorf("%s installed with %s listed takes %q, want %q", c.installed, c.newest, got, c.want)
+		}
+	}
+	newest := "2.0"
+	if got := finding.PackageToTake(graph.Component{Purl: "pkg:pypi/urllib3@1.0",
+		Name: "urllib3", Version: "1.0", LatestVersion: &newest}); got != "" {
+		t.Errorf("a Python package takes %q from its index, want nothing: only a Debian package has a package to take", got)
+	}
+}

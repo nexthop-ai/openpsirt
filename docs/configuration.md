@@ -974,7 +974,18 @@ has announced, and a public index records every request made of it.
 | Maven | `repo1.maven.org` |
 | NuGet | `api.nuget.org` |
 
-Nothing else is reached, and a redirect is not followed. A distribution
+A Debian package installed from a third-party apt repository is asked about in
+that repository's own index, where the inventory states the repository: a
+CycloneDX `distribution` reference on the package, its suite and component in
+the comment, and the package identifier's `arch` qualifier. One index is read
+once a pass, `dists/<suite>/<component>/binary-<arch>/Packages.gz` or
+`Packages`, and names no package. The host is the one the inventory names, so
+nothing inside this network and nothing in `OPENPSIRT_OUTBOUND_EXCLUDED` is
+reached; it is fetched over https, and its signature is not checked. Where a
+finding under the package waits on the package, a newer version listed there
+is the fix to take, from the build's next scan.
+
+Nothing else is reached, and a redirect is not followed. A distribution's own
 package is never asked about, and nor is a component no current build carries:
 it keeps the answer it last had.
 

@@ -6,6 +6,8 @@ package currency
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -74,6 +76,7 @@ var mostExamined = MostExamined
 
 // unanswered is one row as the database hands it over.
 type unanswered struct {
+	ID      int64     `bun:"id"`
 	Purl    string    `bun:"purl"`
 	Checked time.Time `bun:"latest_checked_at"`
 }
@@ -103,7 +106,8 @@ func Unanswerable(ctx context.Context, db bun.IDB, subject access.Subject, ours 
 
 	q := db.NewSelect().
 		TableExpr(`"component" AS "c"`).
-		ColumnExpr(`DISTINCT "c"."purl" AS "purl"`).
+		ColumnExpr(`DISTINCT "c"."id" AS "id"`).
+		ColumnExpr(`"c"."purl" AS "purl"`).
 		ColumnExpr(`"c"."latest_checked_at" AS "latest_checked_at"`).
 		Join(`JOIN "graph_node" AS "n" ON "n"."component_id" = "c"."id"`).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "n"."build_id"`).
@@ -144,11 +148,26 @@ func Unanswerable(ctx context.Context, db bun.IDB, subject access.Subject, ours 
 	if !whole {
 		found = found[:mostExamined]
 	}
+	// A Debian package is asked about through the repository its build
+	// states, so whether it could be asked is read from that statement.
+	debs := map[int64]bool{}
+	for _, row := range found {
+		if ecosystem, _, _ := Asked(row.Purl); ecosystem == aptEcosystem {
+			debs[row.ID] = true
+		}
+	}
+	stated, err := aptStatedOf(ctx, db, slices.Collect(maps.Keys(debs)))
+	if err != nil {
+		return nil, 0, false, err
+	}
 	for _, row := range found {
 		ecosystem, name, readable := Asked(row.Purl)
 		why := WhyUnknown
+		_, _, unaskable := AptSourceOf(stated[row.ID].Purl, stated[row.ID].Repository, stated[row.ID].Suite)
 		switch {
 		case !readable || !nameAskable(ecosystem, name):
+			why = WhyUnreadable
+		case debs[row.ID] && unaskable != nil:
 			why = WhyUnreadable
 		case ours.HeldBack(row.Purl):
 			why = WhyOurs

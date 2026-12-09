@@ -4,13 +4,16 @@
 // Package currency asks each ecosystem's index what the newest version of
 // something is, and when it shipped.
 //
-// Nothing a scan needs comes from here. Everything a scan needs arrives as a
-// file somebody imports, deliberately, so that a scan answers the same way
+// Nothing a scanner needs comes from here. Everything a scanner needs arrives
+// as a file somebody imports, deliberately, so that a scan answers the same way
 // twice and nothing it depends on is somebody else's server being up (REQ-12).
 // That rule is about the scan path, and this is not on it: it asks a public
 // index what the newest version of something is, and it is off unless a
 // deployment turns it on. A deployment that cannot reach out loses this answer;
-// what a scan reports is unaffected.
+// what a scan reports is unaffected. The run applying a scan reads one answer
+// back from the database, the newest version a Debian package's own apt
+// repository lists, as the fix a finding waiting on that package has to take
+// (REQ-31).
 //
 // It is the only thing here that asks a public index anything, which is what
 // makes what leaves it a question about names rather than about addresses: a
@@ -29,7 +32,9 @@
 // unfixed means upstream has shipped nothing since the flaw became known,
 // which is arithmetic rather than an opinion about anybody's project.
 //
-// Only for what we build ourselves. For a distribution package the
+// Only for what we build ourselves, and for a Debian package from a
+// third-party apt repository, which is read from that repository's index and
+// sends no package name (AptIndexes). For a distribution's own package the
 // distribution is the maintainer, and its release date says nothing about the
 // software inside.
 package currency

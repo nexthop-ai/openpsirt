@@ -153,6 +153,13 @@ type Described struct {
 	// node rather than the shared row: one build's statement of where its
 	// copy came from is not another's.
 	Repository string
+	// AptRepository and AptSuite are the apt repository the producer states a
+	// Debian package was installed from: its base address, and the suite and
+	// component as `suite/component`. Read only on a `deb` package. Not part
+	// of identity, and held on the build's node for the reason Repository is:
+	// they are data about where one build's copy came from.
+	AptRepository string
+	AptSuite      string
 }
 
 // Identity returns the content-derived key for a described component.
@@ -760,6 +767,9 @@ func (d *Described) FillFrom(other Described) {
 	}
 	if d.Repository == "" {
 		d.Repository = other.Repository
+	}
+	if d.AptRepository == "" {
+		d.AptRepository, d.AptSuite = other.AptRepository, other.AptSuite
 	}
 	d.Container = d.Container || other.Container
 	if d.UpstreamName == "" {

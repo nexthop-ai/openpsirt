@@ -57,10 +57,11 @@ const (
 	// finding is the one counted, and its fix state is the one to read.
 	FixAtPackage FixState = "at_package"
 	// FixAwaitingPackage is a component a package built elsewhere installed,
-	// where the scan reports nothing of the issue against that package. A fix
-	// to take is a newer version of the package, and none is known. It stands
-	// until the distribution's record says the version installed is fixed or
-	// unaffected, which closes it as unaffected.
+	// where the scan reports nothing of the issue against that package, and
+	// no newer version of the package is known. Where the package's own apt
+	// repository lists one, the finding is FixedUpstream in that version of
+	// the package instead. It stands until the distribution's record says the
+	// version installed is fixed or unaffected, which closes it as unaffected.
 	FixAwaitingPackage FixState = "awaiting_package"
 )
 

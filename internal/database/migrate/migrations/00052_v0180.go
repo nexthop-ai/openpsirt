@@ -29,9 +29,12 @@ func upV0180(ctx context.Context, sqldb *sql.DB) error {
 //
 //   - A product names the package identifier prefixes of its own operating
 //     system packages.
+//   - A graph node holds the apt repository its build stated a Debian package
+//     was installed from.
 func upgradeV0180(ctx context.Context, tx bun.Tx) error {
 	for _, step := range []func(context.Context, bun.Tx) error{
 		productOwnPackagesV0180,
+		graphNodeAptV0180,
 	} {
 		if err := step(ctx, tx); err != nil {
 			return err

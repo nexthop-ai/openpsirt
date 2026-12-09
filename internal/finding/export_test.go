@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/uptrace/bun"
+
+	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
 
 // FixedBecause is how a closure is said in a release note, for the test.
@@ -115,3 +117,7 @@ func PresentBeforeAtMost(t interface{ Cleanup(func()) }, n int) {
 	presentBeforeIssues = n
 	t.Cleanup(func() { presentBeforeIssues = was })
 }
+
+// PackageToTake is the fix an occurrence a package installed has to take, for
+// the test of how an epoch the producer left out is read.
+func PackageToTake(installer graph.Component) string { return packageToTake(installer) }

@@ -1,0 +1,45 @@
+// Copyright Nexthop Systems Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+package migrations
+
+import (
+	"context"
+
+	"github.com/uptrace/bun"
+)
+
+// graphNodeV0180 is v0.18.0's declaration of the graph node table.
+//
+// The baseline's, with the apt repository a build stated a Debian package was
+// installed from.
+func graphNodeV0180(t *columnTypes) []string {
+	made, indexes, err := pick(graphNodeBaseline(t), "graph_node")
+	if err != nil {
+		panic(err)
+	}
+	made = withColumn(made, `"repository"       `+t.free+` NULL,`,
+		`-- The apt repository this build stated a Debian package was
+			-- installed from, without credentials: its base address, and
+			-- its suite and component as suite/component. The
+			-- upstream-currency pass reads the repository's index for the
+			-- newest version of the package.
+			"apt_repository"   `+t.free+` NULL,
+			"apt_suite"        `+t.free+` NULL,`)
+	return append([]string{made}, indexes...)
+}
+
+// graphNodeAptV0180 adds the apt repository a node states, absent on every
+// node before v0.18.0: nothing it held said where a package came from.
+func graphNodeAptV0180(ctx context.Context, tx bun.Tx) error {
+	u, err := upgraderIn(ctx, tx)
+	if err != nil {
+		return err
+	}
+	present, err := u.hasColumn("graph_node", "apt_repository")
+	if err != nil || present {
+		return err
+	}
+	return u.change(graphNodeV0180(u.t), change{table: "graph_node",
+		add: []added{{column: "apt_repository"}, {column: "apt_suite"}}})
+}
