@@ -610,7 +610,9 @@ func (r *Refresher) aptLatest(ctx context.Context, stated aptStated,
 			indexes[one] = answer
 			background.Pause(ctx, r.Pause)
 		}
-		if errors.Is(answer.err, ErrUnknown) {
+		// `binary-all` is asked for on the chance it exists, so its absence
+		// leaves what the architectures answered standing.
+		if errors.Is(answer.err, ErrUnknown) || (arch == "all" && absent(answer.err)) {
 			continue
 		}
 		if answer.err != nil {

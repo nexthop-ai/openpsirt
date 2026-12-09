@@ -484,6 +484,13 @@ func TestARowWhoseOccurrencesNameDifferentPackagesNamesNoFix(t *testing.T) {
 				t.Errorf("the component names the fix %q of %q, want none", row.FixedIn, row.FixedPackage)
 			}
 		}
+		detail, err := f.store.Detail(ctx, reader, f.build, f.issueID(t, inProgram), f.componentID(t, "golang.org/x/net"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if detail.FixedIn != "" || detail.FixedPackage != "" {
+			t.Errorf("the finding names the fix %q of %q, want none", detail.FixedIn, detail.FixedPackage)
+		}
 	})
 }
 

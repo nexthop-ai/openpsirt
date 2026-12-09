@@ -234,7 +234,9 @@ type apt struct {
 	status int
 	// failing is a path every request under which is answered 503.
 	failing string
-	asked   []string
+	// answering is a status a path is answered with.
+	answering map[string]int
+	asked     []string
 }
 
 func (a *apt) handler(w http.ResponseWriter, r *http.Request) {
@@ -243,6 +245,10 @@ func (a *apt) handler(w http.ResponseWriter, r *http.Request) {
 	a.asked = append(a.asked, r.URL.Path)
 	if a.status != 0 {
 		w.WriteHeader(a.status)
+		return
+	}
+	if status, ok := a.answering[r.URL.Path]; ok {
+		w.WriteHeader(status)
 		return
 	}
 	if a.failing != "" && strings.HasPrefix(r.URL.Path, a.failing) {
@@ -557,23 +563,32 @@ func TestAPackageStatingItsArchitectureIsReadFromItsIndexElseBinaryAll(t *testin
 		repo := &apt{serve: map[string]string{
 			dists + "Release":                      release("amd64 arm64"),
 			dists + "stable/binary-amd64/Packages": "Package: runc\nVersion: 1.2.0-1\n",
-			dists + "stable/binary-arm64/Packages": "Package: containerd.io\nVersion: 1.7.29-1\n",
-			dists + "stable/binary-all/Packages":   "Package: containerd.io\nVersion: 1.7.28-1\n",
+			dists + "stable/binary-arm64/Packages": "Package: containerd.io\nVersion: 1.7.29-1\n\n" +
+				"Package: docker-ce\nVersion: 5:28.0.2-1\n",
+			dists + "stable/binary-all/Packages": "Package: containerd.io\nVersion: 1.7.28-1\n\n" +
+				"Package: docker-ce\nVersion: 5:28.0.1-1\n",
 		}}
 		server := httptest.NewTLSServer(http.HandlerFunc(repo.handler))
 		defer server.Close()
 		r, _ := seedDebs(t, db, server, []deb{
 			{"pkg:deb/docker/containerd.io@1.7.27-1?arch=amd64", docker, "bookworm/stable"},
+			// Listed by its own architecture and by binary-all: its own
+			// architecture's version stands.
+			{"pkg:deb/docker/docker-ce@5:28.0.0-1?arch=arm64", docker, "bookworm/stable"},
 		})
 		if _, err := r.Once(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		if row := read(t, db)["pkg:deb/docker/containerd.io@1.7.27-1"]; row.Version == nil || *row.Version != "1.7.28-1" {
+		got := read(t, db)
+		if row := got["pkg:deb/docker/containerd.io@1.7.27-1"]; row.Version == nil || *row.Version != "1.7.28-1" {
 			t.Errorf("recorded %v, want binary-all's 1.7.28-1", row.Version)
 		}
+		if row := got["pkg:deb/docker/docker-ce@5:28.0.0-1"]; row.Version == nil || *row.Version != "5:28.0.2-1" {
+			t.Errorf("recorded %v, want binary-arm64's 5:28.0.2-1", row.Version)
+		}
 		for _, path := range repo.asked {
-			if strings.Contains(path, "binary-arm64") || strings.HasSuffix(path, "Release") {
-				t.Errorf("read %s for a package stating amd64", path)
+			if strings.HasSuffix(path, "Release") {
+				t.Errorf("read %s for packages stating their architecture", path)
 			}
 		}
 	})
@@ -630,5 +645,103 @@ func TestASuitesArchitecturesAreBoundedAndReadFromItsReleaseFile(t *testing.T) {
 		if _, err := currency.ParseRelease(strings.NewReader(release(listed))); err == nil {
 			t.Errorf("%s: read", why)
 		}
+	}
+}
+
+// A suite's Release file is read once a pass, however many of its packages
+// state no architecture.
+func TestASuitesReleaseFileIsReadOnceAPass(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		const dists = "/linux/debian/dists/bookworm/"
+		repo := &apt{serve: map[string]string{
+			dists + "Release": release("amd64"),
+			dists + "stable/binary-amd64/Packages": "Package: containerd.io\nVersion: 1.7.28-1\n\n" +
+				"Package: docker-ce\nVersion: 5:28.0.1-1\n",
+		}}
+		server := httptest.NewTLSServer(http.HandlerFunc(repo.handler))
+		defer server.Close()
+		r, _ := seedDebs(t, db, server, []deb{
+			{"pkg:deb/docker/containerd.io@1.7.27-1", docker, "bookworm/stable"},
+			{"pkg:deb/docker/docker-ce@5:28.0.0-1", docker, "bookworm/stable"},
+		})
+		if _, err := r.Once(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		got := read(t, db)
+		for purl, want := range map[string]string{
+			"pkg:deb/docker/containerd.io@1.7.27-1": "1.7.28-1",
+			"pkg:deb/docker/docker-ce@5:28.0.0-1":   "5:28.0.1-1",
+		} {
+			if row := got[purl]; row.Version == nil || *row.Version != want {
+				t.Errorf("%s recorded %v, want %s", purl, row.Version, want)
+			}
+		}
+		if n := slices.Index(repo.asked, dists+"Release"); n < 0 ||
+			slices.Index(repo.asked[n+1:], dists+"Release") >= 0 {
+			t.Errorf("the repository was asked for %v, want its Release file once", repo.asked)
+		}
+	})
+}
+
+// A file asked for on the chance it exists, answered 403 as an object store
+// answers for a missing one, is absent: `binary-all` leaves what the
+// architectures answered standing, and `Release` gives way to `InRelease`.
+func TestAForbiddenSpeculativeFileIsAbsent(t *testing.T) {
+	const dists = "/linux/debian/dists/bookworm/"
+	for why, repo := range map[string]*apt{
+		"binary-all forbidden": {
+			serve: map[string]string{
+				dists + "Release":                      release("amd64"),
+				dists + "stable/binary-amd64/Packages": "Package: containerd.io\nVersion: 1.7.28-1\n",
+			},
+			answering: map[string]int{
+				dists + "stable/binary-all/Packages.gz": http.StatusForbidden,
+				dists + "stable/binary-all/Packages":    http.StatusForbidden,
+			},
+		},
+		"Release forbidden": {
+			serve: map[string]string{
+				dists + "InRelease":                    release("amd64"),
+				dists + "stable/binary-amd64/Packages": "Package: containerd.io\nVersion: 1.7.28-1\n",
+			},
+			answering: map[string]int{dists + "Release": http.StatusForbidden},
+		},
+	} {
+		t.Run(why, func(t *testing.T) {
+			dbtest.Each(t, func(t *testing.T, db *database.DB) {
+				server := httptest.NewTLSServer(http.HandlerFunc(repo.handler))
+				defer server.Close()
+				r, _ := seedDebs(t, db, server, []deb{
+					{"pkg:deb/docker/containerd.io@1.7.27-1", docker, "bookworm/stable"},
+				})
+				if _, err := r.Once(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+				if row := read(t, db)["pkg:deb/docker/containerd.io@1.7.27-1"]; row.Version == nil ||
+					*row.Version != "1.7.28-1" {
+					t.Errorf("recorded %v, want 1.7.28-1", row.Version)
+				}
+			})
+		})
+	}
+}
+
+// A Release file past its bound is refused, never read to the end.
+func TestAReleaseFilePastItsBoundIsRefused(t *testing.T) {
+	currency.ReleaseBound(t, 1<<10)
+	body := release("amd64") + strings.Repeat(" 0123 456 stable/binary-amd64/Packages\n", 1<<10/32+1)
+	server := httptest.NewTLSServer(http.HandlerFunc((&apt{serve: map[string]string{
+		"/linux/debian/dists/bookworm/Release": body,
+	}}).handler))
+	defer server.Close()
+	indexes := currency.NewAptIndexes(outward.Excluded{})
+	indexes.Client.Transport = outwardtest.Hosted(server.Listener.Addr().String(), server.Client().Transport)
+	index := currency.AptIndex{Repository: docker, Suite: "bookworm"}
+	if _, err := indexes.Architectures(t.Context(), index); !errors.Is(err, currency.ErrUnaskable) {
+		t.Errorf("a Release file past its bound answered %v, want it refused", err)
+	}
+	currency.ReleaseBound(t, int64(len(body)))
+	if arches, err := indexes.Architectures(t.Context(), index); err != nil || !slices.Equal(arches, []string{"amd64"}) {
+		t.Errorf("a Release file at its bound read %v (%v), want amd64", arches, err)
 	}
 }

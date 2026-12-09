@@ -84,9 +84,9 @@ func AptSourceOf(purl, repository, suite string) (AptIndex, string, error) {
 		}
 	}
 	// The comment is the suite and component, then the architecture after a
-	// space where one is stated, as an apt source line spells them. The
-	// package identifier's qualifier is read first; a comment of any other
-	// shape states no architecture.
+	// space, where the producer states one. The package identifier's
+	// qualifier is read first; a comment of any other shape states no
+	// architecture.
 	fields := strings.Fields(suite)
 	if len(fields) > 0 {
 		suite = fields[0]
@@ -148,10 +148,11 @@ const (
 // Bounds on a suite's Release file, also a third party's document. Debian's
 // own is about 200 KB, almost all of it checksums, and lists nine
 // architectures.
-const (
-	mostReleaseBytes  = 4 << 20
-	mostArchitectures = 16
-)
+const mostArchitectures = 16
+
+// mostReleaseBytes is how much of a Release file is read. A variable only so
+// that a test can lower it.
+var mostReleaseBytes int64 = 4 << 20
 
 // mostIndexBytes is how much of an index is read, compressed and again
 // decompressed, and mostIndexPackages how many distinct packages it may list.
@@ -211,7 +212,7 @@ func (a *AptIndexes) Architectures(ctx context.Context, index AptIndex) ([]strin
 	for _, file := range releaseFiles {
 		at := index.Repository + "/dists/" + url.PathEscape(index.Suite) + "/" + file
 		body, err := a.open(ctx, at)
-		if errors.Is(err, ErrUnknown) {
+		if absent(err) {
 			continue
 		}
 		if err != nil {
@@ -294,6 +295,16 @@ func (a *AptIndexes) read(ctx context.Context, at string, compressed bool) (map[
 	return newest, nil
 }
 
+// errForbidden marks a 403, which a host serving files from an object store
+// answers for one it does not hold.
+var errForbidden = errors.New("forbidden")
+
+// absent is whether a file asked for on the chance it exists is not there:
+// not found, or forbidden as an object store answers for a missing file.
+func absent(err error) bool {
+	return errors.Is(err, ErrUnknown) || errors.Is(err, errForbidden)
+}
+
 // open fetches one file of a repository and answers its body, classifying a
 // refusal as Newest does.
 func (a *AptIndexes) open(ctx context.Context, at string) (io.ReadCloser, error) {
@@ -317,6 +328,8 @@ func (a *AptIndexes) open(ctx context.Context, at string) (io.ReadCloser, error)
 		refused = ErrUnknown
 	case resp.StatusCode == http.StatusTooManyRequests, resp.StatusCode >= 500:
 		refused = fmt.Errorf("%w: %s answered %s", ErrNotAnswering, at, resp.Status)
+	case resp.StatusCode == http.StatusForbidden:
+		refused = fmt.Errorf("%w: %w: %s answered %s", ErrUnaskable, errForbidden, at, resp.Status)
 	case resp.StatusCode != http.StatusOK:
 		refused = fmt.Errorf("%w: %s answered %s", ErrUnaskable, at, resp.Status)
 	}

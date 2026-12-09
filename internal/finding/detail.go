@@ -338,8 +338,16 @@ func evidenceFrom(rows []evidenceRow, issue Vulnerability, component graph.Compo
 		}
 	}
 	evidence.FixState = agreedFixState(least, most)
+	// A fix is named only where every occurrence names the same version of
+	// the same package, as a list row names one.
 	evidence.FixedIn = agreedFixedIn(least, most, rows[0].FixedIn)
 	evidence.FixedPackage = agreedFixedIn(least, most, rows[0].FixedPackage)
+	for _, row := range rows {
+		if row.FixedIn != rows[0].FixedIn || row.FixedPackage != rows[0].FixedPackage {
+			evidence.FixedIn, evidence.FixedPackage = "", ""
+			break
+		}
+	}
 	// An upstream release that closes any of these occurrences. Asked of
 	// every occurrence rather than of the word above, because that word is
 	// "mixed" wherever the occurrences disagree — which is not a state
