@@ -34,7 +34,8 @@ func (plannedUpgradeSort) Schema(huma.Registry) *huma.Schema {
 type PlannedUpgradeItemBody struct {
 	Upstream string `json:"upstream" doc:"The upgrade's subject: the source package where one is recorded, and the component's own name otherwise"`
 	From     string `json:"from" doc:"The version in hand"`
-	To       string `json:"to" doc:"The version that fixes it, as whoever packages the component wrote it. Never compared against what ships, only grouped"`
+	To       string `json:"to" doc:"The version that fixes it, as whoever packages the component wrote it, or of package where that is set. Never compared against what ships, only grouped"`
+	Package  string `json:"package,omitempty" doc:"The operating system package to is a version of, where the fix to take is a newer version of the package that installed the component; absent where to is the component's own"`
 	// Components are the names this upgrade moves, which is what makes a
 	// upgrade keyed on a source package readable.
 	Components  []string `json:"components" doc:"The packages this one upgrade moves. More than one where a source package builds several"`
@@ -220,7 +221,7 @@ func plannedUpgradeBodies(upgrades []finding.PlannedUpgrade, oneBuild bool) []Pl
 	out := make([]PlannedUpgradeItemBody, 0, len(upgrades))
 	for _, upgrade := range upgrades {
 		body := PlannedUpgradeItemBody{
-			Upstream: upgrade.Upstream, From: upgrade.From, To: upgrade.To,
+			Upstream: upgrade.Upstream, From: upgrade.From, To: upgrade.To, Package: upgrade.Package,
 			Components: upgrade.Components,
 			Issues:     upgrade.Issues, Occurrences: upgrade.Occurrences,
 			Severity: upgrade.Severity, Score: float64(upgrade.ScoreCenti) / 100,

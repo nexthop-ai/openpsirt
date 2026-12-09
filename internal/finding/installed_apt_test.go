@@ -98,6 +98,13 @@ func newAptRepository(t *testing.T, index string) *aptRepository {
 	return repo
 }
 
+// serving replaces the index the repository serves.
+func (r *aptRepository) serving(index string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.index = index
+}
+
 func (r *aptRepository) requested() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -202,8 +209,33 @@ func TestAFindingWaitingOnItsPackageTakesTheNewerVersionItsAptRepositoryLists(t 
 			t.Errorf("the fixable list holds %+v, want the module inside Docker's package alone", listed)
 		}
 
-		// A later run dates the fix from the first run that saw it, so the
-		// deadline stays where it was.
+		// The upgrade to take is the package's, at its version, and the
+		// component's own candidates name it.
+		upgrades, _, err := f.store.PlannedUpgrades(ctx, f.holding(t, access.PublicRead), f.scope, 50, 0, finding.Filter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(upgrades) != 1 || upgrades[0].To != "1.7.28-1" || upgrades[0].Package != "containerd.io" {
+			t.Errorf("the planned upgrades are %+v, want one to containerd.io 1.7.28-1", upgrades)
+		}
+		components, _, err := f.store.ComponentGroups(ctx, f.holding(t, access.PublicRead), f.scope, 50, 0, finding.Filter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var candidates []finding.Candidate
+		for _, group := range components {
+			if group.Component == "golang.org/x/net" {
+				candidates = group.Upgrades
+			}
+		}
+		if len(candidates) != 1 || candidates[0].To != "1.7.28-1" || candidates[0].Package != "containerd.io" ||
+			!candidates[0].Ordered {
+			t.Errorf("the module's candidates are %+v, want containerd.io 1.7.28-1, ordered", candidates)
+		}
+
+		// A later run dates the fix from the first run that saw a newer
+		// package, so the deadline stays where it was, the newest version
+		// having moved on meanwhile or not.
 		first := f.fixedAt(t)[inProgram]
 		f.applied(t, aptScan()...)
 		again := f.fixedAt(t)[inProgram]
@@ -211,6 +243,43 @@ func TestAFindingWaitingOnItsPackageTakesTheNewerVersionItsAptRepositoryLists(t 
 			first[1] == nil || again[1] == nil || !first[1].Equal(*again[1]) {
 			t.Errorf("the fix was dated %v due %v, then %v due %v; want both unmoved",
 				first[0], first[1], again[0], again[1])
+		}
+		repo.serving(strings.Replace(dockerIndex, "Version: 1.7.28-1", "Version: 1.7.29-1", 1))
+		later := f.asking(t, repo)
+		later.Now = func() time.Time { return time.Now().Add(30 * 24 * time.Hour) }
+		if _, err := later.Once(ctx); err != nil {
+			t.Fatal(err)
+		}
+		f.applied(t, aptScan()...)
+		if row := f.judgedRows(t)[[3]string{inProgram, "golang.org/x/net", "runc"}]; row.fixed != "containerd.io 1.7.29-1" {
+			t.Errorf("after the repository listed 1.7.29-1 the module is fixed in %q", row.fixed)
+		}
+		// A version only the Debian ordering reads, an epoch before it, is a
+		// candidate it orders.
+		repo.serving(strings.Replace(dockerIndex, "Version: 1.7.28-1", "Version: 1:1.7.30-1", 1))
+		epoch := f.asking(t, repo)
+		epoch.Now = func() time.Time { return time.Now().Add(60 * 24 * time.Hour) }
+		if _, err := epoch.Once(ctx); err != nil {
+			t.Fatal(err)
+		}
+		f.applied(t, aptScan()...)
+		components, _, err = f.store.ComponentGroups(ctx, f.holding(t, access.PublicRead), f.scope, 50, 0, finding.Filter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		candidates = nil
+		for _, group := range components {
+			if group.Component == "golang.org/x/net" {
+				candidates = group.Upgrades
+			}
+		}
+		if len(candidates) != 1 || candidates[0].To != "1:1.7.30-1" || !candidates[0].Ordered {
+			t.Errorf("with an epoch listed the module's candidates are %+v, want 1:1.7.30-1, ordered", candidates)
+		}
+		moved := f.fixedAt(t)[inProgram]
+		if moved[0] == nil || !first[0].Equal(*moved[0]) || moved[1] == nil || !first[1].Equal(*moved[1]) {
+			t.Errorf("the fix was dated %v due %v, then %v due %v once later versions were listed; want both unmoved",
+				first[0], first[1], moved[0], moved[1])
 		}
 	})
 }
@@ -273,7 +342,7 @@ func TestAPackageStatingNoEpochIsComparedAtItsRepositorysEpoch(t *testing.T) {
 		installed, newest, want string
 	}{
 		{"28.0.1-1~debian.12~bookworm", "5:28.0.1-1~debian.12~bookworm", ""},
-		{"28.0.0-1~debian.12~bookworm", "5:28.0.1-1~debian.12~bookworm", "docker-ce 5:28.0.1-1~debian.12~bookworm"},
+		{"28.0.0-1~debian.12~bookworm", "5:28.0.1-1~debian.12~bookworm", "5:28.0.1-1~debian.12~bookworm"},
 		{"5:28.0.1-1~debian.12~bookworm", "5:28.0.1-1~debian.12~bookworm", ""},
 		{"1.7.27-1", "1.7.27-1", ""},
 		{"1.7.27-1", "1.7.26-1", ""},
@@ -291,4 +360,39 @@ func TestAPackageStatingNoEpochIsComparedAtItsRepositorysEpoch(t *testing.T) {
 		Name: "urllib3", Version: "1.0", LatestVersion: &newest}); got != "" {
 		t.Errorf("a Python package takes %q from its index, want nothing: only a Debian package has a package to take", got)
 	}
+}
+
+// The newest version is held on the component every build shares, so a build
+// whose own node states no repository for the package takes none of it.
+func TestABuildStatingNoAptRepositoryTakesNoNewerPackage(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		stating, err := sbom.Read(strings.NewReader(aptImage), sbom.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.shipped(t, stating.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.namingNone(t)
+		repo := newAptRepository(t, dockerIndex)
+		if _, err := f.asking(t, repo).Once(ctx); err != nil {
+			t.Fatal(err)
+		}
+		silent := strings.Replace(aptImage,
+			`"externalReferences":[{"type":"distribution","url":"https://download.docker.com/linux/debian","comment":"bookworm/stable"}]`,
+			`"externalReferences":[]`, 1)
+		if silent == aptImage {
+			t.Fatal("the image states no repository to leave out")
+		}
+		unstated, err := sbom.Read(strings.NewReader(silent), sbom.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.shipped(t, unstated.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.applied(t, aptScan()...)
+		if row := f.judgedRows(t)[[3]string{inProgram, "golang.org/x/net", "runc"}]; row.state != finding.FixAwaitingPackage ||
+			row.fixed != "" {
+			t.Errorf("with the build stating no repository the module is %s, fixed in %q; want it waiting on its package",
+				row.state, row.fixed)
+		}
+	})
 }

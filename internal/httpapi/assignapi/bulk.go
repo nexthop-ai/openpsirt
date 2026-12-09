@@ -25,7 +25,8 @@ type AtComponentBody struct {
 	Vulnerability string `json:"vulnerability"`
 	Severity      string `json:"severity,omitempty" doc:"The severity the report gives it"`
 	Occurrences   int    `json:"occurrences" doc:"The number of occurrences of it in this build"`
-	FixedIn       string `json:"fixed_in,omitempty" doc:"The version the report says fixes it, where it names one"`
+	FixedIn       string `json:"fixed_in,omitempty" doc:"The version the report says fixes it, where it names one, or of fixed_package where that is set"`
+	FixedPackage  string `json:"fixed_package,omitempty" doc:"The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component"`
 	// Summary is the text one decision is made on. Deciding in bulk on
 	// less than deciding singly is the wrong way round, and this list
 	// narrows by the description while showing none of it.
@@ -145,7 +146,7 @@ func registerBulk(api huma.API, in core.Deps) {
 			row := AtComponentBody{
 				Vulnerability: named[each.VulnerabilityID],
 				Severity:      finding.SeverityWord(each.SeverityCenti),
-				Occurrences:   each.Occurrences, FixedIn: each.FixedIn,
+				Occurrences:   each.Occurrences, FixedIn: each.FixedIn, FixedPackage: each.FixedPackage,
 				Summary:   each.Summary,
 				Exploited: each.Exploited, Incident: each.Incident,
 				Likelihood: float64(each.LikelihoodPPM) / 1_000_000,

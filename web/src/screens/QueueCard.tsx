@@ -22,6 +22,7 @@ import { called, labeled } from "../ui/Outcome";
 import { Wide } from "../ui/Wide";
 import { issuesIn, toggled } from "./outliers";
 import { promised, wordsFor, type Reason } from "./queueReasons";
+import { fixTaken } from "../ui/fixTaken";
 
 // The cards the review queue is drawn in: one per decision, carrying its whole
 // argument and the acts that answer it.
@@ -371,7 +372,7 @@ export function Card({
             )}
             {f.fixed_in ? (
               <span>
-                fixed in <span className="id">{f.fixed_in}</span>
+                fixed in <span className="id">{fixTaken(f.fixed_in, f.fixed_package)}</span>
               </span>
             ) : f.fix_state === "unscheduled" ? (
               <span>no upstream fix scheduled</span>

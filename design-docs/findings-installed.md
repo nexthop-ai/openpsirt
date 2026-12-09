@@ -117,8 +117,11 @@ repositories); a distribution's own package has none.
 | The newest version is compared with the version installed by the Debian ordering, and only one further along is a fix | |
 | A version installed stating no epoch is read at the newest's | A producer dropping the epoch, `28.0.1-1` for `5:28.0.1-1`, would make every package of an epoch look behind |
 | A pair the ordering refuses is no fix | |
-| The finding is `fixed`, fixed in the package and its version, `containerd.io 1.7.28-1` | Every surface reading a fixed version says what to take: "fixed in containerd.io 1.7.28-1" |
-| The fix is dated from the run that first saw the version, and keeps that date while the version stands | The repository dates nothing; dated from each run, the deadline moves forward every night |
+| Only a build whose own node states the package's apt repository takes a newer version | The newest version is held on the component every build shares, and one build's statement of where its copy came from is not another's |
+| The finding is `fixed`; its fixed version is the package's, `1.7.28-1`, and it names the package to take, `containerd.io` | A fixed version is a version; every surface showing it puts the package before it: "fixed in containerd.io 1.7.28-1" |
+| The package to take is stored on the finding | The installing package is worked out by walking the build's graph (§ Representation) |
+| The fix is dated from the run that first saw a newer package, and keeps that date while a newer package stays known, whichever version is newest | The repository dates nothing; dated from the version, a repository publishing faster than the window keeps the deadline from ever arriving |
+| A planned upgrade groups by the component's source package, the package to take and its version, and a component's candidates order a package's versions by the Debian ordering, apart from the component's own | The component's own ordering cannot read a Debian version |
 | It then has a deadline, counts as fixable and joins the planned upgrades, as any finding with a fixed version does | |
 | Once the package installed is the newest its repository lists, the next run writes `awaiting_package` again | Each run judges again |
 
@@ -216,6 +219,7 @@ applies the scan.
 | Rule | Reason |
 |---|---|
 | The fix state is the existing column, with two more words | A fix state holds each finding's state as it stands now and is rewritten by every run, which is when the graph and the reports this rule reads change |
+| The package to take is a column of its own beside the fixed version, null unless the fix is a newer version of the installing package | A fixed version names one version; reading a package out of it fails for every ecosystem's ordering |
 | The installing packages are worked out once per run, from the graph the run applies against and the product's prefixes, read in the run's transaction | Nothing the judgment depends on is read outside the transaction |
 | A count leaves out `at_package` by a condition on the fix state | The fix state is in the group index, so totals, burndown and product counts still read from the index alone. That index holds MySQL's maximum of sixteen columns, so a new column cannot join it |
 | Nothing is derived at read time | Every count of open findings would walk the graph per occurrence |
@@ -245,7 +249,8 @@ A finding at `awaiting_package` is counted where it sits, with no fix to take.
 |---|---|
 | Newer packages from a third-party apt repository alone | A distribution's own package, an RPM or an Alpine package has no newer version recorded, so a finding under one never has a fix to take; its reason is that it waits on its package |
 | A newer package reaches a finding at the build's next scan | The upstream-currency pass records it, off unless turned on, and the run applying a scan reads it |
-| A planned upgrade to a newer package is keyed on the component | The fixed version names the package, so the upgrade reads `golang.org/x/net v0.20.0` to `containerd.io 1.7.28-1`, one row per component the package installed rather than one for the package |
+| A planned upgrade to a newer package is keyed on the component | It reads `golang.org/x/net v0.20.0` to `containerd.io 1.7.28-1`, one row per component the package installed rather than one for the package, and declaring it commits on the component's source package |
+| A component's candidates across a product's builds read a package's versions among its own | Those candidates are ordered only where every version is one the component's ordering reads, and name no package |
 | The record read is the scanner's | A distribution's record the scanner's database does not carry is not read; a distribution's own feed, or OSV's copy of it, is not asked |
 | A database replaced between the scan and the read | On a volume replicas share, another replica's scanner can replace the database after this run's scanner read it; the record is then read from the newer one than the run records |
 | The scanner's own configuration file is not read | A cache directory set there, not in the scanner's variable, is not the one read |

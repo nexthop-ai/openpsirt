@@ -36,10 +36,20 @@ func graphNodeAptV0180(ctx context.Context, tx bun.Tx) error {
 	if err != nil {
 		return err
 	}
-	present, err := u.hasColumn("graph_node", "apt_repository")
-	if err != nil || present {
-		return err
+	// Each column is added where it is missing: MySQL and MariaDB commit each
+	// ALTER, so a start stopping between the two leaves the first behind.
+	var add []added
+	for _, column := range []string{"apt_repository", "apt_suite"} {
+		present, err := u.hasColumn("graph_node", column)
+		if err != nil {
+			return err
+		}
+		if !present {
+			add = append(add, added{column: column})
+		}
 	}
-	return u.change(graphNodeV0180(u.t), change{table: "graph_node",
-		add: []added{{column: "apt_repository"}, {column: "apt_suite"}}})
+	if len(add) == 0 {
+		return nil
+	}
+	return u.change(graphNodeV0180(u.t), change{table: "graph_node", add: add})
 }

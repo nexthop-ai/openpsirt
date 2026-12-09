@@ -92,7 +92,10 @@ type Outlier struct {
 	Incident              bool
 	Exploited             bool
 	FixedIn               string
-	Description           string
+	// FixedPackage is the operating system package FixedIn is a version of,
+	// where the fix to take is a newer version of the installing package.
+	FixedPackage string
+	Description  string
 	// Why names which of the things made it stand out.
 	Why []string
 	// rank is where it sorts by severity, as every severity sort ranks it.
@@ -580,6 +583,7 @@ func (s *Store) outliersFor(ctx context.Context, subject access.Subject, decisio
 		DecisionID      int64  `bun:"decision_id"`
 		VulnerabilityID int64  `bun:"vulnerability_id"`
 		FixedIn         string `bun:"fixed_in"`
+		FixedPackage    string `bun:"fixed_package"`
 	}
 	known := finding.FromDecisionOccurrences(s.db.NewSelect(), func(de *bun.SelectQuery) *bun.SelectQuery {
 		return de.Where(`"de"."decision_id" IN (?)`, bun.List(decisionIDs))
@@ -595,6 +599,7 @@ func (s *Store) outliersFor(ctx context.Context, subject access.Subject, decisio
 		ColumnExpr(`"de"."decision_id" AS "decision_id"`).
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
 		ColumnExpr(`MIN("f"."fixed_in") AS "fixed_in"`).
+		ColumnExpr(`MIN(COALESCE("f"."fixed_package", '')) AS "fixed_package"`).
 		Where(`"f"."closed_at" IS NULL`).
 		Apply(ofKinds(kind.Decisions, "f")).
 		Where(`"st"."product_id" = "de"."product_id"`).
@@ -605,12 +610,12 @@ func (s *Store) outliersFor(ctx context.Context, subject access.Subject, decisio
 		Scan(ctx, &fixes); err != nil {
 		return nil, fmt.Errorf("read which of these have a fix: %w", err)
 	}
-	fixedIn := map[int64]map[int64]string{}
+	fixedIn := map[int64]map[int64]fixToTake{}
 	for _, fix := range fixes {
 		if fixedIn[fix.DecisionID] == nil {
-			fixedIn[fix.DecisionID] = map[int64]string{}
+			fixedIn[fix.DecisionID] = map[int64]fixToTake{}
 		}
-		fixedIn[fix.DecisionID][fix.VulnerabilityID] = fix.FixedIn
+		fixedIn[fix.DecisionID][fix.VulnerabilityID] = fixToTake{fix.FixedPackage, fix.FixedIn}
 	}
 
 	for _, decision := range decisions {
@@ -620,11 +625,15 @@ func (s *Store) outliersFor(ctx context.Context, subject access.Subject, decisio
 	return out, nil
 }
 
+// fixToTake is the version a finding names as its fix, and the operating
+// system package it is a version of where it is one.
+type fixToTake struct{ pkg, version string }
+
 // outliersOf picks, from the issues one bulk decision covers, the rows that do
 // not look like the rest.
 func outliersOf(decision Decision, productID int64, occurrencesOf map[int64][]int64,
 	byIssue map[int64]finding.Vulnerability, rated map[finding.RatedKey]string,
-	fixedIn map[int64]string, attacked map[int64]bool) *Outliers {
+	fixedIn map[int64]fixToTake, attacked map[int64]bool) *Outliers {
 
 	// The term the list was actually narrowed by, where the act recorded one,
 	// and the proposer's prose only where it did not.
@@ -668,7 +677,8 @@ func outliersOf(decision Decision, productID int64, occurrencesOf map[int64][]in
 			DecisionOccurrenceID: occurrencesOf[issue.ID][0], DecisionOccurrenceIDs: occurrencesOf[issue.ID],
 			Vulnerability: issue.Identifier, Severity: word,
 			Incident: attacked[issue.ID], Exploited: issue.Exploited,
-			FixedIn: fixedIn[issue.ID], Description: clip(issue.Description, 200),
+			FixedIn: fixedIn[issue.ID].version, FixedPackage: fixedIn[issue.ID].pkg,
+			Description: clip(issue.Description, 200),
 		}
 		if one.Incident {
 			out.Incident++
@@ -684,7 +694,8 @@ func outliersOf(decision Decision, productID int64, occurrencesOf map[int64][]in
 		}
 		if one.FixedIn != "" {
 			out.Fixable++
-			one.Why = append(one.Why, "a fix is available in "+one.FixedIn)
+			one.Why = append(one.Why, "a fix is available in "+
+				strings.TrimSpace(one.FixedPackage+" "+one.FixedIn))
 		}
 		if term != "" && !strings.Contains(strings.ToLower(issue.Description), strings.ToLower(term)) {
 			out.Unmatched++

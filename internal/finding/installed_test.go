@@ -156,6 +156,7 @@ func (f *fixture) judgedRows(t *testing.T) map[[3]string]judged {
 		Consumer  string           `bun:"consumer"`
 		FixState  finding.FixState `bun:"fix_state"`
 		FixedIn   string           `bun:"fixed_in"`
+		Package   string           `bun:"fixed_package"`
 		DueAt     *time.Time       `bun:"due_at"`
 	}
 	if err := f.db.DB.NewSelect().
@@ -166,6 +167,7 @@ func (f *fixture) judgedRows(t *testing.T) map[[3]string]judged {
 		ColumnExpr(`"v"."identifier" AS "issue", "c"."name" AS "component"`).
 		ColumnExpr(`COALESCE("uc"."name", '') AS "consumer"`).
 		ColumnExpr(`"f"."fix_state", COALESCE("f"."fixed_in", '') AS "fixed_in", "f"."due_at"`).
+		ColumnExpr(`COALESCE("f"."fixed_package", '') AS "fixed_package"`).
 		Where(`"f"."build_id" = ?`, f.build).
 		Where(`"f"."closed_at" IS NULL`).
 		Scan(t.Context(), &rows); err != nil {
@@ -173,7 +175,9 @@ func (f *fixture) judgedRows(t *testing.T) map[[3]string]judged {
 	}
 	out := map[[3]string]judged{}
 	for _, row := range rows {
-		out[[3]string{row.Issue, row.Component, row.Consumer}] = judged{row.FixState, row.FixedIn, row.DueAt != nil}
+		// The package to take ahead of its version, as a person reads the fix.
+		fixed := strings.TrimSpace(row.Package + " " + row.FixedIn)
+		out[[3]string{row.Issue, row.Component, row.Consumer}] = judged{row.FixState, fixed, row.DueAt != nil}
 	}
 	return out
 }

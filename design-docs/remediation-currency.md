@@ -78,7 +78,7 @@ finding waiting on the package has to take (`design-docs/findings-installed.md`
 | The newest version of a package is the furthest its index lists by the Debian ordering (`design-docs/remediation-versions.md`); a stanza naming no valid package or version is passed over | |
 | Recorded with no date | An index dates nothing |
 | A package its index does not list, or a repository serving no index, is asked with no version; a refused redirect, an excluded or inside address and a document past a bound are refusals that repeat | § Answer classes |
-| A repository having a bad day leaves every Debian package due, and the window is read again without them, as an index failing leaves its ecosystem | |
+| A repository having a bad day leaves its packages due, and the window is read again without the packages an open node states that repository and suite for, as an index failing leaves its ecosystem | Every repository is its own host, so one failing leaves the others asked |
 | Read only where the pass is turned on | One switch for every question this deployment asks outside it |
 
 ### Index fetches

@@ -39,5 +39,6 @@ func StatementsV0170(engine database.Engine) map[string][]string {
 // StatementsV0180 is v0.18.0's declaration of each table it changes.
 func StatementsV0180(engine database.Engine) map[string][]string {
 	t := typesFor(engine)
-	return map[string][]string{"product": productV0180(t), "graph_node": graphNodeV0180(t)}
+	return map[string][]string{"product": productV0180(t), "graph_node": graphNodeV0180(t),
+		"finding": findingV0180(t)}
 }

@@ -1062,8 +1062,9 @@ request per name asked, and nothing about a build, a component or a product.
 
 ## Outbound exclusions
 
-Two fetches go to hosts somebody else chose: the repository a patch link names,
-and the directory and documents a supplier's description names. Both refuse
+Three fetches go to hosts somebody else chose: the repository a patch link
+names, the directory and documents a supplier's description names, and the apt
+repository an inventory names for a Debian package. All three refuse
 loopback, private, link-local and shared address space regardless. An internal
 service on a public address or behind a public name is kept out by this list
 alone.

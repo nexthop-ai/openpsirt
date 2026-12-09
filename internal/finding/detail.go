@@ -123,6 +123,10 @@ type Evidence struct {
 	FixState FixState
 	FixedIn  string
 	FixedAt  *time.Time
+	// FixedPackage is the operating system package FixedIn is a version of,
+	// where the fix to take is a newer version of the package that installed
+	// the component.
+	FixedPackage string
 	// ArrivedFrom is the version this occurrence held before, where the version
 	// moved and the issue came with it. Its presence says somebody bumped this
 	// and the bump did not resolve it — which is aimed at whoever did the
@@ -335,6 +339,7 @@ func evidenceFrom(rows []evidenceRow, issue Vulnerability, component graph.Compo
 	}
 	evidence.FixState = agreedFixState(least, most)
 	evidence.FixedIn = agreedFixedIn(least, most, rows[0].FixedIn)
+	evidence.FixedPackage = agreedFixedIn(least, most, rows[0].FixedPackage)
 	// An upstream release that closes any of these occurrences. Asked of
 	// every occurrence rather than of the word above, because that word is
 	// "mixed" wherever the occurrences disagree — which is not a state
@@ -521,6 +526,7 @@ type evidenceRow struct {
 	Incident           bool       `bun:"incident"`
 	FixState           string     `bun:"fix_state"`
 	FixedIn            string     `bun:"fixed_in"`
+	FixedPackage       string     `bun:"fixed_package"`
 	FixedAt            *time.Time `bun:"fixed_at"`
 	Matched            string     `bun:"matched"`
 	Kind               string     `bun:"kind"`
@@ -632,6 +638,7 @@ func (s *Store) Detail(ctx context.Context, subject access.Subject, buildID, vul
 		ColumnExpr(`"f"."urgency_incident" AS "incident"`).
 		ColumnExpr(`"f"."fix_state" AS "fix_state"`).
 		ColumnExpr(`"f"."fixed_in" AS "fixed_in"`).
+		ColumnExpr(`COALESCE("f"."fixed_package", '') AS "fixed_package"`).
 		ColumnExpr(`"f"."fixed_at" AS "fixed_at"`).
 		ColumnExpr(`COALESCE("f"."matched", '') AS "matched"`).
 		ColumnExpr(`COALESCE("f"."matched_from", '') AS "matched_from"`).

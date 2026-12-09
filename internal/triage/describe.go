@@ -36,6 +36,9 @@ type Described struct {
 	Purl                         string
 	FixState                     string
 	FixedIn                      string
+	// FixedPackage is the operating system package FixedIn is a version of,
+	// where the fix to take is a newer version of the installing package.
+	FixedPackage string
 	// Issue is the vulnerability, with what the report says about it.
 	Issue finding.Vulnerability
 	// Owner and Parent are the two ends of the way down, as the findings list
@@ -67,6 +70,7 @@ type describedRow struct {
 	Consumer             string `bun:"consumer"`
 	FixState             string `bun:"fix_state"`
 	FixedIn              string `bun:"fixed_in"`
+	FixedPackage         string `bun:"fixed_package"`
 	Issue                int64  `bun:"vulnerability_id"`
 }
 
@@ -129,6 +133,7 @@ func (s *Store) Describe(ctx context.Context, subject access.Subject, occurrence
 		ColumnExpr(`COALESCE(`+graph.NodeName("sun", "uc")+`, '') AS "consumer"`).
 		ColumnExpr(`"f"."fix_state" AS "fix_state"`).
 		ColumnExpr(`"f"."fixed_in" AS "fixed_in"`).
+		ColumnExpr(`COALESCE("f"."fixed_package", '') AS "fixed_package"`).
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
 		Where(`"st"."product_id" = "de"."product_id"`).
 		Where(`"f"."closed_at" IS NULL`).
@@ -290,7 +295,7 @@ func (s *Store) Describe(ctx context.Context, subject access.Subject, occurrence
 			BranchOrTag: row.BranchOrTag, BranchOrTagName: row.BranchOrTagName,
 			Variant: row.Variant, VariantName: row.VariantName,
 			Component: row.Component, Version: row.Version, Purl: row.Purl,
-			FixState: row.FixState, FixedIn: row.FixedIn,
+			FixState: row.FixState, FixedIn: row.FixedIn, FixedPackage: row.FixedPackage,
 			Issue: byIssue[row.Issue].RatedIn(
 				rated[finding.RatedKey{ProductID: row.ProductID, VulnerabilityID: row.Issue}]),
 			Occurrences: occurrencesAt[triple{row.BuildID, row.Issue, row.ComponentID}],

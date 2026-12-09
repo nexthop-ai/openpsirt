@@ -18,18 +18,19 @@ import (
 
 // SightingBody is one issue in one component of one build.
 type SightingBody struct {
-	Product     string        `json:"product" doc:"The product's name, as an address takes it"`
-	ProductName string        `json:"product_name" doc:"Its spelling on screen"`
-	BranchOrTag string        `json:"branch_or_tag"`
-	Variant     string        `json:"variant"`
-	Component   string        `json:"component"`
-	Version     string        `json:"version"`
-	Occurrences int           `json:"occurrences" doc:"The number of times that component sits in that build carrying this issue"`
-	State       core.Standing `json:"state,omitempty" doc:"The decision state here, by the definition the findings list uses"`
-	Undisclosed bool          `json:"undisclosed,omitempty"`
-	Recorded    bool          `json:"recorded,omitempty" doc:"Whether this is a flaw recorded in our own product rather than an issue a scanner reported"`
-	Due         string        `json:"due,omitempty" doc:"The earliest deadline among its occurrences"`
-	FixedIn     string        `json:"fixed_in,omitempty"`
+	Product      string        `json:"product" doc:"The product's name, as an address takes it"`
+	ProductName  string        `json:"product_name" doc:"Its spelling on screen"`
+	BranchOrTag  string        `json:"branch_or_tag"`
+	Variant      string        `json:"variant"`
+	Component    string        `json:"component"`
+	Version      string        `json:"version"`
+	Occurrences  int           `json:"occurrences" doc:"The number of times that component sits in that build carrying this issue"`
+	State        core.Standing `json:"state,omitempty" doc:"The decision state here, by the definition the findings list uses"`
+	Undisclosed  bool          `json:"undisclosed,omitempty"`
+	Recorded     bool          `json:"recorded,omitempty" doc:"Whether this is a flaw recorded in our own product rather than an issue a scanner reported"`
+	Due          string        `json:"due,omitempty" doc:"The earliest deadline among its occurrences"`
+	FixedIn      string        `json:"fixed_in,omitempty" doc:"The version that resolves it: of fixed_package where that is set, and of the component otherwise"`
+	FixedPackage string        `json:"fixed_package,omitempty" doc:"The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component"`
 }
 
 // MergedBody is one issue merged into another because a report named both.
@@ -185,6 +186,7 @@ func registerIssue(api huma.API, in core.Deps) {
 				Component: row.Component, Version: row.Version,
 				Occurrences: row.Occurrences, State: core.Standing(row.State),
 				Undisclosed: row.Undisclosed, Recorded: row.Recorded, FixedIn: row.FixedIn,
+				FixedPackage: row.FixedPackage,
 			}
 			if row.DueAt != nil {
 				body.Due = row.DueAt.UTC().Format(time.DateOnly)

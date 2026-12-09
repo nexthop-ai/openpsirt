@@ -5,6 +5,7 @@ package currency_test
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"errors"
 	"fmt"
@@ -193,7 +194,9 @@ type apt struct {
 	mu     sync.Mutex
 	serve  map[string]string
 	status int
-	asked  []string
+	// failing is a path every request under which is answered 503.
+	failing string
+	asked   []string
 }
 
 func (a *apt) handler(w http.ResponseWriter, r *http.Request) {
@@ -202,6 +205,10 @@ func (a *apt) handler(w http.ResponseWriter, r *http.Request) {
 	a.asked = append(a.asked, r.URL.Path)
 	if a.status != 0 {
 		w.WriteHeader(a.status)
+		return
+	}
+	if a.failing != "" && strings.HasPrefix(r.URL.Path, a.failing) {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
 	body, ok := a.serve[r.URL.Path]
@@ -320,6 +327,66 @@ func TestARepositoryHavingABadDayLeavesItsPackagesDue(t *testing.T) {
 		}
 		if len(repo.asked) != 1 {
 			t.Errorf("a repository not answering was asked %v, want once a pass", repo.asked)
+		}
+	})
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// Every repository is its own host, so one having a bad day leaves the others
+// asked, on every pass it goes on failing.
+func TestARepositoryHavingABadDayLeavesTheOthersAsked(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		ctx := t.Context()
+		repo := &apt{failing: "/debian/", serve: map[string]string{
+			"/linux/debian/dists/bookworm/stable/binary-amd64/Packages": "Package: containerd.io\nVersion: 1.7.28-1\n",
+		}}
+		server := httptest.NewTLSServer(http.HandlerFunc(repo.handler))
+		defer server.Close()
+		const dead = "https://apt.dead.example/debian"
+		r, _ := seedDebs(t, db, server, []deb{
+			{"pkg:deb/dead/one@1.0-1?arch=amd64", dead, "bookworm/main"},
+			{"pkg:deb/dead/two@1.0-1?arch=amd64", dead, "bookworm/main"},
+			{"pkg:deb/docker/containerd.io@1.7.27-1?arch=amd64", docker, "bookworm/stable"},
+		})
+		// Docker's package was asked about before, so it sorts after the
+		// two never asked about: behind the failing repository's.
+		if _, err := db.DB.NewUpdate().TableExpr(`"component"`).
+			Set(`"latest_version" = ?`, "1.7.27-1").
+			Set(`"latest_checked_at" = ?`, time.Now().Add(-30*24*time.Hour).UTC()).
+			Where(`"purl" = ?`, "pkg:deb/docker/containerd.io@1.7.27-1").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		for pass := 1; pass <= 3; pass++ {
+			if _, err := r.Once(ctx); err != nil {
+				t.Fatal(err)
+			}
+			got := read(t, db)
+			if row := got["pkg:deb/docker/containerd.io@1.7.27-1"]; row.Version == nil || *row.Version != "1.7.28-1" {
+				t.Errorf("after pass %d Docker's package holds %s, want what its own repository lists", pass,
+					cmp.Or(deref(row.Version), "nothing"))
+			}
+			for _, purl := range []string{"pkg:deb/dead/one@1.0-1", "pkg:deb/dead/two@1.0-1"} {
+				if got[purl].Checked != nil {
+					t.Errorf("after pass %d %s was recorded as asked although its repository did not answer", pass, purl)
+				}
+			}
+			repo.mu.Lock()
+			failed := 0
+			for _, path := range repo.asked {
+				if strings.HasPrefix(path, "/debian/") {
+					failed++
+				}
+			}
+			repo.mu.Unlock()
+			if failed != pass {
+				t.Errorf("after pass %d the failing repository was asked %d times, want once a pass", pass, failed)
+			}
 		}
 	})
 }

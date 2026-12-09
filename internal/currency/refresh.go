@@ -4,11 +4,14 @@
 package currency
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -236,7 +239,11 @@ func (r *Refresher) Once(ctx context.Context) (int, error) {
 	if r.Apt == nil {
 		failing[aptEcosystem] = true
 	}
-	due, err := r.due(ctx, failing)
+	// The apt repositories and suites with an index that had a bad day this
+	// pass, as an ecosystem's index failing is: every repository is its own
+	// host, so one failing leaves the others asked.
+	failingApt := map[aptSource]bool{}
+	due, err := r.due(ctx, failing, failingApt)
 	if err != nil {
 		return 0, err
 	}
@@ -322,13 +329,14 @@ func (r *Refresher) Once(ctx context.Context) (int, error) {
 				if ctx.Err() != nil {
 					return asked, nil
 				}
-				// A bad day at a repository leaves every Debian package due
-				// for the next pass, as a failing index does its ecosystem.
+				// A bad day at a repository leaves its packages due for the
+				// next pass, as a failing index does its ecosystem, and the
+				// window is read again without them.
 				r.logger.Warn("an apt repository did not answer",
 					"package", component.Purl, "error", err)
-				failing[aptEcosystem] = true
+				failingApt[aptSource{component.apt.Repository, component.apt.Suite}] = true
 				if left := MostPerPass - at; left > 0 {
-					if due, err = r.due(ctx, failing); err != nil {
+					if due, err = r.due(ctx, failing, failingApt); err != nil {
 						return asked, err
 					}
 					if len(due) > left {
@@ -405,7 +413,7 @@ func (r *Refresher) Once(ctx context.Context) (int, error) {
 				"ecosystem", ecosystem, "package", name, "error", err)
 			failing[ecosystem] = true
 			if left := MostPerPass - at; left > 0 {
-				if due, err = r.due(ctx, failing); err != nil {
+				if due, err = r.due(ctx, failing, failingApt); err != nil {
 					return asked, err
 				}
 				if len(due) > left {
@@ -431,9 +439,12 @@ func (r *Refresher) Once(ctx context.Context) (int, error) {
 // Ordered oldest first, with never-asked before everything, so a first run
 // works through the list rather than circling the same slice of it.
 //
-// An ecosystem whose index failed earlier in the pass is left out, and so is a
-// component no build carries any longer: its last answer stays as it was.
-func (r *Refresher) due(ctx context.Context, failing map[string]bool) ([]stale, error) {
+// An ecosystem whose index failed earlier in the pass is left out, as is a
+// Debian package an open node states a failing apt repository and suite for,
+// and a component no build carries any longer: its last answer stays as it
+// was.
+func (r *Refresher) due(ctx context.Context, failing map[string]bool,
+	failingApt map[aptSource]bool) ([]stale, error) {
 	var rows []stale
 	err := r.db.NewSelect().
 		TableExpr(`"component" AS "c"`).
@@ -443,6 +454,23 @@ func (r *Refresher) due(ctx context.Context, failing map[string]bool) ([]stale, 
 		Where(carried).
 		WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 			return askableExcept(q, failing)
+		}).
+		Apply(func(q *bun.SelectQuery) *bun.SelectQuery {
+			if len(failingApt) == 0 {
+				return q
+			}
+			// Sorted, so one set of sources is one statement.
+			sources := slices.SortedFunc(maps.Keys(failingApt), func(a, b aptSource) int {
+				return cmp.Or(cmp.Compare(a.repository, b.repository), cmp.Compare(a.suite, b.suite))
+			})
+			pairs := make([]string, 0, len(sources))
+			args := make([]any, 0, 2*len(sources))
+			for _, source := range sources {
+				pairs = append(pairs, `("fn"."apt_repository" = ? AND "fn"."apt_suite" = ?)`)
+				args = append(args, source.repository, source.suite)
+			}
+			return q.Where(`NOT EXISTS (SELECT 1 FROM "graph_node" AS "fn" WHERE "fn"."component_id" = "c"."id"`+
+				` AND "fn"."closed_scan_id" IS NULL AND (`+strings.Join(pairs, " OR ")+`))`, args...)
 		}).
 		// Never asked, or asked long enough ago — where "long enough" depends
 		// on whether we got an answer. A version we have goes stale in a day;
@@ -479,6 +507,10 @@ func (r *Refresher) due(ctx context.Context, failing map[string]bool) ([]stale, 
 	}
 	return rows, nil
 }
+
+// aptSource is an apt repository and the suite and component in it, as a node
+// states them.
+type aptSource struct{ repository, suite string }
 
 // aptEcosystem is the package type whose packages are asked about through
 // the apt repository they state, rather than through an index of the

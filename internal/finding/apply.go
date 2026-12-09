@@ -145,14 +145,17 @@ type applyRun struct {
 	claims          []Claim
 	placed          *placer
 	installed       *installers
-	distributions   Distributions
-	suppliers       *disclaiming
-	byName          claimsByName
-	fixing          map[int64]bool
-	windows         Windows
-	startedAt       time.Time
-	floor           MinimumSeverity
-	onTheClock      bool
+	// fromApt is each component this build's own node states an apt
+	// repository for: the packages whose newer version can be the fix to take.
+	fromApt       map[int64]bool
+	distributions Distributions
+	suppliers     *disclaiming
+	byName        claimsByName
+	fixing        map[int64]bool
+	windows       Windows
+	startedAt     time.Time
+	floor         MinimumSeverity
+	onTheClock    bool
 	// claimsReaching and claimsReachingNothing say how many of the build's
 	// claims land on something it ships.
 	claimsReaching, claimsReachingNothing int
@@ -206,6 +209,9 @@ func (s *Store) readRun(ctx context.Context, tx bun.IDB, buildID, runID int64,
 	}
 
 	if run.present, err = openComponents(ctx, tx, buildID, at); err != nil {
+		return nil, err
+	}
+	if run.fromApt, err = statingAptRepository(ctx, tx, buildID, at); err != nil {
 		return nil, err
 	}
 	if run.occurrences, err = openOccurrences(ctx, tx, buildID, at); err != nil {
@@ -521,7 +527,7 @@ func (run *applyRun) judgeThroughInstallers(ctx context.Context, w wantedSet,
 			entry.FixState = FixAtPackage
 			atPackage[[2]int64{k.vulnerabilityID, k.occurrence.componentID}] = true
 		}
-		entry.FixedIn, entry.FixedAt, entry.DueAt = "", nil, nil
+		entry.FixedIn, entry.FixedPackage, entry.FixedAt, entry.DueAt = "", "", nil, nil
 		w.findings[k] = entry
 	}
 	for k, entry := range w.findings {
@@ -556,12 +562,18 @@ func (run *applyRun) judgeThroughInstallers(ctx context.Context, w wantedSet,
 		if !judged || entry.FixState != FixAwaitingPackage || w.patched[k] || w.cleared[k] != "" {
 			continue
 		}
+		// The newest version is held on the component, which every build
+		// shares; only a build stating the repository itself takes it.
+		if !run.fromApt[installer] {
+			continue
+		}
 		taken := packageToTake(run.present.byID[installer])
 		if taken == "" {
 			continue
 		}
 		at := run.startedAt
 		entry.FixState, entry.FixedIn, entry.FixedAt = FixedUpstream, taken, &at
+		entry.FixedPackage = run.present.byID[installer].Name
 		if window, onClock := w.windowFor[k]; onClock {
 			entry.DueAt = Deadline(entry.FixState, entry.RankExploited || entry.RankIncident,
 				run.startedAt, run.startedAt, entry.ExploitedLearnedAt, entry.FixedAt, window)
@@ -787,10 +799,12 @@ func diffOpen(run *applyRun, want wantedSet, held map[key]heldFinding,
 		// that re-learned it nightly would move the deadline forward every
 		// night and never arrive.
 		learned := already.ExploitedLearnedAt
-		// A newer package was known from the run that first saw it, which a
-		// later run cannot see again: the repository dates nothing.
+		// A newer package has been there to take since the run that first saw
+		// one, whichever version is newest now: the repository dates nothing,
+		// and a repository publishing faster than the window would otherwise
+		// keep the deadline from ever arriving.
 		if want.byPackage[k] && already.FixState == FixedUpstream &&
-			already.FixedIn == f.FixedIn && already.FixedAt != nil {
+			already.FixedPackage == f.FixedPackage && already.FixedAt != nil {
 			f.FixedAt = already.FixedAt
 		}
 		if exploitationMoved {
@@ -1214,6 +1228,7 @@ func closeIDs(ctx context.Context, tx bun.IDB, ids []int64, startedAt time.Time,
 func same(held heldFinding, found Finding) bool {
 	return held.FixState == found.FixState &&
 		held.FixedIn == found.FixedIn &&
+		held.FixedPackage == found.FixedPackage &&
 		sameDate(held.FixedAt, found.FixedAt) &&
 		// The match method moves for a real reason: a distribution
 		// recording an advisory for something reached only by an upstream

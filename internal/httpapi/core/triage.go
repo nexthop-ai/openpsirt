@@ -98,7 +98,8 @@ type FindingRefBody struct {
 	ScoreVersion string   `json:"score_version,omitempty" doc:"The scoring system the number is on"`
 	Exploited    bool     `json:"exploited,omitempty"`
 	FixState     FixState `json:"fix_state,omitempty"`
-	FixedIn      string   `json:"fixed_in,omitempty"`
+	FixedIn      string   `json:"fixed_in,omitempty" doc:"The version that resolves it: of fixed_package where that is set, and of the component otherwise"`
+	FixedPackage string   `json:"fixed_package,omitempty" doc:"The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component"`
 	Description  string   `json:"description,omitempty" doc:"The first four hundred characters of what the report says, as plain text"`
 	Owner        string   `json:"owner,omitempty" doc:"The part of the product this belongs to"`
 	Parent       string   `json:"parent,omitempty" doc:"The component that directly pulls it in, which is what the decision is about"`
@@ -413,7 +414,7 @@ func findingRef(described map[int64]triage.Described, occurrenceID int64) *Findi
 		Vulnerability: d.Issue.Identifier, Component: d.Component, Version: d.Version,
 		PackageKindBody: PackageKindOf(d.Purl),
 		Severity:        d.Issue.InForce(), Exploited: d.Issue.Exploited,
-		FixState: FixState(d.FixState), FixedIn: d.FixedIn,
+		FixState: FixState(d.FixState), FixedIn: d.FixedIn, FixedPackage: d.FixedPackage,
 		Description: excerpt(d.Issue.Description, 400),
 		Owner:       d.Owner, Parent: d.Parent,
 		Occurrences: d.Occurrences, Decided: d.Decided,

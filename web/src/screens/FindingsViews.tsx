@@ -32,6 +32,7 @@ import { componentAt } from "../app/routes";
 import { exportQuery, fileAt } from "../api/links";
 import { Downloads } from "../ui/Downloads";
 import type { PageMove } from "../ui/paging";
+import { fixTaken } from "../ui/fixTaken";
 
 // A component's place, as the two ends that differ between sibling rows —
 // or, where the selection spans builds, which build the row is being read in.
@@ -277,8 +278,8 @@ export function ByComponent({
                       <span className="hint">—</span>
                     ) : (
                       (row.upgrades ?? []).slice(0, 2).map((up, i) => (
-                        <div key={up.to}>
-                          <span className="id">{up.to}</span>{" "}
+                        <div key={`${up.package ?? ""} ${up.to}`}>
+                          <span className="id">{fixTaken(up.to, up.package)}</span>{" "}
                           <span className="hint" title={rankedWhy(up.ordered ?? false)}>
                             {upgradeCount(up)}
                             {i === 0 && (row.upgrades ?? []).length > 2 && (
@@ -474,7 +475,10 @@ export function ByBump({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={`${row.upstream} ${row.from} ${row.to}`} className="row">
+              <tr
+                key={`${row.upstream} ${row.from} ${row.to} ${row.package ?? ""}`}
+                className="row"
+              >
                 <td>
                   <span className="id">{row.upstream}</span> <Incident when={row.incident} />{" "}
                   <Exploited when={row.exploited} />
@@ -484,7 +488,7 @@ export function ByBump({
                   </span>
                 </td>
                 <td>
-                  <span className="id">{row.to}</span>
+                  <span className="id">{fixTaken(row.to, row.package)}</span>
                 </td>
                 {/* The packages one bump moves, each opening its own screen —
                     which is where the upgrade is planned. A source package

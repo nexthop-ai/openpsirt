@@ -415,9 +415,10 @@ scanner:
     # set. It is node disk, so it is bounded rather than left open.
     sizeLimit: 10Gi
 
-# Where nothing is fetched from: no repository a patch link names and no
-# supplier's directory. A report and a supplier's own description choose the
-# hosts, so list your internal domains and networks here. Loopback and private
+# Where nothing is fetched from: no repository a patch link names, no
+# supplier's directory and no apt repository an inventory names. A report, a
+# supplier's own description and an inventory choose the hosts, so list your
+# internal domains and networks here. Loopback and private
 # address space are refused regardless.
 outbound:
   excluded: []

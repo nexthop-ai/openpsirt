@@ -316,7 +316,7 @@ func outliersBody(o triage.Outliers) *OutliersBody {
 		body.Rows = append(body.Rows, OutlierBody{
 			DecisionOccurrenceID: row.DecisionOccurrenceID, DecisionOccurrenceIDs: row.DecisionOccurrenceIDs,
 			Vulnerability: row.Vulnerability, Severity: row.Severity,
-			Incident: row.Incident, Exploited: row.Exploited, FixedIn: row.FixedIn,
+			Incident: row.Incident, Exploited: row.Exploited, FixedIn: row.FixedIn, FixedPackage: row.FixedPackage,
 			Description: row.Description, Why: row.Why,
 		})
 	}

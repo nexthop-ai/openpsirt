@@ -25,6 +25,7 @@ type heldFinding struct {
 	OccurrenceIdentity string     `bun:"occurrence_identity"`
 	FixState           FixState   `bun:"fix_state"`
 	FixedIn            string     `bun:"fixed_in"`
+	FixedPackage       string     `bun:"fixed_package"`
 	FixedAt            *time.Time `bun:"fixed_at"`
 	Matched            Matched    `bun:"matched"`
 	MatchedFrom        string     `bun:"matched_from"`
@@ -77,7 +78,7 @@ type moving struct {
 // and is not here.
 type changeKey struct {
 	fixState                             FixState
-	fixedIn                              string
+	fixedIn, fixedPackage                string
 	fixedAt                              string
 	matched                              Matched
 	matchedFrom, matchedIn, matchedRange string
@@ -127,6 +128,7 @@ func (m moving) key() changeKey {
 	}
 	if m.described {
 		k.fixState, k.fixedIn, k.fixedAt = m.f.FixState, m.f.FixedIn, instantOf(m.f.FixedAt)
+		k.fixedPackage = m.f.FixedPackage
 		k.matched, k.matchedFrom, k.matchedIn = m.f.Matched, m.f.MatchedFrom, m.f.MatchedIn
 		k.matchedRange, k.matchedThrough = m.f.MatchedRange, m.f.MatchedThrough
 		k.suppressedBy, k.statedBy = referenceOf(m.f.SuppressedBy), referenceOf(m.f.StatedBy)
@@ -169,6 +171,7 @@ func (m moving) update(tx bun.IDB, first, last int) *bun.UpdateQuery {
 		update = update.
 			Set(`"fix_state" = ?`, f.FixState).
 			Set(`"fixed_in" = ?`, f.FixedIn).
+			Set(`"fixed_package" = ?`, absentIfEmpty(f.FixedPackage)).
 			Set(`"fixed_at" = ?`, f.FixedAt).
 			Set(`"matched" = ?`, f.Matched).
 			Set(`"matched_from" = ?`, f.MatchedFrom).

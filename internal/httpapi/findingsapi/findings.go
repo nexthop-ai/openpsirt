@@ -39,15 +39,16 @@ type FindingBody struct {
 	// scanner rated it" means the published rating on the evidence and the
 	// in-force one here, which is the disagreement this list exists not to
 	// have.
-	Severity  string        `json:"severity,omitempty" doc:"The rating in force: what we rate it where we have said something, and what was published otherwise. A word, not a score"`
-	Component string        `json:"component" doc:"The component that carries it"`
-	Version   string        `json:"version" doc:"The version that ships"`
-	Upstream  string        `json:"upstream,omitempty" doc:"The upstream a fork was made from, where it is one"`
-	Source    string        `json:"source,omitempty" doc:"The source package this binary was built from, where the two differ. Every binary of one source at one version carrying one issue is one row; packages counts them"`
-	Ecosystem string        `json:"ecosystem,omitempty" doc:"The kind of package, as its identifier spells it — deb, apk, rpm, golang, cargo, pypi, npm, gem, generic, oci, github, maven and whatever else a producer emits. Read out of the identifier rather than chosen from a list, so the set is open. With the component and version it tells one row from another, which those two alone do not: one build can hold one name at one version as two components, a source repository and the package built from it"`
-	Namespace string        `json:"namespace,omitempty" doc:"The namespace the package identifier names, where it names one. With the ecosystem it tells apart two components one build holds at one name and one version"`
-	FixState  core.FixState `json:"fix_state,omitempty" doc:"Upstream's answer about it, or how its installing package answers for it"`
-	FixedIn   string        `json:"fixed_in,omitempty" doc:"The version that resolves it, where one exists"`
+	Severity     string        `json:"severity,omitempty" doc:"The rating in force: what we rate it where we have said something, and what was published otherwise. A word, not a score"`
+	Component    string        `json:"component" doc:"The component that carries it"`
+	Version      string        `json:"version" doc:"The version that ships"`
+	Upstream     string        `json:"upstream,omitempty" doc:"The upstream a fork was made from, where it is one"`
+	Source       string        `json:"source,omitempty" doc:"The source package this binary was built from, where the two differ. Every binary of one source at one version carrying one issue is one row; packages counts them"`
+	Ecosystem    string        `json:"ecosystem,omitempty" doc:"The kind of package, as its identifier spells it — deb, apk, rpm, golang, cargo, pypi, npm, gem, generic, oci, github, maven and whatever else a producer emits. Read out of the identifier rather than chosen from a list, so the set is open. With the component and version it tells one row from another, which those two alone do not: one build can hold one name at one version as two components, a source repository and the package built from it"`
+	Namespace    string        `json:"namespace,omitempty" doc:"The namespace the package identifier names, where it names one. With the ecosystem it tells apart two components one build holds at one name and one version"`
+	FixState     core.FixState `json:"fix_state,omitempty" doc:"Upstream's answer about it, or how its installing package answers for it"`
+	FixedIn      string        `json:"fixed_in,omitempty" doc:"The version that resolves it, where one exists: of fixed_package where that is set, and of the component otherwise"`
+	FixedPackage string        `json:"fixed_package,omitempty" doc:"The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component"`
 	// Matched is the route the scanner reached this by, the thing to ask about
 	// a distribution's packages. "advisory" is the people who package it
 	// saying so, and what they say about a fix is about the version actually
@@ -112,7 +113,7 @@ type FindingBody struct {
 	Undisclosed bool   `json:"undisclosed,omitempty" doc:"Nothing here has been announced. Anything said about it outside this deployment discloses it"`
 	DiscloseAt  string `json:"disclose_at,omitempty" doc:"The date the embargo ends. Reaching it discloses nothing by itself"`
 
-	NoDeadline core.NoDeadline `json:"no_deadline,omitempty" doc:"The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, or an operating system package built elsewhere installed the component, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported"`
+	NoDeadline core.NoDeadline `json:"no_deadline,omitempty" doc:"The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, or an operating system package built elsewhere installed the component and no newer version of that package is known, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported"`
 	// Exploited is the reason a row sits at the top. A position nobody
 	// can explain is one people stop trusting, and then they sort by something
 	// else and lose the point of the order entirely.
@@ -273,7 +274,7 @@ func findingBody(group finding.Group, now time.Time) FindingBody {
 		Component: group.Component, Version: group.Version, Upstream: group.Upstream,
 		Source:    group.Source,
 		Ecosystem: group.Ecosystem, Namespace: group.Namespace,
-		FixState: core.FixState(group.FixState), FixedIn: group.FixedIn,
+		FixState: core.FixState(group.FixState), FixedIn: group.FixedIn, FixedPackage: group.FixedPackage,
 		Matched: core.MatchRoute(group.Matched),
 		Owner:   group.Owner, Parent: group.Parent,
 		Middle: group.Middle, Chains: group.Chains,
@@ -376,7 +377,7 @@ func registerComponentFindings(api huma.API, in core.Deps) {
 		for _, group := range groups {
 			upgrades := make([]core.UpgradeBody, 0, len(group.Upgrades))
 			for _, each := range group.Upgrades {
-				upgrades = append(upgrades, core.UpgradeBody{To: each.To, FixedHere: each.FixedHere,
+				upgrades = append(upgrades, core.UpgradeBody{To: each.To, Package: each.Package, FixedHere: each.FixedHere,
 					Reached: each.Reached, Ordered: each.Ordered})
 			}
 			out.Body.Items = append(out.Body.Items, ComponentFindingBody{
@@ -542,11 +543,12 @@ type EvidenceBody struct {
 	// record at all.
 	Links []LinkBody `json:"links,omitempty"`
 
-	Component string        `json:"component"`
-	Version   string        `json:"version"`
-	Upstream  string        `json:"upstream,omitempty" doc:"The upstream a fork was made from, where it is one"`
-	FixState  core.FixState `json:"fix_state,omitempty"`
-	FixedIn   string        `json:"fixed_in,omitempty" doc:"The version that resolves it"`
+	Component    string        `json:"component"`
+	Version      string        `json:"version"`
+	Upstream     string        `json:"upstream,omitempty" doc:"The upstream a fork was made from, where it is one"`
+	FixState     core.FixState `json:"fix_state,omitempty"`
+	FixedIn      string        `json:"fixed_in,omitempty" doc:"The version that resolves it: of fixed_package where that is set, and of the component otherwise"`
+	FixedPackage string        `json:"fixed_package,omitempty" doc:"The operating system package fixed_in is a version of, where the fix to take is a newer version of the package that installed the component"`
 	// Matched is the route this occurrence was reached by and MatchedFrom the data
 	// that supplied it. The source sits here rather than on the issue because
 	// one issue reached through two ecosystems has two answers and the issue
@@ -584,7 +586,7 @@ type EvidenceBody struct {
 	// The same words the list body declares, and the words the store emits.
 	// A consumer validating against the published document rejects a body
 	// carrying a word the enum omits, and a TypeScript one cannot narrow on it.
-	NoDeadline core.NoDeadline    `json:"no_deadline,omitempty" doc:"The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, or an operating system package built elsewhere installed the component, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported"`
+	NoDeadline core.NoDeadline    `json:"no_deadline,omitempty" doc:"The reason there is no deadline: not-rated when a flaw recorded here has no severity yet, below-minimum-severity when this product does not consider it worth triaging, nothing-to-take when upstream has released no fix, or has scheduled none on an issue nobody is exploiting, or an operating system package built elsewhere installed the component and no newer version of that package is known, out-of-support when its release is past end of life or was built once. Where more than one holds, the narrowest is the one reported"`
 	FoundBy    *core.MeasuredBody `json:"found_by,omitempty" doc:"The provenance: the scanner, its version, and the vulnerability database it read at the time. Absent on something a person recorded, which no run found"`
 
 	// Recorded says a person entered this rather than a scanner reporting it,
@@ -794,8 +796,9 @@ func evidenceBody(e finding.Evidence) EvidenceBody {
 		LikelihoodOn: core.DayOf(e.LikelihoodOn),
 		Weaknesses:   core.Weaknesses(e.Weaknesses), Description: e.Description, Advisory: e.Advisory,
 		Component: e.Component, Version: e.Version, Upstream: e.Upstream,
-		FixState: core.FixState(e.FixState), FixedIn: e.FixedIn, ArrivedFrom: e.ArrivedFrom,
-		Matched: core.MatchRoute(e.Matched), MatchedFrom: e.MatchedFrom,
+		FixState: core.FixState(e.FixState), FixedIn: e.FixedIn, FixedPackage: e.FixedPackage,
+		ArrivedFrom: e.ArrivedFrom,
+		Matched:     core.MatchRoute(e.Matched), MatchedFrom: e.MatchedFrom,
 		MatchedIn: e.MatchedIn, MatchedRange: e.MatchedRange, Recorded: e.Recorded,
 		MatchedThrough: e.MatchedThrough, RecordFiles: e.RecordFiles,
 		LatestVersion: e.LatestVersion, NothingSince: e.NothingSince,

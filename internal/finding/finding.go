@@ -314,6 +314,10 @@ type Finding struct {
 	OccurrenceIdentity string   `bun:"occurrence_identity,notnull"`
 	FixState           FixState `bun:"fix_state"`
 	FixedIn            string   `bun:"fixed_in"`
+	// FixedPackage is the operating system package FixedIn is a version of,
+	// where the fix to take is a newer version of the package that installed
+	// the component (REQ-31); empty where FixedIn is the component's own.
+	FixedPackage string `bun:"fixed_package,nullzero"`
 	// FixedAt is when that version became available. How long a fix has
 	// existed is a different question from which version carries it, and it is
 	// the one that says whether an upgrade is overdue or fresh.

@@ -213,7 +213,7 @@ func everyProductsCodeFindings(subject access.Subject) core.Paged {
 func findingColumns() []string {
 	return []string{
 		"issue", "severity", "score", "score scheme", "exploited", "component", "version",
-		"ecosystem", "upstream fix", "packages", "consumers", "state", "opened", "due",
+		"ecosystem", "upstream fix", "fix package", "packages", "consumers", "state", "opened", "due",
 		core.BranchOrTagColumn, "variant", "code finding", "path", "line", "function", "message",
 	}
 }
@@ -232,7 +232,7 @@ func findingCells(g finding.Group) []string {
 	return []string{
 		g.Vulnerability, g.Severity, scoreCell(g.Scored, g.ScoreCenti),
 		g.ScoreVersion, strconv.FormatBool(g.Exploited),
-		g.Component, g.Version, g.Ecosystem, g.FixedIn,
+		g.Component, g.Version, g.Ecosystem, g.FixedIn, g.FixedPackage,
 		strconv.Itoa(g.Packages), strconv.Itoa(g.Consumers),
 		string(g.State), opened, due,
 		g.BranchOrTag, g.Variant, "false", "", "", "", "",
@@ -298,7 +298,7 @@ func codeFindingCells(r analysis.QueueRow) []string {
 		component, version = "", ""
 	}
 	return []string{
-		r.Rule, "", "", "", "", component, version, "", "", "", "", "", r.Opened.UTC().Format(time.DateOnly), "",
+		r.Rule, "", "", "", "", component, version, "", "", "", "", "", "", r.Opened.UTC().Format(time.DateOnly), "",
 		r.BranchOrTag, r.Variant, "true", r.Path, line, r.Function, r.Message,
 	}
 }
