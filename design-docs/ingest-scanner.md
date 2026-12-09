@@ -98,6 +98,8 @@ ecosystem.
 |---|---|
 | Built with the scanner the image carries | The format is the scanner's |
 | Verified by that scanner with the network off and auto-update refused, by a target of its own | That is the far side of the gap, where it runs |
+| Read here as well, read-only, at a scan's first question naming a distribution release, for a distribution's record of an issue at one of its packages (`design-docs/findings-installed.md` § Distribution records) | The scanner's report carries what matched, and a distribution's statement that a version is fixed or not affected is no match |
+| Read at the schema the image's scanner writes; a database of another schema fails a scan asking a record of it, and `make check-packaging` fails an image whose scanner keeps another | A scanner upgrade that moves the schema fails its own pull request, never as findings reopening |
 
 ## CVE records
 

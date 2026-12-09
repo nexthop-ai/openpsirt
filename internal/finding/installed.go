@@ -186,6 +186,16 @@ func (in *installers) installer(componentID int64) int64 {
 	return 0
 }
 
+// Distributions answers what a distribution's own record says of an issue at
+// one of its packages (REQ-31).
+type Distributions interface {
+	// Excludes is the record's lines saying the package, at the version
+	// installed, is fixed or unaffected by the issue under any of its names,
+	// in the shape a CVE record's lines are kept in; empty where the record
+	// says neither.
+	Excludes(ctx context.Context, installer graph.Component, names []string) (string, error)
+}
+
 // CountedAt is the condition that a finding under an alias is counted at its own
 // component: every finding but one whose installing package carries the same
 // issue, which is counted there (REQ-31). A fix state is held on every row the

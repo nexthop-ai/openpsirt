@@ -62,8 +62,9 @@ export function Register() {
     .getAll("state")
     .filter((word): word is Stands => (STATES as readonly string[]).includes(word));
   const standing = params.get("standing") === "open";
-  // What the CVE records closed, and what suppliers' statements closed, each
-  // listed on its own so a wrong record or a wrong statement can be found.
+  // What CVE and distribution records closed, and what suppliers' statements
+  // closed, each listed on its own so a wrong record or a wrong statement can
+  // be found.
   const closedBy = params
     .getAll("closed_because")
     .filter((word): word is ClosedBy => (CLOSED_BY as readonly string[]).includes(word));
@@ -320,7 +321,7 @@ export function Register() {
                                 </div>
                               ))}
                               {row.unaffected_unreadable && (
-                                <div className="hint">CVE record lines couldn't be read</div>
+                                <div className="hint">Record lines couldn't be read</div>
                               )}
                               {row.stated && <div className="hint">{statedLine(row.stated)}</div>}
                             </>
@@ -438,11 +439,12 @@ function MeasuredWith({
 const CLOSED_BY = ["unaffected", "disclaimed"] as const;
 type ClosedBy = (typeof CLOSED_BY)[number];
 const CLOSED_BY_LABEL: Record<ClosedBy, string> = {
-  unaffected: "Not affected, per CVE record",
+  unaffected: "Not affected, per record",
   disclaimed: "Not affected, per supplier",
 };
 const CLOSED_BY_HINT: Record<ClosedBy, string> = {
-  unaffected: "Closed because the issue's CVE record says this version is unaffected",
+  unaffected:
+    "Closed because a CVE record or its package's distribution says this version is unaffected",
   disclaimed: "Closed because a supplier says the product this sits in is not affected",
 };
 
@@ -460,8 +462,9 @@ function statedLine(stated: {
   return `${stated.publisher} says ${stated.product} is not affected${why}${words}${notes}`;
 }
 
-// A CVE record's line as the words a reader checks a closure against: the
-// product the record names, and the versions it says are unaffected.
+// A record's line as the words a reader checks a closure against: the product
+// the record names, a CVE record's entry or a distribution's release and source
+// package, and the versions it says are unaffected.
 function recordLine(line: {
   entry: string;
   version: string;

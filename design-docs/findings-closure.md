@@ -110,7 +110,7 @@ statements, against 324,508 a finding at a time, and no row re-ranked twice.
 | Fixed | A person declared a recorded flaw fixed here; the one closure a person writes |
 | Unexplained | The component is present and unchanged at the occurrence, or moved onto the product with its consumer still there, and the scanner stopped reporting it |
 | Invalid | The record should not have existed: never shipped, wrong product, a duplicate, or a check's match on an issue published after the replacement |
-| Unaffected | The issue's CVE record excludes the upstream release held (§ CVE record ranges) |
+| Unaffected | The issue's CVE record excludes the upstream release held (§ CVE record ranges); or, for a component a package built elsewhere installed, the distribution's record says that package at the version installed is fixed or not affected (`design-docs/findings-installed.md` § Distribution records) |
 | Disclaimed | A supplier says its product, at the shipped version, is unaffected and every route up runs through it (`design-docs/triage-evidence.md` § Evidence from publishers); or a trusted upstream says the component at the shipped version is unaffected or fixed (`design-docs/upstream.md` § Statements applied) |
 
 | Rule | Reason |

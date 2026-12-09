@@ -78,7 +78,7 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 		if err := recordFiles(ctx, tx, run.vulnerabilities, reported); err != nil {
 			return err
 		}
-		want, err := run.wanted(reported)
+		want, err := run.wanted(ctx, reported)
 		if err != nil {
 			return err
 		}
@@ -145,6 +145,7 @@ type applyRun struct {
 	claims          []Claim
 	placed          *placer
 	installed       *installers
+	distributions   Distributions
 	suppliers       *disclaiming
 	byName          claimsByName
 	fixing          map[int64]bool
@@ -248,6 +249,7 @@ func (s *Store) readRun(ctx context.Context, tx bun.IDB, buildID, runID int64,
 	if stated {
 		run.installed = installing(run.present, run.placed.children, run.occurrences, own)
 	}
+	run.distributions = s.distributions
 	if run.suppliers, err = disclaimers(ctx, tx, productID, issues, issueIDs, run.placed); err != nil {
 		return nil, err
 	}
@@ -331,8 +333,8 @@ type wantedSet struct {
 	// because the scanner still matches the component, and they close rather
 	// than open.
 	patched map[key]bool
-	// cleared is those the issue's CVE record states are unaffected, by the
-	// lines that say so. Wanted for the same reason, and closing for a
+	// cleared is those the issue's CVE record, or the installing package's
+	// distribution record, states are unaffected, by the lines that say so. Wanted for the same reason, and closing for a
 	// different one: the release never held the issue.
 	cleared map[key]string
 	// disclaimed is those a supplier's statement answers on every route up
@@ -351,7 +353,7 @@ type wantedSet struct {
 }
 
 // wanted places each reported issue at every occurrence its component sits.
-func (run *applyRun) wanted(reported []Reported) (wantedSet, error) {
+func (run *applyRun) wanted(ctx context.Context, reported []Reported) (wantedSet, error) {
 	w := wantedSet{
 		findings: map[key]Finding{}, patched: map[key]bool{}, cleared: map[key]string{},
 		disclaimed: map[key]int64{}, windowFor: map[key]time.Duration{},
@@ -359,6 +361,9 @@ func (run *applyRun) wanted(reported []Reported) (wantedSet, error) {
 	// Each issue at each component the run reported, which is what says a
 	// package carries the issue an occurrence beneath it is judged through.
 	carried := map[[2]int64]bool{}
+	// Every name each issue was reported under, which is what a
+	// distribution's record of it is asked by.
+	names := map[int64][]string{}
 	for _, r := range reported {
 		component, held := run.present.byIdentity[r.Component.Identity()]
 		if !held {
@@ -375,6 +380,11 @@ func (run *applyRun) wanted(reported []Reported) (wantedSet, error) {
 		}
 		naming := run.byName.naming(run.claims, r.Issue)
 		carried[[2]int64{vulnerabilityID, component.ID}] = true
+		for _, name := range append([]string{r.Issue.Identifier}, r.Issue.Aliases...) {
+			if !slices.Contains(names[vulnerabilityID], name) {
+				names[vulnerabilityID] = append(names[vulnerabilityID], name)
+			}
+		}
 
 		for _, consumerID := range run.occurrences.of(component.ID) {
 			k := key{vulnerabilityID, occurrence{componentID: component.ID, consumerID: consumerID}}
@@ -463,7 +473,9 @@ func (run *applyRun) wanted(reported []Reported) (wantedSet, error) {
 			w.findings[k] = entry
 		}
 	}
-	run.judgeThroughInstallers(w, carried)
+	if err := run.judgeThroughInstallers(ctx, w, carried, names); err != nil {
+		return wantedSet{}, err
+	}
 	return w, nil
 }
 
@@ -481,13 +493,23 @@ func (run *applyRun) wanted(reported []Reported) (wantedSet, error) {
 // component judged through a package is: `requests -> urllib3` beside
 // `python3-urllib3 -> urllib3` would otherwise count urllib3's issue under
 // requests as well as at the deb.
-func (run *applyRun) judgeThroughInstallers(w wantedSet, carried map[[2]int64]bool) {
+//
+// A finding still awaiting its package then stands until the distribution's
+// record says the package, at the version installed, is fixed or unaffected;
+// then it closes as unaffected, by the record's lines, as a CVE record's
+// exclusion does. A patch the build declares and the CVE record are asked
+// first, and a supplier's statement after.
+func (run *applyRun) judgeThroughInstallers(ctx context.Context, w wantedSet,
+	carried map[[2]int64]bool, names map[int64][]string) error {
+
 	atPackage := map[[2]int64]bool{}
+	installedBy := map[key]int64{}
 	for k, entry := range w.findings {
 		installer := run.installed.of(k.occurrence.componentID, k.occurrence.consumerID)
 		if installer == 0 {
 			continue
 		}
+		installedBy[k] = installer
 		entry.FixState = FixAwaitingPackage
 		if carried[[2]int64{k.vulnerabilityID, installer}] {
 			entry.FixState = FixAtPackage
@@ -503,6 +525,26 @@ func (run *applyRun) judgeThroughInstallers(w wantedSet, carried map[[2]int64]bo
 			w.findings[k] = entry
 		}
 	}
+	if run.distributions == nil {
+		return nil
+	}
+	for k, entry := range w.findings {
+		installer, judged := installedBy[k]
+		if !judged || entry.FixState != FixAwaitingPackage || w.patched[k] || w.cleared[k] != "" {
+			continue
+		}
+		lines, err := run.distributions.Excludes(ctx, run.present.byID[installer], names[k.vulnerabilityID])
+		if err != nil {
+			return err
+		}
+		if lines != "" {
+			w.cleared[k] = lines
+			delete(w.disclaimed, k)
+			entry.StatedBy = nil
+			w.findings[k] = entry
+		}
+	}
+	return nil
 }
 
 // heldOpen reads what is already open that a scan governs, by component and

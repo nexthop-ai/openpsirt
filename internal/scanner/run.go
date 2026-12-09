@@ -14,6 +14,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/background"
 	"github.com/nexthop-ai/openpsirt/internal/cverecord"
 	"github.com/nexthop-ai/openpsirt/internal/database"
+	"github.com/nexthop-ai/openpsirt/internal/distrorecord"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/queue"
@@ -47,6 +48,9 @@ type Runner struct {
 	// records is the CVE record snapshot a match is narrowed with. Nil reads
 	// none and narrows nothing.
 	records *cverecord.Held
+	// distributions is the scanner's database a distribution's record is
+	// read from. Nil reads none and closes nothing on one.
+	distributions *distrorecord.Held
 }
 
 // NewRunner returns a runner over db.
@@ -86,6 +90,30 @@ func (r *Runner) TellingSuperseded(tell func(context.Context, []finding.Displace
 func (r *Runner) Narrowing(records *cverecord.Held) *Runner {
 	r.records = records
 	return r
+}
+
+// Distributing is the scanner's database a distribution's record of an issue
+// at one of its packages is read from (REQ-31).
+func (r *Runner) Distributing(held *distrorecord.Held) *Runner {
+	r.distributions = held
+	return r
+}
+
+// distributing runs apply with the scanner's database to read a
+// distribution's record from.
+//
+// The database is opened at the first record asked of it, which is after the
+// scanner ran and brought it up to date, and closed once the scan is applied.
+// A record asked of a database that cannot be read fails the run: read as
+// holding no records, every finding a record had closed would open again.
+func distributing[T any](held *distrorecord.Held, findings *finding.Store, apply func() (T, error)) (T, error) {
+	if held == nil {
+		return apply()
+	}
+	data := held.Reading()
+	defer func() { _ = data.Close() }()
+	findings.Distributing(data)
+	return apply()
 }
 
 // Once claims one build and scans it, reporting whether there was anything to
@@ -315,7 +343,8 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 	if err := narrow(records, components, result.Reported); err != nil {
 		return nil, result, err
 	}
-	applied, err := findings.Apply(ctx, buildID, runID, result.Reported)
+	applied, err := distributing(r.distributions, findings,
+		func() (finding.Applied, error) { return findings.Apply(ctx, buildID, runID, result.Reported) })
 	if err != nil {
 		return nil, result, err
 	}

@@ -52,10 +52,10 @@ type DisposedBody struct {
 	// Unaffected is the record's own words for why a scan closed this, so a
 	// reader can check the closure against the record without the snapshot
 	// the run read, which the next replaces.
-	Unaffected []core.RecordLineBody `json:"unaffected,omitempty" doc:"The CVE record lines stating this version is unaffected. Only on a row closed as unaffected"`
+	Unaffected []core.RecordLineBody `json:"unaffected,omitempty" doc:"The record lines stating this version is unaffected: the issue's CVE record, or the record of the distribution whose package installed the component. Only on a row closed as unaffected"`
 	// UnaffectedUnreadable says the lines were recorded and cannot be read
 	// back, so a row with none is not taken for a closure with no evidence.
-	UnaffectedUnreadable bool `json:"unaffected_unreadable,omitempty" doc:"Whether the CVE record lines this row was closed by were recorded and cannot be read back"`
+	UnaffectedUnreadable bool `json:"unaffected_unreadable,omitempty" doc:"Whether the record lines this row was closed by were recorded and cannot be read back"`
 	// Stated is the supplier's own words for why this is answered, so a
 	// reader can check the closure against the statement.
 	Stated *StatedBody `json:"stated,omitempty" doc:"The supplier's statement answering this occurrence: the one that closed a row closed as disclaimed, or one answering an open row on the routes through the supplier's product"`
