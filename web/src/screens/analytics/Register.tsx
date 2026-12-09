@@ -62,8 +62,9 @@ export function Register() {
     .getAll("state")
     .filter((word): word is Stands => (STATES as readonly string[]).includes(word));
   const standing = params.get("standing") === "open";
-  // What the CVE records closed, and what suppliers' statements closed, each
-  // listed on its own so a wrong record or a wrong statement can be found.
+  // What CVE and distribution records closed, and what suppliers' statements
+  // closed, each listed on its own so a wrong record or a wrong statement can
+  // be found.
   const closedBy = params
     .getAll("closed_because")
     .filter((word): word is ClosedBy => (CLOSED_BY as readonly string[]).includes(word));

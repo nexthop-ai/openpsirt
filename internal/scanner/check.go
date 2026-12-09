@@ -140,7 +140,7 @@ func (r *Runner) checkOne(ctx context.Context, reference string) (*Checking, *wa
 		return nil, nil, err
 	}
 	replaced.Lag = settle
-	checked, err := distributing(ctx, r.distributions, findings, result.Reported, func() (finding.Checked, error) {
+	checked, err := distributing(r.distributions, findings, func() (finding.Checked, error) {
 		return findings.CheckReplaced(ctx, replaced, run.ID, result.Reported)
 	})
 	r.finish(ctx, findings, run.ID, result, err, "check run")

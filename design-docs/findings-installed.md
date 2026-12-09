@@ -112,13 +112,15 @@ and Debian's record says 2.3.0-3 is fixed.
 | Rule | Reason |
 |---|---|
 | The record is read from the scanner's offline database, the one its match was made against | It holds each distribution's record whole, fixed and not affected alike; it works with no network (REQ-12); the run already records its version (REQ-13). OSV's copy would be asked per package, naming what a build ships to a public service, and a scan would wait on the network |
-| It is opened read-only once per scan, after the scanner has run, and closed when the scan is applied | The scanner brings its database up to date as it runs and replaces it by renaming; a file held open is the old one |
+| It is opened read-only at the first question naming a distribution release, which is after the scanner has run, and closed when the scan is applied | The scanner brings its database up to date as it runs and replaces it by renaming; a file held open is the old one. A scan asking no record never reads it |
 | The database is the scanner's, in the directory its own variable names, else its default under the home directory | The scanner is handed no other variable a default could come from |
-| A database that is missing, unreadable or of another schema fails the run | Read as holding no records, every finding a record had closed would open again |
+| A database that is missing, unreadable or of another schema fails the run where a record is asked of it | Read as holding no records, every finding a record had closed would open again |
+| The image's scanner is held to the schema read: `make check-packaging` fails a scanner keeping a database of another schema | A scanner moved to another schema keeps its database in another directory, and every scan asking a record would fail |
 | A finding is asked about only where it is still at `awaiting_package` once every occurrence is judged, so never where the issue at the component is `at_package` elsewhere, and only where no patch the build declares and no CVE record already closes it | A patch and a CVE record are asked first; a supplier's statement after |
-| The record is asked under every name the run reported the issue by, an alias included, compared regardless of capitals | A PyPI copy is reported under a GitHub advisory; the distribution's record is kept under the CVE |
+| The record is asked under every name the run reported the issue by, an alias included, and every advisory the database states is one of them, compared regardless of capitals | A PyPI copy is reported under a GitHub advisory; Debian keeps its record under the CVE, and AlmaLinux under its own advisory, which names the CVE as an alias |
 | The package is the installing package's source package, from its identifier's `upstream` qualifier, else what the producer stated, else its own name; its binary name is asked as well | A distribution keeps its record against the source package |
 | The version is the source version where the qualifier states one, else the package's own; an RPM's source file name gives its name, version and release | |
+| An RPM's versions carry the package's epoch, from its version or the identifier's `epoch` qualifier, where they state none | A source file name never states one, and Red Hat's record writes it: `1:3.0.7-27.el9` read as `3.0.7-27.el9` is before every fix |
 | The release is the identifier's `distro` qualifier, read as the database names it | § Release matching |
 | Each run asks again, against the graph and the database it reads | A record that changes, or a package version moving back before the fix, opens the finding again on the next scan, as a new row |
 
@@ -129,9 +131,27 @@ and Debian's record says 2.3.0-3 is fixed.
 | `debian-13` | Release 13 of `debian` |
 | `ubuntu-24.04` | Major 24, minor 4: the database writes minor versions without leading zeros |
 | `alpine-3.21.2` | Major 3, minor 21 |
-| `rocky-9.4` | Release 9 of `rhel`, by the database's own table of aliases |
+| `rocky-9.4` | Release 9.4 of `rhel`, an exact reproduction (§ Exact reproductions) |
+| `alma-9.4`, `amazon-2023`, `oracle-9` | `almalinux`, `amzn` and `ol`: the database's names for the same distributions |
 | A minor version the database does not keep apart | The release of that major version |
 | A code name, a channel such as extended support, a rolling distribution, or no `distro` qualifier | Nothing: no record is read and the finding stands |
+
+### Exact reproductions
+
+A distribution that reproduces another's build exactly is read under the
+record of the distribution it reproduces (REQ-31). The scanner's own table of
+aliases is not read: it reads every rebuild of Red Hat Enterprise Linux as
+Red Hat's.
+
+| Distribution | Record read | Reason |
+|---|---|---|
+| Rocky Linux | Red Hat Enterprise Linux | A rebuild matching Red Hat's packages bug for bug |
+
+| Absent | Reason |
+|---|---|
+| AlmaLinux | Compatible with Red Hat's binary interface only; its own advisories are read under its own name |
+| CentOS Stream | Built ahead of Red Hat Enterprise Linux, so a fix reaches it on a schedule of its own |
+| Any other rebuild the scanner reads as another distribution | Its build is its own |
 
 ### Verdict
 
@@ -155,14 +175,12 @@ compared by the package type's ordering (`design-docs/remediation-versions.md`).
 | Rescan, record and version unchanged | Nothing |
 | The record stops excluding, or the version moves outside what it excludes | Opens again on the next scan, as a new row |
 
-The lines are kept in a CVE record's shape: the entry names the release and
-the source package, `debian-13 python-urllib3`, and a fix at 2.3.0-3 is the line
+The lines are kept in a CVE record's shape: the entry names the record read,
+as the database names its distribution and release, and the package,
+`debian-13 python-urllib3`; a Rocky Linux 9.4 package closed on Red Hat's
+record reads `rhel-9.4 python-urllib3`. A fix at 2.3.0-3 is the line a fix at 2.3.0-3 is the line
 unaffected from 2.3.0-3 to `*`; not affected at every version is from `0` to
 `*`. The register shows them as it shows a CVE record's.
-
-Eight lookups of glibc's issues in Debian 13, in the scanner's database built
-on 2026-12-08, took 649 ms from a file not yet read and 4.8 ms once read; the
-file read is the one the scan has just read.
 
 ## Representation
 
@@ -203,6 +221,7 @@ A finding at `awaiting_package` is counted where it sits, with no fix to take.
 | The record read is the scanner's | A distribution's record the scanner's database does not carry is not read; a distribution's own feed, or OSV's copy of it, is not asked |
 | A database replaced between the scan and the read | On a volume replicas share, another replica's scanner can replace the database after this run's scanner read it; the record is then read from the newer one than the run records |
 | The scanner's own configuration file is not read | A cache directory set there, not in the scanner's variable, is not the one read |
+| An advisory's aliases are read without an index | The database indexes an advisory's own name and not the names it lists as aliases, so each set of an issue's names reads the whole alias table, once per scan |
 | A list of affected versions with no fix stated | An entry naming the versions it affects, the version installed not among them, says nothing of it, so the finding stands |
 | History reads the current fix state | A trend and a burndown read each finding's fix state as it stands now, so a past day counts an occurrence the way the latest run judged it |
 | Another product's merge of two issues | A merge an issue takes in another product's run reaches this build's judgment at this build's next run |

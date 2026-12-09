@@ -35,6 +35,10 @@ else
 	  || { echo "image runs as root"; exit 1; }
 	@$(DOCKER) run --rm --entrypoint /usr/local/bin/grype $(CHECK_IMAGE) version >/dev/null \
 	  || { echo "image carries no working scanner, so it could ingest and never scan"; exit 1; }
+	@# The scanner's database schema is the one distribution records are read
+	@# from, so a scanner bump that moves it fails here, not in every scan.
+	@$(DOCKER) run --rm --entrypoint /usr/local/bin/grype $(CHECK_IMAGE) version -o json \
+	  | $(GO) run ./internal/tools/scannerschema
 	@# The notices a redistribution must carry, as this checkout holds them, so
 	@# a notice added to the tree and missing from the image fails here.
 	@for doc in LICENSE NOTICE; do \

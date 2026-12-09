@@ -43,13 +43,10 @@ func fixed(version string) string {
 	return strings.ReplaceAll(fixedAt, "%s", version)
 }
 
-// open writes a database holding the entries and opens it.
+// open writes a database holding the entries and reads it.
 func open(t *testing.T, db distrotest.Database) *distrorecord.Data {
 	t.Helper()
-	data, err := distrorecord.NewHeld(db.Write(t, t.TempDir())).Open(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := distrorecord.NewHeld(db.Write(t, t.TempDir())).Reading()
 	t.Cleanup(func() { _ = data.Close() })
 	return data
 }
@@ -138,7 +135,6 @@ func TestAReleaseIsReadAsTheDatabaseNamesIt(t *testing.T) {
 			Package: "python-urllib3", Affected: true, Ranges: ranges}
 	}
 	data := open(t, distrotest.Database{
-		Aliases: map[string]string{"rocky": "rhel"},
 		Entries: []distrotest.Entry{
 			rhel("CVE-2025-3", fixedOnBuild),
 			rhel("CVE-2025-4", modular),
@@ -155,8 +151,19 @@ func TestAReleaseIsReadAsTheDatabaseNamesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lines(t, said)) != 1 {
+	if got := lines(t, said); len(got) != 1 || got[0].Entry != "rhel-9 python-urllib3" {
 		t.Errorf("Rocky Linux read through Red Hat's record, by the source file's package, answered %q", said)
+	}
+	for _, other := range []string{"almalinux-9.4", "alma-9.4", "centos-9"} {
+		rebuilt := rocky
+		rebuilt.Purl = strings.Replace(rocky.Purl, "distro=rocky-9.4", "distro="+other, 1)
+		said, err := data.Excludes(t.Context(), rebuilt, []string{"CVE-2025-3"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if said != "" {
+			t.Errorf("%s, which does not reproduce Red Hat's build, closed on Red Hat's record: %q", other, said)
+		}
 	}
 	said, err = data.Excludes(t.Context(), rocky, []string{"CVE-2025-4"})
 	if err != nil {
@@ -173,8 +180,42 @@ func TestAReleaseIsReadAsTheDatabaseNamesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lines(t, said)) != 1 {
+	if got := lines(t, said); len(got) != 1 || got[0].Entry != "ubuntu-24.04 python-urllib3" {
 		t.Errorf("Ubuntu 24.04 read as the database's 24 and 4 answered %q", said)
+	}
+}
+
+func TestADistributionsAdvisoryIsReadUnderTheIssuesName(t *testing.T) {
+	data := open(t, distrotest.Database{Entries: []distrotest.Entry{{
+		Issue: "ALSA-2025:1", Aliases: []string{"CVE-2025-8"}, Distribution: "almalinux", Major: "9",
+		Ecosystem: "rpm", Package: "python-urllib3",
+		Ranges: `{"ranges":[{"version":{"type":"rpm","constraint":">= 1.26.5-6.el9"},` +
+			`"fix":{"version":"1.26.5-6.el9","state":"fixed"}}]}`,
+	}}})
+	alma := graph.Component{
+		Purl: "pkg:rpm/almalinux/python3-urllib3@1.26.5-6.el9?arch=noarch&distro=almalinux-9.4" +
+			"&upstream=python-urllib3-1.26.5-6.el9.src.rpm",
+		Name: "python3-urllib3", Version: "1.26.5-6.el9",
+	}
+	want := cverecord.Stated{Entry: "almalinux-9 python-urllib3",
+		Line: cverecord.Line{Status: "unaffected", Version: "1.26.5-6.el9", LessThanOrEqual: "*"}}
+	for _, distro := range []string{"almalinux-9.4", "alma-9.4"} {
+		spelled := alma
+		spelled.Purl = strings.Replace(alma.Purl, "distro=almalinux-9.4", "distro="+distro, 1)
+		said, err := data.Excludes(t.Context(), spelled, []string{"CVE-2025-8"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := lines(t, said); len(got) != 1 || got[0] != want {
+			t.Errorf("AlmaLinux's advisory naming the issue as an alias answered %s %q", distro, said)
+		}
+	}
+	said, err := data.Excludes(t.Context(), alma, []string{"CVE-2025-9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said != "" {
+		t.Errorf("an advisory naming another issue answered %q", said)
 	}
 }
 
@@ -193,18 +234,67 @@ func TestAPackageNamingNoReleaseIsAnsweredByNothing(t *testing.T) {
 	}
 }
 
+func TestAnRPMSourceVersionCarriesThePackagesEpoch(t *testing.T) {
+	data := open(t, distrotest.Database{Entries: []distrotest.Entry{{
+		Issue: "CVE-2025-7", Distribution: "rhel", Major: "9", Ecosystem: "rpm", Package: "openssl",
+		Affected: true, Ranges: `{"ranges":[{"version":{"type":"rpm","constraint":"< 1:3.0.7-27.el9"},` +
+			`"fix":{"version":"1:3.0.7-27.el9","state":"fixed"}}]}`,
+	}}})
+	for _, c := range []struct{ name, purl, version string }{
+		{"stated in the version", "pkg:rpm/redhat/openssl-libs@1:3.0.7-27.el9?arch=x86_64" +
+			"&upstream=openssl-3.0.7-27.el9.src.rpm&distro=rhel-9.4", "1:3.0.7-27.el9"},
+		{"stated in the identifier's qualifier", "pkg:rpm/redhat/openssl-libs@3.0.7-27.el9?arch=x86_64" +
+			"&epoch=1&upstream=openssl-3.0.7-27.el9.src.rpm&distro=rhel-9.4", "3.0.7-27.el9"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			libs := graph.Component{Purl: c.purl, Name: "openssl-libs", Version: c.version}
+			said, err := data.Excludes(t.Context(), libs, []string{"CVE-2025-7"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := cverecord.Stated{Entry: "rhel-9 openssl",
+				Line: cverecord.Line{Status: "unaffected", Version: "1:3.0.7-27.el9", LessThanOrEqual: "*"}}
+			if got := lines(t, said); len(got) != 1 || got[0] != want {
+				t.Errorf("openssl at the fix, with epoch 1, answered %q", said)
+			}
+		})
+	}
+}
+
 func TestADatabaseThatCannotBeReadIsAnError(t *testing.T) {
-	if _, err := distrorecord.NewHeld(t.TempDir()).Open(t.Context()); err == nil ||
+	ask := func(held *distrorecord.Held, installer graph.Component) (string, error) {
+		data := held.Reading()
+		defer func() { _ = data.Close() }()
+		return data.Excludes(t.Context(), installer, []string{"CVE-2025-50181"})
+	}
+	if _, err := ask(distrorecord.NewHeld(t.TempDir()), urllib3Deb); err == nil ||
 		!strings.Contains(err.Error(), "not held") {
-		t.Errorf("a missing database opened: %v", err)
+		t.Errorf("a missing database was read: %v", err)
 	}
 	dir := distrotest.Database{Model: 7}.Write(t, t.TempDir())
-	if _, err := distrorecord.NewHeld(dir).Open(t.Context()); err == nil ||
+	if _, err := ask(distrorecord.NewHeld(dir), urllib3Deb); err == nil ||
 		!strings.Contains(err.Error(), "schema 7") {
-		t.Errorf("a database of another schema opened: %v", err)
+		t.Errorf("a database of another schema was read: %v", err)
 	}
-	var none *distrorecord.Held
-	if data, err := none.Open(t.Context()); data != nil || err != nil {
-		t.Errorf("no database opened %v, %v", data, err)
+	if said, err := ask(nil, urllib3Deb); said != "" || err != nil {
+		t.Errorf("no database answered %q, %v", said, err)
+	}
+}
+
+func TestADatabaseIsReadOnlyWhenAReleaseIsNamed(t *testing.T) {
+	missing := distrorecord.NewHeld(t.TempDir())
+	for _, c := range []struct{ name, purl string }{
+		{"a package of no distribution", "pkg:pypi/urllib3@2.3.0"},
+		{"a distribution's package naming no release", "pkg:deb/debian/python3-urllib3@2.3.0-3?upstream=python-urllib3"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			data := missing.Reading()
+			defer func() { _ = data.Close() }()
+			said, err := data.Excludes(t.Context(), graph.Component{Purl: c.purl, Version: "2.3.0-3"},
+				[]string{"CVE-2025-50181"})
+			if said != "" || err != nil {
+				t.Errorf("a question no record answers read the database: %q, %v", said, err)
+			}
+		})
 	}
 }

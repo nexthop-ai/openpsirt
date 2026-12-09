@@ -525,8 +525,8 @@ type Applied struct {
 	// including those recorded closed on first sight.
 	Patched int
 	// Unaffected counts findings closed on this run because the issue's CVE
-	// record states the version is unaffected, including those recorded
-	// closed on first sight.
+	// record, or the installing package's distribution record, states the
+	// version is unaffected, including those recorded closed on first sight.
 	Unaffected int
 	// Disclaimed counts findings closed on this run because a supplier stated
 	// its product is not affected, including those recorded closed on first

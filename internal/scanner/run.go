@@ -99,24 +99,18 @@ func (r *Runner) Distributing(held *distrorecord.Held) *Runner {
 	return r
 }
 
-// distributing runs apply with the scanner's database open, where the run
-// reported anything for a distribution's record to answer.
+// distributing runs apply with the scanner's database to read a
+// distribution's record from.
 //
-// Opened after the scanner ran, which is when the scanner has brought its
-// database up to date, and closed once the scan is applied. A database that
-// cannot be read fails the run: read as holding no records, every finding a
-// record had closed would open again.
-func distributing[T any](ctx context.Context, held *distrorecord.Held, findings *finding.Store,
-	reported []finding.Reported, apply func() (T, error)) (T, error) {
-
-	if held == nil || len(reported) == 0 {
+// The database is opened at the first record asked of it, which is after the
+// scanner ran and brought it up to date, and closed once the scan is applied.
+// A record asked of a database that cannot be read fails the run: read as
+// holding no records, every finding a record had closed would open again.
+func distributing[T any](held *distrorecord.Held, findings *finding.Store, apply func() (T, error)) (T, error) {
+	if held == nil {
 		return apply()
 	}
-	data, err := held.Open(ctx)
-	if err != nil {
-		var none T
-		return none, err
-	}
+	data := held.Reading()
 	defer func() { _ = data.Close() }()
 	findings.Distributing(data)
 	return apply()
@@ -349,7 +343,7 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 	if err := narrow(records, components, result.Reported); err != nil {
 		return nil, result, err
 	}
-	applied, err := distributing(ctx, r.distributions, findings, result.Reported,
+	applied, err := distributing(r.distributions, findings,
 		func() (finding.Applied, error) { return findings.Apply(ctx, buildID, runID, result.Reported) })
 	if err != nil {
 		return nil, result, err

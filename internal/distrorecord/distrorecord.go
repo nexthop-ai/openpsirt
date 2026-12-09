@@ -34,10 +34,10 @@ import (
 	_ "modernc.org/sqlite" // the scanner's database is a SQLite file
 )
 
-// schema is the scanner database schema this reads. The scanner keeps each
+// Schema is the scanner database schema this reads. The scanner keeps each
 // schema's database in a directory named for it, and states the schema in the
 // database too.
-const schema = 6
+const Schema = 6
 
 // Held is where the scanner keeps its database.
 type Held struct {
@@ -51,58 +51,79 @@ func NewHeld(dir string) *Held {
 
 // Path is the database file this reads.
 func (h *Held) Path() string {
-	return filepath.Join(h.dir, strconv.Itoa(schema), "vulnerability.db")
+	return filepath.Join(h.dir, strconv.Itoa(Schema), "vulnerability.db")
 }
 
-// Open opens the database as it stands now, read-only. A nil Held opens
-// nothing, and reads as a database holding no records.
+// Reading is the database as it stands when a record is first asked of it,
+// read-only. A nil Held is a database holding no records.
 //
-// Opened once per scan and closed after it: the scanner replaces its database
-// by renaming a new one into place, and a file held open past that is the old
-// one.
-func (h *Held) Open(ctx context.Context) (*Data, error) {
+// Opened at the first question that names a distribution release, so a scan
+// asking nothing never reads it, and closed after the scan: the scanner
+// replaces its database by renaming a new one into place, and a file held open
+// past that is the old one.
+func (h *Held) Reading() *Data {
 	if h == nil {
-		return nil, nil
+		return nil
 	}
-	path := h.Path()
+	return &Data{held: h, systems: map[string]release{}, names: map[string][]string{},
+		said: map[string]string{}}
+}
+
+// open opens the database where nothing has yet.
+func (d *Data) open(ctx context.Context) error {
+	if d.db != nil {
+		return nil
+	}
+	path := d.held.Path()
 	if _, err := os.Stat(path); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("the scanner's database of schema %d is not held at %s", schema, path)
+			return fmt.Errorf("the scanner's database of schema %d is not held at %s", Schema, path)
 		}
-		return nil, fmt.Errorf("read the scanner's database at %s: %w", path, err)
+		return fmt.Errorf("read the scanner's database at %s: %w", path, err)
 	}
 	address := (&url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}).String()
 	db, err := sql.Open("sqlite", address)
 	if err != nil {
-		return nil, fmt.Errorf("open the scanner's database at %s: %w", path, err)
+		return fmt.Errorf("open the scanner's database at %s: %w", path, err)
 	}
 	db.SetMaxOpenConns(1)
 	var model int
 	if err := db.QueryRowContext(ctx, `SELECT "model" FROM "db_metadata"`).Scan(&model); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("read the schema of the scanner's database at %s: %w", path, err)
+		return fmt.Errorf("read the schema of the scanner's database at %s: %w", path, err)
 	}
-	if model != schema {
+	if model != Schema {
 		_ = db.Close()
-		return nil, fmt.Errorf("the scanner's database at %s is schema %d, and this reads schema %d",
-			path, model, schema)
+		return fmt.Errorf("the scanner's database at %s is schema %d, and this reads schema %d",
+			path, model, Schema)
 	}
-	return &Data{db: db, systems: map[string][]int64{}, said: map[string]string{}}, nil
+	d.db = db
+	return nil
 }
 
-// Data is one opening of the scanner's database.
+// Data is the scanner's database for one scan.
 //
-// What it answers is kept for as long as it is open, so a transaction retried
-// with the same questions asks the database once.
+// What it answers is kept until it is closed, so a transaction retried with
+// the same questions asks the database once.
 type Data struct {
+	held    *Held
 	db      *sql.DB
-	systems map[string][]int64
+	systems map[string]release
+	names   map[string][]string
 	said    map[string]string
 }
 
-// Close closes the database. Closing a nil Data does nothing.
+// release is the database's rows for one distribution release, and the name
+// of the record they hold, as the database spells the distribution.
+type release struct {
+	ids   []int64
+	named string
+}
+
+// Close closes the database where it was opened. Closing a nil Data does
+// nothing.
 func (d *Data) Close() error {
-	if d == nil {
+	if d == nil || d.db == nil {
 		return nil
 	}
 	return d.db.Close()
@@ -117,7 +138,8 @@ var osTypes = []string{"deb", "rpm", "apk"}
 // names, encoded in the shape a CVE record's lines are kept in. It is empty
 // where the record says neither, where a line of it could cover the version
 // installed as affected, and where the package names no distribution release
-// the database holds.
+// the database holds. A database that cannot be read, once a release is named,
+// is an error.
 func (d *Data) Excludes(ctx context.Context, installer graph.Component, names []string) (string, error) {
 	if d == nil || len(names) == 0 {
 		return "", nil
@@ -130,22 +152,34 @@ func (d *Data) Excludes(ctx context.Context, installer graph.Component, names []
 	if binary == "" {
 		binary = installer.Name
 	}
+	version := installer.Version
 	source, sourceVersion := sourceOf(parts.Type, installer)
+	if parts.Type == "rpm" {
+		epoch := epochOf(installer)
+		version, sourceVersion = withEpoch(version, epoch), withEpoch(sourceVersion, epoch)
+	}
 	asked := slices.Clone(names)
 	sort.Strings(asked)
-	key := strings.Join(append([]string{parts.Type, parts.Distro, binary, installer.Version,
+	key := strings.Join(append([]string{parts.Type, parts.Distro, binary, version,
 		source, sourceVersion}, asked...), "\x00")
 	if said, ok := d.said[key]; ok {
 		return said, nil
+	}
+	if err := d.open(ctx); err != nil {
+		return "", err
 	}
 	systems, err := d.systemsOf(ctx, parts.Distro)
 	if err != nil {
 		return "", err
 	}
 	said := ""
-	if len(systems) > 0 {
-		installed := map[string]string{binary: installer.Version, source: sourceVersion}
-		said, err = d.decide(ctx, parts, systems, installed, asked)
+	if len(systems.ids) > 0 {
+		known, err := d.namesOf(ctx, asked)
+		if err != nil {
+			return "", err
+		}
+		installed := map[string]string{binary: version, source: sourceVersion}
+		said, err = d.decide(ctx, parts, systems, installed, known)
 		if err != nil {
 			return "", err
 		}
@@ -183,28 +217,77 @@ func sourceOf(packageType string, installer graph.Component) (name, version stri
 	return name, version
 }
 
+// epochOf is an RPM package's epoch: stated in its version, or in the
+// identifier's epoch qualifier, which carries it where the version does not.
+// A source package's file name never states one, and a distribution's record
+// writes one wherever the package has it.
+func epochOf(installer graph.Component) string {
+	if epoch, _, found := strings.Cut(installer.Version, ":"); found {
+		return epoch
+	}
+	_, qualifiers, _ := strings.Cut(installer.Purl, "?")
+	qualifiers, _, _ = strings.Cut(qualifiers, "#")
+	for _, pair := range strings.Split(qualifiers, "&") {
+		if key, value, found := strings.Cut(pair, "="); found && strings.EqualFold(key, "epoch") {
+			return value
+		}
+	}
+	return ""
+}
+
+// withEpoch is a version with the package's epoch, where it states none.
+func withEpoch(version, epoch string) string {
+	if epoch == "" || version == "" || strings.Contains(version, ":") {
+		return version
+	}
+	return epoch + ":" + version
+}
+
+// spellings is the database's name for a distribution an identifier may name
+// another way.
+var spellings = map[string]string{
+	"alma":       "almalinux",
+	"amazon":     "amzn",
+	"oracle":     "ol",
+	"rockylinux": "rocky",
+}
+
+// reproductions is each distribution that reproduces another's build exactly,
+// and the distribution it reproduces, whose record holds for the reproduction
+// too (REQ-31). The scanner's own table of aliases is not read: it also reads
+// AlmaLinux, CentOS and others as Red Hat Enterprise Linux, and their builds
+// are not Red Hat's.
+var reproductions = map[string]string{
+	"rocky": "rhel",
+}
+
 // systemsOf is the database's rows for a distribution release, spelled as a
 // package identifier's distro qualifier spells it: "debian-13",
 // "ubuntu-24.04", "alpine-3.21.2", "rocky-9.4".
 //
-// A name another distribution's records answer for, such as Rocky Linux for
-// Red Hat Enterprise Linux, is read as that distribution, as the database's
-// own table of aliases says. A release is matched by its major version and,
+// A distribution spelled another way is read under the database's name for
+// it, and an exact reproduction of another's build as the distribution it
+// reproduces. A release is matched by its major version and,
 // where the database keeps releases apart by it, its minor version. A
 // release named by a code name, a channel such as extended support, or a
 // rolling distribution is matched by none.
-func (d *Data) systemsOf(ctx context.Context, distro string) ([]int64, error) {
+//
+// The record is named for the distribution as the database spells it and the
+// release matched: "rocky-9.4" reads "rhel-9" where Red Hat's record keeps no
+// minor version apart.
+func (d *Data) systemsOf(ctx context.Context, distro string) (release, error) {
 	if held, ok := d.systems[distro]; ok {
 		return held, nil
 	}
 	at := strings.LastIndex(distro, "-")
 	if at <= 0 {
-		d.systems[distro] = nil
-		return nil, nil
+		d.systems[distro] = release{}
+		return release{}, nil
 	}
-	name, release := strings.ToLower(distro[:at]), distro[at+1:]
-	major, minor, _ := strings.Cut(release, ".")
-	minor, _, _ = strings.Cut(minor, ".")
+	name := strings.ToLower(distro[:at])
+	major, written, _ := strings.Cut(distro[at+1:], ".")
+	written, _, _ = strings.Cut(written, ".")
+	minor := written
 	// The database writes Ubuntu's 24.04 as minor version 4.
 	if minor != "" {
 		if minor = strings.TrimLeft(minor, "0"); minor == "" {
@@ -212,30 +295,22 @@ func (d *Data) systemsOf(ctx context.Context, distro string) ([]int64, error) {
 		}
 	}
 	if major == "" || strings.Trim(major, "0123456789") != "" {
-		d.systems[distro] = nil
-		return nil, nil
+		d.systems[distro] = release{}
+		return release{}, nil
 	}
 
-	var replacement sql.NullString
-	err := d.db.QueryRowContext(ctx, `SELECT "replacement" FROM "operating_system_specifier_overrides"
-WHERE "alias" = ? AND COALESCE("version", '') = '' AND COALESCE("version_pattern", '') = ''
-AND COALESCE("codename", '') = '' AND COALESCE("channel", '') = ''
-AND COALESCE("replacement", '') <> '' AND "replacement_major_version" IS NULL
-AND "replacement_minor_version" IS NULL AND COALESCE("applicable_client_db_schemas", '') = ''`,
-		name).Scan(&replacement)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-	case err != nil:
-		return nil, fmt.Errorf("read the scanner database's name for %s: %w", name, err)
-	default:
-		name = replacement.String
+	if spelled, ok := spellings[name]; ok {
+		name = spelled
+	}
+	if reproduced, ok := reproductions[name]; ok {
+		name = reproduced
 	}
 
 	rows, err := d.db.QueryContext(ctx, `SELECT "id", COALESCE("minor_version", '') FROM "operating_systems"
 WHERE ("name" = ? OR "release_id" = ?) AND "major_version" = ?
 AND COALESCE("channel", '') = '' AND COALESCE("label_version", '') = ''`, name, name, major)
 	if err != nil {
-		return nil, fmt.Errorf("read the scanner database's releases of %s: %w", distro, err)
+		return release{}, fmt.Errorf("read the scanner database's releases of %s: %w", distro, err)
 	}
 	defer func() { _ = rows.Close() }()
 	var exact, unsplit []int64
@@ -243,7 +318,7 @@ AND COALESCE("channel", '') = '' AND COALESCE("label_version", '') = ''`, name, 
 		var id int64
 		var held string
 		if err := rows.Scan(&id, &held); err != nil {
-			return nil, fmt.Errorf("read the scanner database's releases of %s: %w", distro, err)
+			return release{}, fmt.Errorf("read the scanner database's releases of %s: %w", distro, err)
 		}
 		switch {
 		case held == "":
@@ -253,14 +328,58 @@ AND COALESCE("channel", '') = '' AND COALESCE("label_version", '') = ''`, name, 
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("read the scanner database's releases of %s: %w", distro, err)
+		return release{}, fmt.Errorf("read the scanner database's releases of %s: %w", distro, err)
 	}
-	found := exact
-	if len(found) == 0 {
-		found = unsplit
+	found := release{ids: exact, named: name + "-" + major + "." + written}
+	if len(exact) == 0 {
+		found = release{ids: unsplit, named: name + "-" + major}
 	}
 	d.systems[distro] = found
 	return found, nil
+}
+
+// namesOf is an issue's names and every name the database keeps an advisory
+// under that it states is one of them: a distribution such as AlmaLinux keeps
+// its record under its own advisory's name, which names the issue as an alias.
+//
+// The database indexes the advisory's name and not the alias, so every
+// alias is read once per set of names.
+func (d *Data) namesOf(ctx context.Context, names []string) ([]string, error) {
+	key := strings.Join(names, "\x00")
+	if known, ok := d.names[key]; ok {
+		return known, nil
+	}
+	args := make([]any, len(names))
+	for i, n := range names {
+		args[i] = n
+	}
+	rows, err := d.db.QueryContext(ctx, advisories(len(names)), args...)
+	if err != nil {
+		return nil, fmt.Errorf("read the scanner database's names of an issue: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	known := slices.Clone(names)
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("read the scanner database's names of an issue: %w", err)
+		}
+		known = append(known, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read the scanner database's names of an issue: %w", err)
+	}
+	sort.Strings(known)
+	known = slices.Compact(known)
+	d.names[key] = known
+	return known, nil
+}
+
+// advisories is the statement reading the advisories naming any of n names
+// as an alias.
+func advisories(n int) string {
+	return `SELECT DISTINCT "name" FROM "vulnerability_aliases"
+WHERE "alias" COLLATE NOCASE IN (` + marks(n) + `)`
 }
 
 // handle is one entry of a distribution's record: what it says of one
@@ -307,7 +426,7 @@ func (h handle) qualified() bool {
 // or where it holds for only some builds of the package, nothing is excluded.
 // Otherwise the record excludes the version where an entry says a fix arrived
 // at or before it, or that the package is not affected at it.
-func (d *Data) decide(ctx context.Context, parts graph.Parts, systems []int64,
+func (d *Data) decide(ctx context.Context, parts graph.Parts, systems release,
 	installed map[string]string, names []string) (string, error) {
 
 	scheme := vercmp.SchemeOf(parts.Type)
@@ -316,7 +435,7 @@ func (d *Data) decide(ctx context.Context, parts graph.Parts, systems []int64,
 		packages = append(packages, name)
 	}
 	sort.Strings(packages)
-	query, args := entries(parts.Type, systems, packages, names)
+	query, args := entries(parts.Type, systems.ids, packages, names)
 	rows, err := d.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return "", fmt.Errorf("read the distribution's record of %s: %w", parts.Name, err)
@@ -337,7 +456,7 @@ func (d *Data) decide(ctx context.Context, parts graph.Parts, systems []int64,
 			continue
 		}
 		at := installed[name]
-		said := parts.Distro + " " + name
+		said := systems.named + " " + name
 		for _, r := range entry.Ranges {
 			in, ordered := contains(scheme, r.Version.Constraint, at)
 			switch {

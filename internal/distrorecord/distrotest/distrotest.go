@@ -20,6 +20,9 @@ import (
 // in one release, under one name of an issue.
 type Entry struct {
 	Issue string
+	// Aliases is the issue's other names, as the database keeps them beside
+	// an advisory's own name.
+	Aliases []string
 	// Distribution, Major and Minor are the release as the database names it:
 	// "debian", "13"; "ubuntu", "24", "4".
 	Distribution, Major, Minor string
@@ -36,10 +39,7 @@ type Entry struct {
 // Database is what a scanner database written for a test holds.
 type Database struct {
 	// Model is the schema the database states; zero writes the one read.
-	Model int
-	// Aliases names a distribution another's records answer for, such as
-	// "rocky" for "rhel".
-	Aliases map[string]string
+	Model   int
 	Entries []Entry
 }
 
@@ -53,10 +53,7 @@ var statements = []string{
 	`CREATE TABLE "operating_systems" ("id" INTEGER PRIMARY KEY, "name" TEXT, "release_id" TEXT,
 		"major_version" TEXT, "minor_version" TEXT, "label_version" TEXT, "codename" TEXT, "channel" TEXT,
 		"eol_date" TEXT, "eoas_date" TEXT)`,
-	`CREATE TABLE "operating_system_specifier_overrides" ("alias" TEXT, "version" TEXT, "version_pattern" TEXT,
-		"codename" TEXT, "channel" TEXT, "replacement" TEXT, "replacement_major_version" TEXT,
-		"replacement_minor_version" TEXT, "replacement_label_version" TEXT, "replacement_channel" TEXT,
-		"rolling" NUMERIC, "applicable_client_db_schemas" TEXT)`,
+	`CREATE TABLE "vulnerability_aliases" ("name" TEXT, "alias" TEXT NOT NULL, PRIMARY KEY ("name", "alias"))`,
 	`CREATE TABLE "packages" ("id" INTEGER PRIMARY KEY, "ecosystem" TEXT, "name" TEXT)`,
 	`CREATE TABLE "blobs" ("id" INTEGER PRIMARY KEY, "value" TEXT)`,
 	`CREATE TABLE "affected_package_handles" ("id" INTEGER PRIMARY KEY, "vulnerability_id" INTEGER,
@@ -103,10 +100,6 @@ func (d Database) Write(t testing.TB, dir string) string {
 		model = 6
 	}
 	exec(`INSERT INTO "db_metadata" VALUES ('2026-12-08T00:00:00Z', ?, 1, 0)`, model)
-	for alias, replacement := range d.Aliases {
-		exec(`INSERT INTO "operating_system_specifier_overrides"
-VALUES (?, '', '', '', '', ?, NULL, NULL, NULL, NULL, 0, '')`, alias, replacement)
-	}
 	ids := map[string]int64{}
 	once := func(key string, insert func() int64) int64 {
 		if id, ok := ids[key]; ok {
@@ -120,6 +113,11 @@ VALUES (?, '', '', '', '', ?, NULL, NULL, NULL, NULL, 0, '')`, alias, replacemen
 			return exec(`INSERT INTO "vulnerability_handles" ("name", "status", "provider_id")
 VALUES (?, 'active', ?)`, e.Issue, e.Distribution)
 		})
+		for _, alias := range e.Aliases {
+			once("a\x00"+e.Issue+"\x00"+alias, func() int64 {
+				return exec(`INSERT INTO "vulnerability_aliases" ("name", "alias") VALUES (?, ?)`, e.Issue, alias)
+			})
+		}
 		system := once("o\x00"+e.Distribution+"\x00"+e.Major+"\x00"+e.Minor, func() int64 {
 			return exec(`INSERT INTO "operating_systems"
 ("name", "release_id", "major_version", "minor_version", "label_version", "codename", "channel")

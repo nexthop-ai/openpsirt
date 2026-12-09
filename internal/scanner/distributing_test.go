@@ -29,8 +29,17 @@ var (
 )
 
 // urllib3Run is a run over a build shipping python3-urllib3 and what it
-// installs, with a scanner reporting one issue on the PyPI package alone.
+// installs, with a scanner reporting one issue on the PyPI package alone. The
+// product names no package of its own, so every distribution package is built
+// elsewhere.
 func urllib3Run(t *testing.T, w *fixture.World) (*runFixture, *stub) {
+	t.Helper()
+	return urllib3RunOwning(t, w, []string{})
+}
+
+// urllib3RunOwning is urllib3Run for a product stating its own packages as
+// own does, nil being a product that has said nothing.
+func urllib3RunOwning(t *testing.T, w *fixture.World, own []string) (*runFixture, *stub) {
 	t.Helper()
 	f := newRunOf(t, w, graph.Snapshot{
 		Root: root, Components: []graph.Described{pythonUrllib3, pypiUrllib3},
@@ -38,10 +47,10 @@ func urllib3Run(t *testing.T, w *fixture.World) (*runFixture, *stub) {
 			{Parent: root, Child: pythonUrllib3}, {Parent: pythonUrllib3, Child: pypiUrllib3},
 		},
 	})
-	// The product names no package of its own, so every distribution
-	// package is built elsewhere.
-	if err := catalog.NewStore(w.DB.DB).SetOwnPackages(t.Context(), w.Product.ID, []string{}); err != nil {
-		t.Fatal(err)
+	if own != nil {
+		if err := catalog.NewStore(w.DB.DB).SetOwnPackages(t.Context(), w.Product.ID, own); err != nil {
+			t.Fatal(err)
+		}
 	}
 	f.waiting(t)
 	return f, &stub{reported: []finding.Reported{{
@@ -95,6 +104,24 @@ func TestAScanWhoseScannerDatabaseCannotBeReadFails(t *testing.T) {
 		}
 		if len(rows) != 0 {
 			t.Errorf("a scan that could not read its scanner's database wrote %+v", rows)
+		}
+	})
+}
+
+func TestAScanAskingNoRecordNeverReadsTheScannersDatabase(t *testing.T) {
+	// A product naming no packages of its own judges nothing through a
+	// package, so nothing asks a distribution's record.
+	fixture.Each(t, func(t *testing.T, w *fixture.World) {
+		f, s := urllib3RunOwning(t, w, nil)
+		missing := filepath.Join(t.TempDir(), "nothing here")
+		quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+		outcome, err := scanner.NewRunner(f.db, f.queue, s, quiet, "test").
+			Distributing(distrorecord.NewHeld(missing)).Once(t.Context())
+		if err != nil {
+			t.Fatalf("a scan asking no record failed on its scanner's database: %v", err)
+		}
+		if outcome.Applied.Opened != 1 {
+			t.Errorf("opened %d, want the one finding", outcome.Applied.Opened)
 		}
 	})
 }

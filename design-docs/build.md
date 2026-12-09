@@ -83,7 +83,7 @@ Satisfies REQ-43, REQ-61, REQ-62, REQ-63, REQ-75.
 | `internal/refusal/` | A caller-readable sentence, apart from a withheld fault. See `design-docs/api-refusals.md` |
 | `internal/webui/` | The embedded interface. See `design-docs/interface.md` |
 | `internal/weakness/` | Weakness catalog names. See `design-docs/findings-severity.md` |
-| `internal/docs/`, `internal/build/`, `internal/tools/` | Document checks, makefile checks, and the gate, release, rehearsal, image-inventory, test-lane and other-system programs |
+| `internal/docs/`, `internal/build/`, `internal/tools/` | Document checks, makefile checks, and the gate, release, rehearsal, image-inventory, test-lane, scanner-schema and other-system programs |
 | `web/` | The interface source. See `design-docs/interface.md` |
 | `deploy/helm/openpsirt/` | The chart. See `design-docs/packaging-chart.md` |
 | `docs/` | The documentation site |
@@ -156,7 +156,7 @@ tools (REQ-75). The Go package pattern is `go list` minus `node_modules`, never
 | `make cppcheck-weaknesses` | Rewrites cppcheck's check-to-weakness table from `cppcheck --errorlist`. In no gate; `CPPCHECK` names the binary |
 | `make clang-checkers` | Fails on each clang C checker the weakness table lacks. Run per clang release; `CLANG` names the binary |
 | `make reserved-current` | The committed reserved-word list against the engines, inside `check-engines` |
-| `make check-packaging` | The image and chart. Needs `$(DOCKER)`, docker unless set, and helm; without either it prints that docker or helm is not installed and passes unchecked |
+| `make check-packaging` | The image and chart, the image's scanner keeping the database schema distribution records are read from included. Needs `$(DOCKER)`, docker unless set, and helm; without either it prints that docker or helm is not installed and passes unchecked |
 | `make dist` | Every release asset into `bin/dist`, checked against the tag. Refuses without docker, helm and npm. See `design-docs/packaging-release.md` § Release assets |
 | `make release-freeze VERSION=vX.Y.Z` | The release migration record and its check, on a branch from `main` with four engines up. See `design-docs/database-migrations.md` § Release records |
 | `make release-check VERSION=vX.Y.Z` | The tagged release was frozen and the tree still matches. The release workflow runs it first |

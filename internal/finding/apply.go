@@ -333,8 +333,8 @@ type wantedSet struct {
 	// because the scanner still matches the component, and they close rather
 	// than open.
 	patched map[key]bool
-	// cleared is those the issue's CVE record states are unaffected, by the
-	// lines that say so. Wanted for the same reason, and closing for a
+	// cleared is those the issue's CVE record, or the installing package's
+	// distribution record, states are unaffected, by the lines that say so. Wanted for the same reason, and closing for a
 	// different one: the release never held the issue.
 	cleared map[key]string
 	// disclaimed is those a supplier's statement answers on every route up
