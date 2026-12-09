@@ -211,6 +211,7 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 		Where(`"f"."closed_at" IS NOT NULL`).
 		Where(counted, countedArgs...).
 		Where(kinds, kindArgs...).
+		Apply(countedHere).
 		WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 			if !since.IsZero() {
 				q = q.Where(`"f"."closed_at" >= ?`, since)
@@ -289,6 +290,7 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 		ColumnExpr(`MIN("f"."opened_at") AS "opened_at"`).
 		Where(counted, countedArgs...).
 		Where(kinds, kindArgs...).
+		Apply(countedHere).
 		GroupExpr(`"f"."vulnerability_id", "st"."product_id"`)
 	closed = closingIn(inScope(scope.Narrow(onlyReadable(resolved(closed), subject, products, all))))
 
@@ -307,6 +309,7 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 		ColumnExpr(`"f"."vulnerability_id"`).
 		Where(`"f"."closed_at" IS NULL`).
 		Where(kinds, kindArgs...).
+		Apply(countedHere).
 		GroupExpr(`"f"."vulnerability_id"`)
 	stillOpen = scope.Narrow(onlyReadable(stillOpen, subject, products, all))
 	closed = closed.Where(`"f"."vulnerability_id" NOT IN (?)`, stillOpen)
@@ -364,6 +367,7 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 		ColumnExpr(`"f"."vulnerability_id"`).
 		Where(counted, countedArgs...).
 		Where(kinds, kindArgs...).
+		Apply(countedHere).
 		WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 			if !since.IsZero() {
 				q = q.Where(`"f"."opened_at" >= ?`, since)
@@ -463,6 +467,7 @@ func (s *Store) aging(ctx context.Context, subject access.Subject, products []in
 			Where(`"f"."closed_at" IS NULL`).
 			Where(`"f"."opened_at" <= ?`, now).
 			Where(kinds, kindArgs...).
+			Apply(countedHere).
 			GroupExpr(`"f"."vulnerability_id", "st"."product_id"`)
 		for i, bucket := range agingBuckets {
 			in, args := bucket.holds(now)

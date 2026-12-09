@@ -249,6 +249,7 @@ func (s *Store) trendNarrowing(ctx context.Context, subject access.Subject, prod
 	return func(ctx context.Context, q *bun.SelectQuery, when string, args ...any) (*bun.SelectQuery, error) {
 		q = q.Where(`COALESCE("f"."closed_because", '') NOT IN (?)`, bun.List(NeverPresent())).
 			Where(kinds, kindArgs...).
+			Apply(countedHere).
 			Where(when, args...)
 		// What a subject may read is decided per finding, so every narrowing
 		// applies before the occurrences are reduced.
@@ -474,9 +475,9 @@ func (s *Store) buildMoments(builds []int64, byBuild, fixes bool) *bun.SelectQue
 		// A fixed version with no date it became available, and a fix state
 		// the scanner did not give, are placed at no moment, so read as fixed
 		// at every one.
-		q = q.ColumnExpr(`SUM(CASE WHEN "f"."fix_state" IN (?, ?) THEN 0`+
+		q = q.ColumnExpr(`SUM(CASE WHEN "f"."fix_state" IN (?) THEN 0`+
 			` WHEN "f"."fix_state" = ? AND "f"."fixed_at" IS NOT NULL THEN 0 ELSE 1 END) AS "fix_unplaced"`,
-			NoFix, Unscheduled, FixedUpstream).
+			bun.List(noVersionToTake), FixedUpstream).
 			ColumnExpr(`MIN(CASE WHEN "f"."fix_state" = ? THEN "f"."fixed_at" END) AS "fixed_from"`, FixedUpstream)
 	}
 	return q

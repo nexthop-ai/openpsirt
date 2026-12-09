@@ -30,9 +30,17 @@ const SONIC = {
   pair_approvers: 0,
 };
 
-async function drawn(admin = true) {
+const NAMESPACES = {
+  items: [
+    { prefix: "pkg:deb/debian/", components: 1200 },
+    { prefix: "pkg:deb/sonic/", components: 85 },
+  ],
+};
+
+async function drawn(admin = true, product: Record<string, unknown> = SONIC) {
   serve((path) => {
-    if (path === "/v1/products") return { data: { items: [SONIC] } };
+    if (path === "/v1/products") return { data: { items: [product] } };
+    if (path === "/v1/products/{product}/own-packages/namespaces") return { data: NAMESPACES };
     if (path === "/v1/last-uploads") return { data: { items: [], quiet_after_days: 7 } };
     return undefined;
   });
@@ -112,6 +120,71 @@ describe("the products an administrator manages", () => {
     const [path, init] = only(writes.put);
     expect(path).toBe("/v1/products/{product}/pair-thresholds");
     expect(init.body).toEqual({ share: 40, approvers: 0 });
+  });
+
+  it("sends own packages one to a line, leaving blank lines out", async () => {
+    const writes = await drawn();
+    await press(host(), "not set");
+    await settle();
+    change(
+      host().querySelector<HTMLTextAreaElement>(
+        'textarea[aria-label="Further package identifier prefixes of sonic\'s own packages, one to a line"]',
+      ),
+      " pkg:deb/sonic/ \n\npkg:deb/debian/sonic-*",
+    );
+    await press(host(), "Save");
+    await settle();
+    const [path, init] = only(writes.put);
+    expect(path).toBe("/v1/products/{product}/own-packages");
+    expect(init.body).toEqual({ prefixes: ["pkg:deb/sonic/", "pkg:deb/debian/sonic-*"] });
+  });
+
+  it("offers the build's package namespaces, ticking what is set and keeping what the build lacks", async () => {
+    const writes = await drawn(true, {
+      ...SONIC,
+      own_packages: ["pkg:deb/sonic/", "pkg:rpm/acme/"],
+    });
+    await press(host(), "pkg:deb/sonic/, pkg:rpm/acme/");
+    await settle();
+    const boxes = Array.from(host().querySelectorAll<HTMLLabelElement>("label")).filter((each) =>
+      each.querySelector('input[type="checkbox"]'),
+    );
+    expect(
+      boxes.map((each) => [
+        each.textContent?.trim(),
+        each.querySelector<HTMLInputElement>("input")?.checked,
+      ]),
+    ).toEqual([
+      ["pkg:deb/debian/ · 1,200", false],
+      ["pkg:deb/sonic/ · 85", true],
+      ["pkg:rpm/acme/", true],
+    ]);
+    await act(async () => {
+      boxes[0]?.querySelector<HTMLInputElement>("input")?.click();
+    });
+    await press(host(), "Save");
+    await settle();
+    expect(only(writes.put)[1].body).toEqual({
+      prefixes: ["pkg:deb/sonic/", "pkg:rpm/acme/", "pkg:deb/debian/"],
+    });
+  });
+
+  it("names none when nothing is ticked, and unsets apart from that", async () => {
+    const writes = await drawn(true, { ...SONIC, own_packages: ["pkg:deb/sonic/"] });
+    await press(host(), "pkg:deb/sonic/");
+    await settle();
+    await act(async () => {
+      host().querySelector<HTMLInputElement>('input[type="checkbox"]:checked')?.click();
+    });
+    await press(host(), "Save");
+    await settle();
+    expect(only(writes.put)[1].body).toEqual({ prefixes: [] });
+
+    await press(host(), "pkg:deb/sonic/");
+    await settle();
+    await press(host(), "Unset");
+    await settle();
+    expect(only(writes.del)[0]).toBe("/v1/products/{product}/own-packages");
   });
 
   it("opens the product's repository settings from its row", async () => {

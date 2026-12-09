@@ -329,10 +329,19 @@ export function Findings() {
   // no single count to give and no single value to name, and the notice is not
   // drawn. The cross-product response does not carry the two fields at all,
   // which is what makes reading them through a narrowing here rather than off
-  // the response the honest form.
+  // the response the honest form. What is counted at its package is one
+  // answer across products too, and both responses carry it.
   const line = spanning
-    ? { hidden: 0, minimum_severity: "" }
-    : ((findings.data ?? {}) as { hidden?: number; minimum_severity?: string });
+    ? {
+        hidden: 0,
+        minimum_severity: "",
+        at_package: (findings.data as { at_package?: number } | undefined)?.at_package ?? 0,
+      }
+    : ((findings.data ?? {}) as {
+        hidden?: number;
+        minimum_severity?: string;
+        at_package?: number;
+      });
 
   // The build a row's actions and links are about. Where the selection is
   // one build that is the selection; across several the row names one of them
@@ -1019,7 +1028,18 @@ export function Findings() {
               severity
             </>
           )}
+          {(line.at_package ?? 0) > 0 && (
+            <span title="The package that installed each also has the issue, and is the one counted">
+              {" "}
+              · {(line.at_package ?? 0).toLocaleString()} counted at their package
+            </span>
+          )}
         </span>
+        {(line.at_package ?? 0) > 0 && (
+          <button type="button" className="linkish" onClick={() => set("fix_state", "at_package")}>
+            List them
+          </button>
+        )}
         {(line.hidden ?? 0) > 0 && !below && (
           <button type="button" className="linkish" onClick={() => set("below", "yes")}>
             Include

@@ -112,6 +112,7 @@ catalog.Store.RenameVariant Who is asking: it corrects a variant's name. Its rou
 catalog.Store.Resolve Not varying by reader: resolving the names a scan states to its build, recording the build on first use.
 catalog.Store.SetBranchOrTagEndOfLife Who is asking: it records when a release goes out of support. Its route requires administration.
 catalog.Store.SetMinimumSeverity Who is asking: it records a product's minimum severity. Its route requires administration.
+catalog.Store.SetOwnPackages Who is asking: it records which packages a product builds itself. Its route requires administration.
 catalog.Store.SetPairThresholds Who is asking: it records a product's own pair thresholds. Its route requires administration.
 catalog.Store.SetProductDisplayName Who is asking: it corrects the name a product shows. Its route requires administration.
 catalog.Store.SetProductEndOfLife Who is asking: it records when a product goes out of support. Its route requires administration.
@@ -119,6 +120,7 @@ catalog.Store.SetPublishes Who is asking: it records whether a product publishes
 catalog.Store.SetReleasedOn Who is asking: it records when a release went out. Its route requires administration.
 catalog.Store.SetVariantCustomerFacing Who is asking: it records whether a variant ships to customers. Its route requires administration.
 catalog.Store.TagBranchesAndTags A background pass: the deadline sweep reads which releases cannot change.
+catalog.Store.UnsetOwnPackages Who is asking: it leaves which packages a product builds itself unset. Its route requires administration.
 catalog.Store.VariantByName Not varying by reader: resolving a variant name inside a product the route resolved for the caller.
 catalog.Store.VariantsByID Not varying by reader: the names of variants a pipeline key already points at. Its route requires administration.
 chunked.Delete A helper over a narrowed read: the parts of documents Documents.Remove, Documents.Discard or Store.Discard let go, for a scan or analyzer run its caller already authorized or claimed.

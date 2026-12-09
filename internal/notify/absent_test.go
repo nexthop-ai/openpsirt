@@ -341,3 +341,72 @@ func TestSomebodyAwayHoldingOnlyReportsIsRaised(t *testing.T) {
 		}
 	})
 }
+
+func TestWorkCountedAtItsPackageIsNotHeldAgainstSomebodyAway(t *testing.T) {
+	// One issue at a deb and at the Python package the deb installed is one
+	// piece of work, so somebody away holding both holds one item.
+	fixture.Each(t, func(t *testing.T, w *fixture.World) {
+		db := w.DB
+		ctx := t.Context()
+		rights := access.NewStore(db.DB)
+		admin, err := rights.Ensure(ctx, "admin@example.com", "Admin", new(true), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		away, err := rights.Ensure(ctx, "away@example.com", "Ana Away", nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.DB.NewUpdate().Table("person").
+			Set(`"last_seen_at" = ?`, time.Now().UTC().Add(-30*24*time.Hour)).
+			Where(`"id" = ?`, away.ID).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		named, err := finding.NewVulnerabilities(db.DB).Intern(ctx,
+			[]finding.Named{{Identifier: "CVE-2025-66471", Severity: "high"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, held := range []struct {
+			component graph.Component
+			state     finding.FixState
+		}{
+			{graph.Component{Identity: "deb", Name: "python3-urllib3", Version: "2.3.0-3",
+				Purl: "pkg:deb/debian/python3-urllib3@2.3.0-3"}, finding.Unscheduled},
+			{graph.Component{Identity: "pypi", Name: "urllib3", Version: "2.3.0",
+				Purl: "pkg:pypi/urllib3@2.3.0"}, finding.FixAtPackage},
+		} {
+			component := held.component
+			if _, err := db.DB.NewInsert().Model(&component).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			row := &finding.Finding{
+				BuildID: w.Build.ID, Kind: finding.Vulnerable, VulnerabilityID: named["CVE-2025-66471"],
+				Visibility: access.Public, ComponentID: component.ID, FixState: held.state,
+				OccurrenceIdentity: "place-" + component.Identity, Urgency: 1,
+				OpenedAt: time.Now().UTC(), AssignedTo: &away.PartyID,
+			}
+			if _, err := db.DB.NewInsert().Model(row).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		if _, _, err := notify.NewWatch(db.DB, slog.New(slog.NewTextHandler(io.Discard, nil))).Once(ctx); err != nil {
+			t.Fatal(err)
+		}
+		items, _, err := notify.NewStore(db.DB).Waiting(ctx,
+			access.NewPerson(admin.ID, admin.Identity, true, nil, 0), 50, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var said []string
+		for _, item := range items {
+			if item.Kind == notify.HoldingAbsent {
+				said = append(said, item.Body)
+			}
+		}
+		if len(said) != 1 || !contains(said[0], "1 item") {
+			t.Errorf("the absence says %q, want one item", said)
+		}
+	})
+}

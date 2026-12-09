@@ -52,12 +52,21 @@ const (
 	// has no single answer. Without a word for it those rows matched no value
 	// at all — the same hole the unknown state above was, one level up.
 	FixMixed FixState = "mixed"
+	// FixAtPackage is a component a package built elsewhere installed, where
+	// the scan reports the same issue against that package. The package's
+	// finding is the one counted, and its fix state is the one to read.
+	FixAtPackage FixState = "at_package"
+	// FixAwaitingPackage is a component a package built elsewhere installed,
+	// where the scan reports nothing of the issue against that package. A fix
+	// to take is a newer version of the package, and none is known.
+	FixAwaitingPackage FixState = "awaiting_package"
 )
 
 // FixStates is every word for what upstream has done, in the order the API
 // offers them.
 func FixStates() []FixState {
-	return []FixState{FixedUpstream, NoFix, Unscheduled, FixUnknown, FixMixed}
+	return []FixState{FixedUpstream, NoFix, Unscheduled, FixUnknown, FixMixed,
+		FixAtPackage, FixAwaitingPackage}
 }
 
 // agreedFixState is what a group's occurrences say upstream did, or FixMixed

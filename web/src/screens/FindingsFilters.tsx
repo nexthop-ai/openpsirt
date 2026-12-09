@@ -60,6 +60,8 @@ const FIX_STATES = [
   ["unscheduled", "Not scheduled"],
   ["unknown", "Not stated"],
   ["mixed", "Differs between builds"],
+  ["awaiting_package", "Waiting on its package"],
+  ["at_package", "Counted at its package"],
 ] as const;
 
 // How a group is spread over the variants of a branch. "Only this variant"

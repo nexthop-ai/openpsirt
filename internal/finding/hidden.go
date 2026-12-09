@@ -6,6 +6,7 @@ package finding
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/uptrace/bun"
 
@@ -59,4 +60,48 @@ func (s *Store) Hidden(ctx context.Context, subject access.Subject, scope Scope,
 		return 0, fmt.Errorf("count what the line keeps out: %w", err)
 	}
 	return n, nil
+}
+
+// AtPackage counts what a list leaves out as counted at the package that
+// installed it (REQ-31), so that the list can say so beside what the line
+// keeps out.
+//
+// Counted through the rest of the filter, as Hidden is. A list asking for the
+// fix state by name leaves none of them out.
+func (s *Store) AtPackage(ctx context.Context, subject access.Subject, scope Scope,
+	filter Filter) (int, error) {
+
+	if slices.Contains(filter.fixStates(), FixAtPackage) {
+		return 0, nil
+	}
+	apart := filter
+	apart.atPackageOnly = true
+	productID, visible, buildIDs, err := s.inScope(ctx, subject, scope, &apart)
+	if err != nil {
+		return 0, err
+	}
+	if len(buildIDs) == 0 {
+		return 0, nil
+	}
+	if err := s.prepare(ctx, &apart, []int64{productID}, false); err != nil {
+		return 0, err
+	}
+	n, err := s.countGroups(ctx, apart.folded(s.db, rowsOn(s.db, buildIDs, visible, filter.OpenOn),
+		issueAndComponent).GroupExpr(GroupedOn))
+	if err != nil {
+		return 0, fmt.Errorf("count what is counted at its package: %w", err)
+	}
+	return n, nil
+}
+
+// AtPackageAnywhere is AtPackage for the list across products: what it leaves
+// out as counted at the package that installed it, counted through the rest
+// of the filter as the list's own total is.
+func (s *Store) AtPackageAnywhere(ctx context.Context, subject access.Subject, filter Filter) (int, error) {
+	if slices.Contains(filter.fixStates(), FixAtPackage) {
+		return 0, nil
+	}
+	filter.atPackageOnly = true
+	_, n, err := s.Anywhere(ctx, subject, 1, 0, filter)
+	return n, err
 }

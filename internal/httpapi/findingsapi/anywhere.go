@@ -22,6 +22,9 @@ type AnywhereOutput struct {
 		// product the caller may see, counted through the same filter as the
 		// page.
 		Total int `json:"total"`
+		// AtPackage counts the rows left out because the package that
+		// installed them carries the same issue.
+		AtPackage int `json:"at_package,omitempty" doc:"Rows kept out of the list because the package that installed the component carries the same issue, whose row is the one counted. Asking for the fix state at_package lists them"`
 	}
 }
 
@@ -65,13 +68,18 @@ func registerAnywhere(api huma.API, in core.Deps) {
 		// Asked as both, a product line of "high" and a request for "medium"
 		// would narrow twice and answer neither question.
 		narrowed.MinSeverity = ""
-		groups, total, err := finding.NewStore(in.DB.DB).Anywhere(ctx, subject,
-			input.Limit, input.Offset, narrowed)
+		store := finding.NewStore(in.DB.DB)
+		groups, total, err := store.Anywhere(ctx, subject, input.Limit, input.Offset, narrowed)
+		if err != nil {
+			return nil, core.Refused(in.Logger, err, "cannot read what is open")
+		}
+		atPackage, err := store.AtPackageAnywhere(ctx, subject, narrowed)
 		if err != nil {
 			return nil, core.Refused(in.Logger, err, "cannot read what is open")
 		}
 		out := &AnywhereOutput{}
 		out.Body.Total = total
+		out.Body.AtPackage = atPackage
 		out.Body.Items = make([]FindingBody, 0, len(groups))
 		now := time.Now().UTC()
 		for _, group := range groups {

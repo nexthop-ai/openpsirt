@@ -239,6 +239,7 @@ func (s *Store) Grouped(ctx context.Context, subject access.Subject, buildID int
 			Where(`"f"."build_id" = ?`, buildID).
 			Where(`"f"."visibility" IN (?)`, bun.List(visible)).
 			Where(kinds, kindArgs...).
+			Apply(countedHere).
 			Where(`COALESCE("f"."closed_because", '') NOT IN (?)`, bun.List(NeverPresent())).
 			Where(wasOpen).
 			Where(`"f"."component_id" IN (?)`, bun.List(chunk)).

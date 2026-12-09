@@ -109,6 +109,10 @@ function upstreamSays(state: string | undefined, fixedIn: string | undefined) {
       return { text: "not scheduled", kind: "note" as const };
     case "none":
       return { text: "none yet", kind: "note" as const };
+    case "awaiting_package":
+      return { text: "waiting on its package", kind: "note" as const };
+    case "at_package":
+      return { text: "see its package", kind: "note" as const };
     case "mixed":
       // The row is an issue at a component across builds, and its occurrences do
       // not agree about what upstream did. Saying one of their answers would

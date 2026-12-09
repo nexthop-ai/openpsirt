@@ -157,6 +157,7 @@ func (s *Store) Compare(ctx context.Context, subject access.Subject, fromBuild, 
 		q := s.db.NewSelect().
 			TableExpr(`"finding" AS "f"`).
 			Where(kinds, kindArgs...).
+			Apply(countedHere).
 			Join(`JOIN "vulnerability" AS "v" ON "v"."id" = "f"."vulnerability_id"`).
 			Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 			// The rating this product holds where it has stated one. Read
@@ -304,6 +305,7 @@ func (s *Store) OmittedFixes(ctx context.Context, subject access.Subject,
 		err := s.db.NewSelect().
 			TableExpr(`"finding" AS "f"`).
 			Where(kinds, kindArgs...).
+			Apply(countedHere).
 			Join(`JOIN "vulnerability" AS "v" ON "v"."id" = "f"."vulnerability_id"`).
 			Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
 			ColumnExpr(`"v"."identifier" AS "vulnerability"`).
@@ -442,6 +444,7 @@ func (s *Store) whyGone(ctx context.Context, buildID int64, visible []access.Vis
 			ColumnExpr(`COALESCE("f"."moved_to", '') AS "moved_to"`).
 			ColumnExpr(`COALESCE("f"."closed_run_id", 0) AS "closed_run"`).
 			Where(kinds, kindArgs...).
+			Apply(countedHere).
 			Where(`"f"."build_id" = ?`, buildID).
 			Where(`"f"."visibility" IN (?)`, bun.List(visible)).
 			Where(`"f"."closed_at" IS NOT NULL`).
@@ -554,6 +557,7 @@ func (s *Store) whatStands(ctx context.Context, productID, buildID int64,
 	kinds, kindArgs := kind.Statistics.Where(`"f"."kind"`)
 	q = decisionCounts(q, "?", []any{productID}, decisionWaiting, decisionApproved, decisionLapsed).
 		Where(kinds, kindArgs...).
+		Apply(countedHere).
 		Where(`"f"."build_id" = ?`, buildID).
 		Where(`"f"."closed_at" IS NULL`).
 		Where(`"f"."visibility" IN (?)`, bun.List(visible)).
@@ -636,6 +640,7 @@ func (s *Store) whatStands(ctx context.Context, productID, buildID int64,
 		// engine compares to take the minimum cannot change the answer.
 		ColumnExpr(`COALESCE(MIN("cl"."justification"), '') AS "justification"`).
 		Where(kinds, kindArgs...).
+		Apply(countedHere).
 		Where(`"f"."build_id" = ?`, buildID).
 		Where(`"f"."closed_at" IS NULL`).
 		Where(`"f"."visibility" IN (?)`, bun.List(visible)).

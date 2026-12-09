@@ -337,6 +337,7 @@ func (w *Watch) Once(ctx context.Context) (opened, cleared int, err error) {
 // to people who may not read it and silence for the people who can act.
 func (w *sweep) criticalOnReleases(ctx context.Context) (map[int64][]Holds, error) {
 	standing, args := finding.OffTheClock(`"st"."product_id"`, time.Now().UTC())
+	counted, countedArgs := finding.CountedAt("f")
 
 	var rows []struct {
 		Product       string `bun:"product"`
@@ -360,6 +361,7 @@ func (w *sweep) criticalOnReleases(ctx context.Context) (map[int64][]Holds, erro
 		Where(`"st"."kind" = ?`, catalog.Tag).
 		Where(`"f"."closed_at" IS NULL`).
 		Where(finding.NotArguedAway).
+		Where(counted, countedArgs...).
 		WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 			return q.WhereOr(`"f"."urgency_exploited" = ?`, true).
 				WhereOr(rating.BandExpr+" = ?", "critical")
@@ -576,6 +578,7 @@ func (w *Watch) holdingAbsent(ctx context.Context) ([]Holds, error) {
 	// however many occurrences it sits at, and "6 items" meaning 288 findings is a
 	// number that makes somebody's absence look like a catastrophe.
 	kinds, kindArgs := kind.Notifications.Where(`"f"."kind"`)
+	counted, countedArgs := finding.CountedAt("f")
 	pieces := w.db.NewSelect().
 		Distinct().
 		TableExpr(`"finding" AS "f"`).
@@ -583,6 +586,7 @@ func (w *Watch) holdingAbsent(ctx context.Context) ([]Holds, error) {
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
 		ColumnExpr(`"f"."component_id" AS "component_id"`).
 		Where(kinds, kindArgs...).
+		Where(counted, countedArgs...).
 		Where(`"f"."assigned_to" IS NOT NULL`).
 		Where(`"f"."closed_at" IS NULL`)
 	findings := w.db.NewSelect().

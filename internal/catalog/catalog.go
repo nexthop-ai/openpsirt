@@ -74,9 +74,13 @@ type Product struct {
 	// PairShare and PairApprovers are this product's own thresholds for
 	// raising one pair agreeing to each other's work, where it states them.
 	// Nil follows the deployment.
-	PairShare     *int      `bun:"pair_share"`
-	PairApprovers *int      `bun:"pair_approvers"`
-	CreatedAt     time.Time `bun:"created_at,notnull"`
+	PairShare     *int `bun:"pair_share"`
+	PairApprovers *int `bun:"pair_approvers"`
+	// OwnPackages is the package identifier prefixes naming this product's own
+	// operating system packages, one to a line. Empty names none, and nil is
+	// unset: nothing is judged through a package.
+	OwnPackages *string   `bun:"own_packages"`
+	CreatedAt   time.Time `bun:"created_at,notnull"`
 	// RetiredAt is when this was taken out of use, or absent while it is in
 	// use. Beside EOLOn rather than instead of it: a support date hides
 	// nothing, and this takes the product out of every list and refuses new
@@ -672,6 +676,45 @@ func (s *Store) SetPairThresholds(ctx context.Context, productID int64,
 		return fmt.Errorf("record this product's thresholds for one pair: %w", err)
 	}
 	return counted(res, "product", productID, "record this product's thresholds for one pair")
+}
+
+// SetOwnPackages records the package identifier prefixes naming this
+// product's own operating system packages. None names none, so every
+// operating system package it ships is built elsewhere.
+func (s *Store) SetOwnPackages(ctx context.Context, productID int64, prefixes []string) error {
+	joined := strings.Join(prefixes, "\n")
+	return s.ownPackages(ctx, productID, &joined)
+}
+
+// UnsetOwnPackages leaves a product's own packages unset, so nothing it ships
+// is judged through an operating system package.
+func (s *Store) UnsetOwnPackages(ctx context.Context, productID int64) error {
+	return s.ownPackages(ctx, productID, nil)
+}
+
+// ownPackages writes a product's own packages as stored: nil is unset.
+func (s *Store) ownPackages(ctx context.Context, productID int64, stated *string) error {
+	res, err := s.db.NewUpdate().Model((*Product)(nil)).
+		Set(`"own_packages" = ?`, stated).
+		Where(`"id" = ?`, productID).
+		Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("record this product's own packages: %w", err)
+	}
+	return counted(res, "product", productID, "record this product's own packages")
+}
+
+// OwnPrefixes is the prefixes a product names as its own packages, as
+// stored, and whether it states any answer: unset is nil and false, and none
+// is empty and true.
+func (p Product) OwnPrefixes() ([]string, bool) {
+	switch {
+	case p.OwnPackages == nil:
+		return nil, false
+	case *p.OwnPackages == "":
+		return []string{}, true
+	}
+	return strings.Split(*p.OwnPackages, "\n"), true
 }
 
 // SetPublishes records whether a product's security documents are served to

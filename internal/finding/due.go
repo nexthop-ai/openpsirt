@@ -122,8 +122,10 @@ func (w Windows) For(exploited bool, severity string) time.Duration {
 }
 
 // noVersionToTake is each state in which upstream offers no version to take.
-// A list asks it of every occurrence in SQL, so the two read one set.
-var noVersionToTake = []FixState{NoFix, Unscheduled}
+// A list asks it of every occurrence in SQL, so the two read one set. A
+// component a package built elsewhere installed has none of its own: the
+// package carries the issue, or a newer package is the fix and none is known.
+var noVersionToTake = []FixState{NoFix, Unscheduled, FixAtPackage, FixAwaitingPackage}
 
 // unclocked is the condition, over a finding's own columns, under which it
 // carries no deadline: Clocked as the statements that set and clear deadlines

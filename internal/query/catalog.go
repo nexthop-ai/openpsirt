@@ -278,11 +278,11 @@ var (
 
 // fixStates is the fix states one finding is counted under, in the domain's
 // order. Mixed is a state of a group whose occurrences disagree, never of one
-// finding.
+// finding, and a finding counted at its installing package is counted there.
 var fixStates = func() []string {
 	var out []string
 	for _, state := range finding.FixStates() {
-		if state != finding.FixMixed {
+		if state != finding.FixMixed && state != finding.FixAtPackage {
 			out = append(out, string(state))
 		}
 	}
@@ -301,6 +301,7 @@ func bandLabels() map[string]string {
 // fixStateLabels is the words each fix state is shown by.
 var fixStateLabels = map[string]string{
 	"fixed": "Fixed", "none": "No fix", "unscheduled": "Unscheduled", "unknown": "Unknown",
+	"awaiting_package": "Awaiting its package",
 }
 
 // yesNo is the words a boolean field's two values are shown by.
@@ -384,7 +385,7 @@ func Current() Catalog {
 		},
 		{
 			Name: fieldFixState, Label: "Fix", Kind: Text,
-			Description: "What upstream has done: fixed is a fixed version released, none is no fix released, unscheduled is no fix planned, unknown is nobody said, as for a flaw recorded here",
+			Description: "What upstream has done: fixed is a fixed version released, none is no fix released, unscheduled is no fix planned, unknown is nobody said, as for a flaw recorded here, awaiting_package is a component a package built elsewhere installed, waiting on a newer version of that package",
 			Values:      fixStates, Breakdown: true, Filter: true, Excludes: true, Labels: fixStateLabels,
 			carried: `"f"."fix_state"`, value: carriedValue(fieldFixState),
 		},

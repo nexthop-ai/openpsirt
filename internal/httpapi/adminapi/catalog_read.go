@@ -9,6 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/core"
 	"github.com/nexthop-ai/openpsirt/internal/ingest"
@@ -102,6 +103,7 @@ func registerCatalogReading(api huma.API, d core.Declaring) {
 				MinimumSeverity: core.MinimumSeverityWord(minimums[row.ID]),
 				PairShare:       core.CountedOr(row.PairShare),
 				PairApprovers:   core.CountedOr(row.PairApprovers),
+				OwnPackages:     ownPrefixes(row),
 				Publishes:       publishes[row.ID],
 				EndOfLife:       core.OnDate(row.EOLOn),
 			})
@@ -318,4 +320,14 @@ func counted(asked bool, by map[int64]int, id int64) *int {
 	}
 	count := by[id]
 	return &count
+}
+
+// ownPrefixes is a product's own packages as the listing says them: nil where
+// they are unset.
+func ownPrefixes(p catalog.Product) *[]string {
+	prefixes, stated := p.OwnPrefixes()
+	if !stated {
+		return nil
+	}
+	return &prefixes
 }

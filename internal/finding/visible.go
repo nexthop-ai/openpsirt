@@ -113,7 +113,8 @@ func (s *Store) OpenReadable(subject access.Subject) (*bun.SelectQuery, bool) {
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
 		Where(`"f"."closed_at" IS NULL`).
-		Where(kinds, kindArgs...)
+		Where(kinds, kindArgs...).
+		Apply(countedHere)
 	return onlyReadable(q, subject, products, all), true
 }
 

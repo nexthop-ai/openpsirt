@@ -144,6 +144,7 @@ type applyRun struct {
 	occurrences     consumers
 	claims          []Claim
 	placed          *placer
+	installed       *installers
 	suppliers       *disclaiming
 	byName          claimsByName
 	fixing          map[int64]bool
@@ -236,6 +237,16 @@ func (s *Store) readRun(ctx context.Context, tx bun.IDB, buildID, runID int64,
 	// worked out once per product.
 	if run.placed, err = placing(ctx, tx, buildID, run.present, run.occurrences, at); err != nil {
 		return nil, err
+	}
+	// Which package built elsewhere installed each component, from the same
+	// edges, against the product's own packages read now. Unset, none is
+	// worked out.
+	own, stated, err := ownPackagesOf(ctx, tx, productID)
+	if err != nil {
+		return nil, err
+	}
+	if stated {
+		run.installed = installing(run.present, run.placed.children, run.occurrences, own)
 	}
 	if run.suppliers, err = disclaimers(ctx, tx, productID, issues, issueIDs, run.placed); err != nil {
 		return nil, err
@@ -345,6 +356,9 @@ func (run *applyRun) wanted(reported []Reported) (wantedSet, error) {
 		findings: map[key]Finding{}, patched: map[key]bool{}, cleared: map[key]string{},
 		disclaimed: map[key]int64{}, windowFor: map[key]time.Duration{},
 	}
+	// Each issue at each component the run reported, which is what says a
+	// package carries the issue an occurrence beneath it is judged through.
+	carried := map[[2]int64]bool{}
 	for _, r := range reported {
 		component, held := run.present.byIdentity[r.Component.Identity()]
 		if !held {
@@ -360,6 +374,7 @@ func (run *applyRun) wanted(reported []Reported) (wantedSet, error) {
 			return wantedSet{}, fmt.Errorf("issue %q was not recorded", r.Issue.Identifier)
 		}
 		naming := run.byName.naming(run.claims, r.Issue)
+		carried[[2]int64{vulnerabilityID, component.ID}] = true
 
 		for _, consumerID := range run.occurrences.of(component.ID) {
 			k := key{vulnerabilityID, occurrence{componentID: component.ID, consumerID: consumerID}}
@@ -448,7 +463,46 @@ func (run *applyRun) wanted(reported []Reported) (wantedSet, error) {
 			w.findings[k] = entry
 		}
 	}
+	run.judgeThroughInstallers(w, carried)
 	return w, nil
+}
+
+// judgeThroughInstallers writes the fix state of every finding at an occurrence
+// a package built elsewhere installed, once every report is placed (REQ-31).
+//
+// Where the run reported the same issue against that package, the package's
+// finding is the one counted, however it stands. Otherwise there is a fix to
+// take only in a newer version of the package, which nothing here knows of. A
+// fixed version the component's own ecosystem names is not one to take, so
+// neither keeps a fixed version, a date one became available or a deadline.
+//
+// The counting unit is an issue at a component, so where one occurrence judged
+// through a package is counted at it, every occurrence of that issue at that
+// component judged through a package is: `requests -> urllib3` beside
+// `python3-urllib3 -> urllib3` would otherwise count urllib3's issue under
+// requests as well as at the deb.
+func (run *applyRun) judgeThroughInstallers(w wantedSet, carried map[[2]int64]bool) {
+	atPackage := map[[2]int64]bool{}
+	for k, entry := range w.findings {
+		installer := run.installed.of(k.occurrence.componentID, k.occurrence.consumerID)
+		if installer == 0 {
+			continue
+		}
+		entry.FixState = FixAwaitingPackage
+		if carried[[2]int64{k.vulnerabilityID, installer}] {
+			entry.FixState = FixAtPackage
+			atPackage[[2]int64{k.vulnerabilityID, k.occurrence.componentID}] = true
+		}
+		entry.FixedIn, entry.FixedAt, entry.DueAt = "", nil, nil
+		w.findings[k] = entry
+	}
+	for k, entry := range w.findings {
+		if entry.FixState == FixAwaitingPackage &&
+			atPackage[[2]int64{k.vulnerabilityID, k.occurrence.componentID}] {
+			entry.FixState = FixAtPackage
+			w.findings[k] = entry
+		}
+	}
 }
 
 // heldOpen reads what is already open that a scan governs, by component and

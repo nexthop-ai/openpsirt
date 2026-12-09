@@ -41,6 +41,8 @@ func TestAPolicyStatedAgainIsNoChange(t *testing.T) {
 			{"pair thresholds", "/v1/products/mine/pair-thresholds",
 				`{"share":80,"approvers":3}`, `{"share":70,"approvers":3}`, ""},
 			{"publication", "/v1/products/mine/publication", `{"publishes":true}`, `{"publishes":false}`, ""},
+			{"own packages", "/v1/products/mine/own-packages",
+				`{"prefixes":["pkg:deb/sonic/"]}`, `{"prefixes":[]}`, `{"prefixes":[" PKG:deb/sonic/","pkg:deb/sonic/"]}`},
 			{"a minimum severity", "/v1/products/mine/minimum-severity",
 				`{"minimum_severity":"high"}`, `{"minimum_severity":""}`, ""},
 			{"a product's end of life", "/v1/products/mine/end-of-life",

@@ -100,6 +100,7 @@ func (s *Store) Compliance(ctx context.Context, subject access.Subject,
 	counted := func(q *bun.SelectQuery) *bun.SelectQuery {
 		return q.
 			Where(kinds, kindArgs...).
+			Apply(countedHere).
 			Where(`"f"."visibility" IN (?)`, bun.List(visible)).
 			Where(`COALESCE("f"."closed_because", '') NOT IN (?)`, bun.List(MetNothing()))
 	}

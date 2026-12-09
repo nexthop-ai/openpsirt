@@ -733,6 +733,16 @@ export function Finding() {
               <>Upstream has not scheduled a fix.</>
             ) : it.fix_state === "mixed" ? (
               <>The occurrences this sits at do not agree about what upstream did.</>
+            ) : it.fix_state === "awaiting_package" ? (
+              <>
+                Installed by a package built elsewhere, which has to ship a newer version. None is
+                known.
+              </>
+            ) : it.fix_state === "at_package" ? (
+              <>
+                Installed by a package built elsewhere that has the same issue. That package's
+                finding is the one counted.
+              </>
             ) : (
               <>No fix has been published.</>
             )}

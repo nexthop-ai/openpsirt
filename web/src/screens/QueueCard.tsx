@@ -377,6 +377,10 @@ export function Card({
               <span>no upstream fix scheduled</span>
             ) : f.fix_state === "mixed" ? (
               <span>upstream fix differs by build</span>
+            ) : f.fix_state === "awaiting_package" ? (
+              <span>waiting on its package</span>
+            ) : f.fix_state === "at_package" ? (
+              <span>counted at its package</span>
             ) : null}
             {/* The scheme beside the number. Two are scorable and their
                 numbers are not comparable, so a bare score invites a reader to

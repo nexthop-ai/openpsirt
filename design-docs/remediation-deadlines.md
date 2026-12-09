@@ -68,7 +68,7 @@ sees a listing does not extend the window.
 |---|---|---|
 | A flaw recorded here that nobody has rated | `not-rated` | Narrowest: what the finding lacks |
 | Below its product's minimum severity | `below-minimum-severity` | How the finding is rated |
-| Upstream released no fix, or scheduled none on an issue nobody exploits | `nothing-to-take` | About the finding, above the release |
+| Upstream released no fix, or scheduled none on an issue nobody exploits, or a package built elsewhere installed the component (`design-docs/findings-installed.md`) | `nothing-to-take` | About the finding, above the release |
 | Its release is a tag | `out-of-support` | Above end-of-life: a supported tag is as unfixable as a retired one |
 | Its release is past end-of-life (REQ-15) | `out-of-support` | |
 
