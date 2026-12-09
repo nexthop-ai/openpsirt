@@ -344,7 +344,7 @@ func TestASourcePackagesFindingsAreReadByComponentInOnePassOneRowPerFix(t *testi
 			if strings.Contains(statement, `fold_key" IN`) || !strings.Contains(statement, `component_id" IN (`) {
 				t.Errorf("a statement over the findings is not restricted by component:\n  %s", statement)
 			}
-			if strings.Contains(statement, `"f"."fixed_in" AS "fixed_in"`) {
+			if strings.Contains(statement, `AS "fixed_in"`) {
 				fixes++
 				// Six occurrences, four issues on one binary and two of them on
 				// the other, every one rated high and fixed in one version.

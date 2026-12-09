@@ -85,6 +85,24 @@ func agreedFixState(least, most string) FixState {
 	return FixState(least)
 }
 
+// onePackage is the condition, over the occurrences an aggregate reads, that
+// every one names the same package to take, or every one names none.
+const onePackage = `MIN(COALESCE("f"."fixed_package", '')) = MAX(COALESCE("f"."fixed_package", ''))`
+
+// FixedInAgreed is an aggregate of the fixed version over finding AS "f",
+// null where the occurrences name different packages to take, or a package
+// beside none: a version of one package beside another, or beside the
+// component's own, names a fix nobody offered. FixedPackageAgreed is the
+// package beside it, from the same condition, so the two always come from
+// the same occurrences.
+func FixedInAgreed(aggregate string) string {
+	return `CASE WHEN ` + onePackage + ` THEN ` + aggregate + ` END`
+}
+
+// FixedPackageAgreed is the package to take FixedInAgreed's version is of,
+// empty where it names none.
+const FixedPackageAgreed = `CASE WHEN ` + onePackage + ` THEN MIN(COALESCE("f"."fixed_package", '')) ELSE '' END`
+
 // agreedFixedIn is the version upstream fixed it in, or nothing where the
 // group's occurrences disagree about whether it did.
 //

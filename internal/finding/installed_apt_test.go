@@ -233,6 +233,26 @@ func TestAFindingWaitingOnItsPackageTakesTheNewerVersionItsAptRepositoryLists(t 
 			t.Errorf("the module's candidates are %+v, want containerd.io 1.7.28-1, ordered", candidates)
 		}
 
+		// The component's screen lists the component's own versions alone:
+		// a newer version of its installing package is no version of it.
+		builds, err := f.store.AcrossBuilds(ctx, f.holding(t, access.PublicRead), f.wholeProduct(), "golang.org/x/net")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(builds) == 0 {
+			t.Fatal("no build holds the module")
+		}
+		for _, build := range builds {
+			if build.Issues == 0 {
+				t.Errorf("the module's build counts no issue open, want the one under runc")
+			}
+			for _, candidate := range build.Upgrades {
+				if candidate.To == "1.7.28-1" {
+					t.Errorf("the module's builds offer containerd.io's 1.7.28-1 as a version of the module")
+				}
+			}
+		}
+
 		// A later run dates the fix from the first run that saw a newer
 		// package, so the deadline stays where it was, the newest version
 		// having moved on meanwhile or not.
@@ -393,6 +413,76 @@ func TestABuildStatingNoAptRepositoryTakesNoNewerPackage(t *testing.T) {
 			row.fixed != "" {
 			t.Errorf("with the build stating no repository the module is %s, fixed in %q; want it waiting on its package",
 				row.state, row.fixed)
+		}
+	})
+}
+
+// A component judged through a package at one occurrence and on its own at
+// another names two fixes: a version of the package and one of its own. A row
+// over both names neither, as a row whose occurrences disagree about whether
+// upstream fixed it does, and never a version of one beside the other's name.
+func TestARowWhoseOccurrencesNameDifferentPackagesNamesNoFix(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		ctx := t.Context()
+		twice := strings.Replace(aptImage, `{"ref":"root","dependsOn":["d-containerd","d-urllib3"]}`,
+			`{"ref":"root","dependsOn":["d-containerd","d-urllib3","g-net"]}`, 1)
+		if twice == aptImage {
+			t.Fatal("the image gained no second occurrence")
+		}
+		doc, err := sbom.Read(strings.NewReader(twice), sbom.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.shipped(t, doc.Snapshot(graph.Described{Name: "sonic", Version: "1.0"}))
+		f.namingNone(t)
+		repo := newAptRepository(t, dockerIndex)
+		if _, err := f.asking(t, repo).Once(ctx); err != nil {
+			t.Fatal(err)
+		}
+		f.applied(t, aptScan()...)
+
+		// Each occurrence holds its own fix.
+		got := f.judgedRows(t)
+		if row := got[[3]string{inProgram, "golang.org/x/net", "runc"}]; row.fixed != "containerd.io 1.7.28-1" {
+			t.Fatalf("the module under runc is fixed in %q, want containerd.io 1.7.28-1", row.fixed)
+		}
+		if row := got[[3]string{inProgram, "golang.org/x/net", ""}]; row.fixed != "0.23.0" {
+			t.Fatalf("the module on its own is fixed in %q, want its own 0.23.0", row.fixed)
+		}
+
+		reader := f.holding(t, access.PublicRead)
+		listed, _, err := f.store.Groups(ctx, reader, f.scope, 50, 0, finding.Filter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, group := range listed {
+			if group.Vulnerability == inProgram && (group.FixedIn != "" || group.FixedPackage != "") {
+				t.Errorf("the list names the fix %q of %q, want none", group.FixedIn, group.FixedPackage)
+			}
+		}
+		sightings, _, _, err := f.store.Everywhere(ctx, reader, f.issueID(t, inProgram), 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(sightings) == 0 {
+			t.Fatal("the issue is nowhere")
+		}
+		for _, row := range sightings {
+			if row.FixedIn != "" || row.FixedPackage != "" {
+				t.Errorf("everywhere names the fix %q of %q, want none", row.FixedIn, row.FixedPackage)
+			}
+		}
+		at, _, _, err := f.store.AtComponent(ctx, reader, f.build, f.componentID(t, "golang.org/x/net"), "", 50, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(at) == 0 {
+			t.Fatal("nothing is open at the module")
+		}
+		for _, row := range at {
+			if row.FixedIn != "" || row.FixedPackage != "" {
+				t.Errorf("the component names the fix %q of %q, want none", row.FixedIn, row.FixedPackage)
+			}
 		}
 	})
 }

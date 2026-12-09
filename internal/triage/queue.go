@@ -598,8 +598,8 @@ func (s *Store) outliersFor(ctx context.Context, subject access.Subject, decisio
 		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
 		ColumnExpr(`"de"."decision_id" AS "decision_id"`).
 		ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
-		ColumnExpr(`MIN("f"."fixed_in") AS "fixed_in"`).
-		ColumnExpr(`MIN(COALESCE("f"."fixed_package", '')) AS "fixed_package"`).
+		ColumnExpr(`COALESCE(` + finding.FixedInAgreed(`MIN("f"."fixed_in")`) + `, '') AS "fixed_in"`).
+		ColumnExpr(finding.FixedPackageAgreed + ` AS "fixed_package"`).
 		Where(`"f"."closed_at" IS NULL`).
 		Apply(ofKinds(kind.Decisions, "f")).
 		Where(`"st"."product_id" = "de"."product_id"`).

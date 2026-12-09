@@ -156,8 +156,8 @@ func (s *Store) atComponent(ctx context.Context, subject access.Subject, buildID
 			ColumnExpr(`"f"."vulnerability_id" AS "vulnerability_id"`).
 			// The recording product's own score for a recorded flaw.
 			ColumnExpr(`MAX(COALESCE(`+ScoreHere+`, 0)) AS "severity_centi"`).
-			ColumnExpr(`MIN(COALESCE("f"."fixed_in", '')) AS "fixed_in"`).
-			ColumnExpr(`MIN(COALESCE("f"."fixed_package", '')) AS "fixed_package"`).
+			ColumnExpr(`COALESCE(`+FixedInAgreed(`MIN(COALESCE("f"."fixed_in", ''))`)+`, '') AS "fixed_in"`).
+			ColumnExpr(FixedPackageAgreed+` AS "fixed_package"`).
 			// The issue's own account of itself, whether anybody is known to
 			// be using it, and the published estimate. One row per issue
 			// already, so the aggregate is over one value.

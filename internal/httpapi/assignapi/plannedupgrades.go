@@ -169,12 +169,9 @@ func registerPlannedUpgrades(api huma.API, in core.Deps) {
 		narrowed := input.narrow(floor)
 		oneBuild := scope.BranchOrTagID != nil && scope.VariantID != nil
 		out := core.Exporting{
-			What:  "findings by upgrade",
-			About: []core.Stated{core.TriagedAtOrAbove(floor)},
-			Header: []string{
-				"upstream", "from", "to", "components", "issues", "occurrences",
-				"builds", "severity", "score", "exploited", "incident", "in",
-			},
+			What:   "findings by upgrade",
+			About:  []core.Stated{core.TriagedAtOrAbove(floor)},
+			Header: plannedUpgradeColumns,
 			// Paged through the store the screen reads, so the file is the
 			// list rather than a second query that will come to disagree
 			// with it.
@@ -185,35 +182,47 @@ func registerPlannedUpgrades(api huma.API, in core.Deps) {
 				}
 				rows := make([][]string, 0, len(upgrades))
 				for _, body := range plannedUpgradeBodies(upgrades, oneBuild) {
-					builds := make([]string, 0, len(body.In))
-					for _, at := range body.In {
-						builds = append(builds, at.BranchOrTag+"/"+at.Variant)
-					}
-					// Empty where the selection is one build, as the list
-					// leaves it out: it is the same number on every row.
-					count := ""
-					if !oneBuild {
-						count = strconv.Itoa(body.Builds)
-					}
-					score := ""
-					if body.Score > 0 {
-						score = strconv.FormatFloat(body.Score, 'f', 1, 64)
-					}
-					rows = append(rows, []string{
-						body.Upstream, body.From, body.To,
-						strings.Join(body.Components, " "),
-						strconv.Itoa(body.Issues), strconv.Itoa(body.Occurrences),
-						count, body.Severity, score,
-						strconv.FormatBool(body.Exploited),
-						strconv.FormatBool(body.Incident),
-						strings.Join(builds, " "),
-					})
+					rows = append(rows, plannedUpgradeCells(body, oneBuild))
 				}
 				return rows, nil
 			},
 		}
 		return core.Export(in, input.Format, "planned-upgrades-"+core.DownloadName(input.Product), out)
 	})
+}
+
+// plannedUpgradeColumns names the columns of the planned-upgrade file, in the
+// order plannedUpgradeCells fills them.
+var plannedUpgradeColumns = []string{
+	"upstream", "from", "to", "package", "components", "issues", "occurrences",
+	"builds", "severity", "score", "exploited", "incident", "in",
+}
+
+// plannedUpgradeCells is one upgrade as a row of the planned-upgrade file.
+func plannedUpgradeCells(body PlannedUpgradeItemBody, oneBuild bool) []string {
+	builds := make([]string, 0, len(body.In))
+	for _, at := range body.In {
+		builds = append(builds, at.BranchOrTag+"/"+at.Variant)
+	}
+	// Empty where the selection is one build, as the list leaves it out: it
+	// is the same number on every row.
+	count := ""
+	if !oneBuild {
+		count = strconv.Itoa(body.Builds)
+	}
+	score := ""
+	if body.Score > 0 {
+		score = strconv.FormatFloat(body.Score, 'f', 1, 64)
+	}
+	return []string{
+		body.Upstream, body.From, body.To, body.Package,
+		strings.Join(body.Components, " "),
+		strconv.Itoa(body.Issues), strconv.Itoa(body.Occurrences),
+		count, body.Severity, score,
+		strconv.FormatBool(body.Exploited),
+		strconv.FormatBool(body.Incident),
+		strings.Join(builds, " "),
+	}
 }
 
 // plannedUpgradeBodies is the list as it is written, for the screen and for the file.

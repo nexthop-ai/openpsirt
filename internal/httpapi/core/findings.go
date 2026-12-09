@@ -62,7 +62,7 @@ func daysAhead(days int, overdue bool) *time.Time {
 // UpgradeBody is a version a component could move to, and what that would fix.
 type UpgradeBody struct {
 	To      string `json:"to" doc:"The version, as whoever packages the component wrote it, or of package where that is set"`
-	Package string `json:"package,omitempty" doc:"The operating system package to is a version of, where the fix to take is a newer version of the package that installed the component; absent where to is the component's own"`
+	Package string `json:"package,omitempty" doc:"The operating system package to is a version of, where the fix to take is a newer version of the package that installed the component; absent where to is the component's own. A component's builds list only the component's own versions, so it is absent there"`
 	// Two counts, because they answer different questions and confusing them
 	// reads backwards: a quiet release late on a maintained line fixes two of
 	// its own while carrying every fix before it.

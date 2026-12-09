@@ -16918,7 +16918,7 @@ export interface components {
             fixed_here: number;
             /** @description Whether these versions could be ordered at all. False means the list is not ranked and reached says no more than fixed_here */
             ordered: boolean;
-            /** @description The operating system package to is a version of, where the fix to take is a newer version of the package that installed the component; absent where to is the component's own */
+            /** @description The operating system package to is a version of, where the fix to take is a newer version of the package that installed the component; absent where to is the component's own. A component's builds list only the component's own versions, so it is absent there */
             package?: string;
             /**
              * Format: int64

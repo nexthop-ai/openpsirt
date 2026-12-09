@@ -852,11 +852,9 @@ func groupDecorations(q *bun.SelectQuery) *bun.SelectQuery {
 		ColumnExpr(`MAX(CASE WHEN "f"."fix_state" = ? THEN 1 ELSE 0 END) AS "unscheduled_any"`, Unscheduled).
 		ColumnExpr(`SUM(CASE WHEN "f"."kind" = ? THEN 1 ELSE 0 END) AS "recorded"`, Entered).
 		ColumnExpr(`MAX("f"."fix_state") AS "fix_state_most"`).
-		ColumnExpr(`MIN("f"."fixed_in") AS "fixed_in"`).
-		// The package that version is of, where it is one: every occurrence
-		// of an issue at a component judged through a package names the
-		// package installing it.
-		ColumnExpr(`MIN(COALESCE("f"."fixed_package", '')) AS "fixed_package"`).
+		ColumnExpr(FixedInAgreed(`MIN("f"."fixed_in")`) + ` AS "fixed_in"`).
+		// The package that version is of, from the same occurrences.
+		ColumnExpr(FixedPackageAgreed + ` AS "fixed_package"`).
 		// Any of them: a group is an issue at a component, every occurrence of it
 		// comes from one line of a scanner's report, and the applier writes
 		// that line to all of them.

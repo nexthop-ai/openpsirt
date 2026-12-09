@@ -147,8 +147,8 @@ func (s *Store) Everywhere(ctx context.Context, subject access.Subject,
 		// to the empty string first, a minimum answered "" whenever any
 		// occurrence stated no version — which reads as no fix known, about a
 		// group where one is.
-		ColumnExpr(`COALESCE(MIN(NULLIF("f"."fixed_in", '')), '') AS "fixed_in"`).
-		ColumnExpr(`COALESCE(MIN("f"."fixed_package"), '') AS "fixed_package"`)
+		ColumnExpr(`COALESCE(` + FixedInAgreed(`MIN(NULLIF("f"."fixed_in", ''))`) + `, '') AS "fixed_in"`).
+		ColumnExpr(FixedPackageAgreed + ` AS "fixed_package"`)
 	// The decision state of each occurrence, the same counts the findings list
 	// carries and by the same conditions, so the two agree about what
 	// "agreed" means. Nothing here asks whether a decision is with its author,
