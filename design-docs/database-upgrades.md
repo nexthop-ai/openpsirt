@@ -60,7 +60,7 @@ it adds no constraint to a table that stands.
 
 ## The v0.18.0 upgrade
 
-Migration 52, untagged. Three tables gain columns.
+Migration 52. Three tables gain columns.
 
 | Table | Gains |
 |---|---|
