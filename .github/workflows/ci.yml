@@ -168,7 +168,7 @@ jobs:
           version=$(make -s --no-print-directory node-version)
           [ -n "$version" ] || { echo "::error::the Dockerfile names no node release"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           # The version the image builds the interface with. "make check" runs
           # the interface checks, so the toolchain for them belongs here.
