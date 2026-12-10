@@ -37,7 +37,7 @@ func TestTheV0180UpgradeNamesNoOwnPackageOnAnEarlierProduct(t *testing.T) {
 		ctx := t.Context()
 		dbtest.Empty(t, db)
 		dbtest.MigrateTo(t, db, v0170)
-		seedRowsV0150(t, db)
+		seedRowsV0160(t, db)
 		dbtest.MigrateTo(t, db, v0180)
 		var products []struct {
 			OwnPackages *string `bun:"own_packages"`
@@ -77,7 +77,7 @@ func TestTheV0180UpgradeStatesNoAptRepositoryOnAnEarlierNode(t *testing.T) {
 		ctx := t.Context()
 		dbtest.Empty(t, db)
 		dbtest.MigrateTo(t, db, v0170)
-		s := seedRowsV0150(t, db)
+		s := seedRowsV0160(t, db)
 		component := s.component("containerd.io", "1.7.27-1", "pkg:deb/docker/containerd.io@1.7.27-1")
 		s.exec(`INSERT INTO "scan" ("build_id", "content_hash", "built_at", "received_at", "parser_version",
 			"status") VALUES (?, ?, ?, ?, ?, ?)`, s.build, "0123", s.at, s.at, "1", "applied")
@@ -106,7 +106,7 @@ func TestTheV0180UpgradeNamesNoPackageToTakeOnAnEarlierFinding(t *testing.T) {
 		ctx := t.Context()
 		dbtest.Empty(t, db)
 		dbtest.MigrateTo(t, db, v0170)
-		s := seedRowsV0150(t, db)
+		s := seedRowsV0160(t, db)
 		s.finding(s.component("urllib3", "2.0.7", "pkg:pypi/urllib3@2.0.7"), "a")
 		dbtest.MigrateTo(t, db, v0180)
 		var findings []struct {

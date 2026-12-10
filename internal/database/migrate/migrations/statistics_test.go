@@ -22,10 +22,13 @@ func TestAnUpgradeLeavesEveryIndexWithStatistics(t *testing.T) {
 	dbtest.Only(t, database.SQLite, func(t *testing.T, db *database.DB) {
 		ctx := t.Context()
 		dbtest.Empty(t, db)
-		dbtest.MigrateTo(t, db, v0150)
-		// A finding of a component: the upgrade remakes indexes on the
-		// finding table.
-		s := seedRowsV0150(t, db)
+		dbtest.MigrateTo(t, db, v0160)
+		// A run of the build: the upgrade makes an index on the scan run
+		// table. A finding of a component beside it, on a table the upgrade
+		// widens.
+		s := seedRowsV0160(t, db)
+		s.exec(`INSERT INTO "scan_run" ("build_id", "scanner", "ran_here", "started_at") VALUES (?, ?, ?, ?)`,
+			s.build, "grype", true, s.at)
 		s.finding(s.component("openssl", "3.0.2", "pkg:deb/debian/openssl@3.0.2"), "o1")
 		// What a start of the release left: statistics for its own schema.
 		if err := database.RefreshStatistics(ctx, db); err != nil {

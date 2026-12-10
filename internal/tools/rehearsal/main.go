@@ -4,7 +4,7 @@
 // Command rehearsal carries a database a tagged release built through an
 // upgrade to this tree, and checks what arrives.
 //
-//	rehearsal -from v0.15.1 -engine postgres -dir .demo/rehearsal
+//	rehearsal -from v0.16.1 -engine postgres -dir .demo/rehearsal
 //
 // A server engine runs on a server the rehearsal starts for itself from the
 // image -server-image names, with its data on disk, and removes at the end.
@@ -100,7 +100,7 @@ func main() {
 	r := run{client: proxyClient(), docker: runDocker}
 	var dir string
 	var keep bool
-	flag.StringVar(&r.from, "from", "", "the release to upgrade from, as v0.15.1")
+	flag.StringVar(&r.from, "from", "", "the release to upgrade from, as v0.16.1")
 	flag.StringVar(&r.engine, "engine", "", "sqlite, postgres, mysql or mariadb")
 	flag.StringVar(&dir, "dir", ".demo/rehearsal", "where the run keeps what it makes")
 	flag.StringVar(&r.grype, "grype", "", "the scanner's database directory, shared between runs")

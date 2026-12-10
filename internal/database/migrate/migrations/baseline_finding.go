@@ -264,7 +264,13 @@ func findingBaseline(t *columnTypes) []string {
 		// asks by place alone. The build, the kind and the row follow, so the
 		// rows of one build after a given row at an occurrence are one range
 		// of it, however many builds hold the occurrence.
-		`CREATE INDEX "finding_occurrence_idx" ON "finding" ("occurrence_identity", "vulnerability_id", "build_id", "kind", "id")`,
+		//
+		// The visibility and the component follow the row, so the effort
+		// report reads the findings at each decided occurrence from the index
+		// alone, and the columns after the row leave one build's rows after a
+		// given row a single range (design-docs/analytics-measurements.md § A
+		// twenty-two build estate).
+		`CREATE INDEX "finding_occurrence_idx" ON "finding" ("occurrence_identity", "vulnerability_id", "build_id", "kind", "id", "visibility", "component_id")`,
 
 		// Both directions are asked constantly: what one person holds, and what
 		// nobody holds. The second is the one that matters and the one a plain
@@ -309,7 +315,18 @@ func findingBaseline(t *columnTypes) []string {
 		// moments by: the moments in 0.46 s against 1.5 s without it, for
 		// fifteen builds of a real image, 3.6 million findings, on PostgreSQL
 		// (design-docs/analytics-measurements.md § Many builds).
-		`CREATE INDEX "finding_group_idx" ON "finding" ("build_id", "closed_at", "visibility", "kind", "vulnerability_id", "component_id", "urgency", "urgency_exploited", "urgency_incident", "opened_at", "closed_because", "assigned_to", "opened_run_id")`,
+		//
+		// Then the deadline, so the index holds every column deadline
+		// compliance groups a build's findings by, and PostgreSQL answers the
+		// rate from the index alone: for 7.9 million findings in 22 builds,
+		// 66,445 buffers of the index against 263,188 of the table
+		// (design-docs/analytics-measurements.md § Deadline compliance).
+		//
+		// Then the fix state and the day a fix became available after the
+		// deadline, so the burndown and the open count read their moments from
+		// the index alone (design-docs/analytics-measurements.md § A
+		// twenty-two build estate).
+		`CREATE INDEX "finding_group_idx" ON "finding" ("build_id", "closed_at", "visibility", "kind", "vulnerability_id", "component_id", "urgency", "urgency_exploited", "urgency_incident", "opened_at", "closed_because", "assigned_to", "opened_run_id", "due_at", "fix_state", "fixed_at")`,
 		// What a run opened, and what it closed, counted per page of receipts.
 		// Each count is the distinct issues at components among a build's
 		// findings naming the run, at the visibilities a reader may see,
@@ -342,6 +359,22 @@ func findingBaseline(t *columnTypes) []string {
 		// kind; through the issue index every finding of the issue is read for
 		// its kind.
 		`CREATE INDEX "finding_kind_idx" ON "finding" ("kind", "vulnerability_id")`,
+		// The open findings at an occurrence, by its identity, the issue and
+		// when each closed. On PostgreSQL and SQLite a read from a decision's
+		// occurrences reaches the open findings at each by the three together:
+		// a kernel's occurrence identity holds every issue in every build,
+		// open and closed, and through the occurrence index each open finding
+		// is read beside every closed one of its issue and identity. 2.28 s
+		// against 0.78 s for the builds a decision of 4,500 occurrences
+		// covers, with 2,009,480 findings, on PostgreSQL
+		// (design-docs/findings-measurements.md § A kernel's history).
+		//
+		// Beside the occurrence index rather than widening it, because a
+		// statement naming the occurrence, the issue, the build, the kind and
+		// the row to follow reads one range of that index; with the closing
+		// time between the issue and the build, each term is the occurrence's
+		// whole history.
+		`CREATE INDEX "finding_open_occurrence_idx" ON "finding" ("occurrence_identity", "vulnerability_id", "closed_at")`,
 	}
 }
 

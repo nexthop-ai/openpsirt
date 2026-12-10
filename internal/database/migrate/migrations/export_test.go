@@ -12,16 +12,11 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/database/migrate"
 )
 
-// RunV0160Unrecorded runs the v0.16.0 upgrade and leaves its version
+// RunV0170Unrecorded runs the v0.17.0 upgrade and leaves its version
 // unrecorded: a process killed after the upgrade committed and before the
 // migration library recorded the version.
-func RunV0160Unrecorded(ctx context.Context, db *database.DB) error {
-	return upV0160(migrate.WithEngine(ctx, db.Server.Engine, slog.New(slog.DiscardHandler)), db.DB.DB)
-}
-
-// StatementsV0160 is v0.16.0's declaration of each table it changes.
-func StatementsV0160(engine database.Engine) map[string][]string {
-	return map[string][]string{"finding": findingV0160(typesFor(engine))}
+func RunV0170Unrecorded(ctx context.Context, db *database.DB) error {
+	return upV0170(migrate.WithEngine(ctx, db.Server.Engine, slog.New(slog.DiscardHandler)), db.DB.DB)
 }
 
 // ShortLockWaits is ctx with a migration's attempts at a lock one second
