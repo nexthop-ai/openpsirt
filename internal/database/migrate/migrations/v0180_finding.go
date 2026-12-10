@@ -12,9 +12,9 @@ import (
 // findingV0180 is v0.18.0's declaration of the finding table, and the indexes
 // it makes.
 //
-// v0.16.0's, with the package whose newer version is the fix to take.
+// The baseline's, with the package whose newer version is the fix to take.
 func findingV0180(t *columnTypes) []string {
-	declared := findingV0160(t)
+	declared := findingBaseline(t)
 	made, _, err := pick(declared, "finding")
 	if err != nil {
 		panic(err)

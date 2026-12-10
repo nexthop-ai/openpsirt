@@ -152,7 +152,7 @@ workflow does the rest.
    baseline upgrades, on each engine; a line's patches share its schema. `design-docs/database-migrations.md` § Upgrade rehearsal says what it checks.
 
    ```
-   for from in v0.15.1 v0.16.1; do for engine in sqlite postgres mysql mariadb; do
+   for from in v0.16.1 v0.17.0; do for engine in sqlite postgres mysql mariadb; do
      make upgrade-rehearsal FROM=$from ENGINE=$engine || break 2
    done; done
    ```

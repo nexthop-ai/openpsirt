@@ -434,18 +434,6 @@ func withColumn(statement, after, column string) string {
 	return statement[:at] + "\n\t\t\t" + column + statement[at:]
 }
 
-// withIndex replaces the statement creating the named index.
-func withIndex(statements []string, name, stmt string) []string {
-	for i, each := range statements {
-		if m := createsIndex.FindStringSubmatch(each); m != nil && m[1] == name {
-			out := append([]string(nil), statements...)
-			out[i] = stmt
-			return out
-		}
-	}
-	panic(fmt.Sprintf("the declaration being changed makes no index %s", name))
-}
-
 // hasColumn reports whether a table already holds a column of this name.
 func (u *upgrader) hasColumn(table, column string) (bool, error) {
 	if u.engine == database.SQLite {

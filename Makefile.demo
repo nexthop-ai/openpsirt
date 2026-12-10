@@ -846,7 +846,7 @@ demo-reset: demo-down
 # this tree and checked. design-docs/database-migrations.md § Upgrade rehearsal says what it
 # checks; it is a step of the release checklist there.
 #
-#   make upgrade-rehearsal FROM=v0.15.1 ENGINE=postgres
+#   make upgrade-rehearsal FROM=v0.16.1 ENGINE=postgres
 #
 # A server engine runs on a server of the rehearsal's own, started from the
 # image the test server of that engine runs (mk/engines.mk), with its data on
@@ -865,7 +865,7 @@ REHEARSAL_SERVER_IMAGE = $(or \
   $(if $(filter mariadb,$(ENGINE)),$(ENGINE_MARIADB_IMAGE)))
 upgrade-rehearsal:
 	@test -n "$(FROM)" && test -n "$(ENGINE)" \
-	  || { echo "usage: make upgrade-rehearsal FROM=v0.15.1 ENGINE=sqlite|postgres|mysql|mariadb"; exit 2; }
+	  || { echo "usage: make upgrade-rehearsal FROM=v0.16.1 ENGINE=sqlite|postgres|mysql|mariadb"; exit 2; }
 	@mkdir -p $(REHEARSAL_DIR)
 	@[ -d $(REHEARSAL_DIR)/grype ] || [ ! -d $(DEMO_DIR)/grype ] || cp -a $(DEMO_DIR)/grype $(REHEARSAL_DIR)/grype
 	@$(MAKE) --no-print-directory demo-image DEMO_IMAGE=openpsirt-rehearsal:current

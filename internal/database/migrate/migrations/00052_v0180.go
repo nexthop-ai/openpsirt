@@ -17,7 +17,7 @@ func init() {
 
 // The v0.17.x releases' schema changed into v0.18.0's.
 //
-// Run in one transaction of its own, the way migration 50 is.
+// Run in one transaction of its own, the way migration 51 is.
 func upV0180(ctx context.Context, sqldb *sql.DB) error {
 	return releaseUpgrade(ctx, sqldb, 52, upgradeV0180)
 }
