@@ -1,0 +1,2733 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Track vulnerabilities in the products you ship.">
+      
+      
+      
+      
+        <link rel="prev" href="../security-testing/">
+      
+      
+        <link rel="next" href="../vendor-release/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/openpsirt-mark.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Chart queries - OpenPSIRT</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#chart-queries" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="OpenPSIRT" class="md-header__button md-logo" aria-label="OpenPSIRT" data-md-component="logo">
+      
+  <img src="../assets/openpsirt-mark.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OpenPSIRT
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Chart queries
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/nexthop-ai/openpsirt" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="OpenPSIRT" class="md-nav__button md-logo" aria-label="OpenPSIRT" data-md-component="logo">
+      
+  <img src="../assets/openpsirt-mark.svg" alt="logo">
+
+    </a>
+    OpenPSIRT
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/nexthop-ai/openpsirt" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../built/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Current state
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trying/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build pipelines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chart queries
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chart queries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#a-first-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A first trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The tables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#open-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#open-findings-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open findings over time
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#new-and-fixed-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New and fixed findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#code-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#new-and-fixed-code-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New and fixed code findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#code-findings-by-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code findings by release
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Credentials
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The catalog
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The catalog">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#values-left-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Values left out
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#names-by-their-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Names by their start
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Over time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-query-object" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The query object
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-query-as-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The query as text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#query-requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Query requests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-file-of-the-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A file of the answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list-behind-a-count" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The list behind a count
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked examples
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-burndown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The burndown
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#refusals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refusals
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A vendor's release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../helm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the binary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/privileges/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privileges
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#a-first-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A first trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The tables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#open-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#open-findings-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open findings over time
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#new-and-fixed-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New and fixed findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#code-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#new-and-fixed-code-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New and fixed code findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#code-findings-by-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code findings by release
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Credentials
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The catalog
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The catalog">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#values-left-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Values left out
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#names-by-their-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Names by their start
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Over time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-query-object" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The query object
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-query-as-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The query as text
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#query-requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Query requests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-file-of-the-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A file of the answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list-behind-a-count" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The list behind a count
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked examples
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-burndown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The burndown
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#refusals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refusals
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="chart-queries">Chart queries<a class="headerlink" href="#chart-queries" title="Permanent link">&para;</a></h1>
+<p>A chart query counts what is open now among the findings you may read, grouped
+the way you ask, by when it opened, or the backlog, its moves and code findings over time. It is a JSON object naming measures, breakdowns, filters, a
+sort and a limit, every name from the catalog the server publishes, or the same
+query written as text in a small part of SQL.
+The server checks it, adds your visibility and answers a table. No SQL reaches
+the database from a caller: the text is read into the JSON object, and checked
+as that object is.</p>
+<h2 id="a-first-trend">A first trend<a class="headerlink" href="#a-first-trend" title="Permanent link">&para;</a></h2>
+<p>The chart builder, under Analytics as "Build a chart", writes a query from a
+form and draws its answer. It opens on a trend: open findings by severity,
+every week of the last 12, in the scope picked.</p>
+<ol>
+<li>From picks what is counted: Open findings, New and fixed findings, Code findings, or New and fixed code findings. The line under it says what that is.</li>
+<li>Over picks when: Now, on Open findings alone, or Every day, Every week or Every month; the other tables are read over periods only. A period draws a line over time; on Open findings it counts what was open as each day, week or month ended. Beside a period, by picks the date counted by, such as Scan date or Build date, and Last how many periods.</li>
+<li>By splits the count: a series, bar or slice per value, such as one per severity.</li>
+<li>Where keeps only what matches, such as one product, or critical and high.</li>
+<li>Show draws the answer. A dimmed type says what to change to get it; one that needs only Over changed is changed by pressing it.</li>
+</ol>
+<p>The row of examples above the form starts from a common chart in one press:
+open findings by severity every week, new against fixed, what is open now by
+ecosystem, the burndown, open findings by build date, and code findings. Each
+replaces the chart on the screen. Copy link keeps a chart; there is no saving.</p>
+<p>Every change in the form rewrites the query's text, and text written by hand
+runs on Run or Ctrl+Enter and fills the form. The opening chart, as text:</p>
+<pre><code class="language-sql">SELECT as_of, severity, COUNT(*) FROM backlog
+EVERY as_of WEEK LAST 12 WEEKS GROUP BY severity
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT as_of, severity, COUNT(*)</code></td>
+<td>The answer's columns: the period, the breakdown, then the count</td>
+</tr>
+<tr>
+<td><code>FROM backlog</code></td>
+<td>The table: open findings over time</td>
+</tr>
+<tr>
+<td><code>EVERY as_of WEEK</code></td>
+<td>One row per week, by calendar date, a week dated by its last day</td>
+</tr>
+<tr>
+<td><code>LAST 12 WEEKS</code></td>
+<td>The last 12 of them, the last ending today</td>
+</tr>
+<tr>
+<td><code>GROUP BY severity</code></td>
+<td>One series per band; the columns <code>SELECT</code> names before <code>COUNT</code>, but the <code>EVERY</code> column</td>
+</tr>
+</tbody>
+</table>
+<p>Narrowed to one product, critical and high only, by day:</p>
+<pre><code class="language-sql">SELECT as_of, severity, COUNT(*) FROM backlog
+WHERE product = 'mine' AND severity IN ('critical', 'high')
+EVERY as_of DAY LAST 30 DAYS GROUP BY severity
+</code></pre>
+<p>Findings fixed each calendar month of the last year, this month to date:</p>
+<pre><code class="language-sql">SELECT moved_at, COUNT(*) FROM moves WHERE move = 'fixed'
+EVERY moved_at MONTH LAST 12 MONTHS
+</code></pre>
+<p>What is open now, with no <code>EVERY</code>, the ten largest ecosystems:</p>
+<pre><code class="language-sql">SELECT ecosystem, COUNT(*) FROM open_findings
+GROUP BY ecosystem ORDER BY COUNT(*) DESC LIMIT 10
+</code></pre>
+<h2 id="the-tables">The tables<a class="headerlink" href="#the-tables" title="Permanent link">&para;</a></h2>
+<p>A query reads one table. <code>open_findings</code> answers what is open now; the others
+answer over time and need <code>EVERY</code>.</p>
+<h3 id="open-findings">Open findings<a class="headerlink" href="#open-findings" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>open_findings</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>An open finding you may read: one component at one occurrence in one build</td>
+</tr>
+<tr>
+<td>Time column</td>
+<td><code>opened_at</code>, the day the finding opened</td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>What is open now, by any breakdown; what is open now by the week it opened; release over release</td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td><code>severity</code>, <code>product</code>, <code>ecosystem</code>, <code>fix_state</code>, <code>exploited</code>, <code>held</code>, and <code>branch_or_tag</code>, <code>variant</code> and <code>release</code> beside one product</td>
+</tr>
+<tr>
+<td>Filters on</td>
+<td>Each of those, and <code>component</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT fix_state, COUNT(DISTINCT issue) FROM open_findings
+WHERE severity = 'critical' GROUP BY fix_state
+</code></pre>
+<p>Everything but the kernel, every version of its package:</p>
+<pre><code class="language-sql">SELECT severity, COUNT(*) FROM open_findings
+WHERE product = 'sonic' AND component NOT IN ('linux-image-*') GROUP BY severity
+</code></pre>
+<h3 id="open-findings-over-time">Open findings over time<a class="headerlink" href="#open-findings-over-time" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>backlog</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>An issue at a component open at a snapshot, once however many builds hold it</td>
+</tr>
+<tr>
+<td>Time columns</td>
+<td><code>as_of</code>, each day's end; <code>built_at</code>, each build as its newest upload by build date left it, an issue counted from the later of that date and the earlier of its publication date and its first sighting here</td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>How many are open, and how that moves; the burndown with <code>dismissed = FALSE</code></td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td><code>severity</code>, <code>fix_released</code>, <code>dismissed</code>; by <code>built_at</code>, <code>severity</code> alone</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT as_of, fix_released, COUNT(*) FROM backlog
+WHERE dismissed = FALSE EVERY as_of WEEK LAST 26 WEEKS GROUP BY fix_released
+</code></pre>
+<h3 id="new-and-fixed-findings">New and fixed findings<a class="headerlink" href="#new-and-fixed-findings" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>moves</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>A move of an issue at a component into or out of the backlog no dismissal answers</td>
+</tr>
+<tr>
+<td>Time columns</td>
+<td><code>moved_at</code>, the day it moved; <code>built_at</code>, the build date it came with, or the earlier of its publication date and its first sighting here where that is later</td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>What arrives and what leaves each period: <code>new</code>, <code>returned</code>, <code>fixed</code>, <code>dismissed</code>, <code>baseline</code>, <code>returned_after_gap</code>, <code>left_not_done</code></td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td><code>move</code>, <code>severity</code>; by <code>built_at</code>, <code>move</code> alone</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT moved_at, move, COUNT(*) FROM moves
+WHERE move IN ('new', 'fixed') EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
+</code></pre>
+<h3 id="code-findings">Code findings<a class="headerlink" href="#code-findings" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>code_findings</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>A code finding not fixed at a snapshot, once however many builds hold it</td>
+</tr>
+<tr>
+<td>Time column</td>
+<td><code>as_of</code>, each day's end</td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>How much security testing found and nobody fixed, by tier, series or method</td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td>One of <code>tier</code>, <code>series</code>, <code>method</code></td>
+</tr>
+<tr>
+<td>Needs</td>
+<td><code>SINCE</code> or <code>LAST</code>, and reading security testing material</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT as_of, tier, COUNT(*) FROM code_findings
+EVERY as_of WEEK LAST 12 WEEKS GROUP BY tier
+</code></pre>
+<h3 id="new-and-fixed-code-findings">New and fixed code findings<a class="headerlink" href="#new-and-fixed-code-findings" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>code_moves</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>A code finding opened or fixed, on the day it moved</td>
+</tr>
+<tr>
+<td>Time column</td>
+<td><code>moved_at</code></td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>Whether code findings are fixed as fast as they open</td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td><code>move</code>: <code>opened</code>, <code>fixed</code></td>
+</tr>
+<tr>
+<td>Needs</td>
+<td><code>SINCE</code> or <code>LAST</code>, and reading security testing material</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT moved_at, move, COUNT(*) FROM code_moves
+EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
+</code></pre>
+<h3 id="code-findings-by-release">Code findings by release<a class="headerlink" href="#code-findings-by-release" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>code_releases</code></td>
+</tr>
+<tr>
+<td>One row</td>
+<td>A code finding not fixed on a build of a tagged release, once however many of its builds hold it, counted now</td>
+</tr>
+<tr>
+<td>Time column</td>
+<td>None: read now, never with <code>EVERY</code></td>
+</tr>
+<tr>
+<td>Answers</td>
+<td>What each release still holds from security testing, by tier or by state</td>
+</tr>
+<tr>
+<td>Breaks down by</td>
+<td><code>release</code> first, then <code>released_on</code> or <code>tier</code></td>
+</tr>
+<tr>
+<td>Needs</td>
+<td>A condition on <code>product</code> naming one, and reading security testing material</td>
+</tr>
+</tbody>
+</table>
+<p>A count's own <code>FILTER</code> names one <code>state</code> (<code>open</code>, <code>dismissed</code>, <code>not-security</code>,
+<code>no-longer-detected</code>) or <code>tier</code> values, never both. Without <code>LIMIT</code> the answer
+is the newest 12 releases. <code>LIMIT n</code> counts releases, each a row or a row for
+each tier: it keeps the first n in the order asked, out of the newest 50.
+<code>truncated</code> says releases were left out.</p>
+<pre><code class="language-sql">SELECT release, COUNT(*) AS not_fixed, COUNT(*) FILTER (WHERE state = 'open') AS open
+FROM code_releases WHERE product = 'mine' GROUP BY release ORDER BY release
+</code></pre>
+<h2 id="credentials">Credentials<a class="headerlink" href="#credentials" title="Permanent link">&para;</a></h2>
+<p>A query is a person's read. Send it from a signed-in session, or with a
+personal token as a bearer token: create one while signed in with
+<code>POST /v1/tokens</code>. A pipeline's API key is refused.</p>
+<pre><code class="language-bash">export OPENPSIRT=https://openpsirt.example.com
+export OPENPSIRT_TOKEN=...   # a personal token
+</code></pre>
+<h2 id="the-catalog">The catalog<a class="headerlink" href="#the-catalog" title="Permanent link">&para;</a></h2>
+<p>The catalog lists every measure, every field a query breaks down by or filters
+on, the values a closed field takes, and this deployment's bounds on one query.</p>
+<pre><code class="language-bash">curl -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; &quot;$OPENPSIRT/v1/query/catalog&quot;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Counts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>findings</code></td>
+<td>Open findings: one component at one occurrence in one build</td>
+</tr>
+<tr>
+<td><code>issues_at_components</code></td>
+<td>Open issues at components, each once however many occurrences, once in each product; by <code>release</code> or <code>opened_at</code>, a component at two versions is one</td>
+</tr>
+<tr>
+<td><code>issues</code></td>
+<td>Distinct issues with an open finding</td>
+</tr>
+<tr>
+<td><code>components</code></td>
+<td>Distinct components with an open finding</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Values</th>
+<th>Break down</th>
+<th>Filter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>severity</code></td>
+<td><code>critical</code>, <code>high</code>, <code>medium</code>, <code>low</code>; an unrated issue counts as <code>medium</code></td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>product</code></td>
+<td>Product names; one you cannot read holds nothing</td>
+<td>Yes</td>
+<td>Yes, one or several</td>
+</tr>
+<tr>
+<td><code>branch_or_tag</code></td>
+<td>Branch and tag names</td>
+<td>Beside a <code>product</code> filter naming one</td>
+<td>Beside a <code>product</code> filter naming one</td>
+</tr>
+<tr>
+<td><code>variant</code></td>
+<td>Variant names</td>
+<td>Beside a <code>product</code> filter naming one</td>
+<td>Beside a <code>product</code> filter naming one</td>
+</tr>
+<tr>
+<td><code>ecosystem</code></td>
+<td>The type a package identifier names, such as <code>deb</code>, <code>golang</code> or <code>pypi</code>; <code>none</code> without one</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>fix_state</code></td>
+<td><code>fixed</code>, <code>none</code>, <code>unscheduled</code>, <code>unknown</code>, <code>awaiting_package</code></td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>exploited</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>held</code></td>
+<td><code>true</code>, <code>false</code>: whether a person or a team holds the finding</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>release</code></td>
+<td>The product's tags; groups come in the order the tags went out</td>
+<td>Beside a <code>product</code> filter naming one</td>
+<td>Beside a <code>product</code> filter naming one</td>
+</tr>
+<tr>
+<td><code>component</code></td>
+<td>Component names: the name a component holds, or one a build stated it under, at any version; one ending in <code>*</code> is a start of names</td>
+<td>No</td>
+<td>Yes, one or several</td>
+</tr>
+</tbody>
+</table>
+<h3 id="values-left-out">Values left out<a class="headerlink" href="#values-left-out" title="Permanent link">&para;</a></h3>
+<p><code>NOT IN</code>, or <code>"exclude": true</code> on a condition, leaves the values out and keeps
+the rest. One component can hold most of an image's findings.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Left out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>severity</code> on <code>open_findings</code>, and in a count's own <code>FILTER</code> on any table</td>
+<td>The other bands</td>
+</tr>
+<tr>
+<td><code>severity</code> filtering <code>backlog</code> or <code>moves</code></td>
+<td>Refused, naming the bands to send</td>
+</tr>
+<tr>
+<td><code>exploited</code>, <code>held</code>, <code>fix_released</code>, <code>dismissed</code></td>
+<td>Refused, naming the other value</td>
+</tr>
+<tr>
+<td><code>fix_state</code>, <code>product</code>, and <code>move</code> on <code>moves</code></td>
+<td>The other values</td>
+</tr>
+<tr>
+<td><code>branch_or_tag</code>, <code>variant</code></td>
+<td>The product's other branches and tags, or variants, beside one product kept</td>
+</tr>
+<tr>
+<td><code>release</code></td>
+<td>The product's other tags; a finding on a branch is in no release</td>
+</tr>
+<tr>
+<td><code>ecosystem</code> on <code>open_findings</code></td>
+<td>The other ecosystems, <code>none</code> included</td>
+</tr>
+<tr>
+<td><code>component</code></td>
+<td>Components holding none of the names</td>
+</tr>
+<tr>
+<td><code>component</code>, <code>purl</code> and <code>ecosystem</code> on <code>backlog</code> and <code>moves</code></td>
+<td>Components none of the names or prefixes choose; one with no identifier is chosen by no prefix, so it is kept; <code>none</code> is refused</td>
+</tr>
+<tr>
+<td><code>product</code>, <code>branch_or_tag</code>, <code>variant</code> and <code>beneath</code> over time, and the code finding tables' filters</td>
+<td>Refused, naming the value or values to keep</td>
+</tr>
+</tbody>
+</table>
+<p>A product left out names no one product, so <code>branch_or_tag</code>, <code>variant</code> and
+<code>release</code> beside it are refused. Leaving out every value of a closed field is
+refused.</p>
+<h3 id="names-by-their-start">Names by their start<a class="headerlink" href="#names-by-their-start" title="Permanent link">&para;</a></h3>
+<p>A <code>component</code> or <code>purl</code> value ending in <code>*</code> chooses every name or package
+identifier starting with the text before it, kept with <code>IN</code> or left out with
+<code>NOT IN</code>. Each kernel version is a package name of its own, so one start
+covers all of them.</p>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Chooses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>component</code> <code>'linux-image-*'</code></td>
+<td>Every component whose name, or a name a build you read stated it under, starts with <code>linux-image-</code></td>
+</tr>
+<tr>
+<td><code>purl</code> <code>'pkg:deb/debian/linux-image-*'</code> on <code>backlog</code> and <code>moves</code></td>
+<td>Every package whose identifier, with the version and qualifiers cut, starts with <code>pkg:deb/debian/linux-image-</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where</td>
+<td><code>component</code> on <code>open_findings</code>, <code>backlog</code> and <code>moves</code>; <code>purl</code> on <code>backlog</code> and <code>moves</code>. The catalog marks each such field <code>wildcard</code></td>
+</tr>
+<tr>
+<td>Position</td>
+<td>The <code>*</code> stands last; one anywhere else is refused</td>
+</tr>
+<tr>
+<td>Length</td>
+<td>A <code>component</code> start holds three or more characters; a <code>purl</code> start holds <code>pkg:</code>, the type and a slash, with no version or qualifiers</td>
+</tr>
+<tr>
+<td>Capitals</td>
+<td>Ignored, as for a whole name</td>
+</tr>
+<tr>
+<td>Other characters</td>
+<td>Each matches itself: <code>%</code>, <code>_</code>, <code>#</code> and <code>\</code> are no wildcards</td>
+</tr>
+<tr>
+<td><code>chosen</code></td>
+<td>Over time, names the packages a start kept</td>
+</tr>
+</tbody>
+</table>
+<p>Everything but the kernel over twelve weeks:</p>
+<pre><code class="language-sql">SELECT as_of, COUNT(*) FROM backlog
+WHERE product = 'sonic' AND component NOT IN ('linux-image-*') EVERY as_of WEEK LAST 12 WEEKS
+</code></pre>
+<p>Release over release, the twelve latest:</p>
+<pre><code class="language-sql">SELECT release, COUNT(*) FROM open_findings WHERE product = 'sonic'
+GROUP BY release ORDER BY release DESC LIMIT 12
+</code></pre>
+<p>What is open now by the week it opened, <code>opened_at</code> divided by <code>EVERY</code>. A
+period counts what opened in it and is still open; an issue at a component is
+in the period its earliest open finding opened in, whatever version came
+later:</p>
+<pre><code class="language-sql">SELECT opened_at, severity, COUNT(*) FROM open_findings
+EVERY opened_at WEEK LAST 12 WEEKS GROUP BY severity
+</code></pre>
+<h2 id="over-time">Over time<a class="headerlink" href="#over-time" title="Permanent link">&para;</a></h2>
+<p>Four more tables answer over time. None is stored: the server works each out
+from the history when asked, <code>backlog</code> and <code>moves</code> with the burndown's rules.</p>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>One row for</th>
+<th><code>COUNT(*)</code> counts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>backlog</code></td>
+<td>Each issue at a component open at a snapshot; <code>dismissed</code> says whether a dismissal answered it</td>
+<td><code>issues_at_components</code></td>
+</tr>
+<tr>
+<td><code>moves</code></td>
+<td>Each move of an issue at a component into or out of the backlog no dismissal answers</td>
+<td><code>moves</code></td>
+</tr>
+<tr>
+<td><code>code_findings</code></td>
+<td>Each code finding not fixed at a snapshot</td>
+<td><code>code_findings</code></td>
+</tr>
+<tr>
+<td><code>code_moves</code></td>
+<td>Each code finding opened or fixed</td>
+<td><code>code_moves</code></td>
+</tr>
+</tbody>
+</table>
+<p>A query over one names <code>every</code>, which divides a time column into days, weeks
+or calendar months. Each period comes back as a row, and each value of a breakdown in it,
+with nothing in it as zero; the time column comes first.</p>
+<table>
+<thead>
+<tr>
+<th>Key of <code>every</code></th>
+<th>Holds</th>
+<th>Left out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>column</code></td>
+<td><code>as_of</code> or <code>built_at</code> on <code>backlog</code>, <code>moved_at</code> or <code>built_at</code> on <code>moves</code>, <code>opened_at</code> on <code>open_findings</code>, <code>as_of</code> on <code>code_findings</code>, <code>moved_at</code> on <code>code_moves</code></td>
+<td>Refused</td>
+</tr>
+<tr>
+<td><code>unit</code></td>
+<td><code>day</code>, <code>week</code> or <code>month</code>; a week is the seven days ending on its last day, the last one today; a month is a calendar month in UTC, this one to date; each is dated by its last day, the current one today</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td><code>since</code></td>
+<td>The day the first period starts, today or earlier; one more than 730 days back reads the last 730</td>
+<td>The day the earliest finding opened, or by <code>built_at</code> the earliest build date; on <code>code_findings</code> and <code>code_moves</code>, one of <code>since</code> and <code>last</code> is required</td>
+</tr>
+<tr>
+<td><code>last</code></td>
+<td>How many periods, the last ending today: up to 730 days, 104 weeks or 24 months; <code>LAST 12 MONTHS</code> starts on the first of the month 11 before this one</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Holds</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>as_of</code></td>
+<td>The day a <code>backlog</code> or <code>code_findings</code> row was read at; a week or a month holds its last day</td>
+<td><code>every</code></td>
+</tr>
+<tr>
+<td><code>built_at</code></td>
+<td>On <code>backlog</code>, each build as its newest upload by build date left it at the period's end, an issue counted from the later of that date and the earlier of its publication date and its first sighting here; on <code>moves</code>, the build date a move came with, or that earlier date where it is later</td>
+<td><code>every</code></td>
+</tr>
+<tr>
+<td><code>moved_at</code></td>
+<td>The day a move happened; a week or a month holds every move in it</td>
+<td><code>every</code></td>
+</tr>
+<tr>
+<td><code>severity</code></td>
+<td><code>critical</code>, <code>high</code>, <code>medium</code>, <code>low</code></td>
+<td>Break down <code>backlog</code> and <code>moves</code>; filter either as a band and every worse one: <code>["critical", "high"]</code></td>
+</tr>
+<tr>
+<td><code>fix_released</code></td>
+<td><code>true</code> where a fixed version was out</td>
+<td>Break down or filter <code>backlog</code></td>
+</tr>
+<tr>
+<td><code>dismissed</code></td>
+<td><code>true</code> where a dismissal answered the issue at the component</td>
+<td>Break down or filter <code>backlog</code></td>
+</tr>
+<tr>
+<td><code>move</code></td>
+<td><code>new</code>, <code>returned</code>, <code>fixed</code>, <code>dismissed</code>, <code>baseline</code> (a first scan's; by <code>built_at</code>, an issue published and first seen after its upload was built is <code>new</code> at the earlier of the two instead), <code>returned_after_gap</code>, <code>left_not_done</code> (out by a closure that is no progress, or out and since back; refused by <code>built_at</code>) on <code>moves</code>; <code>opened</code>, <code>fixed</code> on <code>code_moves</code></td>
+<td>Break down or filter <code>moves</code> and <code>code_moves</code></td>
+</tr>
+<tr>
+<td><code>tier</code>, <code>series</code>, <code>method</code></td>
+<td>The rule's tier, the analyzer series, the testing method</td>
+<td>Break down <code>code_findings</code>, one at a time; filter either code finding table on <code>series</code> or <code>method</code></td>
+</tr>
+<tr>
+<td><code>ecosystem</code>, <code>component</code>, <code>purl</code> on <code>backlog</code> and <code>moves</code></td>
+<td>One value or several, kept or left out; a <code>component</code> or <code>purl</code> ending in <code>*</code> is a start (§ Names by their start)</td>
+<td>Filter</td>
+</tr>
+<tr>
+<td><code>product</code>, <code>branch_or_tag</code>, <code>variant</code>, <code>beneath</code> and its refinements, and <code>component</code> and <code>component_version</code> on the code finding tables</td>
+<td>One value each</td>
+<td>Filter; the code finding tables take <code>component</code>, <code>component_version</code>, <code>beneath</code> and its refinements but <code>beneath_purl</code></td>
+</tr>
+</tbody>
+</table>
+<p>The burndown reads <code>backlog</code> with <code>dismissed = false</code>; the trend charts read it
+with no filter, every open issue at a component.</p>
+<p>What is left in one product, critical and high, by band and fix, from 1 March:</p>
+<pre><code class="language-json">{
+  &quot;from&quot;: &quot;backlog&quot;,
+  &quot;measures&quot;: [&quot;issues_at_components&quot;],
+  &quot;by&quot;: [&quot;severity&quot;, &quot;fix_released&quot;],
+  &quot;where&quot;: [
+    {&quot;field&quot;: &quot;product&quot;, &quot;values&quot;: [&quot;mine&quot;]},
+    {&quot;field&quot;: &quot;severity&quot;, &quot;values&quot;: [&quot;critical&quot;, &quot;high&quot;]},
+    {&quot;field&quot;: &quot;dismissed&quot;, &quot;values&quot;: [false]}
+  ],
+  &quot;every&quot;: {&quot;column&quot;: &quot;as_of&quot;, &quot;unit&quot;: &quot;day&quot;, &quot;since&quot;: &quot;2026-03-01&quot;}
+}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;query&quot;: {
+    &quot;from&quot;: &quot;backlog&quot;,
+    &quot;every&quot;: {&quot;column&quot;: &quot;as_of&quot;, &quot;unit&quot;: &quot;day&quot;, &quot;since&quot;: &quot;2026-03-01&quot;},
+    &quot;measures&quot;: [&quot;issues_at_components&quot;],
+    &quot;by&quot;: [&quot;severity&quot;, &quot;fix_released&quot;],
+    &quot;where&quot;: [
+      {&quot;field&quot;: &quot;product&quot;, &quot;values&quot;: [&quot;mine&quot;]},
+      {&quot;field&quot;: &quot;severity&quot;, &quot;values&quot;: [&quot;critical&quot;, &quot;high&quot;]},
+      {&quot;field&quot;: &quot;dismissed&quot;, &quot;values&quot;: [false]}
+    ]
+  },
+  &quot;columns&quot;: [
+    {&quot;name&quot;: &quot;as_of&quot;, &quot;kind&quot;: &quot;date&quot;},
+    {&quot;name&quot;: &quot;severity&quot;, &quot;kind&quot;: &quot;text&quot;},
+    {&quot;name&quot;: &quot;fix_released&quot;, &quot;kind&quot;: &quot;boolean&quot;},
+    {&quot;name&quot;: &quot;issues_at_components&quot;, &quot;kind&quot;: &quot;count&quot;}
+  ],
+  &quot;rows&quot;: [
+    [&quot;2026-03-01&quot;, &quot;critical&quot;, true, 0],
+    [&quot;2026-03-01&quot;, &quot;critical&quot;, false, 0],
+    [&quot;2026-03-01&quot;, &quot;high&quot;, true, 1],
+    [&quot;2026-03-01&quot;, &quot;high&quot;, false, 1],
+    [&quot;2026-03-01&quot;, &quot;medium&quot;, true, 0]
+  ],
+  &quot;truncated&quot;: false,
+  &quot;notes&quot;: {&quot;day_0&quot;: &quot;2026-03-01&quot;}
+}
+</code></pre>
+<p>The rows are cut here. <code>notes</code> carries the day 0 the periods start from, and
+<code>chosen</code> names the packages a <code>component</code> or <code>purl</code> filter matched. The pace
+and where it takes the backlog come from <code>PROJECT</code>, in <code>projection</code> (§ The
+answer).</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Breakdowns</td>
+<td><code>severity</code>, <code>fix_released</code> and <code>dismissed</code> on <code>backlog</code>; <code>move</code> and <code>severity</code> on <code>moves</code>; one of <code>tier</code>, <code>series</code> and <code>method</code> on <code>code_findings</code>; <code>move</code> on <code>code_moves</code></td>
+</tr>
+<tr>
+<td>By <code>built_at</code></td>
+<td><code>fix_released</code> and <code>dismissed</code> are refused, and on <code>moves</code>, <code>severity</code> and the move <code>left_not_done</code></td>
+</tr>
+<tr>
+<td>The catalog's <code>label</code> and <code>summary</code></td>
+<td>The name a screen shows <code>open_findings</code> by and one line saying what it answers, as each table states its own</td>
+</tr>
+<tr>
+<td>The catalog's <code>over_time</code></td>
+<td>The table counting what <code>open_findings</code> counts now, over time: <code>backlog</code></td>
+</tr>
+<tr>
+<td>The catalog's time columns</td>
+<td>Each states <code>lacks</code>, the fields of its table a query over it may neither break down by nor filter on</td>
+</tr>
+<tr>
+<td>The catalog's units</td>
+<td>Each unit <code>every</code> divides by, with <code>label</code> for a series by it, <code>periods</code> for a count of it, <code>most</code>, the largest <code>last</code> it takes, and <code>window</code>, the <code>last</code> a chart starts on</td>
+</tr>
+<tr>
+<td>The catalog's tables</td>
+<td>Each states <code>one_breakdown</code>, whether a query of it breaks down one way at most, and <code>windowed</code>, whether <code>every</code> names <code>since</code> or <code>last</code></td>
+</tr>
+<tr>
+<td><code>code_findings</code>, <code>code_moves</code></td>
+<td>Need a <code>since</code> or <code>last</code>. With a <code>product</code> filter, a reader of the product who does not read its security testing material is refused with 403; with none, every product whose security testing material you read is counted. <code>notes</code> carries <code>analyzer_changes</code>, each run that changed what is compared, and <code>no_longer_detected</code>, how many a comparable run did not see now</td>
+</tr>
+<tr>
+<td><code>sort</code>, <code>limit</code></td>
+<td>Refused; rows come in the order of the periods</td>
+</tr>
+<tr>
+<td>A product you cannot read</td>
+<td>No rows, as one never declared</td>
+</tr>
+<tr>
+<td>Running totals</td>
+<td>Added and done since day 0 are running sums of <code>moves</code>: add <code>new</code> and <code>returned</code>, and <code>fixed</code> and <code>dismissed</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-query-object">The query object<a class="headerlink" href="#the-query-object" title="Permanent link">&para;</a></h2>
+<pre><code class="language-json">{
+  &quot;measures&quot;: [&quot;issues&quot;],
+  &quot;by&quot;: [&quot;ecosystem&quot;, &quot;fix_state&quot;],
+  &quot;where&quot;: [
+    {&quot;field&quot;: &quot;severity&quot;, &quot;values&quot;: [&quot;critical&quot;, &quot;high&quot;]},
+    {&quot;field&quot;: &quot;product&quot;, &quot;values&quot;: [&quot;sonic&quot;]},
+    {&quot;field&quot;: &quot;branch_or_tag&quot;, &quot;values&quot;: [&quot;main&quot;]},
+    {&quot;field&quot;: &quot;variant&quot;, &quot;values&quot;: [&quot;broadcom&quot;]}
+  ],
+  &quot;sort&quot;: {&quot;by&quot;: &quot;issues&quot;, &quot;descending&quot;: true},
+  &quot;limit&quot;: 10
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Holds</th>
+<th>Left out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>measures</code></td>
+<td>One or more measure names; each becomes a column after the breakdowns</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td><code>by</code></td>
+<td>Breakdown names, in the order the columns take</td>
+<td>One row of totals</td>
+</tr>
+<tr>
+<td><code>where</code></td>
+<td>One condition per field: <code>field</code>, <code>values</code>, and <code>exclude</code>, true where the values are left out. A finding holding any value passes, or with <code>exclude</code> fails; every condition holds</td>
+<td>Nothing filtered</td>
+</tr>
+<tr>
+<td><code>sort</code></td>
+<td><code>by</code>, a breakdown or measure of the query, and <code>descending</code></td>
+<td>The first measure, most first</td>
+</tr>
+<tr>
+<td><code>limit</code></td>
+<td>The most groups answered, from 1 to the deployment's bound</td>
+<td>The bound</td>
+</tr>
+</tbody>
+</table>
+<p>A text value is a string and a boolean value is <code>true</code> or <code>false</code>. Text values
+are compared trimmed and in lower case.</p>
+<h2 id="the-query-as-text">The query as text<a class="headerlink" href="#the-query-as-text" title="Permanent link">&para;</a></h2>
+<p>The same query, written as SQL over one table: <code>open_findings</code>, one row per
+open finding you may read, or <code>backlog</code>, <code>moves</code>, <code>code_findings</code> or
+<code>code_moves</code> with an <code>EVERY</code> clause.</p>
+<pre><code class="language-sql">SELECT ecosystem, fix_state, COUNT(DISTINCT issue)
+FROM open_findings
+WHERE severity IN ('critical', 'high') AND product = 'sonic'
+  AND branch_or_tag = 'main' AND variant = 'broadcom'
+GROUP BY ecosystem, fix_state
+ORDER BY COUNT(DISTINCT issue) DESC
+LIMIT 10
+</code></pre>
+<pre><code class="language-sql">SELECT moved_at, move, COUNT(*) FROM moves WHERE product = 'sonic'
+EVERY moved_at WEEK LAST 12 WEEKS GROUP BY move
+</code></pre>
+<p>Every keyword does what it does in SQL, but a <code>component</code> or <code>purl</code> value
+ending in <code>*</code>, which is a start of names (§ Names by their start). Anything else
+SQL offers is refused, naming the character it starts at.</p>
+<table>
+<thead>
+<tr>
+<th>Text</th>
+<th>Does</th>
+<th>JSON</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT</code> columns, then aggregates</td>
+<td>The answer's columns, in that order</td>
+<td><code>by</code>, then <code>measures</code></td>
+</tr>
+<tr>
+<td><code>COUNT(*)</code></td>
+<td>Counts findings; on <code>backlog</code> issues at components, on <code>moves</code> moves, on <code>code_findings</code> code findings, on <code>code_moves</code> their moves</td>
+<td><code>findings</code>, <code>issues_at_components</code>, <code>moves</code>, <code>code_findings</code>, <code>code_moves</code></td>
+</tr>
+<tr>
+<td><code>COUNT(DISTINCT issue)</code></td>
+<td>Counts distinct issues</td>
+<td><code>issues</code></td>
+</tr>
+<tr>
+<td><code>COUNT(DISTINCT component)</code></td>
+<td>Counts distinct components</td>
+<td><code>components</code></td>
+</tr>
+<tr>
+<td><code>COUNT(DISTINCT product, issue, component)</code></td>
+<td>Counts issues at components, once in each product</td>
+<td><code>issues_at_components</code></td>
+</tr>
+<tr>
+<td><code>COUNT(*) FILTER (WHERE severity = 'high') AS high</code></td>
+<td>A filtered count: only what its own conditions keep, on top of the query's <code>WHERE</code>, in a column of its own name</td>
+<td>A count's <code>where</code> and <code>as</code></td>
+</tr>
+<tr>
+<td><code>AS name</code> after a count</td>
+<td>The count's column name: a lower-case letter, then lower-case letters, digits and underscores, 60 at most</td>
+<td>A count's <code>as</code></td>
+</tr>
+<tr>
+<td><code>PROJECT open TOWARD no_fix_yet, 0 PACE LAST 28 DAYS AS at_this_pace</code></td>
+<td>Where the pace takes one count, and the day it reaches each target; after <code>EVERY</code>. <code>PACE</code> narrows the days the pace is fitted over</td>
+<td><code>project</code></td>
+</tr>
+<tr>
+<td><code>FROM open_findings</code>, <code>FROM backlog</code>, <code>FROM moves</code>, <code>FROM code_findings</code>, <code>FROM code_moves</code></td>
+<td>The one table</td>
+<td><code>from</code></td>
+</tr>
+<tr>
+<td><code>EVERY as_of DAY</code>, <code>EVERY moved_at WEEK</code>, <code>EVERY opened_at MONTH</code></td>
+<td>Divides the time column into periods; this product's own, not SQL</td>
+<td><code>every</code></td>
+</tr>
+<tr>
+<td><code>SINCE DATE '2026-03-01'</code></td>
+<td>The first period starts that day</td>
+<td><code>every.since</code></td>
+</tr>
+<tr>
+<td><code>LAST 12 WEEKS</code></td>
+<td>The last 12 periods, in EVERY's unit: <code>DAYS</code>, <code>WEEKS</code> or <code>MONTHS</code></td>
+<td><code>every.last</code></td>
+</tr>
+<tr>
+<td><code>WHERE</code> conditions joined by <code>AND</code></td>
+<td>Keeps rows every condition holds for</td>
+<td><code>where</code></td>
+</tr>
+<tr>
+<td><code>column = 'value'</code>, <code>column IN ('a', 'b')</code></td>
+<td>Keeps rows holding the value, or one of them</td>
+<td>One condition's <code>values</code></td>
+</tr>
+<tr>
+<td><code>column NOT IN ('a', 'b')</code></td>
+<td>Keeps rows holding none of the values</td>
+<td>One condition's <code>values</code>, with <code>exclude</code></td>
+</tr>
+<tr>
+<td><code>TRUE</code>, <code>FALSE</code></td>
+<td>A boolean value</td>
+<td><code>true</code>, <code>false</code></td>
+</tr>
+<tr>
+<td><code>GROUP BY</code></td>
+<td>One group per combination of the columns; the same columns as <code>SELECT</code></td>
+<td><code>by</code></td>
+</tr>
+<tr>
+<td><code>ORDER BY</code> one column or aggregate, <code>ASC</code> or <code>DESC</code></td>
+<td>Orders the groups; <code>ASC</code> where neither is written</td>
+<td><code>sort</code></td>
+</tr>
+<tr>
+<td><code>LIMIT n</code></td>
+<td>At most n groups</td>
+<td><code>limit</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Capitals</td>
+<td>Keywords and column names match regardless of capitals</td>
+</tr>
+<tr>
+<td>Text values</td>
+<td>In single quotes; a quote inside one is written twice: <code>'it''s'</code>. No space at either end</td>
+</tr>
+<tr>
+<td><code>GROUP BY</code></td>
+<td>Names exactly the columns <code>SELECT</code> names before its aggregates</td>
+</tr>
+<tr>
+<td><code>branch_or_tag</code>, <code>variant</code></td>
+<td>Need <code>product = '…'</code> naming one product in <code>WHERE</code></td>
+</tr>
+<tr>
+<td>No <code>ORDER BY</code></td>
+<td>In release order where <code>release</code> is grouped; otherwise largest first by the first aggregate</td>
+</tr>
+<tr>
+<td>No <code>LIMIT</code></td>
+<td>Every group; a query matching more groups than the deployment's bound is refused, asking for a <code>LIMIT</code></td>
+</tr>
+<tr>
+<td>One statement</td>
+<td>One closing <code>;</code> at most</td>
+</tr>
+<tr>
+<td>Length</td>
+<td>4,096 characters at most</td>
+</tr>
+<tr>
+<td><code>EVERY</code></td>
+<td>After <code>WHERE</code>, before <code>GROUP BY</code>; its column needs no <code>GROUP BY</code>; no <code>ORDER BY</code> or <code>LIMIT</code> beside it</td>
+</tr>
+<tr>
+<td>A count's own <code>FILTER</code></td>
+<td>Names only the fields the catalog marks <code>counted</code>; a severity there keeps the bands named, or leaves them out, never a band and every worse one; a true or false field is never left out</td>
+</tr>
+<tr>
+<td>A measure counted twice</td>
+<td>Each count but one needs its own <code>AS</code></td>
+</tr>
+<tr>
+<td><code>PROJECT</code></td>
+<td>On <code>backlog</code> by <code>as_of</code> with <code>dismissed = FALSE</code> and no <code>fix_released</code> filter, or on <code>code_findings</code> by <code>as_of</code>, with no <code>GROUP BY</code>; the projected count holds no <code>FILTER</code> of its own; each target is another count or a whole number; the pace is 1 to 91 days or 1 to 13 weeks, every day the query draws where <code>PACE</code> is left out</td>
+</tr>
+</tbody>
+</table>
+<p>Not offered, each refused by name: <code>OR</code>, <code>NOT</code> anywhere but in <code>NOT IN</code>,
+comparisons other than <code>=</code>, <code>IN</code> and <code>NOT IN</code> (<code>&lt;&gt;</code>, <code>!=</code>, <code>&lt;</code>, <code>LIKE</code>,
+<code>BETWEEN</code>, <code>IS NULL</code>), <code>JOIN</code> and other tables,
+subqueries, <code>WITH</code>, <code>UNION</code>, <code>HAVING</code>, <code>OFFSET</code>, <code>SELECT *</code>, <code>AS</code> anywhere
+but after a count or a projection, functions
+other than <code>COUNT</code>, a second <code>ORDER BY</code> key, double-quoted identifiers,
+comments, and a second statement.</p>
+<h2 id="the-answer">The answer<a class="headerlink" href="#the-answer" title="Permanent link">&para;</a></h2>
+<pre><code class="language-json">{
+  &quot;query&quot;: {&quot;measures&quot;: [&quot;findings&quot;], &quot;by&quot;: [&quot;severity&quot;]},
+  &quot;columns&quot;: [{&quot;name&quot;: &quot;severity&quot;, &quot;kind&quot;: &quot;text&quot;}, {&quot;name&quot;: &quot;findings&quot;, &quot;kind&quot;: &quot;count&quot;}],
+  &quot;rows&quot;: [[&quot;high&quot;, 3], [&quot;low&quot;, 3], [&quot;critical&quot;, 1]],
+  &quot;truncated&quot;: false,
+  &quot;notes&quot;: {&quot;limit&quot;: 500}
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>columns</code></td>
+<td>Over time, the step first; the breakdowns, then the measures, each with its name, kind (<code>text</code>, <code>boolean</code>, <code>count</code> or <code>date</code>) and <code>label</code>; a breakdown with words of its own carries <code>labels</code>, one per value, such as a tag's shown name for a release</td>
+</tr>
+<tr>
+<td><code>rows</code></td>
+<td>One row per group, each value in its column's kind; a count of moves is <code>null</code> where the period holds nothing to compare against</td>
+</tr>
+<tr>
+<td><code>projection</code></td>
+<td>Where the query projects: the count projected, the line's name, the pace read (<code>days</code>, the count at their start as <code>from</code> and at their end as <code>to</code>, what moves that are no work brought in, net, as <code>marks</code>, and <code>per_day</code>, the best-fit fall a day of each day's count less the marks so far), each target with its value today and the day it is reached, and the line's points from today</td>
+</tr>
+<tr>
+<td><code>truncated</code></td>
+<td>Whether more groups matched than the limit let through</td>
+</tr>
+<tr>
+<td><code>notes.limit</code></td>
+<td>The limit in force: the one asked for, or the deployment's bound. Not over time</td>
+</tr>
+<tr>
+<td><code>query</code></td>
+<td>The query answered, as JSON members: the one its text wrote where it was sent as text</td>
+</tr>
+</tbody>
+</table>
+<p>Every response also carries a <code>$schema</code> link, left out of the examples here.</p>
+<h2 id="query-requests">Query requests<a class="headerlink" href="#query-requests" title="Permanent link">&para;</a></h2>
+<pre><code class="language-bash">curl -X POST &quot;$OPENPSIRT/v1/query&quot; \
+  -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
+  -H 'Content-Type: application/json' \
+  -d '{&quot;measures&quot;: [&quot;findings&quot;], &quot;by&quot;: [&quot;severity&quot;]}'
+</code></pre>
+<p>As text, alone in <code>text</code>:</p>
+<pre><code class="language-bash">curl -X POST &quot;$OPENPSIRT/v1/query&quot; \
+  -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
+  -H 'Content-Type: application/json' \
+  -d '{&quot;text&quot;: &quot;SELECT severity, COUNT(*) FROM open_findings GROUP BY severity&quot;}'
+</code></pre>
+<h2 id="a-file-of-the-answer">A file of the answer<a class="headerlink" href="#a-file-of-the-answer" title="Permanent link">&para;</a></h2>
+<p><code>GET /v1/query.csv</code> and <code>GET /v1/query.json</code> answer the same query as a file.
+The <code>query</code> parameter holds the query's JSON, URL-encoded, so a plain link
+fetches it; the <code>text</code> parameter holds its text instead. A link carries one of
+the two. A query past 4,096 characters is refused: send fewer filter values,
+or run its JSON with <code>POST /v1/query</code>; text is held to 4,096 characters
+wherever it is sent. The file states the query it answers, as JSON
+and as the text sent, and whether the limit cut it.</p>
+<pre><code class="language-bash">curl -G &quot;$OPENPSIRT/v1/query.csv&quot; \
+  -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
+  --data-urlencode 'query={&quot;measures&quot;: [&quot;findings&quot;], &quot;by&quot;: [&quot;severity&quot;]}' \
+  -o findings-by-severity.csv
+</code></pre>
+<p>The link that request follows:</p>
+<pre><code class="language-text">/v1/query.csv?query=%7B%22measures%22%3A%20%5B%22findings%22%5D%2C%20%22by%22%3A%20%5B%22severity%22%5D%7D
+</code></pre>
+<p>As text:</p>
+<pre><code class="language-bash">curl -G &quot;$OPENPSIRT/v1/query.csv&quot; \
+  -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
+  --data-urlencode 'text=SELECT severity, COUNT(*) FROM open_findings GROUP BY severity' \
+  -o findings-by-severity.csv
+</code></pre>
+<h2 id="the-list-behind-a-count">The list behind a count<a class="headerlink" href="#the-list-behind-a-count" title="Permanent link">&para;</a></h2>
+<p>Click a bar, point, slice or cell of a chart drawn from chart queries, or a
+count in its table, and the list behind that count opens: each move with the
+issue, component, build and run that moved it, the upload that run read, why
+it closed and which dismissal answered it; each issue at a component on the
+backlog at that snapshot; each one open now; or each code finding, with its
+rule, file and line. By build date, a move is an issue in one period's snapshot
+and not the one before, or the reverse, and an issue published and first seen
+after its build is new in the period of the earlier. A focused chart steps through its
+points with the arrow keys, and Enter opens one.</p>
+<p>Drag across days of a chart of moves, on either panel of the burndown, and the
+list explains the change: "Open fell from 140 on 2026-03-01 to 128 on
+2026-03-04 (−12)", with what left the line beside what joined it. Fixed,
+dismissed and left not done leave it; new, returned, first scans and returns
+after a gap join it. What joined less what left is the line's change, first
+scans and the rest the chart marks included, under the chart's own filters. On
+a backlog line with no moves beside it, a drag compares the two snapshots at its
+ends: what joined the later one and what left it.</p>
+<p>The list opens headed by what it counts, the filters it was counted under, and
+a link back to the chart. Above the rows, it spreads them by component, build,
+upload or rescan, severity and day, the largest first; click one to narrow the
+rows to it. The rows are grouped by component, the largest first, and a column
+every row shares is said once above them instead.</p>
+<p>A run is named with the upload it was the first to read, linked to what that
+upload changed, or as a rescan where an earlier run read the same upload. A
+run from before OpenPSIRT recorded what runs read, or whose upload failed
+after it read it, shows alone, and says so on hover.</p>
+<p><code>GET /v1/query/counted</code> answers the same list a page at a time, and
+<code>GET /v1/query/counted.csv</code> and <code>.json</code> as a file. It takes the query as
+<code>text</code> or <code>query</code>, the count's column as <code>count</code>, the period the answer writes
+as <code>from</code>, a last period of a range of moves as <code>through</code>, and each breakdown
+value of the series as <code>value</code>, <code>field:value</code>. The list's <code>count</code> is the
+chart's number for the same cell, worked out by the same computation.</p>
+<pre><code class="language-bash">curl -G &quot;$OPENPSIRT/v1/query/counted&quot; \
+  -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
+  --data-urlencode 'text=SELECT moved_at, move, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS GROUP BY move' \
+  --data-urlencode 'from=2026-03-02' \
+  --data-urlencode 'value=move:fixed'
+</code></pre>
+<p><code>change=true</code> with <code>from</code> and <code>through</code> answers the change instead: every move
+of those days, <code>moved</code> counting each kind, or on <code>backlog</code> the issues that
+joined or left the count between the two snapshots. On <code>moves</code> and <code>backlog</code>
+the answer holds <code>summaries</code>, and <code>narrow=component:&lt;key&gt;</code> keeps the rows at a
+summary's key; <code>grouped=true</code> adds the rows grouped by component.</p>
+<pre><code class="language-bash">curl -G &quot;$OPENPSIRT/v1/query/counted&quot; \
+  -H &quot;Authorization: Bearer $OPENPSIRT_TOKEN&quot; \
+  --data-urlencode 'text=SELECT moved_at, COUNT(*) FROM moves EVERY moved_at DAY LAST 30 DAYS' \
+  --data-urlencode 'change=true' \
+  --data-urlencode 'from=2026-03-02' \
+  --data-urlencode 'through=2026-03-04' \
+  --data-urlencode 'narrow=severity:critical'
+</code></pre>
+<p>A count of a code finding table needs the security testing material it counts:
+a product named whose material you do not read is refused with 403. A range of
+<code>backlog</code> without <code>change</code>, or of <code>code_findings</code>, is refused, because each
+count there is one snapshot.</p>
+<h2 id="worked-examples">Worked examples<a class="headerlink" href="#worked-examples" title="Permanent link">&para;</a></h2>
+<p>Each answer is from a small estate of two products, <code>mine</code> and <code>theirs</code>, read
+by somebody who reads every finding in <code>mine</code>. Each query is shown as JSON and
+as text; both answer the same.</p>
+<p>Open findings by severity, unfiltered:</p>
+<pre><code class="language-json">{&quot;measures&quot;: [&quot;findings&quot;], &quot;by&quot;: [&quot;severity&quot;]}
+</code></pre>
+<pre><code class="language-sql">SELECT severity, COUNT(*) FROM open_findings GROUP BY severity
+</code></pre>
+<pre><code class="language-json">{
+  &quot;query&quot;: {&quot;measures&quot;: [&quot;findings&quot;], &quot;by&quot;: [&quot;severity&quot;]},
+  &quot;columns&quot;: [{&quot;name&quot;: &quot;severity&quot;, &quot;kind&quot;: &quot;text&quot;}, {&quot;name&quot;: &quot;findings&quot;, &quot;kind&quot;: &quot;count&quot;}],
+  &quot;rows&quot;: [[&quot;high&quot;, 3], [&quot;low&quot;, 3], [&quot;critical&quot;, 1]],
+  &quot;truncated&quot;: false,
+  &quot;notes&quot;: {&quot;limit&quot;: 500}
+}
+</code></pre>
+<p>Distinct issues by ecosystem and fix state in one branch, critical and high
+only, most first, ten groups at most:</p>
+<pre><code class="language-json">{
+  &quot;measures&quot;: [&quot;issues&quot;],
+  &quot;by&quot;: [&quot;ecosystem&quot;, &quot;fix_state&quot;],
+  &quot;where&quot;: [
+    {&quot;field&quot;: &quot;severity&quot;, &quot;values&quot;: [&quot;critical&quot;, &quot;high&quot;]},
+    {&quot;field&quot;: &quot;product&quot;, &quot;values&quot;: [&quot;mine&quot;]},
+    {&quot;field&quot;: &quot;branch_or_tag&quot;, &quot;values&quot;: [&quot;master&quot;]}
+  ],
+  &quot;sort&quot;: {&quot;by&quot;: &quot;issues&quot;, &quot;descending&quot;: true},
+  &quot;limit&quot;: 10
+}
+</code></pre>
+<pre><code class="language-sql">SELECT ecosystem, fix_state, COUNT(DISTINCT issue)
+FROM open_findings
+WHERE severity IN ('critical', 'high') AND product = 'mine' AND branch_or_tag = 'master'
+GROUP BY ecosystem, fix_state
+ORDER BY COUNT(DISTINCT issue) DESC
+LIMIT 10
+</code></pre>
+<pre><code class="language-json">{
+  &quot;query&quot;: {
+    &quot;measures&quot;: [&quot;issues&quot;],
+    &quot;by&quot;: [&quot;ecosystem&quot;, &quot;fix_state&quot;],
+    &quot;where&quot;: [
+      {&quot;field&quot;: &quot;severity&quot;, &quot;values&quot;: [&quot;critical&quot;, &quot;high&quot;]},
+      {&quot;field&quot;: &quot;product&quot;, &quot;values&quot;: [&quot;mine&quot;]},
+      {&quot;field&quot;: &quot;branch_or_tag&quot;, &quot;values&quot;: [&quot;master&quot;]}
+    ],
+    &quot;sort&quot;: {&quot;by&quot;: &quot;issues&quot;, &quot;descending&quot;: true},
+    &quot;limit&quot;: 10
+  },
+  &quot;columns&quot;: [
+    {&quot;name&quot;: &quot;ecosystem&quot;, &quot;kind&quot;: &quot;text&quot;},
+    {&quot;name&quot;: &quot;fix_state&quot;, &quot;kind&quot;: &quot;text&quot;},
+    {&quot;name&quot;: &quot;issues&quot;, &quot;kind&quot;: &quot;count&quot;}
+  ],
+  &quot;rows&quot;: [[&quot;deb&quot;, &quot;fixed&quot;, 1], [&quot;golang&quot;, &quot;none&quot;, 1]],
+  &quot;truncated&quot;: false,
+  &quot;notes&quot;: {&quot;limit&quot;: 10}
+}
+</code></pre>
+<p>Components with an exploited issue, by product:</p>
+<pre><code class="language-json">{&quot;measures&quot;: [&quot;components&quot;], &quot;by&quot;: [&quot;product&quot;], &quot;where&quot;: [{&quot;field&quot;: &quot;exploited&quot;, &quot;values&quot;: [true]}]}
+</code></pre>
+<pre><code class="language-sql">SELECT product, COUNT(DISTINCT component) FROM open_findings WHERE exploited = TRUE GROUP BY product
+</code></pre>
+<pre><code class="language-json">{
+  &quot;query&quot;: {&quot;measures&quot;: [&quot;components&quot;], &quot;by&quot;: [&quot;product&quot;], &quot;where&quot;: [{&quot;field&quot;: &quot;exploited&quot;, &quot;values&quot;: [true]}]},
+  &quot;columns&quot;: [{&quot;name&quot;: &quot;product&quot;, &quot;kind&quot;: &quot;text&quot;}, {&quot;name&quot;: &quot;components&quot;, &quot;kind&quot;: &quot;count&quot;}],
+  &quot;rows&quot;: [[&quot;mine&quot;, 1]],
+  &quot;truncated&quot;: false,
+  &quot;notes&quot;: {&quot;limit&quot;: 500}
+}
+</code></pre>
+<h3 id="the-burndown">The burndown<a class="headerlink" href="#the-burndown" title="Permanent link">&para;</a></h3>
+<p>The Findings burndown sheet is two queries and a display, and opens whole in
+the chart builder. The first is what is open each day since day 0, by band and
+with no fix yet, projected at its best-fit pace over every day drawn:</p>
+<pre><code class="language-sql">SELECT as_of, COUNT(*) AS open,
+       COUNT(*) FILTER (WHERE severity = 'critical') AS critical,
+       COUNT(*) FILTER (WHERE severity = 'high') AS high,
+       COUNT(*) FILTER (WHERE severity = 'medium') AS medium,
+       COUNT(*) FILTER (WHERE severity = 'low') AS low,
+       COUNT(*) FILTER (WHERE fix_released = FALSE) AS no_fix_yet
+FROM backlog WHERE product = 'mine' AND dismissed = FALSE
+EVERY as_of DAY SINCE DATE '2026-11-01'
+PROJECT open TOWARD no_fix_yet, 0 AS at_this_pace
+</code></pre>
+<p>The second is each day's moves, one filtered count a move, with what was added
+and what was done:</p>
+<pre><code class="language-sql">SELECT moved_at,
+       COUNT(*) FILTER (WHERE move = 'new') AS new,
+       COUNT(*) FILTER (WHERE move = 'returned') AS returned,
+       COUNT(*) FILTER (WHERE move = 'fixed') AS fixed,
+       COUNT(*) FILTER (WHERE move = 'dismissed') AS dismissed,
+       COUNT(*) FILTER (WHERE move = 'baseline') AS first_scan,
+       COUNT(*) FILTER (WHERE move = 'returned_after_gap') AS returned_after_a_gap,
+       COUNT(*) FILTER (WHERE move = 'left_not_done') AS left_not_done,
+       COUNT(*) FILTER (WHERE move IN ('new', 'returned')) AS added,
+       COUNT(*) FILTER (WHERE move IN ('fixed', 'dismissed')) AS done
+FROM moves WHERE product = 'mine'
+EVERY moved_at DAY SINCE DATE '2026-11-01'
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Drawn</th>
+<th>From</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open, each band, No fix yet</td>
+<td>The first query's columns, each named by its <code>AS</code> made readable</td>
+</tr>
+<tr>
+<td>At this pace, dotted</td>
+<td>The first answer's <code>projection.points</code>; the line runs to <code>no_fix_yet</code> and stops there</td>
+</tr>
+<tr>
+<td>The pace</td>
+<td>The best-fit rate the line falls over every day drawn, a least-squares slope, with first scans, returns after a gap, departures left not done and the returns they pair with taken out, so one day's batch does not swing it</td>
+</tr>
+<tr>
+<td>The day the floor is reached</td>
+<td><code>projection.targets[0].reached_on</code></td>
+</tr>
+<tr>
+<td>New and returned above a zero line, fixed and dismissed below it</td>
+<td>The second query's columns, the display setting fixed and dismissed below zero</td>
+</tr>
+<tr>
+<td>First scan, Returned after a gap and Left not done as dashed rules</td>
+<td>The display marking <code>first_scan</code>, <code>returned_after_a_gap</code> and <code>left_not_done</code></td>
+</tr>
+<tr>
+<td>Added and done since day 0</td>
+<td>The display drawing <code>added</code> and <code>done</code> as running totals in a third panel</td>
+</tr>
+</tbody>
+</table>
+<p>Turning "Stop at no fix" off sends the first query with <code>TOWARD 0</code> alone.</p>
+<h2 id="refusals">Refusals<a class="headerlink" href="#refusals" title="Permanent link">&para;</a></h2>
+<p>A query the server cannot answer is refused with 422, naming the first thing
+wrong and what to send instead. Every refusal comes before anything is read,
+except text without <code>LIMIT</code> matching too many groups. A query sent as text is
+refused for the same mistakes as the JSON it writes, and for the rules of the
+syntax.</p>
+<table>
+<thead>
+<tr>
+<th>Refused</th>
+<th>Send instead</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No measure</td>
+<td>At least one measure the catalog lists</td>
+</tr>
+<tr>
+<td>A measure, breakdown, filter or sort key the catalog does not hold</td>
+<td>One the catalog lists; the refusal names them</td>
+</tr>
+<tr>
+<td>A measure or breakdown named twice</td>
+<td>Each once</td>
+</tr>
+<tr>
+<td>A breakdown a measure does not support</td>
+<td>One of the breakdowns the catalog lists for that measure</td>
+</tr>
+<tr>
+<td>More breakdowns than the deployment allows</td>
+<td>Fewer; the catalog states the bound</td>
+</tr>
+<tr>
+<td>A breakdown or filter on <code>branch_or_tag</code> or <code>variant</code> without a <code>product</code> filter naming exactly one</td>
+<td>A condition on <code>product</code> naming one product</td>
+</tr>
+<tr>
+<td>A <code>product</code>, <code>branch_or_tag</code> or <code>variant</code> key beside <code>measures</code></td>
+<td>A condition on that field in <code>where</code></td>
+</tr>
+<tr>
+<td>A field filtered twice</td>
+<td>Its values in one condition</td>
+</tr>
+<tr>
+<td>A condition with no values, or more than the deployment allows</td>
+<td>At least one, and no more than the catalog's <code>filter_values</code></td>
+</tr>
+<tr>
+<td>A value named twice in one condition</td>
+<td>Each once</td>
+</tr>
+<tr>
+<td>Text for a boolean field, or anything but text for a text field</td>
+<td><code>true</code> or <code>false</code>, or a string</td>
+</tr>
+<tr>
+<td>A value outside a closed field's values</td>
+<td>One of the values the catalog lists</td>
+</tr>
+<tr>
+<td>An ecosystem not spelled as a package type</td>
+<td>A letter, then letters, digits, dots, pluses or dashes, or <code>none</code></td>
+</tr>
+<tr>
+<td>A sort key that is none of the query's breakdowns or measures</td>
+<td>One of them</td>
+</tr>
+<tr>
+<td>A limit below 1 or above the deployment's bound</td>
+<td>A limit in that range, or none</td>
+</tr>
+<tr>
+<td>A file link with no <code>query</code> or <code>text</code>, malformed JSON, an unknown key, or two JSON values</td>
+<td>One JSON object, URL-encoded, in <code>query</code>, or the text in <code>text</code></td>
+</tr>
+<tr>
+<td>A file link carrying both <code>query</code> and <code>text</code></td>
+<td>One of them</td>
+</tr>
+<tr>
+<td>A file link whose query is longer than 4,096 characters</td>
+<td>Fewer filter values, or <code>POST /v1/query</code></td>
+</tr>
+<tr>
+<td>Text the syntax does not offer, a string left open, or a token out of place</td>
+<td>What the refusal names at its character, counted from one</td>
+</tr>
+<tr>
+<td>Text with a column selected and not grouped by, or grouped by and not selected</td>
+<td>The same columns in <code>SELECT</code> and <code>GROUP BY</code></td>
+</tr>
+<tr>
+<td>Text without <code>LIMIT</code> matching more groups than the deployment's bound</td>
+<td>A <code>LIMIT</code>, or narrower conditions</td>
+</tr>
+<tr>
+<td>Text longer than 4,096 characters</td>
+<td>Fewer filter values</td>
+</tr>
+<tr>
+<td><code>text</code> beside <code>measures</code> or another key of the object</td>
+<td>The text alone, or the object without it</td>
+</tr>
+<tr>
+<td><code>backlog</code>, <code>moves</code>, <code>code_findings</code> or <code>code_moves</code> without <code>every</code>, or <code>every</code> on <code>open_findings</code> naming anything but <code>opened_at</code></td>
+<td><code>every</code> on those tables, or <code>opened_at</code></td>
+</tr>
+<tr>
+<td>A column <code>every</code> does not divide, a unit other than <code>day</code>, <code>week</code> or <code>month</code>, or <code>since</code> beside <code>last</code></td>
+<td>The table's time column, <code>day</code>, <code>week</code> or <code>month</code>, one bound</td>
+</tr>
+<tr>
+<td>A field its time column does not offer, such as <code>dismissed</code> by <code>built_at</code></td>
+<td>The field left out, or the other time column</td>
+</tr>
+<tr>
+<td><code>code_findings</code> or <code>code_moves</code> without <code>since</code> or <code>last</code>, <code>code_findings</code> broken down two ways, <code>code_moves</code> broken down by anything but <code>move</code>, or <code>beneath</code> on either with no product</td>
+<td>What the refusal names</td>
+</tr>
+<tr>
+<td>A severity filter over time that skips a band</td>
+<td>Every band from <code>critical</code> down to the least kept</td>
+</tr>
+<tr>
+<td>Values left out of a field that only keeps</td>
+<td>What the refusal names: the other value, the bands or values to keep, or the one value</td>
+</tr>
+<tr>
+<td>Every value of a closed field left out</td>
+<td>Fewer values left out</td>
+</tr>
+<tr>
+<td>A <code>*</code> before the end of a <code>component</code> or <code>purl</code> value, a <code>component</code> start under three characters, a <code>purl</code> start without <code>pkg:</code>, a type and a slash or with a version or qualifiers, or a <code>*</code> in <code>component</code> on a code finding table</td>
+<td>A start such as <code>'linux-image-*'</code> or <code>'pkg:deb/debian/linux-image-*'</code>, or the whole source package name</td>
+</tr>
+<tr>
+<td>A breakdown over time the table does not offer, <code>sort</code> or <code>limit</code> over time, <code>opened_at</code> included</td>
+<td>The table's breakdowns; rows come in period order</td>
+</tr>
+<tr>
+<td><code>COUNT(DISTINCT …)</code> on <code>backlog</code>, <code>moves</code>, <code>code_findings</code> or <code>code_moves</code></td>
+<td><code>COUNT(*)</code></td>
+</tr>
+<tr>
+<td>A count's own <code>FILTER</code> on a field the catalog does not mark <code>counted</code>, or on a field its time column does not offer</td>
+<td>A field the catalog marks <code>counted</code>, or the condition moved to the query's <code>WHERE</code></td>
+</tr>
+<tr>
+<td>An <code>AS</code> that is not a lower-case name, repeats a column of the table or another count's name, or a measure counted twice without names</td>
+<td>A name of lower-case letters, digits and underscores, once in the answer</td>
+</tr>
+<tr>
+<td><code>PROJECT</code> on <code>moves</code> or <code>code_moves</code></td>
+<td><code>backlog</code> or <code>code_findings</code>, which hold a level</td>
+</tr>
+<tr>
+<td><code>PROJECT</code> by <code>built_at</code>, or on <code>open_findings</code></td>
+<td><code>FROM backlog EVERY as_of DAY</code></td>
+</tr>
+<tr>
+<td><code>PROJECT</code> beside <code>GROUP BY</code></td>
+<td>One line: each part counted with a <code>FILTER (WHERE …)</code> of its own</td>
+</tr>
+<tr>
+<td><code>PROJECT</code> of a count with its own <code>FILTER</code></td>
+<td>Its conditions moved to the query's <code>WHERE</code></td>
+</tr>
+<tr>
+<td><code>PROJECT</code> on <code>backlog</code> without <code>dismissed = FALSE</code>, or with a <code>fix_released</code> filter</td>
+<td><code>dismissed = FALSE</code>, and the <code>fix_released</code> side named as a target</td>
+</tr>
+<tr>
+<td>No target, a target named twice, a negative number, the projected count as its own target, or a name that is no count</td>
+<td>A count of the query or a whole number</td>
+</tr>
+<tr>
+<td>A pace past 91 days or 13 weeks, below one, or in months</td>
+<td>A pace in that range</td>
+</tr>
+<tr>
+<td><code>code_releases</code> without a <code>product</code> condition naming one, without <code>GROUP BY release</code> first, or with <code>EVERY</code> or <code>PROJECT</code></td>
+<td>One product, <code>release</code> as the first breakdown, and neither</td>
+</tr>
+<tr>
+<td>A <code>code_releases</code> count naming several states, or a state beside a tier breakdown</td>
+<td>One state a count, or the tiers without states</td>
+</tr>
+<tr>
+<td><code>LIMIT</code> on <code>code_releases</code> below 1 or above 50</td>
+<td>A limit in that range, or none for the newest 12</td>
+</tr>
+</tbody>
+</table>
+<p>A product you cannot read holds nothing for you: naming it answers exactly as
+naming one never declared: zero, or no groups. A pipeline's key is refused with 403.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
