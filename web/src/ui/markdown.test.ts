@@ -1,7 +1,8 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import DOMPurify from "dompurify";
 import { render } from "./markdown";
 import shared from "../../../testdata/xss-corpus.json";
 
@@ -198,6 +199,15 @@ describe("the renderer", () => {
     expect(out).toContain("<strong>");
     expect(out).toContain("<code>");
     expect(out).toContain("<li>");
+  });
+
+  it("renders nothing where the sanitizer returns no fragment", () => {
+    const sanitize = vi.spyOn(DOMPurify, "sanitize").mockReturnValue(null as never);
+    try {
+      expect(render("<img src=x onerror=alert(1)> and **bold**")).toBe("");
+    } finally {
+      sanitize.mockRestore();
+    }
   });
 });
 

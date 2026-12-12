@@ -371,6 +371,9 @@ export function render(source: string): string {
     // tag it was not thinking about.
     RETURN_DOM_FRAGMENT: true,
   });
+  // No fragment is the sanitizer finding no body to build one in, and the
+  // unsanitized source is never the fallback.
+  if (!clean) return "";
   autolink(clean);
   const holder = document.createElement("div");
   holder.append(clean);
