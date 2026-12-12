@@ -20,7 +20,7 @@ import (
 func TestEveryIssueBackAfterDayZeroIsAReturnHoweverManyTheWindowHolds(t *testing.T) {
 	const back, fresh = 1200, 3
 	each(t, func(t *testing.T, f *fixture) {
-		finding.PresentBeforeAtMost(t, database.BatchSize)
+		f.store.PresentBeforeAtMost(database.BatchSize)
 		var before, after []finding.Reported
 		for i := range back {
 			before = append(before, found(fmt.Sprintf("CVE-2026-%05d", i), libnl))

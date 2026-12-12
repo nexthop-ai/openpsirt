@@ -617,6 +617,14 @@ type Store struct {
 	// starts, or zero for the shipped number. Carried on the store so a test can
 	// bring it down to a fixture's few findings a build.
 	chunkRows int64
+	// presentBeforeIssues is how many issues one read of the closures before a
+	// trend's window names, or zero for the shipped number. Carried on the
+	// store so a test can bring it down to a fixture's few hundred issues.
+	presentBeforeIssues int
+	// askClosing has remediation ask the issues closing in a narrowed scope as
+	// a subquery whatever their number. Carried on the store so a test reaches
+	// the subquery with a fixture's one issue.
+	askClosing bool
 	// draws is the source the identifiers this store issues are drawn from,
 	// or nothing for the unguessable one. Carried on the store so a test can
 	// fix the sequence a collision is drawn again from.

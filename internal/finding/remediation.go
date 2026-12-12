@@ -130,7 +130,7 @@ func timed() (string, []any) {
 // past it, the issues are asked as a subquery. MySQL gives up range access
 // for a whole statement once its list of ranges passes the optimizer's
 // memory bound, at about 2,000 values, and reads the table.
-var mostClosingListed = 1_000
+const mostClosingListed = 1_000
 
 // resolved keeps only what counts as an issue actually going away.
 //
@@ -255,7 +255,7 @@ func (s *Store) Remediation(ctx context.Context, subject access.Subject, scope S
 		if err := closing.Scan(ctx, &ids); err != nil {
 			return nil, fmt.Errorf("read the issues closing in scope: %w", err)
 		}
-		if len(ids) <= mostClosingListed {
+		if len(ids) <= mostClosingListed && !s.askClosing {
 			// An empty list is written as NULL, which matches nothing.
 			closingIn = func(q *bun.SelectQuery) *bun.SelectQuery {
 				return q.Where(`"f"."vulnerability_id" IN (?)`, bun.List(ids))

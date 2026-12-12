@@ -102,21 +102,14 @@ func StatedAs(ctx context.Context, db bun.IDB, products []int64, all bool,
 // few findings a build spans several chunks.
 func (s *Store) ChunkRows(n int64) { s.chunkRows = n }
 
-// ListClosingAtMost bounds the issues closing in a scope that remediation binds
-// as a list, until the test ends, so a test reaches the subquery past it.
-func ListClosingAtMost(t interface{ Cleanup(func()) }, n int) {
-	was := mostClosingListed
-	mostClosingListed = n
-	t.Cleanup(func() { mostClosingListed = was })
-}
+// AskClosing has remediation ask the issues closing in a narrowed scope as a
+// subquery whatever their number, so a test reaches the subquery past the
+// bound on a list.
+func (s *Store) AskClosing() { s.askClosing = true }
 
 // PresentBeforeAtMost bounds how many issues one read of the closures before a
-// window names, until the test ends, so a test reaches the read after the first.
-func PresentBeforeAtMost(t interface{ Cleanup(func()) }, n int) {
-	was := presentBeforeIssues
-	presentBeforeIssues = n
-	t.Cleanup(func() { presentBeforeIssues = was })
-}
+// window names, so a test reaches the read after the first.
+func (s *Store) PresentBeforeAtMost(n int) { s.presentBeforeIssues = n }
 
 // PackageToTake is the fix an occurrence a package installed has to take, for
 // the test of how an epoch the producer left out is read.
