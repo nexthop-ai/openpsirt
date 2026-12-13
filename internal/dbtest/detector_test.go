@@ -24,11 +24,16 @@ const racyChildEnv = "OPENPSIRT_TEST_RACY_CHILD"
 
 // The race pass leaves the SQLite engine's translated C and its C library
 // uninstrumented, and nothing else. A race between this package's code and the
-// standard library's database layer is still reported: database/sql writes a
-// scanned value into a variable this test reads on another goroutine, and the
-// child process running that race is expected to print the detector's report
-// naming both sides. A pattern widened past the SQLite engine's packages
-// leaves one side or both uninstrumented, and the report never comes.
+// database layer is still reported: the database layer writes a scanned value
+// into a variable this test reads on another goroutine, and the child process
+// running that race is expected to print the detector's report naming both
+// sides. A pattern widened past the SQLite engine's packages leaves one side
+// or both uninstrumented, and the report never comes.
+//
+// The write is database/sql's convertAssign, or the driver's ScanColumn where
+// the driver scans a column into the destination itself, which database/sql
+// asks of a driver before converting. Either frame is the database layer's
+// side of the race.
 //
 // Verified by widening the pattern to every package: the child then exits
 // cleanly and this test fails.
@@ -47,12 +52,15 @@ func TestARaceBetweenOurCodeAndTheDatabaseLayerIsReported(t *testing.T) {
 	}
 	for _, want := range []string{
 		"WARNING: DATA RACE",
-		"database/sql.convertAssign",
 		"dbtest_test.raceAcrossAQuery",
 	} {
 		if !strings.Contains(report, want) {
 			t.Errorf("the child's output does not contain %q:\n%s", want, report)
 		}
+	}
+	if !strings.Contains(report, "database/sql.convertAssign") &&
+		!strings.Contains(report, "modernc.org/sqlite.(*rows).ScanColumn") {
+		t.Errorf("the child's report names no write in the database layer:\n%s", report)
 	}
 }
 
