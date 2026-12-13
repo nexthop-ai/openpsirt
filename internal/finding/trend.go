@@ -687,9 +687,13 @@ func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within
 			issues = append(issues, p.vulnerability)
 		}
 	}
+	per := presentBeforeIssues
+	if s.presentBeforeIssues > 0 {
+		per = s.presentBeforeIssues
+	}
 	out := map[trendKey]*trendRow{}
-	for start := 0; start < len(issues); start += presentBeforeIssues {
-		chunk := issues[start:min(start+presentBeforeIssues, len(issues))]
+	for start := 0; start < len(issues); start += per {
+		chunk := issues[start:min(start+per, len(issues))]
 		q := s.db.NewSelect().
 			TableExpr(`"finding" AS "f"`).
 			Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
@@ -728,7 +732,7 @@ func (s *Store) presentBefore(ctx context.Context, narrow trendNarrowing, within
 // presentBeforeIssues is how many issues one read of the closures before a
 // window names. A list of 10,000 identifiers is about 100 KB of statement,
 // far inside the smallest cap database.BatchSize describes.
-var presentBeforeIssues = 20 * database.BatchSize
+const presentBeforeIssues = 20 * database.BatchSize
 
 // lastClosure is the row of an issue at a component that closed last at or
 // before a moment, among those read in the window and the one closed before

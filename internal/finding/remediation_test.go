@@ -320,7 +320,7 @@ func TestAnIssueOpenOnlyOutsideTheScopeIsFixedInIt(t *testing.T) {
 		for _, listed := range []bool{true, false} {
 			if !listed {
 				// Past the bound, the issues closing are asked as a subquery.
-				finding.ListClosingAtMost(t, 0)
+				f.store.AskClosing()
 			}
 			got, err := f.store.Remediation(ctx, who, f.wholeProduct(), now.Add(-7*24*time.Hour), time.Time{})
 			if err != nil {
