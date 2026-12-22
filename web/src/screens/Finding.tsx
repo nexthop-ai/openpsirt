@@ -13,6 +13,7 @@ import {
 import { Assess } from "./FindingAssess";
 import { Disclose } from "./FindingDisclose";
 import { Incident } from "./FindingIncident";
+import { NameMatch } from "./FindingNames";
 import { SourceMatch } from "./FindingSource";
 import { Notes } from "./FindingNotes";
 import {
@@ -691,6 +692,14 @@ export function Finding() {
           version={it.version}
           inData={it.matched_in}
           range={it.matched_range}
+        />
+
+        <NameMatch
+          product={product}
+          vulnerability={vulnerability}
+          component={it.component ?? ""}
+          names={it.matched_names}
+          mayTriage={!!here?.may_triage}
         />
 
         <SourceMatch

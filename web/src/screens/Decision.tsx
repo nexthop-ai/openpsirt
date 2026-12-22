@@ -37,6 +37,7 @@ import { allFindingsAt, decisionAt, findingOf } from "../app/routes";
 import { issuesIn, toggled } from "./outliers";
 import { stripeOf } from "../ui/stripe";
 import { OutlierRows } from "../ui/OutlierRows";
+import { ruleTitle, standingRule } from "../ui/standing";
 
 // One decision as the server answers it.
 type Detail = Body<"DecisionDetail">;
@@ -83,17 +84,19 @@ export function Decision({ who }: { who: Who }) {
     !it.security_testing || !!(here?.triages_security_testing || here?.agrees_security_testing);
   const links = !it.security_testing || !!here?.triages_security_testing;
 
+  const rule = standingRule(it.decision.kind, it.source);
+
   return (
     <>
       <div className="screen-head">
         {/* A decision over many issues is named by what it is about — the
-            component, or the rule a correction by source paths is — because
+            component, or the rule a standing correction is — because
             heading it with one of the twelve reads as a decision about that
             one. */}
         <h2>
           <span className="id">
-            {it.decision.kind === "source" && it.source
-              ? `${it.source.package} through ${it.source.source}`
+            {rule
+              ? ruleTitle(rule)
               : it.issues > 1
                 ? (it.finding?.component ?? it.occurrence.vulnerability)
                 : it.occurrence.vulnerability}
@@ -147,6 +150,7 @@ function Argument({
   links: boolean;
   onChanged: () => void;
 }) {
+  const rule = standingRule(decision.decision.kind, decision.source);
   const bulk = decision.issues > 1;
   return (
     <div
@@ -200,15 +204,25 @@ function Argument({
             {!decision.argument.scope && <span className="hint">from the reason</span>}
           </div>
         )}
-        {decision.source && (
+        {rule?.by === "source" && (
           <div>
             <span className="l">Built from</span>
             <span className="v mono" title="Paths within the source the package is built from">
-              {(decision.source.paths ?? []).join(", ")}
+              {(rule.paths ?? []).join(", ")}
             </span>
-            <span className="hint">
-              {decision.source.package} through {decision.source.source}, files outside only
+            <span className="hint">{ruleTitle(rule)}, files outside only</span>
+          </div>
+        )}
+        {rule?.by === "name" && (
+          <div>
+            <span className="l">Different product</span>
+            <span
+              className="v mono"
+              title="Another name the vulnerability database is searched for"
+            >
+              {rule.source}
             </span>
+            <span className="hint">{rule.package} matched under this name alone</span>
           </div>
         )}
         {decision.argument.fixed_version && (
@@ -288,7 +302,7 @@ function Argument({
       </div>
       {/* A correction by source paths is stored against one issue it answers,
           and that issue is not what was proposed. */}
-      {decision.finding && decision.decision.kind !== "source" && (
+      {decision.finding && !rule && (
         <p className="hint" style={{ margin: "10px 0 0" }}>
           {decision.finding.severity && <Severity word={decision.finding.severity} />}{" "}
           <Exploited when={decision.finding.exploited} /> in{" "}

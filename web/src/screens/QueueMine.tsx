@@ -16,6 +16,7 @@ import { Wide } from "../ui/Wide";
 import { decisionAt, findingOf } from "../app/routes";
 import { issuesIn, toggled } from "./outliers";
 import { OutlierRows } from "../ui/OutlierRows";
+import { ruleMark, ruleTitle, standingRule } from "../ui/standing";
 
 // The fate of what you proposed.
 //
@@ -85,9 +86,9 @@ function Mine({ row }: { row: Body<"BecameBody"> }) {
   const [because, setBecause] = useState("");
   const outliers = row.outliers;
   const decisionId = row.decision?.id ?? 0;
-  // A correction by source paths is stored against one issue it answers; the
+  // A standing correction is stored against one issue it answers; the
   // row names the rule and opens it, and nothing read from that one issue.
-  const rule = row.decision?.kind === "source" ? row.source : undefined;
+  const rule = standingRule(row.decision?.kind, row.source);
 
   return (
     <>
@@ -98,9 +99,9 @@ function Mine({ row }: { row: Body<"BecameBody"> }) {
         <td>
           {rule ? (
             <>
-              <span className="bulkmark">By source paths</span>{" "}
+              <span className="bulkmark">{ruleMark(rule)}</span>{" "}
               <Link to={decisionAt(decisionId)} className="id" title="Open the rule">
-                {rule.paths?.join(", ")}
+                {rule.by === "name" ? rule.source : rule.paths?.join(", ")}
               </Link>
             </>
           ) : row.finding ? (
@@ -112,9 +113,7 @@ function Mine({ row }: { row: Body<"BecameBody"> }) {
           )}{" "}
           <Because code={row.decision_occurrence?.justification} />
         </td>
-        <td className="id">
-          {rule ? `${rule.package} through ${rule.source}` : (row.finding?.component ?? "—")}
-        </td>
+        <td className="id">{rule ? ruleTitle(rule) : (row.finding?.component ?? "—")}</td>
         <td className="hint">
           {row.occurrence?.product_name || row.occurrence?.product}
           {!rule && row.finding?.branch_or_tag && (

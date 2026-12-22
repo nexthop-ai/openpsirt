@@ -202,19 +202,24 @@ export function Standing({
             )}
           </div>
         )}
-        {/* What a correction by source paths answered this on: the files the
-            record listed then, none under the package's paths. */}
-        {(decision.answered_on ?? []).length > 0 && (
+        {/* What a standing correction answered this on: the files the record
+            listed then, none under the package's paths, or for one by name the
+            match alone. */}
+        {((decision.answered_on ?? []).length > 0 || decision.recanted) && (
           <div>
             <span className="l">Answered on</span>
-            <span className="v mono" title="Files the CVE record listed, all outside the paths">
-              {(decision.answered_on ?? []).join(", ")}
-            </span>
+            {(decision.answered_on ?? []).length > 0 ? (
+              <span className="v mono" title="Files the CVE record listed, all outside the paths">
+                {(decision.answered_on ?? []).join(", ")}
+              </span>
+            ) : (
+              <span className="v">the name matched</span>
+            )}
             {decision.recanted && (
               <span className="hint">
                 withdrawn:{" "}
                 {decision.recanted_by === "match"
-                  ? "matched other than through the source"
+                  ? "matched another way"
                   : decision.recanted_by === "incident"
                     ? "incident recorded"
                     : (decision.recanted_on ?? []).length > 0

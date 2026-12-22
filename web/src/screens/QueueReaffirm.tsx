@@ -35,7 +35,7 @@ export function whyLapsed(
   const why: string[] = [];
   if (row.code_moved) why.push("Code moved");
   if (row.source_withdrawn === "record") why.push("Record no longer bears out the paths");
-  if (row.source_withdrawn === "match") why.push("Matched other than through the source");
+  if (row.source_withdrawn === "match") why.push("Matched another way");
   if (row.source_withdrawn === "incident") why.push("Incident recorded");
   if (row.rated_worse) {
     why.push(row.now ? `Rated worse: ${row.was || "unrated"} → ${row.now}` : "Rated worse");
