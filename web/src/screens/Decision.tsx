@@ -300,7 +300,7 @@ function Argument({
           <Ended key={part.state} decisionId={decision.decision.id} part={part} />
         ))}
       </div>
-      {/* A correction by source paths is stored against one issue it answers,
+      {/* A standing correction is stored against one issue it answers,
           and that issue is not what was proposed. */}
       {decision.finding && !rule && (
         <p className="hint" style={{ margin: "10px 0 0" }}>

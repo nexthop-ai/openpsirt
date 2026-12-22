@@ -526,8 +526,13 @@ type Reported struct {
 	MatchedThrough string
 	// MatchedNames is the other names of the component's product this was
 	// matched under, one a line in byte order, each a CPE's vendor and
-	// product. Empty where its own name was enough.
+	// product, its part in front where the two are the component's own. Empty
+	// where its own name was enough.
 	MatchedNames string
+	// MatchedUnder is every other name this was matched under, written the
+	// same way, whether or not its own name matched too. It is what the
+	// issue's record is read under, and is never stored.
+	MatchedUnder string
 	// Unaffected is the CVE record lines stating that the component's
 	// upstream release is not affected, as JSON, where a record says so.
 	// Present means the run closes the finding rather than opening it.

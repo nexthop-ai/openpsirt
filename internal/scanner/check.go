@@ -107,13 +107,15 @@ func (r *Runner) checkOne(ctx context.Context, reference string) (*Checking, *wa
 	var result Result
 	if len(components) > 0 {
 		var inventory bytes.Buffer
-		if err := sbom.WriteInventory(&inventory, components); err != nil {
+		left, err := sbom.WriteInventory(&inventory, components)
+		if err != nil {
 			return nil, nil, err
 		}
 		if result, err = r.scanner.Scan(ctx, &inventory); err != nil {
 			return nil, nil, err
 		}
 		result.Reported = folded(result.Reported)
+		result.Caution = cautioned(left, result.Caution)
 	}
 	owed := replaced.ReplacedAt.Add(settle)
 	if dated := finding.DataDate(result.DatabaseVersion, time.Now()); dated.Before(owed) {

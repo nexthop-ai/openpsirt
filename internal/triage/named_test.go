@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/triage"
 )
 
@@ -186,6 +187,36 @@ func TestAnAnswerMatchedUnderAnotherNameSinceIsWithdrawn(t *testing.T) {
 			if got := f.rowOf(t, rows[name].ID); got.State != want {
 				t.Errorf("issue %d is %q, want %q", name, got.State, want)
 			}
+		}
+	})
+}
+
+// A flaw a person recorded in another build was matched under no name, so it
+// neither withdraws the answer nor stops one being given.
+func TestARecordedFlawLeavesACorrectionByNameStanding(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		w := f.curlWorld(t)
+		record := func(in build, issue int64) {
+			t.Helper()
+			id := f.throughSource(t, in, issue, w.curl, placeOfCurl, "", access.Public)
+			if _, err := f.db.DB.NewUpdate().Table("finding").Set(`"kind" = ?`, finding.Entered).
+				Where(`"id" = ?`, id).Exec(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		elsewhere := f.build(t, f.product, "2026.12")
+		record(elsewhere, w.alsoWrong)
+		_, rows := f.agreedCurl(t)
+		if _, answered := rows[w.alsoWrong]; !answered {
+			t.Error("an issue also recorded by hand in another build was not answered")
+		}
+		record(elsewhere, w.wrong)
+		pass, err := f.store.AnswerBySource(t.Context(), elsewhere.build)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := f.rowOf(t, rows[w.wrong].ID); pass.Withdrawn.Rows != 0 || got.State != triage.Approved {
+			t.Errorf("a flaw recorded by hand withdrew %d answers, leaving this one %q", pass.Withdrawn.Rows, got.State)
 		}
 	})
 }

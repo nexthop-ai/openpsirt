@@ -2390,6 +2390,9 @@ components:
         at:
           description: When the check finished
           type: string
+        caution:
+          description: A qualification on what the check found, as on a scan
+          type: string
         found_after_fixed:
           description: Findings the check recorded, each published after the inventory was last scanned and gone from its replacement, so recorded closed. Absent where you may read none of its findings
           format: int64
@@ -3559,7 +3562,7 @@ components:
             - vulnerable_code_not_present
           type: string
         name:
-          description: The other name it is matched under, as vendor:product, such as haxx:curl
+          description: The other name it is matched under, as a finding's matched_names states it, such as haxx:curl
           maxLength: 191
           minLength: 1
           type: string
@@ -5679,7 +5682,7 @@ components:
           description: The body of vulnerability data that answered, as the scanner names it — an ecosystem's own advisories against the national database's identifiers
           type: string
         matched_names:
-          description: The other names the component's product is filed under in the National Vulnerability Database that the scanner matched this under, each as vendor:product. Absent where it matched under the component's own name, or another way
+          description: The other names the component's product is filed under in the National Vulnerability Database that the scanner matched this under, each as vendor:product, with the CPE's part in front where the two are the component's own, as o:linux:linux_kernel. Absent where it matched under the component's own name, or another way
           items:
             type: string
           type:
@@ -12448,7 +12451,7 @@ components:
           description: The build time the producer states, or the time the upload arrived where it states none
           type: string
         caution:
-          description: "The scanner's own words while still succeeding — a qualification on what it found rather than a failure. Usually empty: the scan runs over an inventory written from what is held here, so most of what a scanner would warn about a producer's document it has no grounds to say about ours"
+          description: "A qualification on what was found rather than a failure: how many other names of its components' products were left out, where the inventory holds more than one scan matches, then the scanner's own words while succeeding. Usually empty"
           type: string
         checked:
           $ref: "#/components/schemas/CheckedBody"
@@ -13911,7 +13914,7 @@ components:
           readOnly: true
           type: string
         caution:
-          description: The scanner's own words while succeeding — a qualification on what it found rather than a failure
+          description: "A qualification on what was found rather than a failure: how many other names of its components' products were left out, where the inventory holds more than one scan matches, then the scanner's own words while succeeding"
           type: string
         closed:
           $ref: "#/components/schemas/RunChangeBody"
@@ -14630,7 +14633,7 @@ components:
             - array
             - "null"
         source:
-          description: The source package that package is matched through, in lower case. On a correction by name, the other name it is matched under, as vendor:product
+          description: The source package that package is matched through, in lower case. On a correction by name, the other name it is matched under, as a finding's matched_names states it
           type: string
       required:
         - package

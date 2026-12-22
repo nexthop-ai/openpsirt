@@ -35,7 +35,8 @@ type Result struct {
 	Version         string
 	DatabaseVersion string
 	Reported        []finding.Reported
-	// Caution is what the scanner said while succeeding.
+	// Caution is what the scanner said while succeeding, after what the run
+	// says of its own inventory.
 	//
 	// It is read on success as well as failure, because a run that answers
 	// can warn that its answer is coarse. Told to match Go binaries carrying

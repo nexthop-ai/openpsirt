@@ -374,7 +374,7 @@ func (run *applyRun) wanted(ctx context.Context, reported []Reported) (wantedSet
 	// Every name each issue was reported under, which is what a
 	// distribution's record of it is asked by.
 	names := map[int64][]string{}
-	for _, r := range reported {
+	for _, r := range oneReportEach(reported, run.vulnerabilities) {
 		component, held := run.present.byIdentity[r.Component.Identity()]
 		if !held {
 			// Reported against something this variant does not contain. It has

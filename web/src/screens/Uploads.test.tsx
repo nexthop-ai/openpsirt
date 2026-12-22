@@ -254,7 +254,7 @@ describe("the tabs", () => {
 });
 
 describe("a replaced upload's check", () => {
-  it("says how many findings it found after they were fixed", async () => {
+  it("says how many findings it found after they were fixed, and what it qualified", async () => {
     serve((path) => {
       if (path === SCANS) {
         return {
@@ -262,7 +262,12 @@ describe("a replaced upload's check", () => {
             items: [
               {
                 ...receipt("scanned"),
-                checked: { run_id: 9, at: "2026-10-04T00:00:00Z", found_after_fixed: 3 },
+                checked: {
+                  run_id: 9,
+                  at: "2026-10-04T00:00:00Z",
+                  found_after_fixed: 3,
+                  caution: "names left out",
+                },
               },
             ],
             total: 1,
@@ -280,5 +285,6 @@ describe("a replaced upload's check", () => {
     );
     await settle();
     expect(mount.host().textContent).toContain("3 found after fixed");
+    expect(mount.host().textContent).toContain("names left out");
   });
 });

@@ -164,7 +164,7 @@ func (s *Store) reaffirm(ctx context.Context, subject access.Subject,
 	if err != nil {
 		return nil, err
 	}
-	// An answer of a correction by source paths that was withdrawn is never
+	// An answer of a standing correction that was withdrawn is never
 	// carried: what withdrew it is a fact the agreement was not given over,
 	// and the decision re-made is one no later pass re-checks.
 	answers, err := s.SourceAnswers(ctx, []int64{previous.ID})

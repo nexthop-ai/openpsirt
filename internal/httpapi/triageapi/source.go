@@ -17,7 +17,7 @@ import (
 // SourceRuleBody is what a correction by source paths or by name covers.
 type SourceRuleBody struct {
 	Package string   `json:"package" doc:"The package it answers, by the name it is identified by, in lower case"`
-	Source  string   `json:"source" doc:"The source package that package is matched through, in lower case. On a correction by name, the other name it is matched under, as vendor:product"`
+	Source  string   `json:"source" doc:"The source package that package is matched through, in lower case. On a correction by name, the other name it is matched under, as a finding's matched_names states it"`
 	Paths   []string `json:"paths" doc:"The paths within the source the package is built from, in byte order. Empty on a correction by name"`
 }
 

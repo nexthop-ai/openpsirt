@@ -25,9 +25,9 @@ import (
 // by, and the scanner's artifact carries neither.
 //
 // A match under another name of the component's product is read against the
-// record's entries for that name as well as its own (REQ-93). Read against its
-// own alone, an entry about the name it was matched under is another
-// product's.
+// record's entries for that name as well as its own, whether or not it was
+// matched under its own too (REQ-93). Read against its own alone, an entry
+// about the name it was matched under is another product's.
 //
 // Where the record names a fix on the component's own branch and the
 // component is upstream's own release, that fix replaces the scanner's. A
@@ -52,7 +52,7 @@ func narrow(snapshot *cverecord.Snapshot, components []graph.Described, reported
 		identifiers := append([]string{r.Issue.Identifier}, r.Issue.Aliases...)
 		listed := snapshot.Files(identifiers)
 		r.RecordRead, r.RecordFiles = listed.Held, listed.Files
-		verdict := snapshot.Decide(identifiers, component, underNames(component, r.MatchedNames)...)
+		verdict := snapshot.Decide(identifiers, component, underNames(component, r.MatchedUnder)...)
 		if verdict.Narrows() {
 			lines, err := json.Marshal(verdict.Unaffected)
 			if err != nil {

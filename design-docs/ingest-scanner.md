@@ -49,7 +49,25 @@ matched under every other, with nothing to configure (REQ-93).
 | A component whose package type is matched by advisory alone is written once | Its matcher reads no CPE |
 | A match on a copy counts only where every detail compared the CPE | The copy carries the component's package too, and the component's own entry reports a match on that |
 | An issue matched under the component's own name is one report, naming no other name | The other names add nothing to it |
+| The issue's CVE record is read under every name the issue was matched by, the component's own or not | A record can exclude a version of curl and affect that version of libcurl; read under one name alone it closes a finding that stands |
+| Two reports sharing no identifier are one where this deployment holds both as one issue: the one under the component's own name is kept, two under other names are one naming both, and a record's exclusion stands only where every one has it | An earlier scan may have recorded one identifier as an alias of the other |
 | An issue matched only under other names is one report naming each, in byte order; two matches are one issue where they share an identifier | A rescan says the same thing whatever order the scanner reported in |
+
+One inventory is written with 5,000 other names at most. A switch image of
+6,940 components has 4, and a Wolfi image of 119 has 20, the most of any fixture.
+
+| Rule | Reason |
+|---|---|
+| Every component is written under its own name, whatever the bound | Its own name is what a scan without other names would match |
+| A component's other names are written all or not at all, the components with the fewest first, ties by name, version and identity | A few hardware components sharing hundreds of names each leave every other component whole, and a rescan writes the same ones |
+| Past it the run says how many components were matched under their own name only and how many names were left out, on the run and on the upload's receipt | A person is told what was not looked for |
+| The check of a replaced inventory is held to the same bound, and says so on the replaced upload's receipt | It scans two inventories at once |
+
+| Inventory | Other names | Scanner time | Scanner memory |
+|---|---|---|---|
+| 2,000 components with no other name | 0 | 1.9 s | 85 MB |
+| The same, with 21 naming `h:intel:core_i7`, which has 233 others | 4,893 | 35 s | 644 MB |
+| The same, with 42 naming it | 9,786 | 58 s | 1,331 MB |
 
 Issues matched for one component by its CPE, against the scanner's database of
 2026-12-08:
@@ -115,7 +133,8 @@ differs from the publisher's wherever exploitation was claimed.
 ## Scanner warnings
 
 Warnings are recorded on the run, apart from any failure, and travel with the
-receipt. None is captured: the scanner reads an inventory written here from the
+receipt, after what the run says of its own inventory (§ Other names of a
+product). The scanner gives none: it reads an inventory written here from the
 components held (name, version, package identifier, CPE), so it lacks what it
 warns about. Given the producer's document it warns that Go binaries carry no
 symbols; given ours it says nothing, with the same findings.
@@ -199,7 +218,8 @@ source paths (`design-docs/triage-source-paths.md`).
 
 | Limit | Detail |
 |---|---|
-| Names one product has under two repositories, with no replacement recorded, are not joined | Nothing published says so; `python:python` and `python:cpython` are such a pair |
+| Names one product has under two repositories, with no replacement recorded, are not joined | Nothing published says so; `samba:rsync` and `rsync:rsync` are such a pair |
+| An inventory past the bound on other names misses the issues filed only under those left out, and a finding an earlier scan opened under one closes | The run says how many names were left out, never which findings |
 | A name filed since the list was written is not matched under until a release carries a newer list | |
 | A repository holding several products joins all their names | purl2cpe records the repository and nothing finer; a correction by name answers it |
 | A day's 622 MB archive is downloaded to keep half a megabyte | The hourly change files are not read; the scanner's own data is a day behind |

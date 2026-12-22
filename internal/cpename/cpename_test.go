@@ -76,6 +76,23 @@ func TestNamesAreNotJoinedThroughAThird(t *testing.T) {
 	}
 }
 
+// One project moved between two names with nothing published joining them.
+func TestTwoNamesNothingPublishedJoinsStandApart(t *testing.T) {
+	const from = "cpe:2.3:a:samba:rsync:3.2.3:*:*:*:*:*:*:*"
+	if got := namesOf(from); slices.Contains(got, "rsync:rsync") {
+		t.Errorf("%s is found under %v, and nothing published joins it to rsync:rsync", from, got)
+	}
+}
+
+// The part is all that tells the kernel filed as an application from the one
+// filed as an operating system, so the name says it.
+func TestANameDifferingInThePartAloneStatesThePart(t *testing.T) {
+	got := namesOf("cpe:2.3:a:linux:linux_kernel:6.6:*:*:*:*:*:*:*")
+	if !slices.Contains(got, "o:linux:linux_kernel") || slices.Contains(got, "linux:linux_kernel") {
+		t.Errorf("the kernel as an application is found under %v, want o:linux:linux_kernel and never its own name", got)
+	}
+}
+
 // A name reads as a vendor and a product with no escape and no line break, so a
 // finding holds a list of them one a line.
 func TestEveryNameReadsPlainlyAndIsSpelledAsTheListHoldsIt(t *testing.T) {
@@ -91,6 +108,10 @@ func TestEveryNameReadsPlainlyAndIsSpelledAsTheListHoldsIt(t *testing.T) {
 			t.Errorf("%s is in the list and has no other name", name)
 		}
 		for _, other := range others {
+			_, stated, _ := strings.Cut(strings.ToLower(name), ":")
+			if other.Name == cpename.Unescaped(stated) {
+				t.Errorf("%s is also %q, which reads as its own name", name, other.Name)
+			}
 			if other.Name == "" || strings.ContainsAny(other.Name, "\n\\") || !strings.Contains(other.Name, ":") {
 				t.Errorf("%s is also %q, which does not read as a vendor and a product", name, other.Name)
 			}

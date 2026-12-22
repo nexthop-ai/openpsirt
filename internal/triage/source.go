@@ -100,7 +100,7 @@ type sourceAnswer struct {
 	WithdrawnOn      *string           `bun:"withdrawn_on"`
 }
 
-// SourceWithdrawal is what withdrew an answer of a correction by source paths.
+// SourceWithdrawal is what withdrew an answer of a standing correction.
 type SourceWithdrawal string
 
 const (
@@ -123,9 +123,10 @@ func SourceWithdrawals() []SourceWithdrawal {
 	return []SourceWithdrawal{WithdrawnByRecord, WithdrawnByMatch, WithdrawnByIncident}
 }
 
-// SourceAnswer is what one occurrence a correction by source paths answered
-// rests on: the files the record listed when it was answered and, where a
-// later record withdrew the answer, the files that record listed.
+// SourceAnswer is what one occurrence a standing correction answered rests
+// on. For one by source paths that is the files the record listed when it was
+// answered and, where a later record withdrew the answer, the files that record
+// listed; an answer by name rests on no files.
 type SourceAnswer struct {
 	AnsweredOn []string
 	Withdrawn  bool
@@ -135,8 +136,8 @@ type SourceAnswer struct {
 	WithdrawnOn []string
 }
 
-// BySource is what one pass of the corrections by source paths over a build
-// did: the occurrences it answered, and the answers it withdrew.
+// BySource is what one pass of the standing corrections over a build did: the
+// occurrences it answered, and the answers it withdrew.
 type BySource struct {
 	Answered  int
 	Withdrawn Lapsed
@@ -156,7 +157,7 @@ type SourceProposal struct {
 	By            int64
 }
 
-// SourceProposed is what proposing a correction by source paths recorded.
+// SourceProposed is what proposing a standing correction recorded.
 type SourceProposed struct {
 	DecisionID int64
 	// Answered is how many occurrences it answered when proposed.
@@ -544,6 +545,9 @@ func (s *Store) matchedOtherwise(ctx context.Context, rule SourceCorrection) (ma
 // withdraws nothing: withdrawing on it hides nothing, and loses every answer a
 // build not yet scanned again holds.
 //
+// For one by name, only a finding a scanner matched is asked. A flaw a person
+// recorded was matched under no name, so it says nothing about the name.
+//
 // product, issue and occurrence are the columns the statement names them by,
 // the issue being the one findings are held under. Anything else is a
 // programming error, because each is placed in the statement as written.
@@ -562,7 +566,8 @@ func matchedOtherwiseAt(product, issue, occurrence string, rule SourceCorrection
 		// A finding naming no other name is under the component's own,
 		// whichever release's scan wrote it: before other names were matched
 		// under, its own was the only one.
-		matched, args = `("f2"."matched_names" IS NULL OR "f2"."matched_names" <> ?)`, []any{rule.Source}
+		matched = `"f2"."kind" = ? AND ("f2"."matched_names" IS NULL OR "f2"."matched_names" <> ?)`
+		args = []any{finding.Vulnerable, rule.Source}
 	}
 	return `EXISTS (SELECT 1 FROM "finding" AS "f2"` +
 		` JOIN "build" AS "b2" ON "b2"."id" = "f2"."build_id"` +

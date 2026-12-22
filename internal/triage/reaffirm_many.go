@@ -512,7 +512,7 @@ func (s *Store) writeReaffirm(ctx context.Context, plan reaffirmPlan) (Reaffirme
 // at two versions hold sibling decisions at one occurrence, keyed apart by the
 // versions, and one lapsing leaves the other its own. Rows of one decision are
 // one decision and do not replace each other, except an answer of a
-// correction by source paths: one written after an earlier answer at the
+// standing correction: one written after an earlier answer at the
 // occurrence was withdrawn is the rule answering it again, and re-affirming
 // the earlier one would write it twice.
 func stillLatest(q *bun.SelectQuery) *bun.SelectQuery {

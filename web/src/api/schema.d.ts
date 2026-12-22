@@ -9233,6 +9233,8 @@ export interface components {
         CheckedBody: {
             /** @description When the check finished */
             at: string;
+            /** @description A qualification on what the check found, as on a scan */
+            caution?: string;
             /**
              * Format: int64
              * @description Findings the check recorded, each published after the inventory was last scanned and gone from its replacement, so recorded closed. Absent where you may read none of its findings
@@ -9992,7 +9994,7 @@ export interface components {
              * @enum {string}
              */
             justification: "component_not_present" | "vulnerable_code_not_present";
-            /** @description The other name it is matched under, as vendor:product, such as haxx:curl */
+            /** @description The other name it is matched under, as a finding's matched_names states it, such as haxx:curl */
             name: string;
             /** @description The reasoning, in markdown, holding for every issue it answers */
             reasoning: string;
@@ -11223,7 +11225,7 @@ export interface components {
             matched_from?: string;
             /** @description The body of vulnerability data that answered, as the scanner names it — an ecosystem's own advisories against the national database's identifiers */
             matched_in?: string;
-            /** @description The other names the component's product is filed under in the National Vulnerability Database that the scanner matched this under, each as vendor:product. Absent where it matched under the component's own name, or another way */
+            /** @description The other names the component's product is filed under in the National Vulnerability Database that the scanner matched this under, each as vendor:product, with the CPE's part in front where the two are the component's own, as o:linux:linux_kernel. Absent where it matched under the component's own name, or another way */
             matched_names?: string[] | null;
             /** @description The version range this match fired on. For a distribution's package reached by identifier it is an upstream range, which names no packaging revision and so cannot see a backported fix */
             matched_range?: string;
@@ -15004,7 +15006,7 @@ export interface components {
         ReceiptBody: {
             /** @description The build time the producer states, or the time the upload arrived where it states none */
             built_at?: string;
-            /** @description The scanner's own words while still succeeding — a qualification on what it found rather than a failure. Usually empty: the scan runs over an inventory written from what is held here, so most of what a scanner would warn about a producer's document it has no grounds to say about ours */
+            /** @description A qualification on what was found rather than a failure: how many other names of its components' products were left out, where the inventory holds more than one scan matches, then the scanner's own words while succeeding. Usually empty */
             caution?: string;
             /** @description The check of this inventory against issues published while it was current, made once a later upload replaced it. Absent until it has finished, and on a tag */
             checked?: components["schemas"]["CheckedBody"];
@@ -15867,7 +15869,7 @@ export interface components {
              * @example https://example.com/schemas/RunBody.json
              */
             readonly $schema?: string;
-            /** @description The scanner's own words while succeeding — a qualification on what it found rather than a failure */
+            /** @description A qualification on what was found rather than a failure: how many other names of its components' products were left out, where the inventory holds more than one scan matches, then the scanner's own words while succeeding */
             caution?: string;
             closed: components["schemas"]["RunChangeBody"];
             /** @description The vulnerability database it read */
@@ -16266,7 +16268,7 @@ export interface components {
             package: string;
             /** @description The paths within the source the package is built from, in byte order. Empty on a correction by name */
             paths: string[] | null;
-            /** @description The source package that package is matched through, in lower case. On a correction by name, the other name it is matched under, as vendor:product */
+            /** @description The source package that package is matched through, in lower case. On a correction by name, the other name it is matched under, as a finding's matched_names states it */
             source: string;
         };
         SpentBody: {

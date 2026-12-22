@@ -6,9 +6,14 @@ package sbom_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
+	"github.com/nexthop-ai/openpsirt/internal/cpename"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/sbom"
 )
@@ -25,7 +30,7 @@ func TestWhatWeStoredCanBeScanned(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := sbom.WriteInventory(&out, held); err != nil {
+	if _, err := sbom.WriteInventory(&out, held); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 
@@ -90,7 +95,7 @@ func TestTheScannerIsToldADistributionStatedAsANameAndAVersion(t *testing.T) {
 		{Name: "zlib", Version: "1.3", Purl: "pkg:deb/debian/zlib@1.3"},
 	}
 	var out bytes.Buffer
-	if err := sbom.WriteInventory(&out, held); err != nil {
+	if _, err := sbom.WriteInventory(&out, held); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	var written struct {
@@ -120,7 +125,7 @@ func TestTheDistributionIsAddedBeforeTheSubpath(t *testing.T) {
 	held := []graph.Described{{Name: "x", Version: "1",
 		Purl: "pkg:deb/debian/x@1?os_name=debian&os_version=12#sub/dir"}}
 	var out bytes.Buffer
-	if err := sbom.WriteInventory(&out, held); err != nil {
+	if _, err := sbom.WriteInventory(&out, held); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	var written struct {
@@ -145,7 +150,7 @@ func TestComponentsOfOneNameAreWrittenInVersionOrder(t *testing.T) {
 		{Name: "libc", Version: "2.36", Purl: "pkg:deb/debian/libc@2.36"},
 	}
 	var out bytes.Buffer
-	if err := sbom.WriteInventory(&out, held); err != nil {
+	if _, err := sbom.WriteInventory(&out, held); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	var written struct {
@@ -166,7 +171,7 @@ func TestComponentsOfOneNameAreWrittenInVersionOrder(t *testing.T) {
 func writtenAs(t *testing.T, held ...graph.Described) (refs, cpes []string) {
 	t.Helper()
 	var out bytes.Buffer
-	if err := sbom.WriteInventory(&out, held); err != nil {
+	if _, err := sbom.WriteInventory(&out, held); err != nil {
 		t.Fatal(err)
 	}
 	var written struct {
@@ -226,5 +231,122 @@ func TestAComponentWhoseMatcherReadsNoCPEIsWrittenOnce(t *testing.T) {
 		CPE: "cpe:2.3:a:haxx:curl:8.0.0:*:*:*:*:*:*:*"})
 	if len(refs) != 1 {
 		t.Errorf("a Debian package is written %d times, want once", len(refs))
+	}
+}
+
+// builds is components of one name, version and CPE, told apart by their
+// package identifiers alone.
+func builds(n int, name, cpe string) []graph.Described {
+	out := make([]graph.Described, 0, n)
+	for i := range n {
+		out = append(out, graph.Described{Name: name, Version: "1.0",
+			Purl: fmt.Sprintf("pkg:generic/build-%d/%s@1.0", i, name), CPE: cpe})
+	}
+	return out
+}
+
+// written is what an inventory holds: how many components are written as
+// themselves, and how many copies each has, by identity.
+func written(t *testing.T, held []graph.Described) (own int, copies map[string]int, left sbom.LeftOut) {
+	t.Helper()
+	var out bytes.Buffer
+	left, err := sbom.WriteInventory(&out, held)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inventory struct {
+		Components []struct {
+			BomRef string `json:"bom-ref"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &inventory); err != nil {
+		t.Fatal(err)
+	}
+	copies = map[string]int{}
+	for _, c := range inventory.Components {
+		if sbom.NamedIn(c.BomRef) == "" {
+			own++
+		} else {
+			identity, _, _ := strings.Cut(c.BomRef, ":")
+			copies[identity]++
+		}
+	}
+	return own, copies, left
+}
+
+func TestAnInventorysOtherNamesAreBoundedAndWhatIsLeftOutIsCounted(t *testing.T) {
+	const many = 100
+	// Last by name, and more of them than the room whole processors leave.
+	small := builds(many, "zz-curl", "cpe:2.3:a:haxx:curl:8.0.0:*:*:*:*:*:*:*")
+	large := builds(many, "processor", "cpe:2.3:h:intel:core_i7:-:*:*:*:*:*:*:*")
+	held := append(slices.Clone(large), small...)
+	few, names := len(cpename.Others(small[0].CPE)), len(cpename.Others(large[0].CPE))
+	if few == 0 || many*few <= names || many*names <= sbom.MostCopies {
+		t.Fatalf("%d components of %d names and %d of %d fit the bound, so this checks nothing",
+			many, few, many, names)
+	}
+	own, copies, left := written(t, held)
+	if own != len(held) {
+		t.Errorf("%d components are written under their own name, want all %d", own, len(held))
+	}
+	total, whole := 0, 0
+	for _, c := range small {
+		total += copies[c.Identity()]
+		if got := copies[c.Identity()]; got != few {
+			t.Fatalf("a component with few names has %d of its %d", got, few)
+		}
+	}
+	for _, c := range large {
+		n, any := copies[c.Identity()]
+		total += n
+		if any {
+			whole++
+			if n != names {
+				t.Errorf("a component has %d of its %d names, want all or none", n, names)
+			}
+		}
+	}
+	if total > sbom.MostCopies || total+names <= sbom.MostCopies {
+		t.Errorf("%d copies written, want as many whole components as fit %d", total, sbom.MostCopies)
+	}
+	if want := (sbom.LeftOut{Components: many - whole, Names: (many - whole) * names}); left != want {
+		t.Errorf("says it left out %+v, want %+v", left, want)
+	}
+	if said := left.String(); !strings.Contains(said, strconv.Itoa(left.Components)) ||
+		!strings.Contains(said, strconv.Itoa(left.Names)) {
+		t.Errorf("the run says %q, want both counts", said)
+	}
+
+	// Handed over in another order, one inventory is written with the same
+	// names, or a finding opens and closes from scan to scan.
+	slices.Reverse(held)
+	if _, again, _ := written(t, held); !maps.Equal(again, copies) {
+		t.Error("the same components in another order are written under other names")
+	}
+}
+
+// The bound is far above what a real image holds.
+func TestEveryRealInventoryIsWrittenUnderAllItsNames(t *testing.T) {
+	most := 0
+	for _, name := range []string{
+		"switch-image.cdx.json.xz", "switch-image-mellanox-20261118.cdx.json.xz",
+		"apko-wolfi-image.spdx.json", "alpine-image.spdx.json",
+	} {
+		doc, err := sbom.Read(bytes.NewReader(fixtureBytes(t, name)), sbom.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, copies, left := written(t, doc.Components)
+		if left != (sbom.LeftOut{}) || left.String() != "" {
+			t.Errorf("%s leaves out %+v", name, left)
+		}
+		total := 0
+		for _, n := range copies {
+			total += n
+		}
+		most = max(most, total)
+	}
+	if most == 0 || most*100 > sbom.MostCopies {
+		t.Errorf("the most other names in a real inventory is %d, against a bound of %d", most, sbom.MostCopies)
 	}
 }

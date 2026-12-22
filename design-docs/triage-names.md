@@ -28,7 +28,7 @@ match, keyed without versions, answering at every version.
 |---|---|
 | Product | One; it answers in that product's builds only |
 | Component | Matched by the name it is identified by, without regard to capitals, held in lower case |
-| Name | One, a CPE's vendor and product as a finding states them, in lower case; a line break is refused |
+| Name | One, as a finding states it: a CPE's vendor and product, with the part in front where the two are the component's own; in lower case; a line break is refused |
 | Reason | One of the two saying something is not there |
 | Reasoning | Required, and holds for every issue it answers |
 | Kind | `name`, beside the decision kinds in `design-docs/triage-decisions.md` § Decisions |
@@ -44,7 +44,7 @@ An occurrence is answered when every condition holds.
 |---|---|
 | An open finding of a published issue, at the component, in the product | |
 | Matched under that name and no other, the component's own included | An issue also filed under the component's own name is about the component |
-| No open finding of the issue at the occurrence, in any build of the product, is matched another way | The next pass would withdraw the answer |
+| No open finding a scanner matched, of the issue at the occurrence in any build of the product, is matched another way | The next pass would withdraw the answer; a flaw a person recorded was matched under no name |
 | Public, with no incident standing, held by no live decision, never set aside from the correction, and never withdrawn from it by an incident | As for a correction by source paths (`design-docs/triage-source-paths.md` § Answered occurrences) |
 
 A CVE record's files are not asked for: the correction is about the name, which

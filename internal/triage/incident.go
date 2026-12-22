@@ -243,7 +243,7 @@ func (s *Store) RecordIncident(ctx context.Context, subject access.Subject,
 			vulnerabilityID, now); err != nil {
 			return err
 		}
-		// A correction by source paths loses its answers about this issue
+		// A standing correction loses its answers about this issue
 		// alone; it is one argument per issue, and the rest still hold.
 		lapsed, err := within.withdrawForIncident(ctx, productID, vulnerabilityID, now)
 		if err != nil {

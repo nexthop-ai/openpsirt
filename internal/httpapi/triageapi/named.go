@@ -39,7 +39,7 @@ func registerNameCorrection(api huma.API, in core.Deps) {
 		Product string `path:"product"`
 		Body    struct {
 			Component     string                `json:"component" minLength:"1" maxLength:"191" doc:"The component answered, by the name it is identified by"`
-			Name          string                `json:"name" minLength:"1" maxLength:"191" doc:"The other name it is matched under, as vendor:product, such as haxx:curl"`
+			Name          string                `json:"name" minLength:"1" maxLength:"191" doc:"The other name it is matched under, as a finding's matched_names states it, such as haxx:curl"`
 			Justification core.CorrectionReason `json:"justification" doc:"Why the issues are not there"`
 			Reasoning     string                `json:"reasoning" minLength:"1" doc:"The reasoning, in markdown, holding for every issue it answers"`
 		}

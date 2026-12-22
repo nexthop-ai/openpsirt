@@ -330,7 +330,8 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 	var result Result
 	if len(components) > 0 {
 		var inventory bytes.Buffer
-		if err := sbom.WriteInventory(&inventory, components); err != nil {
+		left, err := sbom.WriteInventory(&inventory, components)
+		if err != nil {
 			return nil, Result{}, err
 		}
 		scanned, err := r.scanner.Scan(ctx, &inventory)
@@ -339,6 +340,7 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 		}
 		result = scanned
 		result.Reported = folded(result.Reported)
+		result.Caution = cautioned(left, result.Caution)
 	}
 
 	if err := narrow(records, components, result.Reported); err != nil {
@@ -353,13 +355,13 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 		r.superseded(ctx, applied.Displaced)
 	}
 
-	// Answer what a correction by source paths covers, an issue published
+	// Answer what a standing correction covers, an issue published
 	// since it was agreed to among them. A failure is reported and not fatal:
 	// what was found is recorded, and the findings wait for a person, or for
 	// the next scan to answer them.
 	bySource, err := triage.NewStore(r.db.DB).AnswerBySource(ctx, buildID)
 	if err != nil {
-		r.logger.Error("could not answer by the corrections by source paths",
+		r.logger.Error("could not answer by the standing corrections",
 			"build", buildID, "error", err)
 	}
 	if r.told != nil && len(bySource.Withdrawn.Told) > 0 {

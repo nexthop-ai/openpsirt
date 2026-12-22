@@ -8,21 +8,26 @@ import (
 	"strings"
 
 	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/sbom"
 )
 
 // folded is a scanner's report with each issue at a component said once,
 // whichever of its product's names the scanner matched it under (REQ-93).
 //
 // A match under the component's own name, or made another way, is kept as it
-// is and says no other name: the other names add nothing to it. An issue
-// matched only under other names is one report naming each of them, the rest
-// taken from the match under the first in byte order, so a rescan says the
-// same thing whatever order the scanner reported in.
+// is and says no other name for a person to read: the other names add nothing
+// to it. An issue matched only under other names is one report naming each of
+// them, the rest taken from the match under the first in byte order, so a
+// rescan says the same thing whatever order the scanner reported in.
+//
+// Either way the report carries every other name it was matched under for
+// reading the issue's record. A record can exclude the component under its own
+// name and affect it under another, and read under its own alone it closes a
+// finding the record says is open.
 //
 // Two matches are one issue where they share an identifier.
 func folded(reported []finding.Reported) []finding.Reported {
 	type under struct{ component, identifier string }
-	own := map[under]bool{}
 	var copies []finding.Reported
 	out := make([]finding.Reported, 0, len(reported))
 	for _, r := range reported {
@@ -35,39 +40,48 @@ func folded(reported []finding.Reported) []finding.Reported {
 	if len(copies) == 0 {
 		return reported
 	}
-	for _, r := range out {
+	// at is the reports holding an issue at a component: every one under its
+	// own name, or the one under other names.
+	at := map[under][]int{}
+	for i, r := range out {
 		for _, identifier := range identifiersOf(r) {
-			own[under{r.Component.Identity(), identifier}] = true
+			key := under{r.Component.Identity(), identifier}
+			at[key] = append(at[key], i)
 		}
 	}
 	slices.SortStableFunc(copies, func(a, b finding.Reported) int {
 		return strings.Compare(a.MatchedNames, b.MatchedNames)
 	})
-	first := map[under]int{}
 	for _, r := range copies {
 		component := r.Component.Identity()
 		identifiers := identifiersOf(r)
-		known, at := false, -1
+		var holding []int
 		for _, identifier := range identifiers {
-			known = known || own[under{component, identifier}]
-			if i, ok := first[under{component, identifier}]; ok && at < 0 {
-				at = i
+			holding = append(holding, at[under{component, identifier}]...)
+		}
+		if len(holding) == 0 {
+			holding = []int{len(out)}
+			out = append(out, r)
+		}
+		for _, identifier := range identifiers {
+			if key := (under{component, identifier}); len(at[key]) == 0 {
+				at[key] = holding
 			}
 		}
-		if known {
-			continue
-		}
-		if at < 0 {
-			at = len(out)
-			out = append(out, r)
-		} else if !slices.Contains(strings.Split(out[at].MatchedNames, "\n"), r.MatchedNames) {
-			out[at].MatchedNames += "\n" + r.MatchedNames
-		}
-		for _, identifier := range identifiers {
-			first[under{component, identifier}] = at
+		for _, i := range holding {
+			out[i].MatchedUnder = finding.NamesJoined(out[i].MatchedUnder, r.MatchedNames)
+			if out[i].MatchedNames != "" {
+				out[i].MatchedNames = out[i].MatchedUnder
+			}
 		}
 	}
 	return out
+}
+
+// cautioned is what a run says beside its answer: the names its inventory left
+// out, then the scanner's own words.
+func cautioned(left sbom.LeftOut, said string) string {
+	return strings.TrimSpace(left.String() + "\n" + said)
 }
 
 // identifiersOf is every identifier a report states for its issue, folded.

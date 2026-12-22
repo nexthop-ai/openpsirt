@@ -258,8 +258,8 @@ func (s *Store) Withdraw(ctx context.Context, subject access.Subject, decisionID
 			Where(`"withdrawn_at" IS NULL`).Exec(ctx); err != nil {
 			return fmt.Errorf("withdraw a decision: %w", err)
 		}
-		// A correction by source paths answers nothing more, its rows a later
-		// record withdrew included.
+		// A standing correction answers nothing more, its rows a later scan
+		// withdrew included.
 		if _, err := tx.NewUpdate().Model((*SourceCorrection)(nil)).
 			Set(`"withdrawn_at" = ?`, now).
 			Where(`"sc"."decision_id" = ?`, decisionID).
@@ -361,8 +361,8 @@ type ForPerson struct {
 	// RatedWorse says the rows lapsed because the issue was rated worse,
 	// rather than because the code moved.
 	RatedWorse bool
-	// SourceWithdrawn says the rows were answers of a correction by source
-	// paths, and what withdrew them.
+	// SourceWithdrawn says the rows were answers of a standing
+	// correction, and what withdrew them.
 	SourceWithdrawn SourceWithdrawal
 }
 

@@ -27,7 +27,8 @@ var published string
 // Part is the CPE's part. Two others may differ in it alone, and one may differ
 // from the component's own CPE in it alone: a matcher reads the part, so an
 // application is not matched by what is filed under the operating system of the
-// same name.
+// same name. That last one states its part in front of the name, as
+// `o:linux:linux_kernel`, or it would read as the component's own.
 type Other struct {
 	Part string
 	Name string
@@ -75,7 +76,11 @@ func Others(cpe string) []Other {
 	for _, name := range others {
 		renamed := slices.Clone(fields)
 		copy(renamed, split(name))
-		out = append(out, Other{Part: renamed[0], Name: nameOf(renamed), CPE: "cpe:2.3:" + strings.Join(renamed, ":")})
+		stated := nameOf(renamed)
+		if stated == nameOf(fields) {
+			stated = renamed[0] + ":" + stated
+		}
+		out = append(out, Other{Part: renamed[0], Name: stated, CPE: "cpe:2.3:" + strings.Join(renamed, ":")})
 	}
 	return out
 }

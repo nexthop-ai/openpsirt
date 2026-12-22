@@ -295,6 +295,15 @@ function SBOMs({ build }: { build: Build }) {
                         ⚠ {scan.caution}
                       </div>
                     )}
+                    {scan.checked?.caution && (
+                      <div
+                        className="hint"
+                        style={{ marginTop: 4 }}
+                        title="A warning from the check of this inventory once it was replaced"
+                      >
+                        ⚠ {scan.checked.caution}
+                      </div>
+                    )}
                     {scan.checked?.found_after_fixed ? (
                       <div
                         className="hint"
