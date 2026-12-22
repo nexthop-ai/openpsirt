@@ -11,6 +11,7 @@ Satisfies REQ-72.
 - [Release upgrades](#release-upgrades)
 - [The v0.17.0 upgrade](#the-v0170-upgrade)
 - [The v0.18.0 upgrade](#the-v0180-upgrade)
+- [The v0.19.0 upgrade](#the-v0190-upgrade)
 - [Limits](#limits)
 
 ## Release upgrades
@@ -84,6 +85,28 @@ finding names a package to take until a run judges it.
 | The same, stopped between the graph node's two columns | Upgraded, the table built as declared |
 | A v0.17.x database holding a node | The node states no apt repository |
 | A v0.17.x database holding a finding | The finding names no package to take |
+
+## The v0.19.0 upgrade
+
+Migration 53. Two tables gain a column.
+
+| Table | Gains |
+|---|---|
+| `finding` | The other names of the component's product it was matched under, one a line, null where its own name matched (`design-docs/findings-components.md` § Match methods) |
+| `source_correction` | What it answers by, as its decision's kind: `source` by default, or `name` (`design-docs/triage-names.md`) |
+
+Each column is added where its table lacks it, so a start that stopped before
+recording its version, or between the two tables on MySQL and MariaDB,
+finishes. The second carries a default, so adding it is one statement: every
+correction the upgrade reaches is by source paths. Every finding it reaches
+names no other name, because it was matched under its component's own.
+
+| Check, on each engine | What it holds |
+|---|---|
+| A v0.18.x database | Upgraded, the tables built as declared |
+| The same, upgraded and run again with its version unrecorded | Upgraded the same |
+| The same, stopped between the two tables | Upgraded, the tables built as declared |
+| A v0.18.x database holding a finding and a correction | The finding names no other name, and the correction is by source paths |
 
 ## Limits
 

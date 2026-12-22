@@ -51,6 +51,7 @@ func TestFindingsShareAnUpdateOnlyWhereEveryValueWrittenIsTheSame(t *testing.T) 
 		{"matched_in", "described", func(m *moving) { m.f.MatchedIn = "d" }},
 		{"matched_range", "described", func(m *moving) { m.f.MatchedRange = "< 2.0" }},
 		{"matched_through", "described", func(m *moving) { m.f.MatchedThrough = "linux" }},
+		{"matched_names", "described", func(m *moving) { m.f.MatchedNames = "haxx:curl" }},
 		{"suppressed_by", "described", func(m *moving) { m.f.SuppressedBy = &two }},
 		{"suppressed_by", "described", func(m *moving) { m.f.SuppressedBy = nil }},
 		{"stated_by", "described", func(m *moving) { m.f.StatedBy = &two }},

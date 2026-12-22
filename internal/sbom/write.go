@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/nexthop-ai/openpsirt/internal/cpename"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 )
 
@@ -26,6 +27,11 @@ import (
 // Only what identifies a component is written. A scanner matches on identity,
 // not on structure; the structure is ours, and it is what turns one reported
 // issue into the occurrences it occupies.
+//
+// A component whose matcher reads its CPE is written once more under each other
+// name the vulnerability database files its product under (REQ-93), because a
+// component carries one CPE. A copy differs in its CPE and its reference alone;
+// NamedIn reads the reference back.
 //
 // The product itself is left out. It is not a package any database has heard
 // of, and including it invites a match on a name that happens to collide.
@@ -62,12 +68,33 @@ func WriteInventory(w io.Writer, components []graph.Described) error {
 			BomRef: c.Identity(), Type: "library",
 			Name: c.Name, Version: c.Version, Purl: withDistro(c.Purl), CPE: c.CPE,
 		})
+		if !c.ReadsCPE() {
+			continue
+		}
+		for _, other := range cpename.Others(c.CPE) {
+			out.Components = append(out.Components, written{
+				BomRef: c.Identity() + copied + other.Part + copied + other.Name, Type: "library",
+				Name: c.Name, Version: c.Version, Purl: withDistro(c.Purl), CPE: other.CPE,
+			})
+		}
 	}
 
 	if err := json.NewEncoder(w).Encode(out); err != nil {
 		return fmt.Errorf("write the inventory for scanning: %w", err)
 	}
 	return nil
+}
+
+// copied separates a component's identity from the other name a copy of it is
+// written under. An identity is hexadecimal, so it holds none.
+const copied = ":"
+
+// NamedIn is the other name a component's copy was written under, by the
+// reference WriteInventory gave it, or empty for the component itself.
+func NamedIn(ref string) string {
+	_, partAndName, _ := strings.Cut(ref, copied)
+	_, name, _ := strings.Cut(partAndName, copied)
+	return name
 }
 
 // withDistro is a package identifier with its distribution stated in the one

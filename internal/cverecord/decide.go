@@ -5,6 +5,7 @@ package cverecord
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/nexthop-ai/openpsirt/internal/graph"
@@ -44,7 +45,11 @@ type Stated struct {
 // upstream entry tied to the component has an ordered unaffected line
 // containing the component's upstream version, and no line of those entries
 // that could contain it states it is affected.
-func (s *Snapshot) Decide(identifiers []string, component graph.Described) Verdict {
+//
+// under is the component's CPE under each other name of its product the issue
+// was matched by. An entry tied through one is read beside those tied through
+// its own.
+func (s *Snapshot) Decide(identifiers []string, component graph.Described, under ...string) Verdict {
 	if s == nil {
 		return Verdict{}
 	}
@@ -68,8 +73,14 @@ func (s *Snapshot) Decide(identifiers []string, component graph.Described) Verdi
 	var unaffected []Stated
 	blocked := false
 	fix := ""
+	named := []graph.Described{component}
+	for _, cpe := range under {
+		other := component
+		other.CPE = cpe
+		named = append(named, other)
+	}
 	for _, entry := range record.Affected {
-		if !tied(entry, component) {
+		if !slices.ContainsFunc(named, func(one graph.Described) bool { return tied(entry, one) }) {
 			continue
 		}
 		for _, line := range entry.Versions {

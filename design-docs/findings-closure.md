@@ -226,6 +226,7 @@ against a component only where tied to it.
 | Entry CPE names the component CPE's vendor and product | That component, as upstream's release |
 | Entry package identifier names the component's type, namespace and name | The same |
 | Neither, and its vendor and product are a known name | The components listed for the name |
+| Entry CPE names another name the match was made under (`design-docs/ingest-scanner.md` § Other names of a product) | That component, for that match |
 | A distribution's or vendor's own CPE or identifier | Nothing; its lines are in the distribution's numbering |
 | A distribution's or vendor's entry carrying upstream's CPE | Nothing (REQ-31) |
 

@@ -113,6 +113,7 @@ func (r *Runner) checkOne(ctx context.Context, reference string) (*Checking, *wa
 		if result, err = r.scanner.Scan(ctx, &inventory); err != nil {
 			return nil, nil, err
 		}
+		result.Reported = folded(result.Reported)
 	}
 	owed := replaced.ReplacedAt.Add(settle)
 	if dated := finding.DataDate(result.DatabaseVersion, time.Now()); dated.Before(owed) {

@@ -3,11 +3,12 @@
 The scanner as a subprocess: what it is given, what its report may hold, the
 ratings and evidence kept from it, and the offline data it reads.
 
-Satisfies REQ-12, REQ-13, REQ-31, REQ-69.
+Satisfies REQ-12, REQ-13, REQ-31, REQ-69, REQ-93.
 
 ## Contents
 
 - [Scanner environment](#scanner-environment)
+- [Other names of a product](#other-names-of-a-product)
 - [Scanner output](#scanner-output)
 - [Ratings a report carries](#ratings-a-report-carries)
 - [Scanner warnings](#scanner-warnings)
@@ -26,6 +27,43 @@ Satisfies REQ-12, REQ-13, REQ-31, REQ-69.
 
 Nothing else is given: this deployment's settings hold the database password,
 sign-in secrets, mail password and object store keys.
+
+## Other names of a product
+
+The National Vulnerability Database files one product under several names, each
+a CPE's part, vendor and product. A component matched under one of them is also
+matched under every other, with nothing to configure (REQ-93).
+
+| Two names are one product where | Read from |
+|---|---|
+| One source repository has both | purl2cpe, which records the package identifiers behind each name; an identifier on GitHub, GitLab, Bitbucket, Gitee or SourceForge names a repository |
+| One replaced the other, in either direction | The database's CPE dictionary, by its deprecated entries |
+
+| Rule | Reason |
+|---|---|
+| The list is compiled in, written by `make cpe-names`, and heads itself with the purl2cpe commit and the dictionary's date | Matching asks nothing of the network, and an air-gapped deployment holds the same list |
+| Two names each joined to a third are not joined to one another | A chain says nothing about its ends: `linux:kernel` and `kernel:linux_kernel` each stand beside `linux:linux_kernel` on a line of their own |
+| Names differing in the part alone are two names | The scanner reads the part: `a:linux:linux_kernel` matches nothing filed under `o:linux:linux_kernel` |
+| The scanner's inventory holds the component once more under each other name, differing in its CPE and its reference alone | A component carries one CPE; two entries of one package identifier with different references are matched apart, and the match states the reference |
+| The version and every later field of the CPE are the component's own | |
+| A component whose package type is matched by advisory alone is written once | Its matcher reads no CPE |
+| A match on a copy counts only where every detail compared the CPE | The copy carries the component's package too, and the component's own entry reports a match on that |
+| An issue matched under the component's own name is one report, naming no other name | The other names add nothing to it |
+| An issue matched only under other names is one report naming each, in byte order; two matches are one issue where they share an identifier | A rescan says the same thing whatever order the scanner reported in |
+
+Issues matched for one component by its CPE, against the scanner's database of
+2026-12-08:
+
+| Component | Under its own name | Added by the others |
+|---|---|---|
+| curl 7.60.0 | 69 | 14 |
+| edk2 202302 | 21 | 10 |
+| 7-zip 22.01 | 21 | 1 |
+| linux 6.6.1 | 10,695 | 0 |
+
+Names are kept on the finding (`design-docs/findings-components.md` § Match
+methods). One that is another product's is turned off by a correction
+(`design-docs/triage-names.md`).
 
 ## Scanner output
 
@@ -161,5 +199,8 @@ source paths (`design-docs/triage-source-paths.md`).
 
 | Limit | Detail |
 |---|---|
+| Names one product has under two repositories, with no replacement recorded, are not joined | Nothing published says so; `python:python` and `python:cpython` are such a pair |
+| A name filed since the list was written is not matched under until a release carries a newer list | |
+| A repository holding several products joins all their names | purl2cpe records the repository and nothing finer; a correction by name answers it |
 | A day's 622 MB archive is downloaded to keep half a megabyte | The hourly change files are not read; the scanner's own data is a day behind |
 | Behind a proxy, no CVE records are fetched | The guarded client dials directly; such a deployment imports |

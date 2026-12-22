@@ -67,6 +67,12 @@ var noCPE = map[string]bool{
 	"alpm": true, "portage": true, "bitnami": true,
 }
 
+// ReadsCPE reports whether the matcher this component's type reaches reads its
+// CPE.
+func (d Described) ReadsCPE() bool {
+	return !noCPE[PartsOfPurl(d.Purl).Type]
+}
+
 // Unmatchable reports why the scanner cannot match this component, or empty
 // where it can.
 //
@@ -80,7 +86,7 @@ var noCPE = map[string]bool{
 // which is a guess.
 func (d Described) Unmatchable() Unmatchable {
 	parts := PartsOfPurl(d.Purl)
-	if versionedCPE(d.CPE) && !noCPE[parts.Type] {
+	if versionedCPE(d.CPE) && d.ReadsCPE() {
 		return ""
 	}
 	switch {

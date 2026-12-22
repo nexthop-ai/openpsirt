@@ -338,6 +338,7 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 			return nil, Result{}, err
 		}
 		result = scanned
+		result.Reported = folded(result.Reported)
 	}
 
 	if err := narrow(records, components, result.Reported); err != nil {

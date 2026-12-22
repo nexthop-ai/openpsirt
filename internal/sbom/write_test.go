@@ -6,6 +6,7 @@ package sbom_test
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/nexthop-ai/openpsirt/internal/graph"
@@ -157,5 +158,73 @@ func TestComponentsOfOneNameAreWrittenInVersionOrder(t *testing.T) {
 	}
 	if len(written.Components) != 2 || written.Components[0].Version != "2.36" {
 		t.Errorf("wrote %+v, want 2.36 before 2.41", written.Components)
+	}
+}
+
+// writtenAs is what an inventory holds of each component: its reference and
+// its CPE.
+func writtenAs(t *testing.T, held ...graph.Described) (refs, cpes []string) {
+	t.Helper()
+	var out bytes.Buffer
+	if err := sbom.WriteInventory(&out, held); err != nil {
+		t.Fatal(err)
+	}
+	var written struct {
+		Components []struct {
+			BomRef string `json:"bom-ref"`
+			CPE    string `json:"cpe"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &written); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range written.Components {
+		refs, cpes = append(refs, c.BomRef), append(cpes, c.CPE)
+	}
+	return refs, cpes
+}
+
+func TestAComponentIsWrittenOnceMoreUnderEachOtherName(t *testing.T) {
+	refs, cpes := writtenAs(t, graph.Described{Name: "7zip", Version: "22.01", Purl: "pkg:generic/7zip@22.01",
+		CPE: "cpe:2.3:a:7-zip:7zip:22.01:*:*:*:*:*:*:*"})
+	want := []string{"cpe:2.3:a:7-zip:7zip:22.01:*:*:*:*:*:*:*", "cpe:2.3:a:7-zip:7-zip:22.01:*:*:*:*:*:*:*"}
+	if !slices.Equal(cpes, want) {
+		t.Fatalf("written under %v, want %v", cpes, want)
+	}
+	if got := sbom.NamedIn(refs[0]); got != "" {
+		t.Errorf("the component itself reads as written under %q", got)
+	}
+	if got := sbom.NamedIn(refs[1]); got != "7-zip:7-zip" {
+		t.Errorf("the copy reads as written under %q, want 7-zip:7-zip", got)
+	}
+}
+
+// FreeRTOS is filed as an application and as an operating system under one
+// vendor and product, so two copies of its TCP stack state one name.
+func TestEveryCopyHasAReferenceOfItsOwn(t *testing.T) {
+	refs, _ := writtenAs(t, graph.Described{Name: "freertos-plus-tcp", Version: "2.3.1",
+		Purl: "pkg:generic/freertos-plus-tcp@2.3.1", CPE: "cpe:2.3:a:amazon:freertos-plus-tcp:2.3.1:*:*:*:*:*:*:*"})
+	stated := 0
+	for _, ref := range refs {
+		if sbom.NamedIn(ref) == "amazon:freertos" {
+			stated++
+		}
+	}
+	if stated != 2 {
+		t.Fatalf("written under amazon:freertos %d times in %v, want once for each part", stated, refs)
+	}
+	slices.Sort(refs)
+	if once := slices.Compact(slices.Clone(refs)); len(once) != len(refs) {
+		t.Errorf("two components share a reference in %v", refs)
+	}
+}
+
+// Copying a component whose matcher reads its package alone would report each
+// of its issues again under every name.
+func TestAComponentWhoseMatcherReadsNoCPEIsWrittenOnce(t *testing.T) {
+	refs, _ := writtenAs(t, graph.Described{Name: "curl", Version: "8.0.0-1", Purl: "pkg:deb/debian/curl@8.0.0-1",
+		CPE: "cpe:2.3:a:haxx:curl:8.0.0:*:*:*:*:*:*:*"})
+	if len(refs) != 1 {
+		t.Errorf("a Debian package is written %d times, want once", len(refs))
 	}
 }

@@ -28,6 +28,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/refusal"
+	"github.com/nexthop-ai/openpsirt/internal/sbom"
 	"github.com/nexthop-ai/openpsirt/internal/weakness"
 )
 
@@ -320,6 +321,8 @@ type grypeMatch struct {
 		KEV []catalogEntry `json:"knownExploited"`
 	} `json:"relatedVulnerabilities"`
 	Artifact struct {
+		// ID is the reference the inventory gave the component.
+		ID      string `json:"id"`
 		Name    string `json:"name"`
 		Version string `json:"version"`
 		Purl    string `json:"purl"`
@@ -455,6 +458,11 @@ func reported(match grypeMatch, limits Limits) (*finding.Reported, error) {
 	if match.Artifact.Name == "" {
 		return nil, nil
 	}
+	name := sbom.NamedIn(match.Artifact.ID)
+	if name != "" && !byCPEAlone(match.MatchDetails) {
+		// Made on the package, which the component's own entry carries too.
+		return nil, nil
+	}
 	published, ratings := rating(match.Vulnerability.CVSS)
 	aliases := make([]string, 0, len(match.RelatedVulnerabilities))
 	// The other places this issue is written up, from every identifier it
@@ -514,7 +522,18 @@ func reported(match grypeMatch, limits Limits) (*finding.Reported, error) {
 		MatchedIn:      strings.TrimSpace(match.Vulnerability.Namespace),
 		MatchedRange:   matchedRange(match.MatchDetails),
 		MatchedThrough: matchedThrough(match.MatchDetails, match.Artifact.Name),
+		MatchedNames:   name,
 	}, nil
+}
+
+// byCPEAlone reports whether every detail of a match compared a CPE.
+func byCPEAlone(details []matchDetail) bool {
+	for _, detail := range details {
+		if !strings.Contains(strings.ToLower(detail.Type), "cpe") {
+			return false
+		}
+	}
+	return len(details) > 0
 }
 
 // exploited says whether the catalog lists this issue, under any of the

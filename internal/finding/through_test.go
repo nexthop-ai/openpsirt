@@ -111,3 +111,38 @@ func TestTheFilesAnIssuesRecordListsAreKeptAsTheRecordLastSaid(t *testing.T) {
 		}
 	})
 }
+
+func TestTheNamesAMatchWasMadeUnderAreKeptAndMove(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.shipped(t, twoConsumers())
+		type held struct {
+			Names *string `bun:"matched_names"`
+		}
+		namesOf := func() []held {
+			t.Helper()
+			var names []held
+			if err := f.db.NewSelect().Table("finding").Column("matched_names").
+				Where(`"closed_at" IS NULL`).Scan(t.Context(), &names); err != nil {
+				t.Fatal(err)
+			}
+			return names
+		}
+		under := found("CVE-2023-38039", teamd)
+		for _, want := range []string{"haxx:libcurl", "curl:libcurl\nhaxx:libcurl", ""} {
+			under.MatchedNames = want
+			if _, err := f.store.Apply(t.Context(), f.build, f.run(t), []finding.Reported{under}); err != nil {
+				t.Fatal(err)
+			}
+			names := namesOf()
+			if len(names) == 0 {
+				t.Fatal("nothing is open")
+			}
+			for _, one := range names {
+				got := one.Names
+				if (got == nil) != (want == "") || (got != nil && *got != want) {
+					t.Errorf("an open finding holds %v, want %q", got, want)
+				}
+			}
+		}
+	})
+}

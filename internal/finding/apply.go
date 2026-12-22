@@ -440,12 +440,12 @@ func (run *applyRun) wanted(ctx context.Context, reported []Reported) (wantedSet
 				FixState:           r.FixState, FixedIn: r.FixedIn, FixedAt: r.FixedAt,
 				Matched: r.Matched, MatchedFrom: r.MatchedFrom,
 				MatchedIn: r.MatchedIn, MatchedRange: r.MatchedRange,
-				MatchedThrough: r.MatchedThrough,
-				SuppressedBy:   covering,
-				StatedBy:       answeredBy,
-				ClaimedBy:      claimedBy,
-				OpenedAt:       run.startedAt,
-				OpenedRunID:    &run.runID,
+				MatchedThrough: r.MatchedThrough, MatchedNames: r.MatchedNames,
+				SuppressedBy: covering,
+				StatedBy:     answeredBy,
+				ClaimedBy:    claimedBy,
+				OpenedAt:     run.startedAt,
+				OpenedRunID:  &run.runID,
 			}
 			rated := run.ratings[vulnerabilityID]
 			ranked := Ranked{
@@ -1240,6 +1240,7 @@ func same(held heldFinding, found Finding) bool {
 		held.MatchedIn == found.MatchedIn &&
 		held.MatchedRange == found.MatchedRange &&
 		held.MatchedThrough == found.MatchedThrough &&
+		held.MatchedNames == found.MatchedNames &&
 		equalRef(held.SuppressedBy, found.SuppressedBy) &&
 		equalRef(held.StatedBy, found.StatedBy) &&
 		equalRef(held.ClaimedBy, found.ClaimedBy)
