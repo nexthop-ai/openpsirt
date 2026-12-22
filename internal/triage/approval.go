@@ -86,11 +86,11 @@ func (s *Store) revise(ctx context.Context, subject access.Subject, decisionID i
 	if err != nil {
 		return Revised{}, err
 	}
-	// A correction by source paths ends at its withdrawal, and an answer of
+	// A standing correction ends at its withdrawal, and an answer of
 	// one ends where something withdrew it: revising brings back neither,
 	// because no pass re-checks them afterwards.
 	var recanted map[int64]SourceAnswer
-	if decision.Kind == SourceDecision {
+	if decision.Kind.Standing() {
 		ended, err := s.db.NewSelect().Model((*SourceCorrection)(nil)).
 			Where(`"sc"."decision_id" = ?`, decisionID).
 			Where(`"sc"."withdrawn_at" IS NOT NULL`).Exists(ctx)

@@ -47,7 +47,8 @@ func TestEachRouteAnswersItsHolderAndRefusesAnOutsider(t *testing.T) {
 	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		r.ScannedWithEvidence(t)
 		// A second build of the product, holding a package matched through
-		// its source, for a correction by source paths to answer.
+		// its source, for a correction by source paths to answer, and one
+		// matched only under another name, for a correction by name.
 		names := catalog.NewStore(r.DB.DB)
 		product, err := names.ProductByName(t.Context(), "mine")
 		if err != nil {
@@ -59,16 +60,22 @@ func TestEachRouteAnswersItsHolderAndRefusesAnOutsider(t *testing.T) {
 		perf := graph.Described{
 			Purl: "pkg:deb/debian/linux-perf@6.12.57-1", Name: "linux-perf", Version: "6.12.57-1",
 		}
+		curl := graph.Described{Purl: "pkg:generic/curl@8.0.0", Name: "curl", Version: "8.0.0"}
 		r.ScanAt(t, httpapitest.Build{Product: "mine", BranchOrTag: "perf", Variant: "broadcom"}, "perf",
 			graph.Snapshot{
-				Root:         httpapitest.SeededRoot,
-				Components:   []graph.Described{perf},
-				Dependencies: []graph.Dependency{{Parent: httpapitest.SeededRoot, Child: perf}},
+				Root:       httpapitest.SeededRoot,
+				Components: []graph.Described{perf, curl},
+				Dependencies: []graph.Dependency{
+					{Parent: httpapitest.SeededRoot, Child: perf}, {Parent: httpapitest.SeededRoot, Child: curl},
+				},
 			},
 			[]finding.Reported{{
 				Issue:     finding.Named{Identifier: "CVE-2024-26600", Severity: "high"},
 				Component: perf, MatchedThrough: "linux",
 				RecordRead: true, RecordFiles: []string{"drivers/phy/ti/phy-omap-usb2.c"},
+			}, {
+				Issue:     finding.Named{Identifier: "CVE-2023-38039", Severity: "high"},
+				Component: curl, MatchedNames: "haxx:libcurl",
 			}})
 
 		const build = "/v1/products/mine/branches-and-tags/master/variants/broadcom"
@@ -127,6 +134,14 @@ func TestEachRouteAnswersItsHolderAndRefusesAnOutsider(t *testing.T) {
 				path: "/v1/products/mine/source-corrections",
 				body: `{"package":"linux-perf","source":"linux","paths":["tools/perf"],` +
 					`"justification":"vulnerable_code_not_present","reasoning":"Built from tools/."}`,
+				who: "triager", want: http.StatusCreated,
+				refusedFor: "outsider", refusal: http.StatusNotFound,
+			},
+			{
+				what: "a correction by name", method: http.MethodPost,
+				path: "/v1/products/mine/name-corrections",
+				body: `{"component":"curl","name":"haxx:libcurl",` +
+					`"justification":"vulnerable_code_not_present","reasoning":"Only the tool is here."}`,
 				who: "triager", want: http.StatusCreated,
 				refusedFor: "outsider", refusal: http.StatusNotFound,
 			},

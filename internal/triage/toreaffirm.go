@@ -33,8 +33,8 @@ type ToReaffirm struct {
 	// on a decision a severity bears on. Both can hold.
 	CodeMoved  bool
 	RatedWorse bool
-	// SourceWithdrawn is what withdrew an answer of a correction by source
-	// paths among the rows, empty where nothing did.
+	// SourceWithdrawn is what withdrew an answer of a standing correction
+	// among the rows, empty where nothing did.
 	SourceWithdrawn SourceWithdrawal
 	// Was and Now are how bad the issue was judged to be when the decision was
 	// made and how bad it is judged to be here now: for the first row rated
@@ -214,7 +214,7 @@ func (s *Store) lapsedOfYours(subject access.Subject) *bun.SelectQuery {
 		Where(`"de"."state" = ?`, LapsedState)).
 		Where(`NOT EXISTS (SELECT 1 FROM "decision_occurrence" AS "dw" WHERE "dw"."decision_id" = "de"."decision_id"`+
 			` AND "dw"."state" = ?)`, Withdrawn).
-		// A correction by source paths withdrawn whole ends its answers a
+		// A standing correction withdrawn whole ends its answers a
 		// record withdrew first, which kept their lapse rather than turning
 		// withdrawn.
 		Where(`NOT EXISTS (SELECT 1 FROM "source_correction" AS "sw" WHERE "sw"."decision_id" = "de"."decision_id"`+

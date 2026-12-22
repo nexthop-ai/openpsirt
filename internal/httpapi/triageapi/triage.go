@@ -83,7 +83,7 @@ type WaitingBody struct {
 	Finding *core.FindingRefBody `json:"finding,omitempty" doc:"The representative decision occurrence's subject — build, issue, component, where it sits — so the card can be judged without opening it. Absent where no open finding sits at that occurrence"`
 	// Source is the rule a correction by source paths is, which is what its
 	// approver agrees to: every issue it answers, now and later.
-	Source *SourceRuleBody `json:"source,omitempty" doc:"What a correction by source paths names. Absent for any other decision"`
+	Source *SourceRuleBody `json:"source,omitempty" doc:"What a correction by source paths or by name covers. Absent for any other decision"`
 }
 
 // CounterBody is what would make an approver disagree.
@@ -156,7 +156,7 @@ type BecameBody struct {
 	// Source is the rule a correction by source paths is. Its occurrence and
 	// finding are one issue it answers, kept only because a decision is stored
 	// against one; the rule is what was proposed.
-	Source *SourceRuleBody `json:"source,omitempty" doc:"What a correction by source paths names. Absent for any other decision"`
+	Source *SourceRuleBody `json:"source,omitempty" doc:"What a correction by source paths or by name covers. Absent for any other decision"`
 }
 
 // BecameOutput is a page of what somebody proposed.
@@ -271,7 +271,7 @@ func registerTriage(api huma.API, in core.Deps) {
 				}
 			}
 			entry.Finding = named[i].Finding
-			if row.Decision.Kind == triage.SourceDecision {
+			if row.Decision.Kind.Standing() {
 				if entry.Source, err = sourceRule(ctx, store, row.Decision.ID); err != nil {
 					return nil, core.WentWrong(in.Logger, "the review queue could not be read", err)
 				}
@@ -439,7 +439,7 @@ func registerTriage(api huma.API, in core.Deps) {
 			if row.Outliers != nil {
 				entry.Outliers = outliersBody(*row.Outliers)
 			}
-			if row.Decision.Kind == triage.SourceDecision {
+			if row.Decision.Kind.Standing() {
 				if entry.Source, err = sourceRule(ctx, store, row.Decision.ID); err != nil {
 					return nil, core.WentWrong(in.Logger, "what you proposed could not be read", err)
 				}

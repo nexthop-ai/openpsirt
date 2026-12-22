@@ -31,7 +31,7 @@ type DecisionDetail struct {
 	// its subject, so the page has somewhere to link to.
 	Occurrence core.OccurrenceBody  `json:"occurrence"`
 	Finding    *core.FindingRefBody `json:"finding,omitempty" doc:"A representative occurrence's subject — build, issue, component, where it sits. Absent where no open finding sits at that occurrence"`
-	Source     *SourceRuleBody      `json:"source,omitempty" doc:"What a correction by source paths names. Absent for any other decision"`
+	Source     *SourceRuleBody      `json:"source,omitempty" doc:"What a correction by source paths or by name covers. Absent for any other decision"`
 	AgeDays    int                  `json:"age_days" doc:"The age of the decision. An old decision should look like one"`
 	// Happened is the decision's fate, read from its rows.
 	Happened     core.Happened `json:"happened" doc:"The decision's outcome. mixed is a decision whose occurrences did not all end the same way"`

@@ -30,6 +30,7 @@ func Register(api huma.API, in core.Deps) {
 	registerReaffirmMany(api, in)
 	registerProposing(api, in)
 	registerSourceCorrection(api, in)
+	registerNameCorrection(api, in)
 	registerCodeFindingDecisions(api, in)
 	registerCodeFindingFixed(api, in)
 	registerSuppressionRules(api, in)

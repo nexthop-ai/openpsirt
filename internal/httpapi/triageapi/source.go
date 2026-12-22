@@ -14,21 +14,33 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/triage"
 )
 
-// SourceRuleBody is what a correction by source paths names.
+// SourceRuleBody is what a correction by source paths or by name covers.
 type SourceRuleBody struct {
 	Package string   `json:"package" doc:"The package it answers, by the name it is identified by, in lower case"`
-	Source  string   `json:"source" doc:"The source package that package is matched through, in lower case"`
-	Paths   []string `json:"paths" doc:"The paths within the source the package is built from, in byte order"`
+	Source  string   `json:"source" doc:"The source package that package is matched through, in lower case. On a correction by name, the other name it is matched under, as vendor:product"`
+	Paths   []string `json:"paths" doc:"The paths within the source the package is built from, in byte order. Empty on a correction by name"`
 }
 
 // sourceRule reads what a decision names where it is a correction by source
-// paths, for a caller that has read the decision.
+// paths or by name, for a caller that has read the decision.
 func sourceRule(ctx context.Context, store *triage.Store, decisionID int64) (*SourceRuleBody, error) {
 	rule, err := store.SourceOf(ctx, decisionID)
 	if err != nil || rule == nil {
 		return nil, err
 	}
-	return &SourceRuleBody{Package: rule.Package, Source: rule.Source, Paths: rule.PathList()}, nil
+	paths := rule.PathList()
+	if paths == nil {
+		paths = []string{}
+	}
+	return &SourceRuleBody{Package: rule.Package, Source: rule.Source, Paths: paths}, nil
+}
+
+// correctionProposed is a standing correction just recorded.
+type correctionProposed struct {
+	Body struct {
+		DecisionID int64 `json:"decision_id" doc:"The decision recorded, which is what the review queue lists and what is approved"`
+		Answered   int   `json:"answered" doc:"The occurrences it answers now, each waiting for a second person"`
+	}
 }
 
 func registerSourceCorrection(api huma.API, in core.Deps) {
@@ -63,12 +75,7 @@ func registerSourceCorrection(api huma.API, in core.Deps) {
 			Justification core.CorrectionReason `json:"justification" doc:"Why the issues are not there"`
 			Reasoning     string                `json:"reasoning" minLength:"1" doc:"The reasoning, in markdown, holding for every issue it answers"`
 		}
-	}) (*struct {
-		Body struct {
-			DecisionID int64 `json:"decision_id" doc:"The decision recorded, which is what the review queue lists and what is approved"`
-			Answered   int   `json:"answered" doc:"The occurrences it answers now, each waiting for a second person"`
-		}
-	}, error) {
+	}) (*correctionProposed, error) {
 		in := core.Of(ctx, in)
 		subject, store, err := core.Triaging(ctx, in)
 		if err != nil {
@@ -91,12 +98,7 @@ func registerSourceCorrection(api huma.API, in core.Deps) {
 			}
 			return nil, core.RefusedDecision(in.Logger, err)
 		}
-		out := &struct {
-			Body struct {
-				DecisionID int64 `json:"decision_id" doc:"The decision recorded, which is what the review queue lists and what is approved"`
-				Answered   int   `json:"answered" doc:"The occurrences it answers now, each waiting for a second person"`
-			}
-		}{}
+		out := &correctionProposed{}
 		out.Body.DecisionID, out.Body.Answered = proposed.DecisionID, proposed.Answered
 		return out, nil
 	})

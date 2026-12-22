@@ -5430,6 +5430,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/products/{product}/name-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a correction by name
+         * @description Records that another name a component is matched under is a different product: a wrong match answering every issue the component is matched for only under that name. A client matched under the name of the server built from the same repository is the case. A finding lists the names it was matched under as `matched_names`.
+         *
+         *     It answers in this product only, at every version, and keeps answering issues published later as scans report them, however many there are. It never answers an issue also matched under the component's own name or a further one, an undisclosed finding, or an issue this product records an incident through; those stay for a person.
+         *
+         *     The reason is one of the two saying something is not there, and the reasoning is required. A second person agrees, always; until then it answers nothing, and an issue answered after the reasoning changes waits for agreement again. It ends only when withdrawn, and is published as not affected with its reason.
+         *
+         *     Refused where nothing open in the product is answered by it now.
+         *
+         *     Requires: public-triage or private-triage or security-testing-triage on the product
+         */
+        post: operations["correct-by-name"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/products/{product}/nameable-flaws": {
         parameters: {
             query?: never;
@@ -8771,7 +8799,7 @@ export interface components {
              * @description The number of occurrences it covers, counted once for each issue
              */
             rows: number;
-            /** @description What a correction by source paths names. Absent for any other decision */
+            /** @description What a correction by source paths or by name covers. Absent for any other decision */
             source?: components["schemas"]["SourceRuleBody"];
             /** @description The moment it became that */
             when?: string;
@@ -9950,6 +9978,25 @@ export interface components {
              */
             waiting: number;
         };
+        "Correct-by-nameRequest": {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Correct-by-nameRequest.json
+             */
+            readonly $schema?: string;
+            /** @description The component answered, by the name it is identified by */
+            component: string;
+            /**
+             * @description Why the issues are not there
+             * @enum {string}
+             */
+            justification: "component_not_present" | "vulnerable_code_not_present";
+            /** @description The other name it is matched under, as vendor:product, such as haxx:curl */
+            name: string;
+            /** @description The reasoning, in markdown, holding for every issue it answers */
+            reasoning: string;
+        };
         "Correct-by-source-pathsRequest": {
             /**
              * Format: uri
@@ -9971,11 +10018,11 @@ export interface components {
             /** @description The source package it is matched through, such as linux */
             source: string;
         };
-        "Correct-by-source-pathsResponse": {
+        CorrectionProposedBody: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/Correct-by-source-pathsResponse.json
+             * @example https://example.com/schemas/CorrectionProposedBody.json
              */
             readonly $schema?: string;
             /**
@@ -10424,7 +10471,7 @@ export interface components {
              * @description The sort of action: one decision about a finding, one about many issues at a component, an approved decision carried to a new issue, or occurrences set aside from a larger decision — by an approver agreeing to the rest, or by the author holding them back
              * @enum {string}
              */
-            kind: "finding" | "bulk" | "extension" | "returned" | "source";
+            kind: "finding" | "bulk" | "extension" | "returned" | "source" | "name";
             /** @description The moment the action was taken */
             proposed_at: string;
             /** @description The person who took it, by sign-in identity */
@@ -10511,7 +10558,7 @@ export interface components {
             rows: number;
             /** @description At least one occurrence it covers is about security testing material, a static analysis code finding. Agreeing to it takes the approver capability */
             security_testing?: boolean;
-            /** @description What a correction by source paths names. Absent for any other decision */
+            /** @description What a correction by source paths or by name covers. Absent for any other decision */
             source?: components["schemas"]["SourceRuleBody"];
             /** @description At least one occurrence it covers is about a finding nobody has announced */
             undisclosed?: boolean;
@@ -10625,10 +10672,10 @@ export interface components {
             proposed_by_name?: string;
             /** @description The justification as it currently stands, in markdown. Empty where you may read only some of the occurrences the decision covers */
             reasoning: string;
-            /** @description Whether this answer of a correction by source paths was withdrawn. The row has lapsed and the finding is open for a person */
+            /** @description Whether this answer of a correction by source paths or by name was withdrawn. The row has lapsed and the finding is open for a person */
             recanted?: boolean;
             /**
-             * @description What withdrew the answer: a later CVE record listing a file under the paths or no files, a scan matching the issue other than through the source package, or an incident recorded through the issue
+             * @description What withdrew the answer: a later CVE record listing a file under the paths or no files, a scan matching the issue another way than the correction names, or an incident recorded through the issue
              * @enum {string}
              */
             recanted_by?: "record" | "match" | "incident";
@@ -11176,6 +11223,8 @@ export interface components {
             matched_from?: string;
             /** @description The body of vulnerability data that answered, as the scanner names it — an ecosystem's own advisories against the national database's identifiers */
             matched_in?: string;
+            /** @description The other names the component's product is filed under in the National Vulnerability Database that the scanner matched this under, each as vendor:product. Absent where it matched under the component's own name, or another way */
+            matched_names?: string[] | null;
             /** @description The version range this match fired on. For a distribution's package reached by identifier it is an upstream range, which names no packaging revision and so cannot see a backported fix */
             matched_range?: string;
             /** @description The source package the scanner matched this through, where every detail of the match was through it. Absent where the match was on the package's own name, a CPE or more than one source, or where the scan that last applied it did not record sources */
@@ -16215,9 +16264,9 @@ export interface components {
         SourceRuleBody: {
             /** @description The package it answers, by the name it is identified by, in lower case */
             package: string;
-            /** @description The paths within the source the package is built from, in byte order */
+            /** @description The paths within the source the package is built from, in byte order. Empty on a correction by name */
             paths: string[] | null;
-            /** @description The source package that package is matched through, in lower case */
+            /** @description The source package that package is matched through, in lower case. On a correction by name, the other name it is matched under, as vendor:product */
             source: string;
         };
         SpentBody: {
@@ -16339,7 +16388,7 @@ export interface components {
             /** @enum {string} */
             justification?: "component_not_present" | "vulnerable_code_not_present" | "vulnerable_code_not_in_execute_path" | "vulnerable_code_cannot_be_controlled_by_adversary" | "inline_mitigations_already_exist";
             /** @enum {string} */
-            kind: "finding" | "bulk" | "extension" | "returned" | "source";
+            kind: "finding" | "bulk" | "extension" | "returned" | "source" | "name";
             needs_approval?: boolean;
             /**
              * Format: int64
@@ -16670,7 +16719,7 @@ export interface components {
              */
             rows: number;
             /**
-             * @description What withdrew an answer of a correction by source paths among the rows: the issue's record listing a file under the paths or no files, a scan matching the issue other than through the source package, or an incident recorded through the issue
+             * @description What withdrew an answer of a correction by source paths or by name among the rows: the issue's record listing a file under the paths or no files, a scan matching the issue another way than the correction names, or an incident recorded through the issue
              * @enum {string}
              */
             source_withdrawn?: "record" | "match" | "incident";
@@ -17185,7 +17234,7 @@ export interface components {
              * @description The number of occurrences it covers, counted once for each issue
              */
             rows: number;
-            /** @description What a correction by source paths names. Absent for any other decision */
+            /** @description What a correction by source paths or by name covers. Absent for any other decision */
             source?: components["schemas"]["SourceRuleBody"];
         };
         WasSaidBody: {
@@ -26258,6 +26307,41 @@ export interface operations {
             };
         };
     };
+    "correct-by-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correct-by-nameRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionProposedBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-nameable-flaws": {
         parameters: {
             query?: never;
@@ -27418,7 +27502,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Correct-by-source-pathsResponse"];
+                    "application/json": components["schemas"]["CorrectionProposedBody"];
                 };
             };
             /** @description Error */
