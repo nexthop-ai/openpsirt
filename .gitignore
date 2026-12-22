@@ -47,6 +47,7 @@ __pycache__/
 /clangcheckers
 /compose
 /confined
+/cpenames
 /cppcheckweakness
 /dbclean
 /engines

@@ -107,6 +107,11 @@ var Held = []Entry{
 	{"internal/weakness/names.go", CWETerms, "https://cwe.mitre.org/about/termsofuse.html"},
 	{"internal/weakness/lineage.go", CWETerms, "https://cwe.mitre.org/about/termsofuse.html"},
 
+	// The names of one product in the National Vulnerability Database,
+	// generated from purl2cpe and from the database's CPE dictionary, a work
+	// of the United States government.
+	{"internal/cpename/names.txt", "MIT", "https://github.com/scanoss/purl2cpe"},
+
 	// Version-ordering suites, taken whole from the project defining each
 	// ordering.
 	{"internal/vercmp/pypi_test.go", "Apache-2.0 OR BSD-2-Clause", "https://github.com/pypa/packaging"},

@@ -6,7 +6,7 @@
 # internal/tools, the generated files that must match what generates them, and
 # the pinned versions that must agree with each other.
 
-.PHONY: govulncheck licenses sbom secrets web-audit unreachable readable negatives reserved confined granted narrowed subjected attached reserved-words weakness-names cppcheck-weaknesses clang-checkers reserved-current unclaimed vendored spdx spdx-fix openapi-current
+.PHONY: govulncheck licenses sbom secrets web-audit unreachable readable negatives reserved confined granted narrowed subjected attached reserved-words weakness-names cpe-names cppcheck-weaknesses clang-checkers reserved-current unclaimed vendored spdx spdx-fix openapi-current
 
 # Permissive only, for anything that ships. Build tooling is unrestricted.
 ALLOWED_LICENSES := 0BSD,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,MIT,MPL-2.0
@@ -225,6 +225,15 @@ reserved-words:
 # version it read is in the generated file.
 weakness-names:
 	$(GO) run ./internal/tools/weakness
+
+# The names the National Vulnerability Database files one product under, which a
+# component is matched under beside its own.
+#
+# Not in any gate, for the reason "weakness-names" is not: neither source is
+# pinned. Run it deliberately and commit what it writes; what it read is at the
+# head of the generated file.
+cpe-names:
+	$(GO) run ./internal/tools/cpenames
 
 # The weakness each cppcheck check finds, asked of cppcheck itself, for the
 # cppcheck releases whose SARIF tags no rule with one. Not in any gate: CI
