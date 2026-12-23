@@ -77,9 +77,9 @@ scanner claims. Versions are ranked only for ecosystems with a defined
 ordering, so an upgrade recommendation is never a guess.
 
 When a customer or a legal team asks what a release ships, the same SBOM
-answers. Every component is listed with its vendor and license, narrowed and
-grouped as they need it, and sent as a spreadsheet of exactly those rows. What
-the SBOM leaves out is listed as not stated, never guessed.
+answers. Every component is listed with its vendor and license, counted by
+either, and narrowed to the ones they ask about, which go out as a spreadsheet.
+What the SBOM leaves out is listed as not stated, never guessed.
 
 ## Cyber Resilience Act readiness
 

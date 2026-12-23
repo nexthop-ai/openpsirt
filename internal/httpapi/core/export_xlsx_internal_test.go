@@ -128,8 +128,9 @@ func TestAWorkbookHoldsEveryValueAsText(t *testing.T) {
 	if last := rows[len(rows)-1]; len(last) != 1 {
 		t.Errorf("an empty value is written as a cell: %+v", last)
 	}
-	if !strings.Contains(parts["xl/styles.xml"], `quotePrefix="1"`) {
-		t.Error("no style keeps a value text once its cell is edited")
+	// The header's and every other cell's.
+	if got := strings.Count(parts["xl/styles.xml"], `quotePrefix="1"`); got != 2 {
+		t.Errorf("%d styles keep a value text once its cell is edited, want both", got)
 	}
 	if !strings.Contains(parts["xl/worksheets/sheet1.xml"], `<autoFilter ref="A1:B15"/>`) {
 		t.Error("the filter does not cover the rows written")

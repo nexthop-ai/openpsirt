@@ -111,7 +111,7 @@ names no other name, because it was matched under its component's own.
 |---|---|
 | A v0.18.x database | Upgraded, the tables built as declared |
 | The same, upgraded and run again with its version unrecorded | Upgraded the same |
-| The same, stopped between the two tables | Upgraded, the tables built as declared |
+| The same, stopped between the finding's column and the correction's | Upgraded, the tables built as declared |
 | A v0.18.x database holding a component with a license | The build's node has none recorded |
 | The same, stopped between the node's columns and the component's | Upgraded, the tables built as declared |
 | A v0.18.x database holding a finding and a correction | The finding names no other name, and the correction is by source paths |

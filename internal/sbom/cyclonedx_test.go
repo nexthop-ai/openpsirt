@@ -6,6 +6,7 @@ package sbom_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -773,6 +774,35 @@ func TestAHeaderOnlyReadHoldsNothingItWalkedPast(t *testing.T) {
 			"edges, recorded %d components, %d scopes and %d claims, and it documents "+
 			"itself as skipping them",
 			components, bound, contained, members, scopes, claims)
+	}
+}
+
+// A component described twice carries the vendor and the license either
+// description states, the first where both do.
+func TestAComponentDescribedTwiceKeepsAVendorAndLicenseEitherStates(t *testing.T) {
+	doc, err := sbom.Read(strings.NewReader(`{
+		"bomFormat":"CycloneDX","specVersion":"1.5","version":1,
+		"metadata":{"component":{"bom-ref":"root","name":"image","version":"1"}},
+		"components":[
+			{"bom-ref":"a","name":"late","version":"1.0","purl":"pkg:deb/debian/late@1.0"},
+			{"bom-ref":"b","name":"late","version":"1.0","purl":"pkg:deb/debian/late@1.0",
+			 "supplier":{"name":"Debian"},"licenses":[{"license":{"id":"Zlib"}}]},
+			{"bom-ref":"c","name":"both","version":"1.0","purl":"pkg:deb/debian/both@1.0",
+			 "supplier":{"name":"First"},"licenses":[{"license":{"id":"MIT"}}]},
+			{"bom-ref":"d","name":"both","version":"1.0","purl":"pkg:deb/debian/both@1.0",
+			 "supplier":{"name":"Second"},"licenses":[{"license":{"id":"ISC"}}]}
+		]
+	}`), sbom.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := map[string][2]string{}
+	for _, c := range doc.Components {
+		said[c.Name] = [2]string{c.Supplier, c.License}
+	}
+	want := map[string][2]string{"late": {"Debian", "Zlib"}, "both": {"First", "MIT"}}
+	if !maps.Equal(said, want) || len(doc.Components) != len(want) {
+		t.Errorf("the components read %v, want %v", said, want)
 	}
 }
 

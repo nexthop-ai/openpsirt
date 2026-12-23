@@ -1143,7 +1143,7 @@ Each cell is the first round, then the second, in milliseconds.
 ## Licenses of one build
 
 The rule is in `design-docs/analytics-licenses.md` § The component list.
-`make measure` over the full-size image, 6,866 components under 284 stated
+`make measure` over the full-size image, 6,866 components under 283 stated
 licenses, alone and beside 30 tags holding the same image. Medians of nine, in
 milliseconds:
 
