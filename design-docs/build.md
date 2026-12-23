@@ -42,6 +42,7 @@ Satisfies REQ-43, REQ-61, REQ-62, REQ-63, REQ-75.
 | `internal/queue/` | Durable background work. See `design-docs/queue.md` |
 | `internal/sbom/`, `internal/scanner/` | Reading and scanning an inventory. See `design-docs/ingest-parsing.md`, `design-docs/ingest-scanner.md` |
 | `internal/sbom/sbomtest/` | The full-size inventory fixture as the reader reads it, for tests and measurements in any package |
+| `internal/spdxlicense/` | A stated license read against the SPDX License List and the written names beside it. See `design-docs/analytics-licenses.md` § SPDX names |
 | `internal/docread/` | A third party's document as a bounded stream. See `design-docs/ingest-parsing.md` |
 | `internal/sarif/` | Reading SARIF and placing results in the checkout. See `design-docs/analysis-source.md` |
 | `internal/sarif/uribase/` | Resolving a SARIF address through its starting points, for the reader and the upload client alike. See `design-docs/analysis.md` § Run contents |
@@ -155,6 +156,7 @@ tools (REQ-75). The Go package pattern is `go list` minus `node_modules`, never
 | `make reserved-words` | Rewrites the asked half of the reserved-word list from the engines |
 | `make weakness-names` | Rewrites weakness names and primary parents from the catalog. In no gate, since the catalog is unpinned |
 | `make cpe-names` | Rewrites the names one product is filed under in the National Vulnerability Database (`design-docs/ingest-scanner.md` § Other names of a product). In no gate, since neither source is pinned |
+| `make license-list` | Rewrites the SPDX License List's identifiers and names, at the release its program pins (`design-docs/analytics-licenses.md` § SPDX names). In no gate, since it asks the network |
 | `make cppcheck-weaknesses` | Rewrites cppcheck's check-to-weakness table from `cppcheck --errorlist`. In no gate; `CPPCHECK` names the binary |
 | `make clang-checkers` | Fails on each clang C checker the weakness table lacks. Run per clang release; `CLANG` names the binary |
 | `make reserved-current` | The committed reserved-word list against the engines, inside `check-engines` |

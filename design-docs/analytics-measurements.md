@@ -1149,12 +1149,26 @@ milliseconds:
 
 | Read of the build | SQLite | PostgreSQL | MySQL | MariaDB |
 |---|---:|---:|---:|---:|
-| One build, just loaded | 29 | 35 | 145 | 30 |
-| One build, analyzed | 29 | 28 | 31 | 29 |
-| 31 builds, just loaded | 54 | 50 | 36 | 357 |
-| 31 builds, analyzed | 30 | 29 | 39 | 34 |
+| One build, just loaded | 32 | 31 | 143 | 36 |
+| One build, analyzed | 34 | 31 | 40 | 42 |
+| 31 builds, just loaded | 65 | 46 | 44 | 348 |
+| 31 builds, analyzed | 36 | 29 | 47 | 47 |
 
-Narrowing, listing and grouping the components read takes 11 to 14 ms on top,
-and is the same work on every engine. Recording the vendors and licenses of a
-build whose nodes hold none takes an unchanged inventory from 160 to 190 ms on
-SQLite, 173 to 355 on PostgreSQL, 158 to 291 on MySQL and 183 to 245 on MariaDB.
+Naming every license by the SPDX License List is in these figures, and takes
+2 to 3 ms over the 283 of them. Narrowing, listing and grouping the components
+read takes 14 to 17 ms on top, and is the same work on every engine. Recording
+the vendors and licenses of a build whose nodes hold none takes an unchanged
+inventory from 160 to 190 ms on SQLite, 173 to 355 on PostgreSQL, 158 to 291 on
+MySQL and 183 to 245 on MariaDB.
+
+The same image through the API, one build just loaded, in milliseconds:
+
+| Request | SQLite | PostgreSQL | MySQL | MariaDB |
+|---|---:|---:|---:|---:|
+| The first 200 components | 31 | 32 | 144 | 39 |
+| Those with GPL-3.0 inside their license | 20 | 21 | 127 | 19 |
+| Groups by SPDX license | 19 | 22 | 129 | 20 |
+| Groups by SBOM license | 19 | 20 | 131 | 21 |
+| Every component as Excel | 51 | 54 | 168 | 54 |
+| As CSV | 35 | 35 | 140 | 36 |
+| As JSON | 56 | 59 | 173 | 63 |

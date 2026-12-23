@@ -38,6 +38,7 @@ import { mayOf, useWho } from "../app/session";
 import { counted, holding, refusedAt } from "../app/families";
 import { HeldLine } from "../ui/HeldLine";
 import { LabelAbsent } from "../ui/LabelAbsent";
+import { SpdxLicense } from "../ui/SpdxLicense";
 import { UpstreamSaid } from "../ui/UpstreamSaid";
 import { useComponentCodeCounts } from "../api/codeFindings";
 import {
@@ -353,6 +354,20 @@ export function Component() {
                   />
                 )}
               </dd>
+              {pkg.license && (
+                <>
+                  <dt>SPDX license</dt>
+                  <dd>
+                    <span className={pkg.spdx_license ? "id" : undefined}>
+                      <SpdxLicense
+                        license={pkg.spdx_license}
+                        absent={pkg.spdx_license_absent}
+                        unlisted={pkg.unlisted_licenses}
+                      />
+                    </span>
+                  </dd>
+                </>
+              )}
               <dt>Newest known</dt>
               <dd>
                 {pkg.newest_version ? (

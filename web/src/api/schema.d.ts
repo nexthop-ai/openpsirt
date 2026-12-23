@@ -3275,7 +3275,7 @@ export interface paths {
         };
         /**
          * Count a build's components by license
-         * @description Returns each distinct license, vendor or package type the build's components carry, with how many carry it, the most common first. Components without one are a group of their own for each reason.
+         * @description Returns each distinct SPDX license, license, vendor or package type the build's components carry, with how many carry it, the most common first. Components without one are a group of their own for each reason. A group by SPDX license names what the SBOM states for it, and a group by license names its SPDX license.
          *
          *     Takes the filters the component list takes, and counts what that list holds.
          *
@@ -3301,7 +3301,9 @@ export interface paths {
          * List a build's components with their licenses
          * @description Returns the components the build holds now, each with the vendor and the license its own SBOM states. Another product shipping the same package may state others.
          *
-         *     A license is as the producer wrote it, so `Apache-2.0` and `Apache 2.0` are two. Filters on different fields all apply; values of one filter are alternatives, and an excluded value is left out whatever else matches.
+         *     `license` is as the SBOM's producer wrote it, so `Apache-2.0` and `Apache 2.0` are two. `spdx_license` is the same license by its SPDX License List identifier, `Apache-2.0` for both. A name the list does not know keeps the producer's wording, and one that does not settle which license or version it is has no SPDX name: `GPL`, or `GPLv3`, which says neither only nor or later.
+         *
+         *     Filters on different fields all apply; values of one filter are alternatives, and an excluded value is left out whatever else matches.
          *
          *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
          */
@@ -3325,7 +3327,7 @@ export interface paths {
          * Export a build's components with their licenses
          * @description Every component the list returns for the same filters and order, as a CSV, JSON or Excel file. The file states the build, the filters and when it was taken.
          *
-         *     A vendor or license the SBOM does not state reads `not stated`, and one that is not known reads `not recorded`.
+         *     A vendor or license the SBOM does not state reads `not stated`, and one that is not known reads `not recorded`. A license with no SPDX name reads `no SPDX name`, and `spdx_match` says whether the SPDX License List knows the whole license, part of it or none.
          *
          *     An Excel file holds the components on one sheet and what the file states about itself on a second. A value or a row past what Excel holds is cut, and the second sheet says so.
          *
@@ -10032,6 +10034,15 @@ export interface components {
             name: string;
             /** @description The package identifier the SBOM states, where it states one */
             purl?: string;
+            /** @description The license by its SPDX License List identifier, an expression where the SBOM names several. A name the list does not know is in it as the SBOM wrote it. Absent where the list knows none of them */
+            spdx_license?: string;
+            /**
+             * @description Why there is no SPDX license. no-spdx-name: the SBOM states a license and none of the names in it is on the SPDX License List, or names no one license there. The others are the words vendor_absent uses
+             * @enum {string}
+             */
+            spdx_license_absent?: "not-stated" | "not-recorded" | "no-spdx-name";
+            /** @description The names in spdx_license that are not on the SPDX License List, as the SBOM wrote them. Absent where every name is on it */
+            unlisted_licenses?: string[] | null;
             /** @description Who supplied the component, as the build's own SBOM states it */
             vendor?: string;
             /**
@@ -10056,11 +10067,18 @@ export interface components {
             components: number;
             /** @description The components matching every filter, in the order asked for */
             items: components["schemas"]["ComponentLicenseBody"][] | null;
+            /** @description What each name given to license_contains and exclude_license_contains stands for in this build, whatever else was asked for */
+            license_names?: components["schemas"]["LicenseNamedBody"][] | null;
             /**
              * Format: int64
              * @description The number of those whose vendor and license are not known, because the build's SBOM was read before they were kept for each build
              */
             not_recorded: number;
+            /**
+             * Format: int64
+             * @description The number of those whose SPDX license holds a name the SPDX License List does not know
+             */
+            partly_spdx_license: number;
             /**
              * Format: int64
              * @description The number of items across every page
@@ -10071,6 +10089,11 @@ export interface components {
              * @description The number of those whose license the SBOM does not state
              */
             without_license: number;
+            /**
+             * Format: int64
+             * @description The number of those stating a license with no SPDX name
+             */
+            without_spdx_license: number;
             /**
              * Format: int64
              * @description The number of those whose vendor the SBOM does not state
@@ -11895,10 +11918,19 @@ export interface components {
             project_url?: string;
             /** @description The package identifier this build ships it under */
             purl?: string;
+            /** @description The license by its SPDX License List identifier, an expression where the SBOM names several. A name the list does not know is in it as the SBOM wrote it. Absent where the list knows none of them */
+            spdx_license?: string;
+            /**
+             * @description Why there is no SPDX license. no-spdx-name: the SBOM states a license and none of the names in it is on the SPDX License List, or names no one license there. The others are the words vendor_absent uses
+             * @enum {string}
+             */
+            spdx_license_absent?: "not-stated" | "not-recorded" | "no-spdx-name";
             /** @description Every version this build stated for a container image, newest first. A container image is identified by its name, and the version a build stamps it with is recorded here rather than in Version. Absent for everything else */
             stated_versions?: components["schemas"]["StatedVersionBody"][] | null;
             /** @description One line saying what the package is, as its ecosystem's index states it. Absent where no index serves one — the Go module protocol has no such field — and where no index is asked, which is every distribution package */
             summary?: string;
+            /** @description The names in spdx_license that are not on the SPDX License List, as the SBOM wrote them. Absent where every name is on it */
+            unlisted_licenses?: string[] | null;
             /** @description Who supplied the package, as this build's own SBOM states it: a distribution, a company, a project */
             vendor?: string;
             /**
@@ -12501,17 +12533,39 @@ export interface components {
         };
         LicenseGroupBody: {
             /**
-             * @description Why these components have none. Absent where value is given
+             * @description Why these components have none. Absent where value is given. no-spdx-name is a reason for an SPDX license alone
              * @enum {string}
              */
-            absent?: "not-stated" | "not-recorded";
+            absent?: "not-stated" | "not-recorded" | "no-spdx-name";
             /**
              * Format: int64
              * @description The number of components in the group. Asked for with the same filters and this value, the component list has this total
              */
             components: number;
-            /** @description The license or vendor as the SBOM states it, or the package type. Absent for the components without one */
+            /** @description What the SBOM states for the components of a group by SPDX license, the most common first, five at most */
+            licenses?: string[] | null;
+            /**
+             * Format: int64
+             * @description The number of different licenses the SBOM states for them
+             */
+            licenses_total?: number;
+            /** @description The SPDX license of a group by license, where it has one */
+            spdx_license?: string;
+            /**
+             * @description Why a group by license has no SPDX license
+             * @enum {string}
+             */
+            spdx_license_absent?: "not-stated" | "not-recorded" | "no-spdx-name";
+            /** @description The names in the SPDX license that are not on the SPDX License List, as the SBOM wrote them. Given by license and by SPDX license */
+            unlisted_licenses?: string[] | null;
+            /** @description The SPDX license, the license or vendor as the SBOM states it, or the package type. Absent for the components without one */
             value?: string;
+        };
+        LicenseNamedBody: {
+            /** @description The name as it was given */
+            asked: string;
+            /** @description The licenses of the build it stands for. Empty where the build states none */
+            found: string[] | null;
         };
         LinkBody: {
             /** @description The destination — the issue's record, a distribution's answer about it, or the package's own page */
@@ -22624,9 +22678,9 @@ export interface operations {
     "group-component-licenses": {
         parameters: {
             query?: {
-                /** @description The field to group by, license where none is given */
-                by?: "license" | "vendor" | "ecosystem";
-                /** @description Keep groups whose value holds this, or whose reason for having none does, such as "not stated", without regard to capitals. What a group counts does not change */
+                /** @description The field to group by, spdx_license where none is given */
+                by?: "spdx_license" | "license" | "vendor" | "ecosystem";
+                /** @description Keep groups whose value holds this, or whose reason for having none does, such as "not stated" or "no SPDX name", without regard to capitals. What a group counts does not change */
                 search?: string;
                 /** @description Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches */
                 name?: string[] | null;
@@ -22648,6 +22702,18 @@ export interface operations {
                 exclude_license?: string[] | null;
                 /** @description Leave out components without a license, for this reason */
                 exclude_license_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Keep components with this SPDX license, matched whole and as spdx_license returns it. Repeatable; any of them matches */
+                spdx_license?: string[] | null;
+                /** @description Keep components without an SPDX license, for this reason. Beside spdx_license, either matches */
+                spdx_license_absent?: ("not-stated" | "not-recorded" | "no-spdx-name")[] | null;
+                /** @description Leave out components with this SPDX license, matched whole and as spdx_license returns it. Repeatable */
+                exclude_spdx_license?: string[] | null;
+                /** @description Leave out components without an SPDX license, for this reason */
+                exclude_spdx_license_absent?: ("not-stated" | "not-recorded" | "no-spdx-name")[] | null;
+                /** @description Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is every statement of it: GPL-3.0 is GPL-3.0-only, GPL-3.0-or-later and GPLv3. GPL v2, as a Linux kernel module states it, is found by that name alone. license_names says what each name was found as. Repeatable; any of them matches */
+                license_contains?: string[] | null;
+                /** @description Leave out components whose license names this one, read as license_contains reads it. Repeatable */
+                exclude_license_contains?: string[] | null;
                 /** @description Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches */
                 vendor?: string[] | null;
                 /** @description Keep components without a vendor, for this reason. Beside vendor, either matches */
@@ -22714,6 +22780,18 @@ export interface operations {
                 exclude_license?: string[] | null;
                 /** @description Leave out components without a license, for this reason */
                 exclude_license_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Keep components with this SPDX license, matched whole and as spdx_license returns it. Repeatable; any of them matches */
+                spdx_license?: string[] | null;
+                /** @description Keep components without an SPDX license, for this reason. Beside spdx_license, either matches */
+                spdx_license_absent?: ("not-stated" | "not-recorded" | "no-spdx-name")[] | null;
+                /** @description Leave out components with this SPDX license, matched whole and as spdx_license returns it. Repeatable */
+                exclude_spdx_license?: string[] | null;
+                /** @description Leave out components without an SPDX license, for this reason */
+                exclude_spdx_license_absent?: ("not-stated" | "not-recorded" | "no-spdx-name")[] | null;
+                /** @description Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is every statement of it: GPL-3.0 is GPL-3.0-only, GPL-3.0-or-later and GPLv3. GPL v2, as a Linux kernel module states it, is found by that name alone. license_names says what each name was found as. Repeatable; any of them matches */
+                license_contains?: string[] | null;
+                /** @description Leave out components whose license names this one, read as license_contains reads it. Repeatable */
+                exclude_license_contains?: string[] | null;
                 /** @description Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches */
                 vendor?: string[] | null;
                 /** @description Keep components without a vendor, for this reason. Beside vendor, either matches */
@@ -22723,7 +22801,7 @@ export interface operations {
                 /** @description Leave out components without a vendor, for this reason */
                 exclude_vendor_absent?: ("not-stated" | "not-recorded")[] | null;
                 /** @description The order to list in, by name where none is given. A component without the field sorts last either way */
-                sort?: "name" | "ecosystem" | "vendor" | "license";
+                sort?: "name" | "ecosystem" | "vendor" | "license" | "spdx_license";
                 /** @description Order the other way */
                 desc?: boolean;
                 /** @description The number returned */
@@ -22784,6 +22862,18 @@ export interface operations {
                 exclude_license?: string[] | null;
                 /** @description Leave out components without a license, for this reason */
                 exclude_license_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Keep components with this SPDX license, matched whole and as spdx_license returns it. Repeatable; any of them matches */
+                spdx_license?: string[] | null;
+                /** @description Keep components without an SPDX license, for this reason. Beside spdx_license, either matches */
+                spdx_license_absent?: ("not-stated" | "not-recorded" | "no-spdx-name")[] | null;
+                /** @description Leave out components with this SPDX license, matched whole and as spdx_license returns it. Repeatable */
+                exclude_spdx_license?: string[] | null;
+                /** @description Leave out components without an SPDX license, for this reason */
+                exclude_spdx_license_absent?: ("not-stated" | "not-recorded" | "no-spdx-name")[] | null;
+                /** @description Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is every statement of it: GPL-3.0 is GPL-3.0-only, GPL-3.0-or-later and GPLv3. GPL v2, as a Linux kernel module states it, is found by that name alone. license_names says what each name was found as. Repeatable; any of them matches */
+                license_contains?: string[] | null;
+                /** @description Leave out components whose license names this one, read as license_contains reads it. Repeatable */
+                exclude_license_contains?: string[] | null;
                 /** @description Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches */
                 vendor?: string[] | null;
                 /** @description Keep components without a vendor, for this reason. Beside vendor, either matches */
@@ -22793,11 +22883,11 @@ export interface operations {
                 /** @description Leave out components without a vendor, for this reason */
                 exclude_vendor_absent?: ("not-stated" | "not-recorded")[] | null;
                 /** @description The order to list in, by name where none is given. A component without the field sorts last either way */
-                sort?: "name" | "ecosystem" | "vendor" | "license";
+                sort?: "name" | "ecosystem" | "vendor" | "license" | "spdx_license";
                 /** @description Order the other way */
                 desc?: boolean;
                 /** @description The columns the file holds, every one where none is given. Repeatable. They are written in the order offered here, whatever order they are asked for in */
-                column?: ("name" | "version" | "type" | "vendor" | "license" | "purl")[] | null;
+                column?: ("name" | "version" | "type" | "vendor" | "license" | "spdx_license" | "spdx_match" | "purl")[] | null;
             };
             header?: never;
             path: {

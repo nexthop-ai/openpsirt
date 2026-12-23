@@ -368,6 +368,12 @@ type LabelAbsence string
 // Schema offers every reason.
 func (LabelAbsence) Schema(huma.Registry) *huma.Schema { return words(graph.LabelAbsences()) }
 
+// SPDXAbsence is why a component shows no SPDX license.
+type SPDXAbsence string
+
+// Schema offers every reason.
+func (SPDXAbsence) Schema(huma.Registry) *huma.Schema { return words(graph.SPDXAbsences()) }
+
 // LabelField is what a build's components are ordered by.
 type LabelField string
 

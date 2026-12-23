@@ -9,7 +9,7 @@ import { change } from "../test/controls";
 
 const mount = mounted();
 
-function Host({ start = [] as string[] }) {
+function Host({ start = [] as string[], most }: { start?: string[]; most?: number }) {
   const [words, setWords] = useState(start);
   return (
     <>
@@ -17,6 +17,7 @@ function Host({ start = [] as string[] }) {
         label="Tags"
         words={words}
         onChange={setWords}
+        most={most}
         named={(word) => (word === "k" ? { called: "kernel", full: "The kernel team" } : undefined)}
       />
       <output>{words.join("|")}</output>
@@ -39,6 +40,16 @@ describe("a field of words", () => {
     change(field(), "a, b ,a, c");
     expect(held()).toBe("a|b");
     expect(field()?.value).toBe(" c");
+  });
+
+  it("keeps the commas of a word that holds its own, up to the most it takes", () => {
+    mount.render(<Host most={40} />);
+    change(field(), "Apache License, Version 2.0");
+    expect(held()).toBe("");
+    expect(field()?.value).toBe("Apache License, Version 2.0");
+    expect(field()?.maxLength).toBe(40);
+    key("Enter");
+    expect(held()).toBe("Apache License, Version 2.0");
   });
 
   it("takes a word on Enter, and ignores one already held", () => {

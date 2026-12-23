@@ -59,6 +59,49 @@ function chip(branchOrTag: string, variant: string): HTMLButtonElement {
   return found;
 }
 
+describe("the license of a component", () => {
+  const drawn = async (license: object) => {
+    const held = build("master", "broadcom", "3.7", []);
+    serving([{ ...held, packages: [{ ...held.packages[0], ...license }] }]);
+    mount.render(
+      screen(
+        <Component />,
+        "/products/sonic/components/libnl?branch_or_tag=master&variant=broadcom&version=3.7",
+        PATTERN,
+      ),
+    );
+    await settle();
+    const terms = Array.from(mount.host().querySelectorAll("dt"));
+    const said = (term: string) =>
+      terms.find((each) => each.textContent === term)?.nextElementSibling?.textContent;
+    return { said };
+  };
+
+  it("stands in the SBOM's words with its SPDX name beside it", async () => {
+    const { said } = await drawn({
+      license: "Expat AND GPL",
+      spdx_license: "MIT AND GPL",
+      unlisted_licenses: ["GPL"],
+    });
+    expect(said("License")).toBe("Expat AND GPL");
+    expect(said("SPDX license")).toBe("MIT AND GPL partly SPDX");
+  });
+
+  it("says when it has no SPDX name", async () => {
+    const named = await drawn({ license: "GPL", spdx_license_absent: "no-spdx-name" });
+    expect(named.said("SPDX license")).toBe("no SPDX name");
+  });
+
+  it("says nothing of an SPDX name where the SBOM states no license", async () => {
+    const silent = await drawn({
+      license_absent: "not-stated",
+      spdx_license_absent: "not-stated",
+    });
+    expect(silent.said("License")).toBe("not stated");
+    expect(silent.said("SPDX license")).toBeUndefined();
+  });
+});
+
 describe("scheduling an upgrade of a component", () => {
   it("promises the version picked, for the releases left ticked, at the version on screen", async () => {
     serving([

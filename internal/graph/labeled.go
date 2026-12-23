@@ -8,10 +8,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/spdxlicense"
 )
 
 // LabelAbsence is why a component of a build shows no vendor or no license.
@@ -23,9 +25,15 @@ const (
 	// NotRecorded is an inventory read before vendors and licenses were kept
 	// for each build: what it stated is not known.
 	NotRecorded LabelAbsence = "not-recorded"
+	// NoSPDXName is a stated license none of whose names is on the SPDX
+	// License List. It is a reason to show no SPDX license and no other label.
+	NoSPDXName LabelAbsence = "no-spdx-name"
 )
 
-// LabelAbsences is every reason, in the order they are declared.
+// SPDXAbsences is every reason, in the order they are declared.
+func SPDXAbsences() []LabelAbsence { return []LabelAbsence{NotStated, NotRecorded, NoSPDXName} }
+
+// LabelAbsences is the reasons for what an inventory states itself.
 func LabelAbsences() []LabelAbsence { return []LabelAbsence{NotStated, NotRecorded} }
 
 // Said is a reason in words, as a file writes it and a search finds it.
@@ -35,6 +43,8 @@ func (a LabelAbsence) Said() string {
 		return "not stated"
 	case NotRecorded:
 		return "not recorded"
+	case NoSPDXName:
+		return "no SPDX name"
 	}
 	return ""
 }
@@ -69,6 +79,19 @@ func LabelOf(stated *string) Label {
 	return Label{Value: *stated}
 }
 
+// SPDX is a stated license as the SPDX License List names it, and what was read
+// in it. A license that is absent is absent here for the same reason.
+func (l Label) SPDX() (Label, spdxlicense.Reading) {
+	if l.Absent != "" {
+		return l, spdxlicense.Reading{}
+	}
+	read := spdxlicense.Read(l.Value)
+	if read.Standard == "" {
+		return Label{Absent: NoSPDXName}, read
+	}
+	return Label{Value: read.Standard}, read
+}
+
 // Labeled is one component of a build with the vendor and the license the
 // build's own inventory stated for it.
 type Labeled struct {
@@ -79,8 +102,16 @@ type Labeled struct {
 	Purl      string
 	Ecosystem string
 	Vendor    Label
-	License   Label
+	// License is the inventory's own wording, and SPDX what the SPDX License
+	// List names it, worked out from the wording whenever it is read.
+	License Label
+	SPDX    Label
+	// Read is the licenses the wording names.
+	Read spdxlicense.Reading
 }
+
+// Partly is whether a component's SPDX license holds a name the list does not.
+func (one Labeled) Partly() bool { return len(one.Read.Unlisted()) > 0 }
 
 // LabelFilter keeps components by one label. Several answers are any of them,
 // and what is left out is left out whatever is kept.
@@ -113,6 +144,13 @@ type LabeledFilter struct {
 	// to capitals. A component without an identifier states none.
 	Ecosystem       LabelFilter
 	Vendor, License LabelFilter
+	// SPDX is the license as the SPDX License List names it, matched whole.
+	SPDX LabelFilter
+	// Holds keeps a component whose license names any of these, alone or
+	// inside an expression, and NotHolds leaves out one that names any. Each is
+	// read as spdxlicense.Named reads it.
+	Holds, NotHolds []string
+	holds, notHolds spdxlicense.Naming
 }
 
 // folded is the filter with what is matched without regard to capitals
@@ -129,6 +167,7 @@ func (f LabeledFilter) folded() LabeledFilter {
 	}
 	f.Names, f.NotNames = fold(f.Names), fold(f.NotNames)
 	f.Ecosystem.Values, f.Ecosystem.NotValues = fold(f.Ecosystem.Values), fold(f.Ecosystem.NotValues)
+	f.holds, f.notHolds = spdxlicense.Named(f.Holds...), spdxlicense.Named(f.NotHolds...)
 	return f
 }
 
@@ -141,7 +180,12 @@ func (f LabeledFilter) keeps(one Labeled) bool {
 		slices.ContainsFunc(f.NotNames, holds):
 		return false
 	}
-	return f.Ecosystem.keeps(one.field(ByEcosystem)) && f.Vendor.keeps(one.Vendor) && f.License.keeps(one.License)
+	if len(f.holds) > 0 && !slices.ContainsFunc(one.Read.Parts, f.holds.Holds) ||
+		slices.ContainsFunc(one.Read.Parts, f.notHolds.Holds) {
+		return false
+	}
+	return f.Ecosystem.keeps(one.field(ByEcosystem)) && f.Vendor.keeps(one.Vendor) &&
+		f.License.keeps(one.License) && f.SPDX.keeps(one.SPDX)
 }
 
 // LabelField is what a build's components are ordered or grouped by.
@@ -152,14 +196,17 @@ const (
 	ByEcosystem LabelField = "ecosystem"
 	ByVendor    LabelField = "vendor"
 	ByLicense   LabelField = "license"
+	BySPDX      LabelField = "spdx_license"
 )
 
 // LabelFields is every field the components are ordered by, the first where
 // none is asked for.
-func LabelFields() []LabelField { return []LabelField{ByName, ByEcosystem, ByVendor, ByLicense} }
+func LabelFields() []LabelField {
+	return []LabelField{ByName, ByEcosystem, ByVendor, ByLicense, BySPDX}
+}
 
 // LabelGroupings is every field the components are grouped by.
-func LabelGroupings() []LabelField { return []LabelField{ByLicense, ByVendor, ByEcosystem} }
+func LabelGroupings() []LabelField { return []LabelField{BySPDX, ByLicense, ByVendor, ByEcosystem} }
 
 // field is a component's value of what it is ordered or grouped by.
 func (one Labeled) field(by LabelField) Label {
@@ -168,6 +215,8 @@ func (one Labeled) field(by LabelField) Label {
 		return one.Vendor
 	case ByLicense:
 		return one.License
+	case BySPDX:
+		return one.SPDX
 	case ByEcosystem:
 		return LabelOf(&one.Ecosystem)
 	}
@@ -239,6 +288,12 @@ func (s *Store) Labeled(ctx context.Context, subject access.Subject, buildID int
 		}
 		return &value
 	}
+	// A license is read against the list once for each wording.
+	type named struct {
+		as   Label
+		read spdxlicense.Reading
+	}
+	reads := map[Label]named{}
 	out := &LabeledBuild{}
 	for rows.Next() {
 		var one Labeled
@@ -248,6 +303,12 @@ func (s *Store) Labeled(ctx context.Context, subject access.Subject, buildID int
 		}
 		one.Ecosystem = EcosystemOf(one.Purl)
 		one.Vendor, one.License = LabelOf(once(supplier)), LabelOf(once(license))
+		as, ok := reads[one.License]
+		if !ok {
+			as.as, as.read = one.License.SPDX()
+			reads[one.License] = as
+		}
+		one.SPDX, one.Read = as.as, as.read
 		out.held = append(out.held, one)
 	}
 	if err := rows.Err(); err != nil {
@@ -263,6 +324,9 @@ type LabeledCounts struct {
 	NoVendor    int
 	NoLicense   int
 	NotRecorded int
+	// NoSPDX is how many state a license with no SPDX name, and PartlySPDX
+	// how many have one that keeps a name the list does not know.
+	NoSPDX, PartlySPDX int
 }
 
 // Counts is over every component of the build, whatever is asked about.
@@ -277,6 +341,12 @@ func (b *LabeledBuild) Counts() LabeledCounts {
 		}
 		if one.License.Absent == NotRecorded || one.Vendor.Absent == NotRecorded {
 			counts.NotRecorded++
+		}
+		if one.SPDX.Absent == NoSPDXName {
+			counts.NoSPDX++
+		}
+		if one.Partly() {
+			counts.PartlySPDX++
 		}
 	}
 	return counts
@@ -317,31 +387,117 @@ func (b *LabeledBuild) Components(asked LabeledFilter, by LabelField, descending
 type LabelGroup struct {
 	Label
 	Components int
+	// Read is the licenses the group's own names, where it is a group by
+	// license or by SPDX license.
+	Read spdxlicense.Reading
+	// SPDX is what the list names the wording of a group by license.
+	SPDX Label
+	// Wordings is what the inventory states for a group by SPDX license, the
+	// most common first and no more than MostWordings, and Worded how many
+	// there are.
+	Wordings []string
+	Worded   int
 }
+
+// MostWordings is how many wordings a group shows. Each can be as long as a
+// license is.
+const MostWordings = 5
 
 // Groups is the components asked about by one field, the largest group first.
 // Those without the field are a group of their own for each reason.
 //
 // Holding is part of a value to keep groups by, or of the words for why there
-// is none, without regard to capitals; it narrows which groups are answered and never what one counts.
+// is none, without regard to capitals; it narrows which groups are answered
+// and never what one counts.
 func (b *LabeledBuild) Groups(asked LabeledFilter, by LabelField, holding string) []LabelGroup {
 	asked = asked.folded()
 	holding = strings.ToLower(strings.TrimSpace(holding))
-	counts := map[Label]int{}
+	type held struct {
+		LabelGroup
+		worded map[string]int
+	}
+	groups := map[Label]*held{}
 	for _, one := range b.held {
-		if asked.keeps(one) {
-			counts[one.field(by)]++
+		if !asked.keeps(one) {
+			continue
+		}
+		label := one.field(by)
+		group := groups[label]
+		if group == nil {
+			group = &held{LabelGroup: LabelGroup{Label: label}, worded: map[string]int{}}
+			switch {
+			case by == ByLicense:
+				group.SPDX, group.Read = one.SPDX, one.Read
+			case by == BySPDX && label.Absent == "":
+				group.Read = one.Read
+			}
+			groups[label] = group
+		}
+		group.Components++
+		if by == BySPDX && one.License.Absent == "" {
+			group.worded[one.License.Value]++
 		}
 	}
-	out := make([]LabelGroup, 0, len(counts))
-	for label, n := range counts {
+	out := make([]LabelGroup, 0, len(groups))
+	for label, group := range groups {
 		if !strings.Contains(strings.ToLower(label.Said()), holding) {
 			continue
 		}
-		out = append(out, LabelGroup{Label: label, Components: n})
+		group.Worded = len(group.worded)
+		group.Wordings = slices.SortedFunc(maps.Keys(group.worded), func(a, b string) int {
+			return cmp.Or(cmp.Compare(group.worded[b], group.worded[a]), cmp.Compare(a, b))
+		})
+		group.Wordings = group.Wordings[:min(len(group.Wordings), MostWordings)]
+		out = append(out, group.LabelGroup)
 	}
 	slices.SortFunc(out, func(a, b LabelGroup) int {
 		return cmp.Or(cmp.Compare(b.Components, a.Components), compareLabels(a.Label, b.Label))
 	})
+	return out
+}
+
+// Named is one license asked for inside an expression, and what it was found
+// as.
+type Named struct {
+	Asked string
+	// Found is the licenses of the build it is, each once whatever its
+	// capitals, in order.
+	Found []string
+}
+
+// Named is what each name asked for finds in the build, whatever else narrows
+// it, so a reader sees which licenses a name was taken to be.
+func (b *LabeledBuild) Named(asked []string) []Named {
+	// Each license of the build under the names it is found by, one spelling
+	// for all its capitals. Gathered once, so a name asked for is looked up in
+	// it rather than held against every component.
+	index, seen := map[string]string{}, map[string]bool{}
+	for _, one := range b.held {
+		if len(asked) == 0 || seen[one.License.Value] {
+			continue
+		}
+		seen[one.License.Value] = true
+		for _, part := range one.Read.Parts {
+			for key, stated := range part.Keys() {
+				if as, already := index[key]; !already || stated < as {
+					index[key] = stated
+				}
+			}
+		}
+	}
+	var out []Named
+	for _, name := range asked {
+		if strings.TrimSpace(name) == "" {
+			continue
+		}
+		var found []string
+		for key := range spdxlicense.Named(name) {
+			if as, ok := index[key]; ok {
+				found = append(found, as)
+			}
+		}
+		slices.Sort(found)
+		out = append(out, Named{Asked: name, Found: found})
+	}
 	return out
 }

@@ -59,7 +59,8 @@ grouped and exported by license (`design-docs/analytics-licenses.md`).
 
 | Rule | Reason |
 |---|---|
-| As the producer wrote it: an SPDX expression or the producer's own name, untranslated | A translation is a license judgment nobody here made |
+| Kept as the producer wrote it: an SPDX expression or the producer's own name | It is what the producer said |
+| Its name on the SPDX License List stands beside it and never in its place (`design-docs/analytics-licenses.md` § SPDX names) | A reader compares licenses by one name, and checks it against what was stated |
 | Declared first, concluded where nothing is declared | A real producer declares NOASSERTION for most language packages and concludes from source |
 | NOASSERTION and NONE are nothing stated | |
 | Several licenses on one component are one conjunction: joined with AND, repeats dropped, producer's order; a compound entry is parenthesized; a name with spaces is one license | |

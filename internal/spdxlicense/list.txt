@@ -1,0 +1,838 @@
+# Written by internal/tools/licenselist; make license-list rewrites it.
+#
+# The identifiers and names of the SPDX License List, version 3.29.0, taken from
+# https://github.com/spdx/license-list-data at commit
+# 31ba1a50e5397e00a304dbadc76531740e89ee48. Its texts are not here.
+#
+# Each line is a kind, an identifier and the name the list gives it, a tab
+# between them. A deprecated identifier is one the list keeps and no longer
+# recommends.
+#
+# The list is the SPDX Workgroup's, under Community-Spec-1.0 and, for older
+# portions, CC-BY-3.0; NOTICE records it.
+deprecated	AGPL-1.0	Affero General Public License v1.0
+deprecated	AGPL-3.0	GNU Affero General Public License v3.0
+deprecated	BSD-2-Clause-FreeBSD	BSD 2-Clause FreeBSD License
+deprecated	BSD-2-Clause-NetBSD	BSD 2-Clause NetBSD License
+deprecated	GFDL-1.1	GNU Free Documentation License v1.1
+deprecated	GFDL-1.2	GNU Free Documentation License v1.2
+deprecated	GFDL-1.3	GNU Free Documentation License v1.3
+deprecated	GPL-1.0	GNU General Public License v1.0 only
+deprecated	GPL-1.0+	GNU General Public License v1.0 or later
+deprecated	GPL-2.0	GNU General Public License v2.0 only
+deprecated	GPL-2.0+	GNU General Public License v2.0 or later
+deprecated	GPL-2.0-with-GCC-exception	GNU General Public License v2.0 w/GCC Runtime Library exception
+deprecated	GPL-2.0-with-autoconf-exception	GNU General Public License v2.0 w/Autoconf exception
+deprecated	GPL-2.0-with-bison-exception	GNU General Public License v2.0 w/Bison exception
+deprecated	GPL-2.0-with-classpath-exception	GNU General Public License v2.0 w/Classpath exception
+deprecated	GPL-2.0-with-font-exception	GNU General Public License v2.0 w/Font exception
+deprecated	GPL-3.0	GNU General Public License v3.0 only
+deprecated	GPL-3.0+	GNU General Public License v3.0 or later
+deprecated	GPL-3.0-with-GCC-exception	GNU General Public License v3.0 w/GCC Runtime Library exception
+deprecated	GPL-3.0-with-autoconf-exception	GNU General Public License v3.0 w/Autoconf exception
+deprecated	LGPL-2.0	GNU Library General Public License v2 only
+deprecated	LGPL-2.0+	GNU Library General Public License v2 or later
+deprecated	LGPL-2.1	GNU Lesser General Public License v2.1 only
+deprecated	LGPL-2.1+	GNU Lesser General Public License v2.1 or later
+deprecated	LGPL-3.0	GNU Lesser General Public License v3.0 only
+deprecated	LGPL-3.0+	GNU Lesser General Public License v3.0 or later
+deprecated	Net-SNMP	Net-SNMP License
+deprecated	Nunit	Nunit License
+deprecated	StandardML-NJ	Standard ML of New Jersey License
+deprecated	bzip2-1.0.5	bzip2 and libbzip2 License v1.0.5
+deprecated	eCos-2.0	eCos license version 2.0
+deprecated	wxWindows	wxWindows Library License
+exception	389-exception	389 Directory Server Exception
+exception	Asterisk-exception	Asterisk exception
+exception	Asterisk-linking-protocols-exception	Asterisk linking protocols exception
+exception	Autoconf-exception-2.0	Autoconf exception 2.0
+exception	Autoconf-exception-3.0	Autoconf exception 3.0
+exception	Autoconf-exception-generic	Autoconf generic exception
+exception	Autoconf-exception-generic-3.0	Autoconf generic exception for GPL-3.0
+exception	Autoconf-exception-macro	Autoconf macro exception
+exception	Bison-exception-1.24	Bison exception 1.24
+exception	Bison-exception-2.2	Bison exception 2.2
+exception	Bootloader-exception	Bootloader Distribution Exception
+exception	CGAL-linking-exception	CGAL Linking Exception
+exception	CLISP-exception-2.0	CLISP exception 2.0
+exception	Classpath-exception-2.0	Classpath exception 2.0
+exception	Classpath-exception-2.0-short	Classpath exception 2.0 - short
+exception	DigiRule-FOSS-exception	DigiRule FOSS License Exception
+exception	Digia-Qt-LGPL-exception-1.1	Digia Qt LGPL Exception version 1.1
+exception	FLTK-exception	FLTK exception
+exception	Fawkes-Runtime-exception	Fawkes Runtime Exception
+exception	Font-exception-2.0	Font exception 2.0
+exception	GCC-exception-2.0	GCC Runtime Library exception 2.0
+exception	GCC-exception-2.0-note	GCC Runtime Library exception 2.0 - note variant
+exception	GCC-exception-3.1	GCC Runtime Library exception 3.1
+exception	GNAT-exception	GNAT exception
+exception	GNOME-examples-exception	GNOME examples exception
+exception	GNU-compiler-exception	GNU Compiler Exception
+exception	GPL-3.0-389-ds-base-exception	GPL-3.0 389 DS Base Exception
+exception	GPL-3.0-interface-exception	GPL-3.0 Interface Exception
+exception	GPL-3.0-linking-exception	GPL-3.0 Linking Exception
+exception	GPL-3.0-linking-source-exception	GPL-3.0 Linking Exception (with Corresponding Source)
+exception	GPL-CC-1.0	GPL Cooperation Commitment 1.0
+exception	GStreamer-exception-2005	GStreamer Exception (2005)
+exception	GStreamer-exception-2008	GStreamer Exception (2008)
+exception	Gmsh-exception	Gmsh exception
+exception	Google-Patent-WebM	Google Additional IP Rights Grant (Patents) - WebM
+exception	Independent-modules-exception	Independent Module Linking exception
+exception	KiCad-libraries-exception	KiCad Libraries Exception
+exception	LGPL-3.0-linking-exception	LGPL-3.0 Linking Exception
+exception	LLGPL	LLGPL Preamble
+exception	LLVM-exception	LLVM Exception
+exception	LZMA-exception	LZMA exception
+exception	Libtool-exception	Libtool Exception
+exception	Linux-syscall-note	Linux Syscall Note
+exception	Nokia-Qt-exception-1.1	Nokia Qt LGPL exception 1.1
+exception	OCCT-exception-1.0	Open CASCADE Exception 1.0
+exception	OCaml-LGPL-linking-exception	OCaml LGPL Linking Exception
+exception	OpenJDK-assembly-exception-1.0	OpenJDK Assembly exception 1.0
+exception	PCRE2-exception	PCRE2 exception
+exception	PS-or-PDF-font-exception-20170817	PS/PDF font exception (2017-08-17)
+exception	QPL-1.0-INRIA-2004-exception	INRIA QPL 1.0 2004 variant exception
+exception	Qt-GPL-exception-1.0	Qt GPL exception 1.0
+exception	Qt-LGPL-exception-1.1	Qt LGPL exception 1.1
+exception	Qwt-exception-1.0	Qwt exception 1.0
+exception	RRDtool-FLOSS-exception-2.0	RRDtool FLOSS exception 2.0
+exception	SANE-exception	SANE Exception
+exception	SHL-2.0	Solderpad Hardware License v2.0
+exception	SHL-2.1	Solderpad Hardware License v2.1
+exception	SWI-exception	SWI exception
+exception	Simple-Library-Usage-exception	Simple Library Usage Exception
+exception	Spelling-Provider-LGPL-exception	Spelling Provider LGPL exception
+exception	Swift-exception	Swift Exception
+exception	Texinfo-exception	Texinfo exception
+exception	UBDL-exception	Unmodified Binary Distribution exception
+exception	Universal-FOSS-exception-1.0	Universal FOSS Exception, Version 1.0
+exception	WxWindows-exception-3.1	WxWindows Library Exception 3.1
+exception	cryptsetup-OpenSSL-exception	cryptsetup OpenSSL exception
+exception	eCos-exception-2.0	eCos exception 2.0
+exception	erlang-otp-linking-exception	Erlang/OTP Linking Exception
+exception	fmt-exception	fmt exception
+exception	freertos-exception-2.0	FreeRTOS Exception 2.0
+exception	gnu-javamail-exception	GNU JavaMail exception
+exception	harbour-exception	harbour exception
+exception	i2p-gpl-java-exception	i2p GPL+Java Exception
+exception	kvirc-openssl-exception	kvirc OpenSSL Exception
+exception	libpri-OpenH323-exception	libpri OpenH323 exception
+exception	mif-exception	Macros and Inline Functions Exception
+exception	mxml-exception	mxml Exception
+exception	openvpn-openssl-exception	OpenVPN OpenSSL Exception
+exception	polyparse-exception	Polyparse Exception
+exception	romic-exception	Romic Exception
+exception	rsync-linking-exception	rsync Linking Exception
+exception	sqlitestudio-OpenSSL-exception	sqlitestudio OpenSSL exception
+exception	stunnel-exception	stunnel Exception
+exception	u-boot-exception-2.0	U-Boot exception 2.0
+exception	vsftpd-openssl-exception	vsftpd OpenSSL exception
+exception	x11vnc-openssl-exception	x11vnc OpenSSL Exception
+license	0BSD	BSD Zero Clause License
+license	3D-Slicer-1.0	3D Slicer License v1.0
+license	AAL	Attribution Assurance License
+license	ADSL	Amazon Digital Services License
+license	AFL-1.1	Academic Free License v1.1
+license	AFL-1.2	Academic Free License v1.2
+license	AFL-2.0	Academic Free License v2.0
+license	AFL-2.1	Academic Free License v2.1
+license	AFL-3.0	Academic Free License v3.0
+license	AGPL-1.0-only	Affero General Public License v1.0 only
+license	AGPL-1.0-or-later	Affero General Public License v1.0 or later
+license	AGPL-3.0-only	GNU Affero General Public License v3.0 only
+license	AGPL-3.0-or-later	GNU Affero General Public License v3.0 or later
+license	ALGLIB-Documentation	ALGLIB Documentation License
+license	AMD-newlib	AMD newlib License
+license	AMDPLPA	AMD's plpa_map.c License
+license	AML	Apple MIT License
+license	AML-glslang	AML glslang variant License
+license	AMPAS	Academy of Motion Picture Arts and Sciences BSD
+license	ANTLR-PD	ANTLR Software Rights Notice
+license	ANTLR-PD-fallback	ANTLR Software Rights Notice with license fallback
+license	APAFML	Adobe Postscript AFM License
+license	APL-1.0	Adaptive Public License 1.0
+license	APSL-1.0	Apple Public Source License 1.0
+license	APSL-1.1	Apple Public Source License 1.1
+license	APSL-1.2	Apple Public Source License 1.2
+license	APSL-2.0	Apple Public Source License 2.0
+license	ASWF-Digital-Assets-1.0	ASWF Digital Assets License version 1.0
+license	ASWF-Digital-Assets-1.1	ASWF Digital Assets License 1.1
+license	Abstyles	Abstyles License
+license	AdaCore-doc	AdaCore Doc License
+license	Adobe-2006	Adobe Systems Incorporated Source Code License Agreement
+license	Adobe-Display-PostScript	Adobe Display PostScript License
+license	Adobe-Glyph	Adobe Glyph List License
+license	Adobe-Utopia	Adobe Utopia Font License
+license	Advanced-Cryptics-Dictionary	Advanced Cryptics Dictionary License
+license	Afmparse	Afmparse License
+license	Aladdin	Aladdin Free Public License
+license	Apache-1.0	Apache License 1.0
+license	Apache-1.1	Apache License 1.1
+license	Apache-2.0	Apache License 2.0
+license	App-s2p	App::s2p License
+license	Arphic-1999	Arphic Public License
+license	Artistic-1.0	Artistic License 1.0
+license	Artistic-1.0-Perl	Artistic License 1.0 (Perl)
+license	Artistic-1.0-cl8	Artistic License 1.0 w/clause 8
+license	Artistic-2.0	Artistic License 2.0
+license	Artistic-dist	Artistic License 1.0 (dist)
+license	Aspell-RU	Aspell Russian License
+license	BOLA-1.1	Buena Onda License Agreement v1.1
+license	BSD-1-Clause	BSD 1-Clause License
+license	BSD-2-Clause	BSD 2-Clause "Simplified" License
+license	BSD-2-Clause-Darwin	BSD 2-Clause - Ian Darwin variant
+license	BSD-2-Clause-Patent	BSD-2-Clause Plus Patent License
+license	BSD-2-Clause-Views	BSD 2-Clause with views sentence
+license	BSD-2-Clause-first-lines	BSD 2-Clause - first lines requirement
+license	BSD-2-Clause-pkgconf-disclaimer	BSD 2-Clause pkgconf disclaimer variant
+license	BSD-2-Clause-pos-unchanged	BSD 2-Clause - position unchanged variant
+license	BSD-3-Clause	BSD 3-Clause "New" or "Revised" License
+license	BSD-3-Clause-Attribution	BSD with attribution
+license	BSD-3-Clause-Clear	BSD 3-Clause Clear License
+license	BSD-3-Clause-HP	Hewlett-Packard BSD variant license
+license	BSD-3-Clause-LBNL	Lawrence Berkeley National Labs BSD variant license
+license	BSD-3-Clause-Modification	BSD 3-Clause Modification
+license	BSD-3-Clause-No-Military-License	BSD 3-Clause No Military License
+license	BSD-3-Clause-No-Nuclear-License	BSD 3-Clause No Nuclear License
+license	BSD-3-Clause-No-Nuclear-License-2014	BSD 3-Clause No Nuclear License 2014
+license	BSD-3-Clause-No-Nuclear-Warranty	BSD 3-Clause No Nuclear Warranty
+license	BSD-3-Clause-Open-MPI	BSD 3-Clause Open MPI variant
+license	BSD-3-Clause-OpenWebUI	BSD 3-Clause - OpenWebUI variant
+license	BSD-3-Clause-Sun	BSD 3-Clause Sun Microsystems
+license	BSD-3-Clause-Tso	BSD 3-Clause Tso variant
+license	BSD-3-Clause-acpica	BSD 3-Clause acpica variant
+license	BSD-3-Clause-flex	BSD 3-Clause Flex variant
+license	BSD-4-Clause	BSD 4-Clause "Original" or "Old" License
+license	BSD-4-Clause-Shortened	BSD 4 Clause Shortened
+license	BSD-4-Clause-UC	BSD-4-Clause (University of California-Specific)
+license	BSD-4.3RENO	BSD 4.3 RENO License
+license	BSD-4.3TAHOE	BSD 4.3 TAHOE License
+license	BSD-Advertising-Acknowledgement	BSD Advertising Acknowledgement License
+license	BSD-Attribution-HPND-disclaimer	BSD with Attribution and HPND disclaimer
+license	BSD-Inferno-Nettverk	BSD-Inferno-Nettverk
+license	BSD-Mark-Modifications	BSD Mark Modifications License
+license	BSD-Protection	BSD Protection License
+license	BSD-Source-Code	BSD Source Code Attribution
+license	BSD-Source-Code-no-disclaimer	BSD Source Code Attribution - no disclaimer
+license	BSD-Source-alt-GPL	BSD Source Code Attribution - GPL alternative
+license	BSD-Source-beginning-file	BSD Source Code Attribution - beginning of file variant
+license	BSD-Systemics	Systemics BSD variant license
+license	BSD-Systemics-W3Works	Systemics W3Works BSD variant license
+license	BSD-ask-to-endorse	BSD - ask to endorse
+license	BSL-1.0	Boost Software License 1.0
+license	BUSL-1.1	Business Source License 1.1
+license	Baekmuk	Baekmuk License
+license	Bahyph	Bahyph License
+license	Barr	Barr License
+license	Beerware	Beerware License
+license	BitTorrent-1.0	BitTorrent Open Source License v1.0
+license	BitTorrent-1.1	BitTorrent Open Source License v1.1
+license	Bitstream-Charter	Bitstream Charter Font License
+license	Bitstream-Vera	Bitstream Vera Font License
+license	BlueOak-1.0.0	Blue Oak Model License 1.0.0
+license	Boehm-GC	Boehm-Demers-Weiser GC License
+license	Boehm-GC-without-fee	Boehm-Demers-Weiser GC License (without fee)
+license	Borceux	Borceux license
+license	Brian-Gladman-2-Clause	Brian Gladman 2-Clause License
+license	Brian-Gladman-3-Clause	Brian Gladman 3-Clause License
+license	Brian-Gladman-3-Clause-no-conversion	Brian Gladman 3-Clause License (no conversion clause)
+license	Buddy	Buddy License
+license	Bugroff	Bugroff License
+license	C-UDA-1.0	Computational Use of Data Agreement v1.0
+license	CAL-1.0	Cryptographic Autonomy License 1.0
+license	CAL-1.0-Combined-Work-Exception	Cryptographic Autonomy License 1.0 (Combined Work Exception)
+license	CAPEC-tou	Common Attack Pattern Enumeration and Classification License
+license	CATOSL-1.1	Computer Associates Trusted Open Source License 1.1
+license	CC-BY-1.0	Creative Commons Attribution 1.0 Generic
+license	CC-BY-2.0	Creative Commons Attribution 2.0 Generic
+license	CC-BY-2.5	Creative Commons Attribution 2.5 Generic
+license	CC-BY-2.5-AU	Creative Commons Attribution 2.5 Australia
+license	CC-BY-3.0	Creative Commons Attribution 3.0 Unported
+license	CC-BY-3.0-AT	Creative Commons Attribution 3.0 Austria
+license	CC-BY-3.0-AU	Creative Commons Attribution 3.0 Australia
+license	CC-BY-3.0-DE	Creative Commons Attribution 3.0 Germany
+license	CC-BY-3.0-IGO	Creative Commons Attribution 3.0 IGO
+license	CC-BY-3.0-NL	Creative Commons Attribution 3.0 Netherlands
+license	CC-BY-3.0-US	Creative Commons Attribution 3.0 United States
+license	CC-BY-4.0	Creative Commons Attribution 4.0 International
+license	CC-BY-NC-1.0	Creative Commons Attribution Non Commercial 1.0 Generic
+license	CC-BY-NC-2.0	Creative Commons Attribution Non Commercial 2.0 Generic
+license	CC-BY-NC-2.5	Creative Commons Attribution Non Commercial 2.5 Generic
+license	CC-BY-NC-3.0	Creative Commons Attribution Non Commercial 3.0 Unported
+license	CC-BY-NC-3.0-DE	Creative Commons Attribution Non Commercial 3.0 Germany
+license	CC-BY-NC-3.0-IGO	Creative Commons Attribution Non Commercial 3.0 IGO
+license	CC-BY-NC-4.0	Creative Commons Attribution Non Commercial 4.0 International
+license	CC-BY-NC-ND-1.0	Creative Commons Attribution Non Commercial No Derivatives 1.0 Generic
+license	CC-BY-NC-ND-2.0	Creative Commons Attribution Non Commercial No Derivatives 2.0 Generic
+license	CC-BY-NC-ND-2.5	Creative Commons Attribution Non Commercial No Derivatives 2.5 Generic
+license	CC-BY-NC-ND-3.0	Creative Commons Attribution Non Commercial No Derivatives 3.0 Unported
+license	CC-BY-NC-ND-3.0-DE	Creative Commons Attribution Non Commercial No Derivatives 3.0 Germany
+license	CC-BY-NC-ND-3.0-IGO	Creative Commons Attribution Non Commercial No Derivatives 3.0 IGO
+license	CC-BY-NC-ND-4.0	Creative Commons Attribution Non Commercial No Derivatives 4.0 International
+license	CC-BY-NC-SA-1.0	Creative Commons Attribution Non Commercial Share Alike 1.0 Generic
+license	CC-BY-NC-SA-2.0	Creative Commons Attribution Non Commercial Share Alike 2.0 Generic
+license	CC-BY-NC-SA-2.0-DE	Creative Commons Attribution Non Commercial Share Alike 2.0 Germany
+license	CC-BY-NC-SA-2.0-FR	Creative Commons Attribution-NonCommercial-ShareAlike 2.0 France
+license	CC-BY-NC-SA-2.0-UK	Creative Commons Attribution Non Commercial Share Alike 2.0 England and Wales
+license	CC-BY-NC-SA-2.5	Creative Commons Attribution Non Commercial Share Alike 2.5 Generic
+license	CC-BY-NC-SA-3.0	Creative Commons Attribution Non Commercial Share Alike 3.0 Unported
+license	CC-BY-NC-SA-3.0-DE	Creative Commons Attribution Non Commercial Share Alike 3.0 Germany
+license	CC-BY-NC-SA-3.0-IGO	Creative Commons Attribution Non Commercial Share Alike 3.0 IGO
+license	CC-BY-NC-SA-4.0	Creative Commons Attribution Non Commercial Share Alike 4.0 International
+license	CC-BY-ND-1.0	Creative Commons Attribution No Derivatives 1.0 Generic
+license	CC-BY-ND-2.0	Creative Commons Attribution No Derivatives 2.0 Generic
+license	CC-BY-ND-2.5	Creative Commons Attribution No Derivatives 2.5 Generic
+license	CC-BY-ND-3.0	Creative Commons Attribution No Derivatives 3.0 Unported
+license	CC-BY-ND-3.0-DE	Creative Commons Attribution No Derivatives 3.0 Germany
+license	CC-BY-ND-4.0	Creative Commons Attribution No Derivatives 4.0 International
+license	CC-BY-SA-1.0	Creative Commons Attribution Share Alike 1.0 Generic
+license	CC-BY-SA-2.0	Creative Commons Attribution Share Alike 2.0 Generic
+license	CC-BY-SA-2.0-UK	Creative Commons Attribution Share Alike 2.0 England and Wales
+license	CC-BY-SA-2.1-JP	Creative Commons Attribution Share Alike 2.1 Japan
+license	CC-BY-SA-2.5	Creative Commons Attribution Share Alike 2.5 Generic
+license	CC-BY-SA-3.0	Creative Commons Attribution Share Alike 3.0 Unported
+license	CC-BY-SA-3.0-AT	Creative Commons Attribution Share Alike 3.0 Austria
+license	CC-BY-SA-3.0-DE	Creative Commons Attribution Share Alike 3.0 Germany
+license	CC-BY-SA-3.0-IGO	Creative Commons Attribution-ShareAlike 3.0 IGO
+license	CC-BY-SA-4.0	Creative Commons Attribution Share Alike 4.0 International
+license	CC-PDDC	Creative Commons Public Domain Dedication and Certification
+license	CC-PDM-1.0	Creative Commons Public Domain Mark 1.0 Universal
+license	CC-SA-1.0	Creative Commons Share Alike 1.0 Generic
+license	CC0-1.0	Creative Commons Zero v1.0 Universal
+license	CDDL-1.0	Common Development and Distribution License 1.0
+license	CDDL-1.1	Common Development and Distribution License 1.1
+license	CDL-1.0	Common Documentation License 1.0
+license	CDLA-Permissive-1.0	Community Data License Agreement Permissive 1.0
+license	CDLA-Permissive-2.0	Community Data License Agreement Permissive 2.0
+license	CDLA-Sharing-1.0	Community Data License Agreement Sharing 1.0
+license	CECILL-1.0	CeCILL Free Software License Agreement v1.0
+license	CECILL-1.1	CeCILL Free Software License Agreement v1.1
+license	CECILL-2.0	CeCILL Free Software License Agreement v2.0
+license	CECILL-2.1	CeCILL Free Software License Agreement v2.1
+license	CECILL-B	CeCILL-B Free Software License Agreement
+license	CECILL-C	CeCILL-C Free Software License Agreement
+license	CERN-OHL-1.1	CERN Open Hardware Licence v1.1
+license	CERN-OHL-1.2	CERN Open Hardware Licence v1.2
+license	CERN-OHL-P-2.0	CERN Open Hardware Licence Version 2 - Permissive
+license	CERN-OHL-S-2.0	CERN Open Hardware Licence Version 2 - Strongly Reciprocal
+license	CERN-OHL-W-2.0	CERN Open Hardware Licence Version 2 - Weakly Reciprocal
+license	CFITSIO	CFITSIO License
+license	CMU-Mach	CMU Mach License
+license	CMU-Mach-nodoc	CMU Mach - no notices-in-documentation variant
+license	CNRI-Jython	CNRI Jython License
+license	CNRI-Python	CNRI Python License
+license	CNRI-Python-GPL-Compatible	CNRI Python Open Source GPL Compatible License Agreement
+license	COIL-1.0	Copyfree Open Innovation License
+license	CPAL-1.0	Common Public Attribution License 1.0
+license	CPL-1.0	Common Public License 1.0
+license	CPOL-1.02	Code Project Open License 1.02
+license	CUA-OPL-1.0	CUA Office Public License v1.0
+license	Caldera	Caldera License
+license	Caldera-no-preamble	Caldera License (without preamble)
+license	Catharon	Catharon License
+license	ClArtistic	Clarified Artistic License
+license	Clips	Clips License
+license	Community-Spec-1.0	Community Specification License 1.0
+license	Condor-1.1	Condor Public License v1.1
+license	Cornell-Lossless-JPEG	Cornell Lossless JPEG License
+license	Cronyx	Cronyx License
+license	Crossword	Crossword License
+license	CryptoSwift	CryptoSwift License
+license	CrystalStacker	CrystalStacker License
+license	Cube	Cube License
+license	D-FSL-1.0	Deutsche Freie Software Lizenz
+license	DEC-3-Clause	DEC 3-Clause License
+license	DL-DE-BY-2.0	Data licence Germany – attribution – version 2.0
+license	DL-DE-ZERO-2.0	Data licence Germany – zero – version 2.0
+license	DOC	DOC License
+license	DRL-1.0	Detection Rule License 1.0
+license	DRL-1.1	Detection Rule License 1.1
+license	DSDP	DSDP License
+license	DocBook-DTD	DocBook DTD License
+license	DocBook-Schema	DocBook Schema License
+license	DocBook-Stylesheet	DocBook Stylesheet License
+license	DocBook-XML	DocBook XML License
+license	Dotseqn	Dotseqn License
+license	ECL-1.0	Educational Community License v1.0
+license	ECL-2.0	Educational Community License v2.0
+license	EFL-1.0	Eiffel Forum License v1.0
+license	EFL-2.0	Eiffel Forum License v2.0
+license	EPICS	EPICS Open License
+license	EPL-1.0	Eclipse Public License 1.0
+license	EPL-2.0	Eclipse Public License 2.0
+license	ESA-PL-permissive-2.4	European Space Agency Public License – v2.4 – Permissive (Type 3)
+license	ESA-PL-strong-copyleft-2.4	European Space Agency Public License (ESA-PL) - V2.4 - Strong Copyleft (Type 1)
+license	ESA-PL-weak-copyleft-2.4	European Space Agency Public License – v2.4 – Weak Copyleft (Type 2)
+license	EUDatagrid	EU DataGrid Software License
+license	EUPL-1.0	European Union Public License 1.0
+license	EUPL-1.1	European Union Public License 1.1
+license	EUPL-1.2	European Union Public License 1.2
+license	Elastic-2.0	Elastic License 2.0
+license	Entessa	Entessa Public License v1.0
+license	ErlPL-1.1	Erlang Public License v1.1
+license	Eurosym	Eurosym License
+license	FBM	Fuzzy Bitmap License
+license	FDK-AAC	Fraunhofer FDK AAC Codec Library
+license	FDK-MPEG-H	Fraunhofer FDK MPEG-H Software
+license	FSFAP	FSF All Permissive License
+license	FSFAP-no-warranty-disclaimer	FSF All Permissive License (without Warranty)
+license	FSFUL	FSF Unlimited License
+license	FSFULLR	FSF Unlimited License (with License Retention)
+license	FSFULLRSD	FSF Unlimited License (with License Retention and Short Disclaimer)
+license	FSFULLRWD	FSF Unlimited License (With License Retention and Warranty Disclaimer)
+license	FSL-1.1-ALv2	Functional Source License, Version 1.1, ALv2 Future License
+license	FSL-1.1-MIT	Functional Source License, Version 1.1, MIT Future License
+license	FTL	Freetype Project License
+license	Fair	Fair License
+license	Ferguson-Twofish	Ferguson Twofish License
+license	Frameworx-1.0	Frameworx Open License 1.0
+license	FreeBSD-DOC	FreeBSD Documentation License
+license	FreeImage	FreeImage Public License v1.0
+license	Furuseth	Furuseth License
+license	GCR-docs	Gnome GCR Documentation License
+license	GD	GD License
+license	GFDL-1.1-invariants-only	GNU Free Documentation License v1.1 only - invariants
+license	GFDL-1.1-invariants-or-later	GNU Free Documentation License v1.1 or later - invariants
+license	GFDL-1.1-no-invariants-only	GNU Free Documentation License v1.1 only - no invariants
+license	GFDL-1.1-no-invariants-or-later	GNU Free Documentation License v1.1 or later - no invariants
+license	GFDL-1.1-only	GNU Free Documentation License v1.1 only
+license	GFDL-1.1-or-later	GNU Free Documentation License v1.1 or later
+license	GFDL-1.2-invariants-only	GNU Free Documentation License v1.2 only - invariants
+license	GFDL-1.2-invariants-or-later	GNU Free Documentation License v1.2 or later - invariants
+license	GFDL-1.2-no-invariants-only	GNU Free Documentation License v1.2 only - no invariants
+license	GFDL-1.2-no-invariants-or-later	GNU Free Documentation License v1.2 or later - no invariants
+license	GFDL-1.2-only	GNU Free Documentation License v1.2 only
+license	GFDL-1.2-or-later	GNU Free Documentation License v1.2 or later
+license	GFDL-1.3-invariants-only	GNU Free Documentation License v1.3 only - invariants
+license	GFDL-1.3-invariants-or-later	GNU Free Documentation License v1.3 or later - invariants
+license	GFDL-1.3-no-invariants-only	GNU Free Documentation License v1.3 only - no invariants
+license	GFDL-1.3-no-invariants-or-later	GNU Free Documentation License v1.3 or later - no invariants
+license	GFDL-1.3-only	GNU Free Documentation License v1.3 only
+license	GFDL-1.3-or-later	GNU Free Documentation License v1.3 or later
+license	GL2PS	GL2PS License
+license	GLWTPL	Good Luck With That Public License
+license	GPL-1.0-only	GNU General Public License v1.0 only
+license	GPL-1.0-or-later	GNU General Public License v1.0 or later
+license	GPL-2.0-only	GNU General Public License v2.0 only
+license	GPL-2.0-or-later	GNU General Public License v2.0 or later
+license	GPL-3.0-only	GNU General Public License v3.0 only
+license	GPL-3.0-or-later	GNU General Public License v3.0 or later
+license	Game-Programming-Gems	Game Programming Gems License
+license	Giftware	Giftware License
+license	Glide	3dfx Glide License
+license	Glulxe	Glulxe License
+license	Graphics-Gems	Graphics Gems License
+license	Gutmann	Gutmann License
+license	HDF5	HDF5 License
+license	HIDAPI	HIDAPI License
+license	HP-1986	Hewlett-Packard 1986 License
+license	HP-1989	Hewlett-Packard 1989 License
+license	HPND	Historical Permission Notice and Disclaimer
+license	HPND-DEC	Historical Permission Notice and Disclaimer - DEC variant
+license	HPND-Fenneberg-Livingston	Historical Permission Notice and Disclaimer - Fenneberg-Livingston variant
+license	HPND-INRIA-IMAG	Historical Permission Notice and Disclaimer - INRIA-IMAG variant
+license	HPND-Intel	Historical Permission Notice and Disclaimer - Intel variant
+license	HPND-Kevlin-Henney	Historical Permission Notice and Disclaimer - Kevlin Henney variant
+license	HPND-MIT-disclaimer	Historical Permission Notice and Disclaimer with MIT disclaimer
+license	HPND-Markus-Kuhn	Historical Permission Notice and Disclaimer - Markus Kuhn variant
+license	HPND-Netrek	Historical Permission Notice and Disclaimer - Netrek variant
+license	HPND-Pbmplus	Historical Permission Notice and Disclaimer - Pbmplus variant
+license	HPND-SMC	Historical Permission Notice and Disclaimer - SMC variant
+license	HPND-UC	Historical Permission Notice and Disclaimer - University of California variant
+license	HPND-UC-export-US	Historical Permission Notice and Disclaimer - University of California, US export warning
+license	HPND-doc	Historical Permission Notice and Disclaimer - documentation variant
+license	HPND-doc-sell	Historical Permission Notice and Disclaimer - documentation sell variant
+license	HPND-export-US	HPND with US Government export control warning
+license	HPND-export-US-acknowledgement	HPND with US Government export control warning and acknowledgment
+license	HPND-export-US-modify	HPND with US Government export control warning and modification rqmt
+license	HPND-export2-US	HPND with US Government export control and 2 disclaimers
+license	HPND-merchantability-variant	Historical Permission Notice and Disclaimer - merchantability variant
+license	HPND-sell-MIT-disclaimer-xserver	Historical Permission Notice and Disclaimer - sell xserver variant with MIT disclaimer
+license	HPND-sell-regexpr	Historical Permission Notice and Disclaimer - sell regexpr variant
+license	HPND-sell-variant	Historical Permission Notice and Disclaimer - sell variant
+license	HPND-sell-variant-MIT-disclaimer	HPND sell variant with MIT disclaimer
+license	HPND-sell-variant-MIT-disclaimer-rev	HPND sell variant with MIT disclaimer - reverse
+license	HPND-sell-variant-critical-systems	HPND - sell variant with safety critical systems clause
+license	HTMLTIDY	HTML Tidy License
+license	HaskellReport	Haskell Language Report License
+license	Hippocratic-2.1	Hippocratic License 2.1
+license	Hippocratic-3.0-core	Hippocratic License 3.0
+license	IBM-pibs	IBM PowerPC Initialization and Boot Software
+license	ICU	ICU License
+license	IEC-Code-Components-EULA	IEC Code Components End-user licence agreement
+license	IJG	Independent JPEG Group License
+license	IJG-short	Independent JPEG Group License - short
+license	IPA	IPA Font License
+license	IPL-1.0	IBM Public License v1.0
+license	ISC	ISC License
+license	ISC-Veillard	ISC Veillard variant
+license	ISO-permission	ISO permission notice
+license	ImageMagick	ImageMagick License
+license	Imlib2	Imlib2 License
+license	Info-ZIP	Info-ZIP License
+license	Informatica	Informatica License
+license	Inner-Net-2.0	Inner Net License v2.0
+license	InnoSetup	Inno Setup License
+license	Intel	Intel Open Source License
+license	Intel-ACPI	Intel ACPI Software License Agreement
+license	Interbase-1.0	Interbase Public License v1.0
+license	JPL-image	JPL Image Use Policy
+license	JPNIC	Japan Network Information Center License
+license	JSON	JSON License
+license	Jam	Jam License
+license	JasPer-2.0	JasPer License
+license	Kastrup	Kastrup License
+license	Kazlib	Kazlib License
+license	Knuth-CTAN	Knuth CTAN License
+license	LAL-1.2	Licence Art Libre 1.2
+license	LAL-1.3	Licence Art Libre 1.3
+license	LGPL-2.0-only	GNU Library General Public License v2 only
+license	LGPL-2.0-or-later	GNU Library General Public License v2 or later
+license	LGPL-2.1-only	GNU Lesser General Public License v2.1 only
+license	LGPL-2.1-or-later	GNU Lesser General Public License v2.1 or later
+license	LGPL-3.0-only	GNU Lesser General Public License v3.0 only
+license	LGPL-3.0-or-later	GNU Lesser General Public License v3.0 or later
+license	LGPLLR	Lesser General Public License For Linguistic Resources
+license	LOOP	Common Lisp LOOP License
+license	LPD-document	LPD Documentation License
+license	LPL-1.0	Lucent Public License Version 1.0
+license	LPL-1.02	Lucent Public License v1.02
+license	LPPL-1.0	LaTeX Project Public License v1.0
+license	LPPL-1.1	LaTeX Project Public License v1.1
+license	LPPL-1.2	LaTeX Project Public License v1.2
+license	LPPL-1.3a	LaTeX Project Public License v1.3a
+license	LPPL-1.3c	LaTeX Project Public License v1.3c
+license	LZMA-SDK-9.11-to-9.20	LZMA SDK License (versions 9.11 to 9.20)
+license	LZMA-SDK-9.22	LZMA SDK License (versions 9.22 and beyond)
+license	Latex2e	Latex2e License
+license	Latex2e-translated-notice	Latex2e with translated notice permission
+license	Leptonica	Leptonica License
+license	LiLiQ-P-1.1	Licence Libre du Québec – Permissive version 1.1
+license	LiLiQ-R-1.1	Licence Libre du Québec – Réciprocité version 1.1
+license	LiLiQ-Rplus-1.1	Licence Libre du Québec – Réciprocité forte version 1.1
+license	Libpng	libpng License
+license	Linux-OpenIB	Linux Kernel Variant of OpenIB.org license
+license	Linux-man-pages-1-para	Linux man-pages - 1 paragraph
+license	Linux-man-pages-copyleft	Linux man-pages Copyleft
+license	Linux-man-pages-copyleft-2-para	Linux man-pages Copyleft - 2 paragraphs
+license	Linux-man-pages-copyleft-var	Linux man-pages Copyleft Variant
+license	Lucida-Bitmap-Fonts	Lucida Bitmap Fonts License
+license	MIPS	MIPS License
+license	MIT	MIT License
+license	MIT-0	MIT No Attribution
+license	MIT-CMU	CMU License
+license	MIT-Click	MIT Click License
+license	MIT-Festival	MIT Festival Variant
+license	MIT-Khronos-old	MIT Khronos - old variant
+license	MIT-Modern-Variant	MIT License Modern Variant
+license	MIT-STK	MIT-STK License
+license	MIT-Wu	MIT Tom Wu Variant
+license	MIT-advertising	Enlightenment License (e16)
+license	MIT-enna	enna License
+license	MIT-feh	feh License
+license	MIT-open-group	MIT Open Group variant
+license	MIT-testregex	MIT testregex Variant
+license	MITNFA	MIT +no-false-attribs license
+license	MMIXware	MMIXware License
+license	MMPL-1.0.1	Minecraft Mod Public License v1.0.1
+license	MPEG-SSG	MPEG Software Simulation
+license	MPL-1.0	Mozilla Public License 1.0
+license	MPL-1.1	Mozilla Public License 1.1
+license	MPL-2.0	Mozilla Public License 2.0
+license	MPL-2.0-no-copyleft-exception	Mozilla Public License 2.0 (no copyleft exception)
+license	MS-LPL	Microsoft Limited Public License
+license	MS-PL	Microsoft Public License
+license	MS-RL	Microsoft Reciprocal License
+license	MTLL	Matrix Template Library License
+license	MVT-1.1	MVT License 1.1
+license	Mackerras-3-Clause	Mackerras 3-Clause License
+license	Mackerras-3-Clause-acknowledgment	Mackerras 3-Clause - acknowledgment variant
+license	MakeIndex	MakeIndex License
+license	Martin-Birgmeier	Martin Birgmeier License
+license	McPhee-slideshow	McPhee Slideshow License
+license	Minpack	Minpack License
+license	MirOS	The MirOS Licence
+license	Motosoto	Motosoto License
+license	MulanPSL-1.0	Mulan Permissive Software License, Version 1
+license	MulanPSL-2.0	Mulan Permissive Software License, Version 2
+license	Multics	Multics License
+license	Mup	Mup License
+license	NAIST-2003	Nara Institute of Science and Technology License (2003)
+license	NASA-1.3	NASA Open Source Agreement 1.3
+license	NBPL-1.0	Net Boolean Public License v1
+license	NCBI-PD	NCBI Public Domain Notice
+license	NCGL-UK-2.0	Non-Commercial Government Licence
+license	NCL	NCL Source Code License
+license	NCSA	University of Illinois/NCSA Open Source License
+license	NGPL	Nethack General Public License
+license	NICTA-1.0	NICTA Public Software License, Version 1.0
+license	NIST-PD	NIST Public Domain Notice
+license	NIST-PD-TNT	NIST Public Domain Notice TNT variant
+license	NIST-PD-fallback	NIST Public Domain Notice with license fallback
+license	NIST-Software	NIST Software License
+license	NLOD-1.0	Norwegian Licence for Open Government Data (NLOD) 1.0
+license	NLOD-2.0	Norwegian Licence for Open Government Data (NLOD) 2.0
+license	NLPL	No Limit Public License
+license	NOSL	Netizen Open Source License
+license	NPL-1.0	Netscape Public License v1.0
+license	NPL-1.1	Netscape Public License v1.1
+license	NPOSL-3.0	Non-Profit Open Software License 3.0
+license	NRL	NRL License
+license	NTIA-PD	NTIA Public Domain Notice
+license	NTP	NTP License
+license	NTP-0	NTP No Attribution
+license	Naumen	Naumen Public License
+license	NetCDF	NetCDF license
+license	Newsletr	Newsletr License
+license	Nokia	Nokia Open Source License
+license	Noweb	Noweb License
+license	O-UDA-1.0	Open Use of Data Agreement v1.0
+license	OAR	OAR License
+license	OCCT-PL	Open CASCADE Technology Public License
+license	OCLC-2.0	OCLC Research Public License 2.0
+license	ODC-By-1.0	Open Data Commons Attribution License v1.0
+license	ODbL-1.0	Open Data Commons Open Database License v1.0
+license	OFFIS	OFFIS License
+license	OFL-1.0	SIL Open Font License 1.0
+license	OFL-1.0-RFN	SIL Open Font License 1.0 with Reserved Font Name
+license	OFL-1.0-no-RFN	SIL Open Font License 1.0 with no Reserved Font Name
+license	OFL-1.1	SIL Open Font License 1.1
+license	OFL-1.1-RFN	SIL Open Font License 1.1 with Reserved Font Name
+license	OFL-1.1-no-RFN	SIL Open Font License 1.1 with no Reserved Font Name
+license	OGC-1.0	OGC Software License, Version 1.0
+license	OGDL-Taiwan-1.0	Taiwan Open Government Data License, version 1.0
+license	OGL-Canada-2.0	Open Government Licence - Canada
+license	OGL-UK-1.0	Open Government Licence v1.0
+license	OGL-UK-2.0	Open Government Licence v2.0
+license	OGL-UK-3.0	Open Government Licence v3.0
+license	OGTSL	Open Group Test Suite License
+license	OLDAP-1.1	Open LDAP Public License v1.1
+license	OLDAP-1.2	Open LDAP Public License v1.2
+license	OLDAP-1.3	Open LDAP Public License v1.3
+license	OLDAP-1.4	Open LDAP Public License v1.4
+license	OLDAP-2.0	Open LDAP Public License v2.0 (or possibly 2.0A and 2.0B)
+license	OLDAP-2.0.1	Open LDAP Public License v2.0.1
+license	OLDAP-2.1	Open LDAP Public License v2.1
+license	OLDAP-2.2	Open LDAP Public License v2.2
+license	OLDAP-2.2.1	Open LDAP Public License v2.2.1
+license	OLDAP-2.2.2	Open LDAP Public License 2.2.2
+license	OLDAP-2.3	Open LDAP Public License v2.3
+license	OLDAP-2.4	Open LDAP Public License v2.4
+license	OLDAP-2.5	Open LDAP Public License v2.5
+license	OLDAP-2.6	Open LDAP Public License v2.6
+license	OLDAP-2.7	Open LDAP Public License v2.7
+license	OLDAP-2.8	Open LDAP Public License v2.8
+license	OLFL-1.3	Open Logistics Foundation License Version 1.3
+license	OML	Open Market License
+license	OPL-1.0	Open Public License v1.0
+license	OPL-UK-3.0	United Kingdom Open Parliament Licence v3.0
+license	OPUBL-1.0	Open Publication License v1.0
+license	OSC-1.0	OSC License 1.0
+license	OSET-PL-2.1	OSET Public License version 2.1
+license	OSL-1.0	Open Software License 1.0
+license	OSL-1.1	Open Software License 1.1
+license	OSL-2.0	Open Software License 2.0
+license	OSL-2.1	Open Software License 2.1
+license	OSL-3.0	Open Software License 3.0
+license	OSSP	OSSP License
+license	OpenMDW-1.0	OpenMDW License Agreement v1.0
+license	OpenPBS-2.3	OpenPBS v2.3 Software License
+license	OpenSSL	OpenSSL License
+license	OpenSSL-standalone	OpenSSL License - standalone
+license	OpenVision	OpenVision License
+license	PADL	PADL License
+license	PDDL-1.0	Open Data Commons Public Domain Dedication & License 1.0
+license	PHP-3.0	PHP License v3.0
+license	PHP-3.01	PHP License v3.01
+license	PPL	Peer Production License
+license	PSF-2.0	Python Software Foundation License 2.0
+license	ParaType-Free-Font-1.3	ParaType Free Font Licensing Agreement v1.3
+license	Parity-6.0.0	The Parity Public License 6.0.0
+license	Parity-7.0.0	The Parity Public License 7.0.0
+license	Pixar	Pixar License
+license	Plexus	Plexus Classworlds License
+license	PolyForm-Noncommercial-1.0.0	PolyForm Noncommercial License 1.0.0
+license	PolyForm-Small-Business-1.0.0	PolyForm Small Business License 1.0.0
+license	PostgreSQL	PostgreSQL License
+license	Python-2.0	Python License 2.0
+license	Python-2.0.1	Python License 2.0.1
+license	QPL-1.0	Q Public License 1.0
+license	QPL-1.0-INRIA-2004	Q Public License 1.0 - INRIA 2004 variant
+license	Qhull	Qhull License
+license	RHeCos-1.1	Red Hat eCos Public License v1.1
+license	RPL-1.1	Reciprocal Public License 1.1
+license	RPL-1.5	Reciprocal Public License 1.5
+license	RPSL-1.0	RealNetworks Public Source License v1.0
+license	RSA-MD	RSA Message-Digest License
+license	RSCPL	Ricoh Source Code Public License
+license	Rdisc	Rdisc License
+license	Ruby	Ruby License
+license	Ruby-pty	Ruby pty extension license
+license	SAX-PD	Sax Public Domain Notice
+license	SAX-PD-2.0	Sax Public Domain Notice 2.0
+license	SCEA	SCEA Shared Source License
+license	SGI-B-1.0	SGI Free Software License B v1.0
+license	SGI-B-1.1	SGI Free Software License B v1.1
+license	SGI-B-2.0	SGI Free Software License B v2.0
+license	SGI-OpenGL	SGI OpenGL License
+license	SGMLUG-PM	SGMLUG Parser Materials License
+license	SGP4	SGP4 Permission Notice
+license	SHL-0.5	Solderpad Hardware License v0.5
+license	SHL-0.51	Solderpad Hardware License, Version 0.51
+license	SISSL	Sun Industry Standards Source License v1.1
+license	SISSL-1.2	Sun Industry Standards Source License v1.2
+license	SL	SL License
+license	SMAIL-GPL	SMAIL General Public License
+license	SMLNJ	Standard ML of New Jersey License
+license	SMPPL	Secure Messaging Protocol Public License
+license	SNIA	SNIA Public License 1.1
+license	SOFA	SOFA Software License
+license	SPL-1.0	Sun Public License v1.0
+license	SSH-OpenSSH	SSH OpenSSH license
+license	SSH-short	SSH short notice
+license	SSLeay-standalone	SSLeay License - standalone
+license	SSPL-1.0	Server Side Public License, v 1
+license	SUL-1.0	Sustainable Use License v1.0
+license	SWL	Scheme Widget Library (SWL) Software License Agreement
+license	Saxpath	Saxpath License
+license	SchemeReport	Scheme Language Report License
+license	Sendmail	Sendmail License
+license	Sendmail-8.23	Sendmail License 8.23
+license	Sendmail-Open-Source-1.1	Sendmail Open Source License v1.1
+license	SimPL-2.0	Simple Public License 2.0
+license	Sleepycat	Sleepycat License
+license	Soundex	Soundex License
+license	Spencer-86	Spencer License 86
+license	Spencer-94	Spencer License 94
+license	Spencer-99	Spencer License 99
+license	SugarCRM-1.1.3	SugarCRM Public License v1.1.3
+license	Sun-PPP	Sun PPP License
+license	Sun-PPP-2000	Sun PPP License (2000)
+license	SunPro	SunPro License
+license	Symlinks	Symlinks License
+license	TAPR-OHL-1.0	TAPR Open Hardware License v1.0
+license	TCL	TCL/TK License
+license	TCP-wrappers	TCP Wrappers License
+license	TGPPL-1.0	Transitive Grace Period Public Licence 1.0
+license	TMate	TMate Open Source License
+license	TORQUE-1.1	TORQUE v2.5+ Software License v1.1
+license	TOSL	Trusster Open Source License
+license	TPDL	Time::ParseDate License
+license	TPL-1.0	THOR Public License 1.0
+license	TTWL	Text-Tabs+Wrap License
+license	TTYP0	TTYP0 License
+license	TU-Berlin-1.0	Technische Universitaet Berlin License 1.0
+license	TU-Berlin-2.0	Technische Universitaet Berlin License 2.0
+license	TekHVC	TekHVC License
+license	TermReadKey	TermReadKey License
+license	ThirdEye	ThirdEye License
+license	TrustedQSL	TrustedQSL License
+license	UCAR	UCAR License
+license	UCL-1.0	Upstream Compatibility License v1.0
+license	UMich-Merit	Michigan/Merit Networks License
+license	UPL-1.0	Universal Permissive License v1.0
+license	URT-RLE	Utah Raster Toolkit Run Length Encoded License
+license	Ubuntu-font-1.0	Ubuntu Font Licence v1.0
+license	UnRAR	UnRAR License
+license	Unicode-3.0	Unicode License v3
+license	Unicode-DFS-2015	Unicode License Agreement - Data Files and Software (2015)
+license	Unicode-DFS-2016	Unicode License Agreement - Data Files and Software (2016)
+license	Unicode-TOU	Unicode Terms of Use
+license	UnixCrypt	UnixCrypt License
+license	Unlicense	The Unlicense
+license	Unlicense-libtelnet	Unlicense - libtelnet variant
+license	Unlicense-libwhirlpool	Unlicense - libwhirlpool variant
+license	VOSTROM	VOSTROM Public License for Open Source
+license	VSL-1.0	Vovida Software License v1.0
+license	Vim	Vim License
+license	Vixie-Cron	Vixie Cron License
+license	W3C	W3C Software Notice and License (2002-12-31)
+license	W3C-19980720	W3C Software Notice and License (1998-07-20)
+license	W3C-20150513	W3C Software Notice and Document License (2015-05-13)
+license	WTFNMFPL	Do What The F*ck You Want To But It's Not My Fault Public License
+license	WTFPL	Do What The F*ck You Want To Public License
+license	Watcom-1.0	Sybase Open Watcom Public License 1.0
+license	Widget-Workshop	Widget Workshop License
+license	WordNet	WordNet License
+license	Wsuipa	Wsuipa License
+license	X11	X11 License
+license	X11-distribute-modifications-variant	X11 License Distribution Modification Variant
+license	X11-no-permit-persons	X11 no permit persons clause
+license	X11-swapped	X11 swapped final paragraphs
+license	XFree86-1.1	XFree86 License 1.1
+license	XSkat	XSkat License
+license	Xdebug-1.03	Xdebug License v 1.03
+license	Xerox	Xerox License
+license	Xfig	Xfig License
+license	Xnet	X.Net License
+license	YPL-1.0	Yahoo! Public License v1.0
+license	YPL-1.1	Yahoo! Public License v1.1
+license	ZPL-1.1	Zope Public License 1.1
+license	ZPL-2.0	Zope Public License 2.0
+license	ZPL-2.1	Zope Public License 2.1
+license	Zed	Zed License
+license	Zeeff	Zeeff License
+license	Zend-2.0	Zend License v2.0
+license	Zimbra-1.3	Zimbra Public License v1.3
+license	Zimbra-1.4	Zimbra Public License v1.4
+license	Zlib	zlib License
+license	any-OSI	Any OSI License
+license	any-OSI-perl-modules	Any OSI License - Perl Modules
+license	atc-game	atc Game License
+license	bcrypt-Solar-Designer	bcrypt Solar Designer License
+license	blessing	SQLite Blessing
+license	bzip2-1.0.6	bzip2 and libbzip2 License v1.0.6
+license	check-cvs	check-cvs License
+license	checkmk	Checkmk License
+license	copyleft-next-0.3.0	copyleft-next 0.3.0
+license	copyleft-next-0.3.1	copyleft-next 0.3.1
+license	curl	curl License
+license	cve-tou	Common Vulnerability Enumeration ToU License
+license	diffmark	diffmark license
+license	dtoa	David M. Gay dtoa License
+license	dvipdfm	dvipdfm License
+license	eGenix	eGenix.com Public License 1.1.0
+license	etalab-2.0	Etalab Open License 2.0
+license	fwlw	fwlw License
+license	gSOAP-1.3b	gSOAP Public License v1.3b
+license	generic-xts	Generic XTS License
+license	gnuplot	gnuplot License
+license	gtkbook	gtkbook License
+license	hdparm	hdparm License
+license	hyphen-bulgarian	hyphen-bulgarian License
+license	iMatix	iMatix Standard Function Library Agreement
+license	jove	Jove License
+license	libpng-1.6.35	PNG Reference Library License v1 (for libpng 0.5 through 1.6.35)
+license	libpng-2.0	PNG Reference Library version 2
+license	libselinux-1.0	libselinux public domain notice
+license	libtiff	libtiff License
+license	libutil-David-Nugent	libutil David Nugent License
+license	lsof	lsof License
+license	magaz	magaz License
+license	mailprio	mailprio License
+license	man2html	man2html License
+license	metamail	metamail License
+license	mpi-permissive	mpi Permissive License
+license	mpich2	mpich2 License
+license	mplus	mplus Font License
+license	ngrep	ngrep License
+license	pkgconf	pkgconf License
+license	pnmstitch	pnmstitch License
+license	psfrag	psfrag License
+license	psutils	psutils License
+license	python-ldap	Python ldap License
+license	radvd	radvd License
+license	snprintf	snprintf License
+license	softSurfer	softSurfer License
+license	ssh-keyscan	ssh-keyscan License
+license	swrule	swrule License
+license	threeparttable	threeparttable License
+license	ulem	ulem License
+license	w3m	w3m License
+license	wwl	WWL License
+license	xinetd	xinetd License
+license	xkeyboard-config-Zinoviev	xkeyboard-config Zinoviev License
+license	xlock	xlock License
+license	xpp	XPP License
+license	xzoom	xzoom License
+license	zlib-acknowledgement	zlib/libpng License with Acknowledgement

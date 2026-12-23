@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -69,8 +70,8 @@ func TestABuildListsItsComponentsWithVendorAndLicense(t *testing.T) {
 			byName[one.Name] = one
 		}
 		want := analyticsapi.ComponentLicenseBody{Name: "libssl", Version: "1", Ecosystem: "deb",
-			Purl: "pkg:deb/debian/libssl@1", Vendor: "Debian", License: "Apache-2.0"}
-		if got := byName["libssl"]; got != want {
+			Purl: "pkg:deb/debian/libssl@1", Vendor: "Debian", License: "Apache-2.0", SPDXLicense: "Apache-2.0"}
+		if got := byName["libssl"]; !reflect.DeepEqual(got, want) {
 			t.Errorf("libssl reads %+v, want %+v", got, want)
 		}
 		if got := byName["mux"]; got.VendorAbsent != "not-stated" || got.LicenseAbsent != "not-stated" ||
@@ -119,6 +120,140 @@ func TestABuildListsItsComponentsWithVendorAndLicense(t *testing.T) {
 	})
 }
 
+// shipsWorded files a build stating the same licenses in different words, and
+// some the SPDX License List does not know.
+func shipsWorded(t *testing.T, r *httpapitest.Reach) {
+	t.Helper()
+	snap := graph.Snapshot{Root: httpapitest.SeededRoot}
+	for name, license := range map[string]string{
+		"a-mit": "MIT", "b-expat": "Expat", "c-gpl": "GPL", "d-choice": "Expat OR GPL-3.0",
+		"e-later": "GPLv3+", "f-mixed": "Apache 2.0 AND GPL", "g-silent": "", "h-hostile": "=1+1 AND MIT",
+	} {
+		d := graph.Described{Purl: "pkg:deb/debian/" + name + "@1", Name: name, Version: "1", Supplier: "Debian", License: license}
+		snap.Components = append(snap.Components, d)
+		snap.Dependencies = append(snap.Dependencies, graph.Dependency{Parent: httpapitest.SeededRoot, Child: d})
+	}
+	r.Scan(t, "component-licenses", snap, nil)
+}
+
+func TestABuildsLicensesAreNamedByTheSPDXList(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		shipsWorded(t, r)
+		var all analyticsapi.ComponentLicensesBody
+		httpapitest.Read(t, r, "reader", licensesAt, &all)
+		if all.Total != 8 || all.WithoutLicense != 1 || all.WithoutSPDX != 1 || all.PartlySPDX != 2 || all.Named != nil {
+			t.Errorf("the build reads %+v", all)
+		}
+		says := map[string]string{}
+		for _, one := range all.Items {
+			says[one.Name] = one.License + "|" + one.SPDXLicense + "|" + string(one.SPDXAbsent) + "|" + strings.Join(one.Unlisted, ";")
+		}
+		for name, want := range map[string]string{
+			"b-expat": "Expat|MIT||", "c-gpl": "GPL||no-spdx-name|", "d-choice": "Expat OR GPL-3.0|MIT OR GPL-3.0-only||",
+			"f-mixed": "Apache 2.0 AND GPL|Apache-2.0 AND GPL||GPL", "g-silent": "||not-stated|",
+		} {
+			if says[name] != want {
+				t.Errorf("%s reads %q, want %q", name, says[name], want)
+			}
+		}
+
+		for query, names := range map[string][]string{
+			"?spdx_license=MIT": {"a-mit", "b-expat"},
+			"?spdx_license=" + url.QueryEscape("MIT OR GPL-3.0-only"):            {"d-choice"},
+			"?spdx_license_absent=no-spdx-name":                                  {"c-gpl"},
+			"?exclude_spdx_license_absent=no-spdx-name&exclude_spdx_license=MIT": {"d-choice", "e-later", "f-mixed", "g-silent", "h-hostile"},
+			"?license_contains=GPL-3.0":                                          {"d-choice", "e-later"},
+			"?license_contains=gpl":                                              {"c-gpl", "f-mixed"},
+			"?exclude_license_contains=expat&exclude_license_contains=GPL":       {"e-later", "g-silent"},
+			"?spdx_license=MIT&license=Expat":                                    {"b-expat"},
+			"?sort=spdx_license&spdx_license=MIT&spdx_license_absent=no-spdx-name&license_contains=GPL-3.0&desc=true": {},
+		} {
+			var narrowed analyticsapi.ComponentLicensesBody
+			httpapitest.Read(t, r, "reader", licensesAt+query, &narrowed)
+			got := []string{}
+			for _, one := range narrowed.Items {
+				got = append(got, one.Name)
+			}
+			if !slices.Equal(got, names) {
+				t.Errorf("%s lists %q, want %q", query, got, names)
+			}
+		}
+
+		// What a name was found as is the build's, whatever else narrows it.
+		var named analyticsapi.ComponentLicensesBody
+		httpapitest.Read(t, r, "reader", licensesAt+"?name=nothing&license_contains=GPL-3.0&exclude_license_contains=ISC", &named)
+		want := []analyticsapi.LicenseNamedBody{
+			{Asked: "GPL-3.0", Found: []string{"GPL-3.0-only", "GPL-3.0-or-later"}}, {Asked: "ISC", Found: []string{}},
+		}
+		if !reflect.DeepEqual(named.Named, want) || named.Total != 0 {
+			t.Errorf("the names were found as %+v, want %+v", named.Named, want)
+		}
+		if got := r.As(t, "reader", http.MethodGet, licensesAt+"?vendor_absent=no-spdx-name"); got != http.StatusUnprocessableEntity {
+			t.Errorf("a reason no vendor has answered %d, want it refused", got)
+		}
+
+		// Counted by SPDX license where no field is given.
+		var groups struct {
+			Items []analyticsapi.LicenseGroupBody `json:"items"`
+		}
+		httpapitest.Read(t, r, "reader", licenseGroupsAt, &groups)
+		if len(groups.Items) == 0 || groups.Items[0].Value != "MIT" || groups.Items[0].Components != 2 ||
+			!slices.Equal(groups.Items[0].Wordings, []string{"Expat", "MIT"}) || groups.Items[0].Worded != 2 {
+			t.Errorf("the build is counted as %+v", groups.Items)
+		}
+		groups.Items = nil
+		httpapitest.Read(t, r, "reader", licenseGroupsAt+"?by=license&search=apache", &groups)
+		if len(groups.Items) != 1 || groups.Items[0].SPDXLicense != "Apache-2.0 AND GPL" ||
+			!slices.Equal(groups.Items[0].Unlisted, []string{"GPL"}) || groups.Items[0].Wordings != nil {
+			t.Errorf("a group by license reads %+v", groups.Items)
+		}
+	})
+}
+
+// A file holds both wordings of a license by default, says how much of it the
+// list knows, and what a license asked for was found as.
+func TestAnExportHoldsTheLicenseInBothWords(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		shipsWorded(t, r)
+		file := httpapitest.AsPerson(t, r, "reader", http.MethodGet, licensesAt+".xlsx?exclude_license_contains=GPL-3.0", "")
+		if file.Code != http.StatusOK {
+			t.Fatalf("the workbook answered %d: %s", file.Code, file.Body)
+		}
+		rows := sheetRowsOf(t, file.Body.Bytes(), "xl/worksheets/sheet1.xml")
+		want := [][]string{
+			{"name", "version", "type", "vendor", "license", "spdx_license", "spdx_match", "purl"},
+			{"a-mit", "1", "deb", "Debian", "MIT", "MIT", "full", "pkg:deb/debian/a-mit@1"},
+			{"b-expat", "1", "deb", "Debian", "Expat", "MIT", "full", "pkg:deb/debian/b-expat@1"},
+			{"c-gpl", "1", "deb", "Debian", "GPL", "no SPDX name", "none", "pkg:deb/debian/c-gpl@1"},
+			{"f-mixed", "1", "deb", "Debian", "Apache 2.0 AND GPL", "Apache-2.0 AND GPL", "partial", "pkg:deb/debian/f-mixed@1"},
+			{"g-silent", "1", "deb", "Debian", "not stated", "not stated", "not stated", "pkg:deb/debian/g-silent@1"},
+			{"h-hostile", "1", "deb", "Debian", "=1+1 AND MIT", "=1+1 AND MIT", "partial", "pkg:deb/debian/h-hostile@1"},
+		}
+		if !slices.EqualFunc(rows, want, slices.Equal[[]string]) {
+			t.Errorf("the workbook holds %q, want %q", rows, want)
+		}
+		about := map[string]string{}
+		for _, row := range sheetRowsOf(t, file.Body.Bytes(), "xl/worksheets/sheet2.xml") {
+			about[row[0]] = strings.Join(row[1:], "")
+		}
+		if about["license does not contain"] != "GPL-3.0 (GPL-3.0-only, GPL-3.0-or-later)" {
+			t.Errorf("the workbook states %q", about)
+		}
+
+		file = httpapitest.AsPerson(t, r, "reader", http.MethodGet,
+			licensesAt+".csv?spdx_license_absent=no-spdx-name&license_contains=ISC&column=spdx_license", "")
+		if body := file.Body.String(); !strings.Contains(body, "ISC (none in this build)") || !strings.Contains(body, "no SPDX name") {
+			t.Errorf("the CSV states %q", body)
+		}
+		// A spreadsheet reads what the producer wrote as text in either column.
+		file = httpapitest.AsPerson(t, r, "reader", http.MethodGet,
+			licensesAt+".csv?name=hostile&column=license&column=spdx_license", "")
+		if body := file.Body.String(); !strings.Contains(body, "'=1+1 AND MIT,'=1+1 AND MIT") {
+			t.Errorf("the CSV holds %q", body)
+		}
+	})
+}
+
 // groupFilter is the filter a group's row opens the list with.
 func groupFilter(by string, group analyticsapi.LicenseGroupBody) string {
 	if group.Absent != "" {
@@ -134,7 +269,7 @@ func eachGroupOpens(t *testing.T, r *httpapitest.Reach, narrowed string) int {
 	examined := 0
 	var whole analyticsapi.ComponentLicensesBody
 	httpapitest.Read(t, r, "reader", licensesAt+"?"+narrowed, &whole)
-	for _, by := range []string{"license", "vendor", "ecosystem"} {
+	for _, by := range []string{"spdx_license", "license", "vendor", "ecosystem"} {
 		var groups struct {
 			Items []analyticsapi.LicenseGroupBody `json:"items"`
 			Total int                             `json:"total"`
@@ -163,7 +298,7 @@ func eachGroupOpens(t *testing.T, r *httpapitest.Reach, narrowed string) int {
 func TestAGroupOfABuildsComponentsCountsTheRowsItOpens(t *testing.T) {
 	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
 		shipsLicensed(t, r)
-		for _, narrowed := range []string{"", "name=l", "exclude_ecosystem=golang&exclude_name=bash"} {
+		for _, narrowed := range []string{"", "name=l", "license_contains=GPL-3.0&license_contains=mit", "exclude_ecosystem=golang&exclude_name=bash"} {
 			if eachGroupOpens(t, r, narrowed) == 0 {
 				t.Fatalf("%q: no group was examined", narrowed)
 			}

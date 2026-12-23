@@ -47,7 +47,16 @@ func TestMeasureTheLicensesOfABuild(t *testing.T) {
 				build.Groups(asked, graph.ByLicense, "")
 				build.Groups(asked, graph.ByVendor, "")
 			})
-			t.Logf("%s: %+v, %d licenses", state, build.Counts(), len(build.Groups(graph.LabeledFilter{}, graph.ByLicense, "")))
+			stated := build.Groups(graph.LabeledFilter{}, graph.ByLicense, "")
+			timed(state+", every license read against the SPDX list", func() {
+				for _, group := range stated {
+					group.Label.SPDX()
+				}
+			})
+			timed(state+", grouped by SPDX license, narrowed to one inside", func() {
+				build.Groups(graph.LabeledFilter{Holds: []string{"GPL-3.0"}}, graph.BySPDX, "")
+			})
+			t.Logf("%s: %+v, %d licenses", state, build.Counts(), len(stated))
 		}
 
 		f.apply(t, f.buildID, snap)

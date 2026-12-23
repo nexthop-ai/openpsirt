@@ -5,13 +5,16 @@ package assignapi_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
+	"github.com/nexthop-ai/openpsirt/internal/httpapi/assignapi"
 	"github.com/nexthop-ai/openpsirt/internal/httpapi/httpapitest"
 )
 
@@ -76,6 +79,36 @@ func TestAnUpgradeIsHandedToWhoeverCarriesIt(t *testing.T) {
 		if len(waiting.Items) != 1 || waiting.Items[0].HeldBy != "platform" || waiting.Items[0].HeldByName != "Platform" {
 			t.Errorf("the plan says it is carried by %+v, want the team's name with its display name beside it",
 				waiting.Items)
+		}
+	})
+}
+
+// A component read for its builds carries its license as the build's inventory
+// words it and as the SPDX License List names it.
+func TestAComponentsLicenseIsNamedByTheSPDXList(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		for i, c := range []struct{ license, spdx, absent, unlisted string }{
+			{"Expat", "MIT", "", ""},
+			{"Expat AND GPL", "MIT AND GPL", "", "GPL"},
+			{"GPL v2", "", "no-spdx-name", ""},
+			{"", "", "not-stated", ""},
+		} {
+			shipped := graph.Described{Purl: "pkg:deb/debian/libworded@1", Name: "libworded", Version: "1", License: c.license}
+			r.Scan(t, fmt.Sprintf("worded-%d", i), graph.Snapshot{Root: httpapitest.SeededRoot,
+				Components:   []graph.Described{shipped},
+				Dependencies: []graph.Dependency{{Parent: httpapitest.SeededRoot, Child: shipped}}}, nil)
+			var held struct {
+				Items []assignapi.PerBuildBody `json:"items"`
+			}
+			httpapitest.Read(t, r, "reader", "/v1/products/mine/components/libworded", &held)
+			if len(held.Items) != 1 || len(held.Items[0].Packages) != 1 {
+				t.Fatalf("the component reads %+v", held.Items)
+			}
+			got := held.Items[0].Packages[0]
+			if got.License != c.license || got.SPDXLicense != c.spdx || string(got.SPDXAbsent) != c.absent ||
+				strings.Join(got.Unlisted, ";") != c.unlisted {
+				t.Errorf("%q reads %q, %q, %q", c.license, got.SPDXLicense, got.SPDXAbsent, got.Unlisted)
+			}
 		}
 	})
 }

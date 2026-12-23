@@ -27,6 +27,7 @@ export function Words({
   listId,
   named,
   onTyping,
+  most,
 }: {
   label: string;
   hint?: string;
@@ -41,6 +42,9 @@ export function Words({
   named?: (word: string) => { called: string; full?: string } | undefined;
   // What is being typed, for a box whose offers are searched as it is.
   onTyping?: (typed: string) => void;
+  // The most characters of one word, for a box whose words hold commas of their
+  // own: Enter alone ends one.
+  most?: number;
 }) {
   const [typed, setTypedHere] = useState("");
   const setTyped = (next: string) => {
@@ -51,6 +55,10 @@ export function Words({
   // Everything typed or pasted, split where a comma ends a word: the words it
   // finished, and the part still being typed.
   function typing(said: string) {
+    if (most !== undefined) {
+      setTyped(said);
+      return;
+    }
     const { finished, left } = pasted(said, words);
     if (finished.length > 0) onChange([...words, ...finished]);
     setTyped(left);
@@ -97,7 +105,9 @@ export function Words({
         list={listId}
         placeholder={placeholder}
         value={typed}
-        // A comma ends a word, because somebody pasting a list types one.
+        maxLength={most}
+        // A comma ends a word unless one is part of it, because somebody
+        // pasting a list types one.
         onChange={(event) => typing(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
