@@ -156,7 +156,7 @@ generated catalog, against one list giving each one's origin and stated license.
 | A file written here that the search finds is listed as ours | |
 | A line is kept only where its file needs it or `NOTICE` names it | A stale line would cover the next file copied there |
 | Not searched: `NOTICE`, `LICENSE`, markdown, non-text files, the gate's source and list | The last two spell every mark |
-| The license must be allowed: the dependency allowlist plus a public-domain dedication, CC-BY-3.0, CC-BY-4.0 and the weakness catalog's terms, expressions evaluated as for dependencies | |
+| The license must be allowed: the dependency allowlist plus a public-domain dedication, CC-BY-3.0, CC-BY-4.0, Community-Spec-1.0 and the weakness catalog's terms, expressions evaluated as for dependencies | |
 | `NOTICE` names every file whose license asks for attribution, which is all but a public-domain dedication | |
 | Every path `NOTICE` names exists and is listed as somebody else's | |
 | A person reads each license and records it | Data files state theirs in their own words |

@@ -8,7 +8,8 @@
 # between them. A deprecated identifier is one the list keeps and no longer
 # recommends.
 #
-# The list is the SPDX Workgroup's, under CC-BY-3.0; NOTICE records it.
+# The list is the SPDX Workgroup's, under Community-Spec-1.0 and, for older
+# portions, CC-BY-3.0; NOTICE records it.
 deprecated	AGPL-1.0	Affero General Public License v1.0
 deprecated	AGPL-3.0	GNU Affero General Public License v3.0
 deprecated	BSD-2-Clause-FreeBSD	BSD 2-Clause FreeBSD License

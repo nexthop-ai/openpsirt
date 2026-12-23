@@ -116,7 +116,7 @@ var Held = []Entry{
 	// list is part of the SPDX specification, whose license names CC-BY-3.0
 	// and, for contributions since 2021, the Community Specification License,
 	// which asks for the name, the version and the source NOTICE gives.
-	{"internal/spdxlicense/list.txt", "CC-BY-3.0", "https://github.com/spdx/license-list-data"},
+	{"internal/spdxlicense/list.txt", "Community-Spec-1.0 AND CC-BY-3.0", "https://github.com/spdx/license-list-data"},
 
 	// Version-ordering suites, taken whole from the project defining each
 	// ordering.

@@ -94,7 +94,8 @@ const head = `# Written by internal/tools/licenselist; make license-list rewrite
 # between them. A deprecated identifier is one the list keeps and no longer
 # recommends.
 #
-# The list is the SPDX Workgroup's, under CC-BY-3.0; NOTICE records it.
+# The list is the SPDX Workgroup's, under Community-Spec-1.0 and, for older
+# portions, CC-BY-3.0; NOTICE records it.
 `
 
 // render is the file for the two documents the list is published as.

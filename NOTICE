@@ -41,8 +41,11 @@ product uses data from the NVD API but is not endorsed or certified by the NVD.
   THE SOFTWARE.
 
 This product includes the identifiers and names of the SPDX License List,
-version 3.29.0, Copyright (c) SPDX Workgroup, licensed under the Creative
-Commons Attribution 3.0 Unported License. See
+version 3.29.0, Copyright (c) SPDX Workgroup, licensed under the Community
+Specification License 1.0 and, for portions contributed before it was adopted
+in September 2021, the Creative Commons Attribution 3.0 Unported License. See
+https://github.com/spdx/governance/blob/main/4._License.md,
+https://github.com/spdx/governance/blob/main/1._Community_Specification_License-v1.md,
 https://creativecommons.org/licenses/by/3.0/ and
 https://github.com/spdx/license-list-data
 
