@@ -55,8 +55,6 @@ func TestAnIssueUnderOtherNamesAloneNamesEachOnce(t *testing.T) {
 	}
 }
 
-// A match can state an identifier no other of its issue's does, and the next
-// may state that one alone.
 // FreeRTOS is filed as an application and as an operating system, so two copies
 // state one name, and each can match by a range and a fix of its own.
 func TestTwoMatchesUnderOneNameReportTheSameEvidenceInEitherOrder(t *testing.T) {
@@ -78,6 +76,8 @@ func TestTwoMatchesUnderOneNameReportTheSameEvidenceInEitherOrder(t *testing.T) 
 	}
 }
 
+// A match can state an identifier no other of its issue's does, and the next
+// may state that one alone.
 func TestAnIssueIsOneThroughEveryIdentifierItsMatchesState(t *testing.T) {
 	for what, c := range map[string]struct {
 		reported []finding.Reported

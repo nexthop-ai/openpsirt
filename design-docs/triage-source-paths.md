@@ -107,7 +107,7 @@ three reasons.
 
 | Moment | Asked about |
 |---|---|
-| A scan's pass, a transaction of its own after the scan's findings are applied | Record and match, over every live answer in the build's product |
+| A scan's pass, a transaction of its own after the scan's findings are applied | Incident, then record, then match, over every live answer in the build's product |
 | Two issues merging, in the transaction merging them, once every finding it writes is written: a scan applied, a replaced inventory checked, or an issue filed for a check | Incident, then match, over every answer about the issue kept, in every product |
 | A recorded flaw made to affect another build, in the transaction adding it | Match, over every answer about the flaw's issue |
 | An incident recorded, in its transaction | Incident |
@@ -125,8 +125,10 @@ three reasons.
 | A scan whose report merges two issues judges its own build by what it reports, never by the rows it replaces | The rows are closed or rewritten in the same transaction; judged by them, an answer is withdrawn that no finding contradicts |
 | A merge bringing a standing incident onto an answered issue withdraws the answer in the incident's product alone, however the issue is matched | The incident stands through the issue kept, as if recorded through it |
 | Either restamps every correction whose package holds the issue matched otherwise, and a merge every correction in a product an incident stands in through the issue, an answer withdrawn or not (`design-docs/database-transactions.md` § Reads a write depends on) | A pass or an approval beside it reads neither what it wrote nor that it withdrew nothing |
-| Approval leaves out an answer whose issue is matched otherwise, which waits until the next pass withdraws it; with none left the approval is refused | A correction proposed or revised beside either event is agreed to before any pass |
-| Re-affirming a lapsed answer whose issue is matched otherwise waits for a second person | The agreement was given over the match the correction names |
+| An incident is asked about by the issue an answer is read as, never the name it is filed under | A merge moves the incident to the issue kept, and the answer keeps its name |
+| Recording an incident restamps every correction standing in the product, an answer withdrawn or not | A pass or an approval beside it reads no incident |
+| Approval leaves out an answer whose issue is matched otherwise or has a standing incident, which waits until the next pass withdraws it; with none left the approval is refused, saying the next scan withdraws them for one of the two | A correction proposed or revised beside either event is agreed to before any pass; naming which would tell of a finding the approver need not read |
+| Re-affirming a lapsed answer whose issue is matched otherwise or has a standing incident waits for a second person | The agreement was given over the match the correction names |
 | The reason, the notice and the history say the issue is matched another way, and never name the finding, its build or whether a person recorded it | The finding can be undisclosed, and the proposer need not read undisclosed work |
 | A finding holding no source withdraws nothing where the last run its build applied did not record sources | Its match was never read; withdrawing on it hides nothing and loses every answer a build not yet scanned again holds |
 | Whoever proposed an answer a scan, a replaced inventory's check or an issue filed for one withdrew is told once, after the transaction commits | An attempt rolled back withdrew nothing |

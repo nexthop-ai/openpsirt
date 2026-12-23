@@ -184,6 +184,13 @@ var ErrSamePerson = refusal.New("somebody who proposed any of a decision or wrot
 // approve, which means the decision is not in a state anybody can agree to.
 var ErrNothingToApprove = refusal.New("that decision has no reasoning to approve")
 
+// ErrNoLongerAnswers is returned when something stands against every occurrence
+// of a standing correction still waiting. It names both causes and says neither
+// apart, because a match can be on a finding the approver may not read.
+var ErrNoLongerAnswers = refusal.New("the correction no longer answers anything waiting here: each issue is " +
+	"no longer matched only the way it names, or has an incident standing in this product; the next scan " +
+	"withdraws those answers")
+
 // Store reads and writes decisions and their occurrences.
 type Store struct {
 	db  bun.IDB

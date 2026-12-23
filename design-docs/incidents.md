@@ -88,6 +88,7 @@ A decision gives way to a fact, never the reverse.
 | At one finding, only a decision that the issue does not apply is refused | Identity, deferrals and promises are not contradicted by an attack |
 | A correction by source paths or by name loses its answers about the issue alone, agreed or waiting; its author is told (`design-docs/triage-source-paths.md` § Withdrawn answers) | It is one argument per issue, and the rest still hold |
 | A merge bringing a standing record onto an issue such a correction answered withdraws those answers, in the record's product | The record stands through the issue kept |
+| Such an answer left beside a standing record is left out of an approval and withdrawn by the product's next scan | A writer beside the record sees neither |
 | Clearing the record restores nothing | |
 | No act over many issues reaches a standing record, and clearing is one record at a time | |
 | The bulk candidate list marks an attacked issue | A selection reaching one is refused whole |

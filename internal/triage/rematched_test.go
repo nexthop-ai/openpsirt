@@ -123,8 +123,8 @@ func TestAgreeingLeavesOutAnAnswerMatchedOtherwiseSince(t *testing.T) {
 		if got := f.rowOf(t, rows[c.rest].ID); got.State != triage.Approved {
 			t.Errorf("the answer still borne out is %q after agreeing, want approved", got.State)
 		}
-		if err := agreeTo(t.Context(), f.store, f.reviewer, decision, ""); !errors.Is(err, triage.ErrNothingToApprove) {
-			t.Errorf("agreeing with only that answer left gave %v, want nothing to approve", err)
+		if err := agreeTo(t.Context(), f.store, f.reviewer, decision, ""); !errors.Is(err, triage.ErrNoLongerAnswers) {
+			t.Errorf("agreeing with only that answer left gave %v, want that nothing waiting holds", err)
 		}
 		if _, err := f.store.AnswerBySource(t.Context(), in.build); err != nil {
 			t.Fatal(err)
@@ -258,8 +258,95 @@ func TestAMergeWithdrawingAnAnswerKeepsADecisionAboutTheFlaw(t *testing.T) {
 		if got := f.rowOf(t, answer.ID); got.State != triage.LapsedState {
 			t.Errorf("the answer is %q after the merge, want lapsed", got.State)
 		}
-		if got := f.rowOf(t, own.ID); got.State.Ended() {
-			t.Errorf("the decision about the flaw is %q after the merge, want standing", got.State)
+		f.standsAs(t, own.ID, f.issueNamed(t, published))
+	})
+}
+
+// standsAs expects a decision standing and holding its key under this issue, so
+// no second one can be made at its occurrence.
+func (f *fixture) standsAs(t *testing.T, id, issue int64) {
+	t.Helper()
+	row := f.rowOf(t, id)
+	want := finding.LiveKey(row.ProductID, issue, row.OccurrenceIdentity,
+		stated(row.ComponentUpstreamVersion), stated(row.ConsumerUpstreamVersion), true)
+	if row.State.Ended() || row.LiveKey == nil || *row.LiveKey != want {
+		t.Errorf("the decision is %q and holds %q, want standing and holding %q", row.State, stated(row.LiveKey), want)
+	}
+}
+
+// One scan merging an issue into a second and the second into a third settles
+// the decisions of all three once, after the answer among them is withdrawn. The
+// answer, approved and out of force by then, supersedes nothing, and the
+// person's decision holds its key under the last.
+func TestAScanChainingTwoMergesKeepsADecisionUnderTheLastIssue(t *testing.T) {
+	const first, second, third = "GHSA-AAAA-9500-0001", "GHSA-AAAA-9500-0002", "CVE-2026-95001"
+	eachKind(t, each, func(t *testing.T, f *fixture, c standingCase) {
+		decided, answered := f.kernelIssue(t, first), f.kernelIssue(t, second, "kernel/sched/core.c")
+		c.covers(answered)
+		decision := c.proposed(t)
+		if err := agreeTo(t.Context(), f.store, f.reviewer, decision, ""); err != nil {
+			t.Fatal(err)
+		}
+		rows, _ := f.answeredIssues(t, decision)
+		answer := rows[answered]
+		own, err := f.store.Propose(t.Context(), f.triager, triage.Proposal{
+			Occurrence: triage.Occurrence{ProductID: f.product, VulnerabilityID: decided,
+				OccurrenceIdentity: c.place, Visibility: access.Public,
+				ComponentUpstream: stated(answer.ComponentUpstreamVersion), ConsumerUpstream: stated(answer.ConsumerUpstreamVersion)},
+			Outcome: triage.Mismatched, Justification: triage.CodeNotPresent, Reasoning: "Another package.",
+			By: f.proposer, NeedsApproval: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.flawAt(t, c, f.kernelIssue(t, third))
+		theirs, store := f.elsewhere(t), finding.NewStore(f.db.DB)
+		run, err := store.Begin(t.Context(), finding.Run{BuildID: theirs.build, Scanner: "grype", RanHere: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := graph.Described{Purl: "pkg:generic/elsewhere@1", Name: "elsewhere", Version: "1"}
+		applied, err := store.Apply(t.Context(), theirs.build, run.ID, []finding.Reported{
+			{Issue: finding.Named{Identifier: second, Aliases: []string{first}, Severity: "high"}, Component: at},
+			{Issue: finding.Named{Identifier: third, Aliases: []string{second}, Severity: "high"}, Component: at}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if applied.Merged != 2 || len(applied.Withdrawn) != 1 {
+			t.Fatalf("merged %d and withdrew %d, want two and one", applied.Merged, len(applied.Withdrawn))
+		}
+		if got := f.rowOf(t, answer.ID); got.State != triage.LapsedState || got.LiveKey != nil {
+			t.Errorf("the answer is %q and holds %q, want lapsed and nothing", got.State, stated(got.LiveKey))
+		}
+		f.standsAs(t, own.ID, f.issueNamed(t, third))
+	})
+}
+
+// An open finding matched another way withdraws an answer at the next pass, and
+// the same finding closed withdraws nothing. A match through another source, or
+// under another name, is one way.
+func TestOnlyAnOpenFindingMatchedAnotherWayWithdraws(t *testing.T) {
+	eachKind(t, each, func(t *testing.T, f *fixture, c standingCase) {
+		decision := c.proposed(t)
+		rows, _ := f.answeredIssues(t, decision)
+		in := f.build(t, f.product, "2026.12")
+		for _, issue := range []int64{c.first, c.rest} {
+			id := f.throughSource(t, in, issue, c.component, c.place, "another-source", access.Public)
+			update := f.db.DB.NewUpdate().Table("finding").Set(`"matched_names" = ?`, "acme:another").Where(`"id" = ?`, id)
+			if issue == c.first {
+				update = update.Set(`"closed_at" = ?`, time.Now().UTC().Truncate(time.Microsecond))
+			}
+			if _, err := update.Exec(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := f.store.AnswerBySource(t.Context(), c.in.build); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.rowOf(t, rows[c.first].ID); got.State.Ended() {
+			t.Errorf("a closed finding left the answer %q, want standing", got.State)
+		}
+		if got := f.rowOf(t, rows[c.rest].ID); got.State != triage.LapsedState {
+			t.Errorf("an open finding left the answer %q, want lapsed", got.State)
 		}
 	})
 }

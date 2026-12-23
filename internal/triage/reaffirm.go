@@ -172,12 +172,12 @@ func (s *Store) reaffirm(ctx context.Context, subject access.Subject,
 	if err != nil {
 		return nil, err
 	}
-	rematched, err := s.rematched(ctx, *previous.Decision, []DecisionOccurrence{*previous})
+	against, err := s.contradictedNow(ctx, *previous.Decision, []DecisionOccurrence{*previous})
 	if err != nil {
 		return nil, err
 	}
 	full := needsFullApproval(*previous, *previous.Decision, severityNow, carryable != nil) ||
-		answers[previous.ID].Withdrawn || rematched[previous.ID]
+		answers[previous.ID].Withdrawn || against[previous.ID] != ""
 
 	proposal := remade(*previous.Decision, occurrence, r.Reasoning, r.By, severityNow, full)
 	// The same decision re-made, so it keeps the builds it was made on.

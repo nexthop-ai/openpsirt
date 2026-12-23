@@ -245,9 +245,28 @@ func (s *Store) RecordIncident(ctx context.Context, subject access.Subject,
 		}
 		// A standing correction loses its answers about this issue
 		// alone; it is one argument per issue, and the rest still hold.
+		//
+		// A pass beside this one reads no incident and answers, so every
+		// correction standing here is restamped, an answer withdrawn or not.
+		// The stamps are read before the answers.
+		var standing []int64
+		if err := tx.NewSelect().Model((*SourceCorrection)(nil)).Column("decision_id").
+			Where(`"sc"."product_id" = ?`, productID).
+			Where(`"sc"."withdrawn_at" IS NULL`).Scan(ctx, &standing); err != nil {
+			return fmt.Errorf("read the standing corrections here: %w", err)
+		}
+		stamps, err := within.stampsOf(ctx, standing)
+		if err != nil {
+			return err
+		}
 		lapsed, err := finding.WithdrawForIncident(ctx, tx, productID, vulnerabilityID, now)
 		if err != nil {
 			return err
+		}
+		for _, decision := range standing {
+			if err := within.restamp(ctx, decision, stamps[decision]); err != nil {
+				return err
+			}
 		}
 		if len(lapsed) > 0 {
 			told, err := within.proposersOfAll(ctx, lapsed, database.InBulk.Most)

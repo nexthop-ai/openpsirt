@@ -10,6 +10,7 @@ package triage
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -260,7 +261,7 @@ func (s *Store) proposeStanding(ctx context.Context, argument Proposal, rule Sou
 		}
 		recorded := rule
 		recorded.DecisionID = decision.ID
-		if recorded.Package, err = within.identifiedAs(ctx, rule); err != nil {
+		if recorded.Package, err = within.identifiedAs(ctx, rule, nothing); err != nil {
 			return err
 		}
 		if _, err := tx.NewInsert().Model(&recorded).Exec(ctx); err != nil {
@@ -288,9 +289,10 @@ func (s *Store) proposeStanding(ctx context.Context, argument Proposal, rule Sou
 //
 // Only the findings the correction could answer are read, so the name of a
 // package elsewhere, or of an undisclosed finding's, changes nothing. A name
-// that is an identifying name already is kept, and so is one that packages of
-// several identifying names are shown under: which is meant is not known.
-func (s *Store) identifiedAs(ctx context.Context, rule SourceCorrection) (string, error) {
+// that is an identifying name already is kept. One that packages of several
+// identifying names are shown under is refused with nothing, one of them
+// identified by that very name included: which is meant is not known.
+func (s *Store) identifiedAs(ctx context.Context, rule SourceCorrection, nothing error) (string, error) {
 	builds := s.db.NewSelect().TableExpr(`"build" AS "sb"`).ColumnExpr(`"sb"."id"`).
 		Join(`JOIN "branch_or_tag" AS "ss" ON "ss"."id" = "sb"."branch_or_tag_id"`).
 		Where(`"ss"."product_id" = ?`, rule.ProductID)
@@ -314,10 +316,13 @@ func (s *Store) identifiedAs(ctx context.Context, rule SourceCorrection) (string
 		Scan(ctx, &identifying); err != nil {
 		return "", fmt.Errorf("read what %s is identified by: %w", rule.Package, err)
 	}
-	if len(identifying) != 1 {
+	switch len(identifying) {
+	case 0:
 		return rule.Package, nil
+	case 1:
+		return identifying[0], nil
 	}
-	return identifying[0], nil
+	return "", nothing
 }
 
 // AnswerBySource re-examines what the corrections by source paths and by name
@@ -404,12 +409,12 @@ func (s *Store) AnswerBySource(ctx context.Context, buildID int64) (BySource, er
 	return out, err
 }
 
-// rematched is which of these rows of a standing correction, live or not,
-// are at an occurrence matched otherwise than it names, and none of any other
-// decision's. A pass withdraws them, so nothing between two passes agrees to
-// one: a correction proposed beside a writer that made it untrue is seen by
-// neither, and its revision brings back what a merge took out of force.
-func (s *Store) rematched(ctx context.Context, decision Decision, rows []DecisionOccurrence) (map[int64]bool, error) {
+// contradictedNow is which of these rows of a standing correction, live or not,
+// something stands against, and what, and none of any other decision's. A pass
+// withdraws them, so nothing between two passes agrees to one: a correction
+// proposed beside a writer that made it untrue is seen by neither, and its
+// revision brings back what a merge took out of force.
+func (s *Store) contradictedNow(ctx context.Context, decision Decision, rows []DecisionOccurrence) (map[int64]SourceWithdrawal, error) {
 	if !decision.Kind.Standing() || len(rows) == 0 {
 		return nil, nil
 	}
@@ -418,10 +423,62 @@ func (s *Store) rematched(ctx context.Context, decision Decision, rows []Decisio
 		return nil, err
 	}
 	ids := make([]int64, 0, len(rows))
+	filed := make(map[int64]int64, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.ID)
+		filed[row.ID] = row.VulnerabilityID
 	}
-	return finding.MatchedOtherwiseAmong(ctx, s.db, rule.standing(), ids)
+	rematched, err := finding.MatchedOtherwiseAmong(ctx, s.db, rule.standing(), ids)
+	if err != nil {
+		return nil, err
+	}
+	return s.against(ctx, *rule, filed, rematched)
+}
+
+// against is what stands against each of these answers of a correction, given
+// by the name its issue is filed under and which are matched otherwise: an
+// incident through the issue it is read as, before a match. The pass, an
+// approval and a re-affirmation all ask it.
+//
+// The incident is given first because an answer an incident withdrew is never
+// given again.
+func (s *Store) against(ctx context.Context, rule SourceCorrection, filed map[int64]int64,
+	rematched map[int64]bool) (map[int64]SourceWithdrawal, error) {
+
+	names := make([]int64, 0, len(filed))
+	for _, name := range filed {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	names = slices.Compact(names)
+	attacked := map[int64]bool{}
+	if err := database.IDsInBatches(ctx, names, func(ctx context.Context, batch []int64) error {
+		readAs, err := finding.IssuesOf(ctx, s.db, batch)
+		if err != nil {
+			return err
+		}
+		issues := make([]int64, 0, len(readAs))
+		for _, issue := range readAs {
+			issues = append(issues, issue)
+		}
+		standing, err := standsIncident(ctx, s.db, rule.ProductID, issues)
+		for name, issue := range readAs {
+			attacked[name] = standing[issue]
+		}
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	out := map[int64]SourceWithdrawal{}
+	for id, name := range filed {
+		switch {
+		case attacked[name]:
+			out[id] = WithdrawnByIncident
+		case rematched[id]:
+			out[id] = WithdrawnByMatch
+		}
+	}
+	return out, nil
 }
 
 // AnswersWithdrawn is who to tell that answers of theirs were withdrawn, and
@@ -457,12 +514,14 @@ func (s *Store) withdrawnBy(ctx context.Context, by map[SourceWithdrawal][]int64
 // recheckBy withdraws every live answer of a correction that no longer holds,
 // by what withdrew it:
 //
+//   - an incident stands in the product through the issue the answer is read as,
+//     which a writer beside the incident's own withdrawal can leave;
 //   - the issue's record no longer puts every file outside the paths: it now
 //     lists a file under one, or lists none;
 //   - an open finding of the issue at the occurrence, in any build of the
 //     product, is matched another way than the correction names.
 //
-// The first is asked of a correction by source paths alone. The row lapses,
+// The record is asked of a correction by source paths alone. The row lapses,
 // which opens the finding for a person and tells the proposer, and its answer
 // keeps the files it was answered on beside the moment, the reason, and the
 // files the record lists now.
@@ -509,6 +568,14 @@ func (s *Store) recheckBy(ctx context.Context, rule SourceCorrection) (map[Sourc
 	for _, id := range ids {
 		rematched[id] = true
 	}
+	filed := make(map[int64]int64, len(live))
+	for _, row := range live {
+		filed[row.ID] = row.VulnerabilityID
+	}
+	against, err := s.against(ctx, rule, filed, rematched)
+	if err != nil {
+		return nil, err
+	}
 	type withdrawal struct {
 		because SourceWithdrawal
 		on      *string
@@ -518,10 +585,12 @@ func (s *Store) recheckBy(ctx context.Context, rule SourceCorrection) (map[Sourc
 	for _, row := range live {
 		var w withdrawal
 		switch listed := files[row.VulnerabilityID]; {
+		case against[row.ID] == WithdrawnByIncident:
+			w = withdrawal{because: WithdrawnByIncident}
 		case !rule.holds(listed):
 			on := strings.Join(listed, "\n")
 			w = withdrawal{because: WithdrawnByRecord, on: &on}
-		case rematched[row.ID]:
+		case against[row.ID] == WithdrawnByMatch:
 			w = withdrawal{because: WithdrawnByMatch}
 		default:
 			continue

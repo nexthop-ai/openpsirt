@@ -509,12 +509,13 @@ func (s *Store) approveDecision(ctx context.Context, subject access.Subject, dec
 	}
 	samePerson := author == subject.ID || decision.ProposedBy == subject.ID
 
-	rematched, err := s.rematched(ctx, *decision, agreeing)
+	against, err := s.contradictedNow(ctx, *decision, agreeing)
 	if err != nil {
 		return nil, err
 	}
 
 	var approving, returning []int64
+	leftOut := false
 	var returnedIn int64
 	var returnedSecurityTesting bool
 	for _, row := range rows {
@@ -543,7 +544,8 @@ func (s *Store) approveDecision(ctx context.Context, subject access.Subject, dec
 			continue
 		}
 		// Left waiting for the next pass, which withdraws it.
-		if rematched[row.ID] {
+		if against[row.ID] != "" {
+			leftOut = true
 			continue
 		}
 		if samePerson {
@@ -552,6 +554,9 @@ func (s *Store) approveDecision(ctx context.Context, subject access.Subject, dec
 		approving = append(approving, row.ID)
 	}
 	if len(approving) == 0 && len(returning) == 0 {
+		if leftOut {
+			return nil, ErrNoLongerAnswers
+		}
 		return nil, ErrNothingToApprove
 	}
 

@@ -286,6 +286,31 @@ func TestANameTwoPackagesAreShownUnderIsNotGuessed(t *testing.T) {
 	})
 }
 
+// One of the two can be identified by the very name both are shown under, as a
+// kernel package at a commit version is, and it is meant no more than the other.
+func TestANameTwoPackagesShareIsNotGivenToTheOneItIdentifies(t *testing.T) {
+	const shown, place = "linux-headers-6.12.41-common-sonic", "place-of-headers"
+	each(t, func(t *testing.T, f *fixture) {
+		in := f.build(t, f.product, "2026.06")
+		for i, version := range []string{"6.12.41-1", "0f3e1c2"} {
+			headers := f.component(t, shown, version)
+			names, files := []string{"CVE-2026-91311", "CVE-2026-91312"}, []string{"CVE-2026-91313", "CVE-2026-91314"}
+			f.underNames(t, in, f.kernelIssue(t, names[i]), headers, place+version, "haxx:libcurl", access.Public)
+			f.throughSource(t, in, f.kernelIssue(t, files[i], "fs/y.c"), headers, place+version, "linux", access.Public)
+		}
+		byName := f.curlCorrection()
+		byName.Component = shown
+		if _, err := f.store.ProposeByName(t.Context(), f.triager, byName); !errors.Is(err, triage.ErrNothingMatchedUnder) {
+			t.Errorf("by name gave %v, want nothing answered", err)
+		}
+		byPaths := f.perfCorrection()
+		byPaths.Package = shown
+		if _, err := f.store.ProposeBySource(t.Context(), f.triager, byPaths); !errors.Is(err, triage.ErrNothingMatchedThrough) {
+			t.Errorf("by source paths gave %v, want nothing answered", err)
+		}
+	})
+}
+
 func TestAnIssuePublishedLaterUnderTheNameIsAnsweredByTheAgreedCorrection(t *testing.T) {
 	each(t, func(t *testing.T, f *fixture) {
 		w := f.curlWorld(t)
