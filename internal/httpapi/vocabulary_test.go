@@ -225,6 +225,7 @@ func statedVocabularies() map[string][]string {
 		"exchange document kinds":             words(vex.Kinds()),
 		"visibilities":                        words(access.Visibilities()),
 		"inventory changes":                   words(graph.ChangeKinds()),
+		"reasons for no label":                words(graph.LabelAbsences()),
 		"spread over variants":                words(finding.VariantSpreads()),
 		"repository styles":                   words(sourcelink.Styles()),
 		"families":                            words(kind.Families()),

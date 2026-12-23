@@ -79,10 +79,10 @@ type FoldPackage struct {
 	// is developed, both as an ecosystem's index stated them.
 	Summary    string
 	ProjectURL string
-	// Supplier, License and Description are what the inventory said, rather
-	// than an index.
-	Supplier    string
-	License     string
+	// Vendor and License are what this build's own inventory stated, and
+	// Description what the first inventory describing the component said.
+	Vendor      graph.Label
+	License     graph.Label
 	Description string
 	// Newest is what the ecosystem's index says is current and when it
 	// shipped, and FirstSeen when this deployment first saw the component.
@@ -193,8 +193,9 @@ func (s *Store) AcrossBuilds(ctx context.Context, subject access.Subject, scope 
 		row.Packages = append(row.Packages, FoldPackage{
 			Name: one.Name, Version: one.Version, Purl: one.Purl,
 			Summary: one.Summary, ProjectURL: one.ProjectURL,
-			Supplier: one.Supplier, License: one.License, Description: one.Description,
-			Newest: one.Newest, NewestAt: one.NewestAt, FirstSeen: one.FirstSeen,
+			Vendor: graph.LabelOf(one.Supplier), License: graph.LabelOf(one.License),
+			Description: one.Description,
+			Newest:      one.Newest, NewestAt: one.NewestAt, FirstSeen: one.FirstSeen,
 			Issues: open.onEach[binaryIn{one.BuildID, one.ComponentID}], Consumers: one.Consumers,
 			Stated: stated[graph.BuildComponent{BuildID: one.BuildID, ComponentID: one.ComponentID}],
 		})
@@ -462,8 +463,8 @@ type packageRow struct {
 	Purl          string     `bun:"purl"`
 	Summary       string     `bun:"summary"`
 	ProjectURL    string     `bun:"project_url"`
-	Supplier      string     `bun:"supplier"`
-	License       string     `bun:"license"`
+	Supplier      *string    `bun:"supplier"`
+	License       *string    `bun:"license"`
 	Description   string     `bun:"description"`
 	Newest        string     `bun:"latest_version"`
 	NewestAt      *time.Time `bun:"latest_released_at"`
@@ -516,8 +517,8 @@ func (s *Store) packagesAcross(ctx context.Context, buildIDs []int64, held heldB
 		ColumnExpr(`COALESCE("c"."purl", '') AS "purl"`).
 		ColumnExpr(`COALESCE("c"."summary", '') AS "summary"`).
 		ColumnExpr(`COALESCE("c"."project_url", '') AS "project_url"`).
-		ColumnExpr(`COALESCE("c"."supplier", '') AS "supplier"`).
-		ColumnExpr(`COALESCE("c"."license", '') AS "license"`).
+		ColumnExpr(`"n"."supplier" AS "supplier"`).
+		ColumnExpr(`"n"."license" AS "license"`).
 		ColumnExpr(`COALESCE("c"."description", '') AS "description"`).
 		ColumnExpr(`COALESCE("c"."latest_version", '') AS "latest_version"`).
 		ColumnExpr(`"c"."latest_released_at" AS "latest_released_at"`).

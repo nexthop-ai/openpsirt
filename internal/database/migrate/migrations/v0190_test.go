@@ -84,3 +84,59 @@ func TestTheV0190UpgradeKeepsWhatEarlierRowsMean(t *testing.T) {
 		leaveAtLatest(t, ctx, db)
 	})
 }
+
+// A node v0.18.x stored does not know what its build stated of a supplier or a
+// license. The component row held the first statement of any product, which is
+// nobody's to show as this build's.
+func TestTheV0190UpgradeTakesNoLicenseFromTheSharedRow(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		ctx := t.Context()
+		dbtest.Empty(t, db)
+		dbtest.MigrateTo(t, db, v0180)
+		s := seedRowsV0160(t, db)
+		component := s.component("zlib", "1.3", "pkg:deb/debian/zlib@1.3")
+		s.exec(`UPDATE "component" SET "supplier" = ?, "license" = ?`, "Debian", "Zlib")
+		s.exec(`INSERT INTO "scan" ("build_id", "content_hash", "built_at", "received_at", "parser_version",
+			"status") VALUES (?, ?, ?, ?, ?, ?)`, s.build, "0123", s.at, s.at, "1", "applied")
+		scan := s.id(`SELECT MAX("id") FROM "scan"`)
+		s.exec(`INSERT INTO "graph_node" ("build_id", "component_id", "is_root", "opened_scan_id")
+			VALUES (?, ?, ?, ?)`, s.build, component, false, scan)
+		dbtest.MigrateTo(t, db, v0190)
+		var nodes []struct {
+			Name     string  `bun:"name"`
+			Supplier *string `bun:"supplier"`
+			License  *string `bun:"license"`
+		}
+		if err := db.DB.NewRaw(`SELECT "c"."name", "n"."supplier", "n"."license" FROM "graph_node" AS "n"
+			JOIN "component" AS "c" ON "c"."id" = "n"."component_id"`).Scan(ctx, &nodes); err != nil {
+			t.Fatal(err)
+		}
+		if len(nodes) != 1 || nodes[0].Name != "zlib" || nodes[0].Supplier != nil || nodes[0].License != nil {
+			t.Errorf("a node v0.18.x stored reads as %+v, want zlib with neither known", nodes)
+		}
+		leaveAtLatest(t, ctx, db)
+	})
+}
+
+// A start that stopped between any two of the four column changes, as MySQL
+// and MariaDB leave one, finishes on the next.
+func TestAV0190StartStoppedBetweenTheLabelColumnsFinishes(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, db *database.DB) {
+		ctx := t.Context()
+		for _, undo := range []string{
+			`ALTER TABLE "graph_node" DROP COLUMN "license"`,
+			`ALTER TABLE "component" ADD COLUMN "license" VARCHAR(16) NULL`,
+		} {
+			dbtest.Empty(t, db)
+			dbtest.MigrateTo(t, db, v0180)
+			dbtest.MigrateTo(t, db, v0190)
+			unrecordAt(t, db, v0190)
+			if _, err := db.ExecContext(ctx, undo); err != nil {
+				t.Fatal(err)
+			}
+			dbtest.MigrateTo(t, db, v0190)
+			declarationsAreBuilt(t, ctx, db, migrations.StatementsV0190(db.Server.Engine))
+		}
+		leaveAtLatest(t, ctx, db)
+	})
+}

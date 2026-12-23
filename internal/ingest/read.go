@@ -194,7 +194,16 @@ const betweenReads = 5 * time.Second
 // four supported engines and nothing portable replaces it, so the queue is
 // asked. The interval is what a producer waits to see its scan reflected,
 // which is not a number anybody is watching a clock for.
+//
+// Started, it first asks for the inventories a release that did not keep a
+// build's vendors and licenses read. Once is enough: every inventory read from
+// here on records them.
 func (r *Reader) Run(ctx context.Context, interval time.Duration) {
+	if asked, err := r.queueUnlabeled(ctx); err != nil {
+		r.logger.Error("asking for vendors and licenses to be recorded", "error", err)
+	} else if asked > 0 {
+		r.logger.Info("reading inventories again for their vendors and licenses", "builds", asked)
+	}
 	background.Drain(ctx, interval, betweenReads, func(ctx context.Context) (bool, error) {
 		result, err := r.Once(ctx)
 		if err != nil || result == nil {
@@ -294,6 +303,10 @@ func (r *Reader) readScan(ctx context.Context, scanID int64) (*Result, error) {
 	}
 	if last >= scanID {
 		if last == scanID {
+			if err := r.relabel(ctx, scan, build); err != nil {
+				r.logger.Error("could not record the vendors and licenses a build states",
+					"scan", scanID, "build", scan.BuildID, "error", err)
+			}
 			r.letGoThrough(ctx, build.Moves, scan.BuildID, scanID)
 		} else {
 			r.letGo(ctx, build.Moves, scan.BuildID, scanID)

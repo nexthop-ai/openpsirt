@@ -78,6 +78,9 @@ func reconcileNodes(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 	// Each kept node whose stated identifiers moved: a distribution release
 	// named in a qualifier moves without the package's version moving.
 	restated := map[int64]stated{}
+	// Each kept node whose supplier or license the row does not hold as the
+	// scan states them, by what it states.
+	relabeled := map[labels][]int64{}
 	var gone []int64
 	for _, node := range open {
 		if says, keep := wanted[node.ComponentID]; keep {
@@ -99,6 +102,9 @@ func reconcileNodes(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 				node.SourceFolded != says.sourceFolded() {
 				restated[node.ID] = says
 			}
+			if !says.heldBy(node) {
+				relabeled[says.labels] = append(relabeled[says.labels], node.ID)
+			}
 			continue
 		}
 		gone = append(gone, node.ID)
@@ -118,6 +124,7 @@ func reconcileNodes(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 			AptRepository: says.aptRepository, AptSuite: says.aptSuite,
 			Name: says.name, Version: says.version, NameFolded: Folded(says.name),
 			SourceFolded: says.sourceFolded(),
+			Supplier:     &says.supplier, License: &says.license,
 		})
 	}
 	// One statement per node. A build restates an identifier rarely, and
@@ -139,6 +146,9 @@ func reconcileNodes(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 			Where(`"id" = ?`, id).Exec(ctx); err != nil {
 			return nil, 0, 0, fmt.Errorf("record what the build states about a component: %w", err)
 		}
+	}
+	if err := relabel(ctx, tx, relabeled); err != nil {
+		return nil, 0, 0, err
 	}
 	if len(missing) > 0 {
 		if err := database.InBatches(ctx, tx, missing); err != nil {
@@ -198,6 +208,7 @@ type stated struct {
 	repository                    string
 	aptRepository, aptSuite       string
 	name, version                 string
+	labels
 }
 
 // sourceFolded is the source package the build stated, else the name it

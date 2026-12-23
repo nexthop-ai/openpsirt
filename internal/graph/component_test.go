@@ -207,144 +207,8 @@ func TestTwoWritersInterningOneComponentBothSucceed(t *testing.T) {
 	})
 }
 
-func TestALaterReportFillsInWhoSuppliedAComponent(t *testing.T) {
-	// Reports arrive in an order nobody controls, and one producer states a
-	// supplier where another states none. Written only on the insert that first
-	// interns a component, a component first seen through the quieter producer
-	// never got one however many later scans said who it was — and the screen
-	// read "not stated" permanently.
-	//
-	// The rule every other field two reports can disagree about already
-	// follows: a later one fills in what an earlier one did not know, and
-	// overwrites nothing.
-	each(t, func(t *testing.T, f *fixture) {
-		ctx := t.Context()
-		quiet := graph.Described{
-			Purl: "pkg:deb/debian/curl@8.5.0", Name: "curl", Version: "8.5.0",
-		}
-		components := graph.NewComponents(f.db.DB)
-		if _, err := components.Intern(ctx, []graph.Described{quiet}); err != nil {
-			t.Fatal(err)
-		}
-
-		said := quiet
-		said.Supplier = "Debian Curl Maintainers"
-		if _, err := components.Intern(ctx, []graph.Described{said}); err != nil {
-			t.Fatal(err)
-		}
-		if got := supplierOf(t, f, quiet.Identity()); got != "Debian Curl Maintainers" {
-			t.Errorf("after a report stating one, the supplier is %q", got)
-		}
-
-		// And nothing overwrites it: a third report naming somebody else leaves
-		// what is stored alone, or what is held would depend on which scan ran
-		// last.
-		other := quiet
-		other.Supplier = "Somebody else"
-		if _, err := components.Intern(ctx, []graph.Described{other}); err != nil {
-			t.Fatal(err)
-		}
-		if got := supplierOf(t, f, quiet.Identity()); got != "Debian Curl Maintainers" {
-			t.Errorf("a later report overwrote the supplier with %q", got)
-		}
-	})
-}
-
-// supplierOf reads back who a component is recorded as supplied by.
-func supplierOf(t *testing.T, f *fixture, identity string) string {
-	t.Helper()
-	var said string
-	err := f.db.DB.NewSelect().
-		TableExpr("\"component\" AS \"c\"").
-		ColumnExpr(`COALESCE("c"."supplier", '')`).
-		Where(`"c"."identity" = ?`, identity).
-		Scan(t.Context(), &said)
-	if err != nil {
-		t.Fatalf("read the supplier: %v", err)
-	}
-	return said
-}
-
-func TestWhatAProducerStatesInWordsIsBoundedOnACharacter(t *testing.T) {
-	// A document is bounded in bytes alone, so one component can list
-	// licenses to the size of the document. Cut, the scan applies; and cut on
-	// a character, the stored value is text.
-	each(t, func(t *testing.T, f *fixture) {
-		long := graph.Described{
-			Purl: "pkg:generic/archive@1", Name: "archive", Version: "1",
-			License:  strings.Repeat("é", 10_000),
-			Supplier: strings.Repeat("ß", 10_000),
-		}
-		if _, err := graph.NewComponents(f.db.DB).Intern(t.Context(), []graph.Described{long}); err != nil {
-			t.Fatal(err)
-		}
-		license := licenseOf(t, f, long.Identity())
-		if n := utf8.RuneCountInString(license); n == 0 || n >= 10_000 || !utf8.ValidString(license) {
-			t.Errorf("the license is stored at %d characters, valid %t", n, utf8.ValidString(license))
-		}
-		supplier := supplierOf(t, f, long.Identity())
-		if n := utf8.RuneCountInString(supplier); n == 0 || n >= 10_000 || !utf8.ValidString(supplier) {
-			t.Errorf("the supplier is stored at %d characters, valid %t", n, utf8.ValidString(supplier))
-		}
-	})
-}
-
-func TestALicenseIsWrittenOnTheInsertAndFilledInByALaterReport(t *testing.T) {
-	each(t, func(t *testing.T, f *fixture) {
-		ctx := t.Context()
-		components := graph.NewComponents(f.db.DB)
-
-		stated := graph.Described{
-			Purl: "pkg:deb/debian/zlib@1.3", Name: "zlib", Version: "1.3", License: "Zlib",
-		}
-		quiet := graph.Described{
-			Purl: "pkg:deb/debian/curl@8.5.0", Name: "curl", Version: "8.5.0",
-		}
-		if _, err := components.Intern(ctx, []graph.Described{stated, quiet}); err != nil {
-			t.Fatal(err)
-		}
-		if got := licenseOf(t, f, stated.Identity()); got != "Zlib" {
-			t.Errorf("a new component carries the license %q", got)
-		}
-
-		said := quiet
-		said.License = "curl"
-		if _, err := components.Intern(ctx, []graph.Described{said}); err != nil {
-			t.Fatal(err)
-		}
-		if got := licenseOf(t, f, quiet.Identity()); got != "curl" {
-			t.Errorf("after a report stating one, the license is %q", got)
-		}
-
-		// Nothing overwrites it, for the reason a supplier is not overwritten.
-		other := quiet
-		other.License = "MIT"
-		if _, err := components.Intern(ctx, []graph.Described{other}); err != nil {
-			t.Fatal(err)
-		}
-		if got := licenseOf(t, f, quiet.Identity()); got != "curl" {
-			t.Errorf("a later report overwrote the license with %q", got)
-		}
-	})
-}
-
-// licenseOf reads back the license a component is recorded under.
-func licenseOf(t *testing.T, f *fixture, identity string) string {
-	t.Helper()
-	var said string
-	err := f.db.DB.NewSelect().
-		TableExpr("\"component\" AS \"c\"").
-		ColumnExpr(`COALESCE("c"."license", '')`).
-		Where(`"c"."identity" = ?`, identity).
-		Scan(t.Context(), &said)
-	if err != nil {
-		t.Fatalf("read the license: %v", err)
-	}
-	return said
-}
-
 // One component row serves every build and product shipping it, so what an
-// inventory says it is follows the supplier's rule: the first statement stands
+// inventory says it is is one line for all of them: the first statement stands
 // and a later one fills it only where none was stated.
 func TestADescriptionIsCutWrittenOnTheInsertAndFilledInByALaterReport(t *testing.T) {
 	each(t, func(t *testing.T, f *fixture) {
@@ -671,7 +535,6 @@ func TestAComponentIsStoredWithoutSurroundingSpace(t *testing.T) {
 		spaced := graph.Described{
 			Purl: " pkg:deb/debian/libz@1.0?upstream=zlib%401.0 ", CPE: " cpe:2.3:a:zlib:zlib:1.0:*:*:*:*:*:*:* ",
 			Name: " libz ", Version: " 1.0 ", UpstreamName: " zlib ", UpstreamVersion: " 1.0 ",
-			Supplier: " Debian ", License: " Zlib ",
 		}
 		ids, err := graph.NewComponents(f.db.DB).Intern(ctx, []graph.Described{spaced})
 		if err != nil {
@@ -684,7 +547,6 @@ func TestAComponentIsStoredWithoutSurroundingSpace(t *testing.T) {
 		for column, got := range map[string]string{
 			"purl": row.Purl, "cpe": row.CPE, "name": row.Name, "version": row.Version,
 			"upstream name": row.UpstreamName, "upstream version": row.UpstreamVersion,
-			"supplier": row.Supplier, "license": row.License,
 		} {
 			if got != strings.TrimSpace(got) || got == "" {
 				t.Errorf("the %s is stored as %q", column, got)

@@ -362,6 +362,12 @@ type Unmatchable string
 // Schema offers every reason, in the order a component is tested against them.
 func (Unmatchable) Schema(huma.Registry) *huma.Schema { return words(graph.Reasons) }
 
+// LabelAbsence is why a component shows no vendor or no license.
+type LabelAbsence string
+
+// Schema offers every reason.
+func (LabelAbsence) Schema(huma.Registry) *huma.Schema { return words(graph.LabelAbsences()) }
+
 // NoDeadline is why a finding carries no deadline.
 type NoDeadline string
 

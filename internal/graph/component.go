@@ -104,18 +104,14 @@ type Component struct {
 	// distribution package. A screen shows what there is.
 	Summary    string `bun:"summary"`
 	ProjectURL string `bun:"project_url"`
-	// Supplier is who the scan said supplied it. From the inventory rather
-	// than from an index, and often absent: a producer states it for some of
-	// what it describes and not the rest.
-	Supplier string `bun:"supplier"`
-	// License is the license the inventory declares for it, as the producer
-	// wrote it. From the inventory, filled in the way Supplier is, and absent
-	// wherever a producer states none.
-	License string `bun:"license"`
 	// Description is what the inventory says the component is, as one line
-	// cut to bound.MostLine characters. From the inventory, filled in the way
-	// Supplier is. A screen shows it where no index gave a Summary, which is
-	// every package an index is not asked about.
+	// cut to bound.MostLine characters. From the inventory, and the first
+	// statement stands: a later report fills it only where none was stated. A
+	// screen shows it where no index gave a Summary, which is every package
+	// an index is not asked about.
+	//
+	// The supplier and the license are not here. They are what one build's
+	// inventory stated, and are held on its node.
 	Description string `bun:"description"`
 }
 
@@ -131,12 +127,13 @@ type Described struct {
 	// Supplier is who a producer says supplied the component — a
 	// distribution, a vendor, a project. Not part of identity: two producers
 	// describing one component name it differently or not at all, and an
-	// identity that moved with it would reset every decision attached.
+	// identity that moved with it would reset every decision attached. Held
+	// on the build's node, so a build shows what its own inventory stated.
 	Supplier string
 	// License is the license a producer declares for the component: an SPDX
 	// expression where the format carries one, and the names a producer
 	// listed, joined as a conjunction, where it lists several. Not part of
-	// identity, for the reason Supplier is not.
+	// identity and held on the build's node, as Supplier is.
 	License string
 	// Description is what a producer says the component is, in its own
 	// words: one line, cut to bound.MostLine characters. Not part of
@@ -613,8 +610,6 @@ func (c *Components) Intern(ctx context.Context, described []Described) (map[str
 			return nil, err
 		}
 		d = d.trimmed()
-		d.Supplier = bound.HeadRunes(d.Supplier, statedWidth)
-		d.License = bound.HeadRunes(d.License, statedWidth)
 		d.Description = bound.Line(d.Description)
 		byIdentity[d.Identity()] = d
 	}
@@ -645,25 +640,15 @@ func (c *Components) Intern(ctx context.Context, described []Described) (map[str
 			UpstreamName:      d.UpstreamName, UpstreamVersion: d.UpstreamVersion,
 			UpstreamFolded: Folded(d.UpstreamName),
 			FoldKey:        d.FoldKey(),
-			Supplier:       d.Supplier,
-			License:        d.License,
 			Description:    d.Description,
 			FirstSeenAt:    now,
 		})
 	}
 	// Anything a later report knows and an earlier one did not. A component
 	// row is content-addressed and not edited, but a column nobody has filled
-	// in is not an edit: a producer stating a supplier where the producer that
-	// wrote the row stated none is the merge rule every other field here
+	// in is not an edit: a producer describing a component where the producer
+	// that wrote the row did not is the merge rule every other field here
 	// follows, and filling it in overwrites nothing.
-	if err := c.fillBlank(ctx, "supplier", "who supplied", byIdentity, known,
-		func(d Described) string { return d.Supplier }); err != nil {
-		return nil, err
-	}
-	if err := c.fillBlank(ctx, "license", "the license of", byIdentity, known,
-		func(d Described) string { return d.License }); err != nil {
-		return nil, err
-	}
 	if err := c.fillBlank(ctx, "description", "what the inventory says of", byIdentity, known,
 		func(d Described) string { return d.Description }); err != nil {
 		return nil, err
@@ -759,6 +744,9 @@ func (d *Described) FillFrom(other Described) {
 	}
 	if d.Version == "" {
 		d.Version = other.Version
+	}
+	if d.Supplier == "" {
+		d.Supplier = other.Supplier
 	}
 	if d.License == "" {
 		d.License = other.License
@@ -1093,16 +1081,15 @@ const foldedWidth = database.NameWidth
 // report fills in what an earlier one did not know and overwrites nothing — the
 // rule `design-docs/findings-issues.md` § Report merging states for every other field two reports can
 // disagree about. Without it a component first interned through a producer
-// that states no supplier or license never gets one, however many later scans
-// say what it is.
+// that describes nothing is never described, however many later scans say what
+// it is.
 //
 // The column is one of the names Intern passes, never anything a caller
 // supplies. The rows still blank are read first, so a nightly scan of a build
 // whose rows are all filled writes nothing; a description differs on nearly
 // every component, so grouping by value alone would be one statement per
 // component on every scan. What is left is grouped by value, so the number of
-// statements is the number of distinct values being filled: a real image names
-// a few dozen suppliers and a few hundred licenses across thousands of rows.
+// statements is the number of distinct values being filled.
 func (c *Components) fillBlank(ctx context.Context, column, what string,
 	described map[string]Described, known map[string]int64,
 	said func(Described) string) error {
@@ -1141,9 +1128,9 @@ func (c *Components) fillBlank(ctx context.Context, column, what string,
 	if err != nil {
 		return fmt.Errorf("read which components have no record of %s them: %w", what, err)
 	}
-	// Batched, and on identifiers rather than on identity strings. A Debian
-	// inventory names one supplier for nearly every component, so a group here
-	// is the whole inventory — measured at 8,373 — and one statement binding
+	// Batched, and on identifiers rather than on identity strings. An
+	// inventory may give every component one description, so a group here can
+	// be the whole inventory, and one statement binding
 	// that many parameters is refused by two of the four engines, inside the
 	// transaction the scan applies in. The blank test stays on the write,
 	// because another transaction may have filled a row since it was read.

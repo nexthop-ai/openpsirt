@@ -6562,7 +6562,13 @@ components:
           format: int64
           type: integer
         license:
-          description: "The license the inventory declares for it: an SPDX expression where the producer wrote one, a producer's own license names joined with AND where it listed several, and what somebody concluded where nothing was declared. Absent where the inventory states none"
+          description: "The license this build's own SBOM states for the package, as its producer wrote it: an SPDX expression where the producer wrote one, a producer's own license names joined with AND where it listed several, and what somebody concluded where nothing was declared"
+          type: string
+        license_absent:
+          description: Why there is no license, in the words vendor_absent uses
+          enum:
+            - not-stated
+            - not-recorded
           type: string
         name:
           description: The binary package's name
@@ -6598,8 +6604,14 @@ components:
         summary:
           description: One line saying what the package is, as its ecosystem's index states it. Absent where no index serves one — the Go module protocol has no such field — and where no index is asked, which is every distribution package
           type: string
-        supplier:
-          description: The supplier the scan named — a distribution, a vendor, a project. From the inventory rather than from an index, and absent for plenty of it
+        vendor:
+          description: "Who supplied the package, as this build's own SBOM states it: a distribution, a company, a project"
+          type: string
+        vendor_absent:
+          description: "Why there is no vendor. not-stated: the SBOM names none. not-recorded: the build's SBOM was read before vendors were kept for each build, and what it states is not known until an SBOM is read for the build again"
+          enum:
+            - not-stated
+            - not-recorded
           type: string
         version:
           description: The version this build ships the binary at

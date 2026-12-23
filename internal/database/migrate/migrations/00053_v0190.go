@@ -31,10 +31,13 @@ func upV0190(ctx context.Context, sqldb *sql.DB) error {
 //     matched under.
 //   - A standing correction says whether it answers by source paths or by
 //     name.
+//   - A graph node holds who the build stated supplied the component and the
+//     license it stated, and the component row no longer does.
 func upgradeV0190(ctx context.Context, tx bun.Tx) error {
 	for _, step := range []func(context.Context, bun.Tx) error{
 		findingMatchedNamesV0190,
 		correctionKindV0190,
+		nodeLabelsV0190,
 	} {
 		if err := step(ctx, tx); err != nil {
 			return err

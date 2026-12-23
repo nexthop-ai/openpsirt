@@ -37,7 +37,19 @@ A component identified by its content (REQ-08) is one row whoever writes it.
 | Two spellings in one format are resolved after the whole description is read; the object beats the plain string | Key order is the producer's choice |
 | A party's kind prefix is dropped ("Organization: Debian"); the format's word for nobody is nobody | |
 | Never part of identity | Producers name suppliers differently, and identity moving with it takes every decision along |
-| A later report fills it where the row has none | `design-docs/findings-issues.md` § Report merging |
+| Held on the build's node, as that build's own inventory states it; every inventory applied rewrites it where it differs (REQ-08) | The component row is shared by every product, and one held there shows a build what another product's producer said. A correction is one upload |
+| Not stated and not recorded are two answers: the inventory names nobody, or the node was written by a release that held it on the shared row | An unknown shown as none is a false statement about the build |
+| Shown as **vendor** on screens, in files and in the API | "Supplier" there is a publisher of advisories |
+
+What a node written before the column existed says:
+
+| Build | Until recorded | Recorded by |
+|---|---|---|
+| A tag | Not recorded | The server's first start: it reads the inventory the build shows again, where it is still held (`design-docs/ingest.md` § Retention), and writes the vendors and licenses alone. No node opens or closes and no scan is queued |
+| A branch | Not recorded | Its next upload, because its inventory is gone |
+
+An unchanged inventory sent again to a branch counts as already held and is
+not read (`design-docs/ingest.md` § The arrival decision).
 
 ## Component licenses
 
@@ -54,9 +66,9 @@ ships is not built.
 | An identifier beats a name beside it | Another tool can match it |
 | A license element is resolved after the whole document is read | One format points at license elements in no fixed order, possibly at the license list's own address without describing it |
 | A listed license is named by its address in the license list; a listed-license element at any other address is named by its name, and names none without one | An address outside the list is no license's name |
-| Never part of identity; a later report fills a gap | As for suppliers |
+| Never part of identity; held on the build's node, and not recorded apart from not stated | As for suppliers |
 | Bounded to 4,096 characters, cut on a character; the supplier likewise (REQ-69) | One component can list licenses to the document's size |
-| Absent where nothing is stated, and a screen says so | A component scanned before the column existed carries none until a scan of a build shipping it |
+| Absent where nothing is stated, and a screen says so | A blank reads as a value lost |
 
 ## Match methods
 
@@ -168,11 +180,11 @@ switch image carry one.
 | An index's summary is made one line by the same rule and bound | The two take the same place on a screen |
 | Cut while the document is read | A document of long descriptions holds one line of each |
 | `NOASSERTION` and `NONE` are nothing stated | |
-| One per component row: the first statement stands, and a later one fills it only where none was stated, within one document and across uploads | The row is shared by every build and product shipping the component. The latest upload winning lets one product's producer rewrite another product's page on every scan; one per build stores a label per node for a disagreement no measured producer has |
-| One product's inventory states it for every product shipping the component: a reader of another product sees it on that product's page, as the supplier and license are seen | It says what the component is, never which product shipped it, and the page lists a component only to readers of a product shipping it (REQ-42). Words a recorded flaw writes onto a shared issue are withheld instead, because they describe the undisclosed flaw (`design-docs/findings-flaws.md` § Recorded words on a shared issue) |
+| One per component row: the first statement stands, and a later one fills it only where none was stated, within one document and across uploads | The row is shared by every build and product shipping the component. The latest upload winning lets one product's producer rewrite another product's page on every scan; one per build stores a line per node for a disagreement no measured producer has |
+| One product's inventory states it for every product shipping the component: a reader of another product sees it on that product's page | It says what the component is, never which product shipped it, and the page lists a component only to readers of a product shipping it (REQ-42). Words a recorded flaw writes onto a shared issue are withheld instead, because they describe the undisclosed flaw (`design-docs/findings-flaws.md` § Recorded words on a shared issue) |
 | Never part of identity | As for suppliers |
 | Shown where no index gave a summary; an index's summary wins | The index holds the publisher's own words, refreshed by every newest-version ask |
-| Filling a row reads which rows are still blank before writing, for the supplier and the license as well | A description differs on nearly every component, so writes grouped by value alone are one statement per component on every scan |
+| Filling a row reads which rows are still blank before writing | A description differs on nearly every component, so writes grouped by value alone are one statement per component on every scan |
 | Absent where nothing is stated, and a screen shows nothing | A component held before the column existed carries none until a scan of a build shipping it states one |
 
 ## Limits

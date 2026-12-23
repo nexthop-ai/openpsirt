@@ -37,6 +37,7 @@ import { useUpstreamSaid } from "../api/upstream";
 import { mayOf, useWho } from "../app/session";
 import { counted, holding, refusedAt } from "../app/families";
 import { HeldLine } from "../ui/HeldLine";
+import { LabelAbsent } from "../ui/LabelAbsent";
 import { UpstreamSaid } from "../ui/UpstreamSaid";
 import { useComponentCodeCounts } from "../api/codeFindings";
 import {
@@ -335,14 +336,10 @@ export function Component() {
                   <span className="hint">not known</span>
                 )}
               </dd>
-              <dt>Supplier</dt>
+              <dt>Vendor</dt>
               <dd>
-                {pkg.supplier ? (
-                  pkg.supplier
-                ) : (
-                  <span className="hint" title="The inventory did not say who supplied it">
-                    not stated
-                  </span>
+                {pkg.vendor || (
+                  <LabelAbsent why={pkg.vendor_absent} stated="This build's SBOM names no vendor" />
                 )}
               </dd>
               <dt>License</dt>
@@ -350,9 +347,10 @@ export function Component() {
                 {pkg.license ? (
                   <span className="id">{pkg.license}</span>
                 ) : (
-                  <span className="hint" title="The inventory did not declare one">
-                    not stated
-                  </span>
+                  <LabelAbsent
+                    why={pkg.license_absent}
+                    stated="This build's SBOM states no license"
+                  />
                 )}
               </dd>
               <dt>Newest known</dt>

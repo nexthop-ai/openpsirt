@@ -104,8 +104,8 @@ func TestALicenseReadFromAnElementReachesTheStoredComponent(t *testing.T) {
 		// hyper is a dependency, so it is an edge's child as well as a
 		// component of the document.
 		var license string
-		if err := db.DB.NewSelect().TableExpr(`"component" AS "c"`).
-			ColumnExpr(`COALESCE("c"."license", '')`).Where(`"c"."name" = ?`, "hyper").
+		if err := db.DB.NewSelect().TableExpr(`"graph_node" AS "n"`).
+			ColumnExpr(`COALESCE("n"."license", '')`).Where(`"n"."name" = ?`, "hyper").
 			Scan(ctx, &license); err != nil {
 			t.Fatal(err)
 		}

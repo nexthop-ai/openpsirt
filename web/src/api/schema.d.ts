@@ -11739,8 +11739,13 @@ export interface components {
              * @description Distinct vulnerabilities open against this binary alone
              */
             issues: number;
-            /** @description The license the inventory declares for it: an SPDX expression where the producer wrote one, a producer's own license names joined with AND where it listed several, and what somebody concluded where nothing was declared. Absent where the inventory states none */
+            /** @description The license this build's own SBOM states for the package, as its producer wrote it: an SPDX expression where the producer wrote one, a producer's own license names joined with AND where it listed several, and what somebody concluded where nothing was declared */
             license?: string;
+            /**
+             * @description Why there is no license, in the words vendor_absent uses
+             * @enum {string}
+             */
+            license_absent?: "not-stated" | "not-recorded";
             /** @description The binary package's name */
             name: string;
             /** @description The namespace the package identifier names, where it names one. Send it back with the version and ecosystem where a build holds one name at one version as two components */
@@ -11761,8 +11766,13 @@ export interface components {
             stated_versions?: components["schemas"]["StatedVersionBody"][] | null;
             /** @description One line saying what the package is, as its ecosystem's index states it. Absent where no index serves one — the Go module protocol has no such field — and where no index is asked, which is every distribution package */
             summary?: string;
-            /** @description The supplier the scan named — a distribution, a vendor, a project. From the inventory rather than from an index, and absent for plenty of it */
-            supplier?: string;
+            /** @description Who supplied the package, as this build's own SBOM states it: a distribution, a company, a project */
+            vendor?: string;
+            /**
+             * @description Why there is no vendor. not-stated: the SBOM names none. not-recorded: the build's SBOM was read before vendors were kept for each build, and what it states is not known until an SBOM is read for the build again
+             * @enum {string}
+             */
+            vendor_absent?: "not-stated" | "not-recorded";
             /** @description The version this build ships the binary at */
             version: string;
         };
