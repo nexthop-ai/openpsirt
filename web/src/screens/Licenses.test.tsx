@@ -112,7 +112,7 @@ const file = (label: string) => {
 describe("the licenses of a build", () => {
   it("lists each component, telling what is not stated from what is not recorded", async () => {
     await drawn();
-    expect(text()).toContain("1,200 components, 300 with no license stated and 900 with no vendor");
+    expect(text()).toContain("1,200 components: 300 with no license stated, 900 with no vendor");
     const rows = Array.from(mount.host().querySelectorAll("tbody tr"));
     expect(rows[0]?.textContent).toBe(
       "zlib1.3DebianDebianzlib licenseZlibFullpkg:deb/debian/zlib@1.3",
@@ -387,7 +387,7 @@ describe("the licenses of a build", () => {
       ],
     });
     expect(text()).toContain(
-      "700 state a license with no SPDX name. 12 have an SPDX name for part of theirs.",
+      "with no license stated, 700 with no SPDX name, 12 with a partial one, ",
     );
     const cells = Array.from(mount.host().querySelectorAll("tbody tr")).map((row) =>
       Array.from(row.querySelectorAll("td"))
@@ -460,7 +460,7 @@ describe("the licenses of a build", () => {
     await settle();
     expect(headings()).toEqual(["SPDX license", "SBOM license", "Components"]);
     expect(rows()).toEqual([
-      ["no SPDX name", "GPL, BSD and 7 more", "90"],
+      ["no SPDX name", "GPL · BSD and 7 more", "90"],
       ["MIT AND GPL partly SPDX", "Expat AND GPL", "7"],
       ["not stated", "—", "3"],
     ]);

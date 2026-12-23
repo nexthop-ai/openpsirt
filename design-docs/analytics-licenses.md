@@ -20,8 +20,8 @@ Satisfies REQ-08, REQ-42, REQ-50, REQ-66, REQ-95.
 ## The component list
 
 A row is a component the build holds now: name, version, package type, vendor,
-license, SPDX license and package identifier. The list is filtered, counted and exported as it
-is shown (REQ-95). The build's root is the product, and is not a row.
+license, SPDX license and package identifier. The list is filtered, counted and
+exported as it is shown (REQ-95). The build's root is the product, and is not a row.
 
 | Rule | Reason |
 |---|---|

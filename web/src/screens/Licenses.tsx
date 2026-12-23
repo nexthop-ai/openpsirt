@@ -121,17 +121,17 @@ export function Licenses() {
           {branchOrTag} · {variant} — {data.components.toLocaleString()} components
           {data.not_recorded < data.components && (
             <>
-              , {data.without_license.toLocaleString()} with no license stated and{" "}
-              {data.without_vendor.toLocaleString()} with no vendor
+              : {data.without_license.toLocaleString()} with no license stated
+              {data.without_spdx_license > 0 && (
+                <>, {data.without_spdx_license.toLocaleString()} with no SPDX name</>
+              )}
+              {data.partly_spdx_license > 0 && (
+                <>, {data.partly_spdx_license.toLocaleString()} with a partial one</>
+              )}
+              , {data.without_vendor.toLocaleString()} with no vendor
             </>
           )}
           .
-          {data.without_spdx_license > 0 && (
-            <> {data.without_spdx_license.toLocaleString()} state a license with no SPDX name.</>
-          )}
-          {data.partly_spdx_license > 0 && (
-            <> {data.partly_spdx_license.toLocaleString()} have an SPDX name for part of theirs.</>
-          )}
         </p>
       </div>
 
@@ -254,7 +254,7 @@ export function Licenses() {
           )}
 
           {(data.license_names ?? []).map((name, i) => (
-            <p key={`${name.asked} ${i}`} className="hint">
+            <p key={`${name.asked} ${i}`} className="hint narrowed">
               <b>{name.asked}</b>{" "}
               {(name.found ?? []).length > 0
                 ? `matches ${name.found?.join(", ")}`
@@ -383,7 +383,7 @@ function beside(by: Exclude<View, "">, group: Body<"LicenseGroupBody">) {
   const stated = group.licenses ?? [];
   const more = (group.licenses_total ?? 0) - stated.length;
   if (stated.length === 0) return "—";
-  return stated.join(", ") + (more > 0 ? ` and ${more.toLocaleString()} more` : "");
+  return stated.join(" · ") + (more > 0 ? ` and ${more.toLocaleString()} more` : "");
 }
 
 // The components counted by license or vendor, each count opening its rows.

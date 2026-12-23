@@ -358,11 +358,13 @@ export function Component() {
                 <>
                   <dt>SPDX license</dt>
                   <dd>
-                    <SpdxLicense
-                      license={pkg.spdx_license}
-                      absent={pkg.spdx_license_absent}
-                      unlisted={pkg.unlisted_licenses}
-                    />
+                    <span className={pkg.spdx_license ? "id" : undefined}>
+                      <SpdxLicense
+                        license={pkg.spdx_license}
+                        absent={pkg.spdx_license_absent}
+                        unlisted={pkg.unlisted_licenses}
+                      />
+                    </span>
                   </dd>
                 </>
               )}
