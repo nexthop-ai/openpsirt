@@ -135,6 +135,25 @@ func TestTheNextUploadCorrectsALicense(t *testing.T) {
 	})
 }
 
+// A component the next upload no longer names is gone from the list, the
+// counts and the groups.
+func TestAComponentABuildDroppedIsNotListed(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.apply(t, f.buildID, flat(labeled(zlib, "Debian", "Zlib"), labeled(curl, "Debian", "curl")))
+		f.apply(t, f.buildID, flat(labeled(zlib, "Debian", "Zlib")))
+		build, now := f.shipped(t, f.buildID)
+		if _, held := now["curl"]; held || len(now) != 1 {
+			t.Errorf("the build lists %v after an upload naming zlib alone", now)
+		}
+		if got := build.Counts().Components; got != 1 {
+			t.Errorf("the build counts %d components, want 1", got)
+		}
+		if got := build.Groups(graph.LabeledFilter{}, graph.ByLicense, ""); len(got) != 1 {
+			t.Errorf("the build is grouped under %v, want zlib's license alone", got)
+		}
+	})
+}
+
 // An unchanged rebuild writes no label again.
 func TestAnUnchangedRebuildWritesNoLabel(t *testing.T) {
 	each(t, func(t *testing.T, f *fixture) {

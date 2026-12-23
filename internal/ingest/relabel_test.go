@@ -142,6 +142,41 @@ func TestAStartingReaderLeavesARecordedReleaseAlone(t *testing.T) {
 	})
 }
 
+// A newer inventory read while an older one is being read again has recorded
+// its own vendors and licenses, so the older writes none over them.
+func TestAnInventorySinceReplacedRecordsNoLicenses(t *testing.T) {
+	eachReader(t, func(t *testing.T, f *readerFixture) {
+		ctx := t.Context()
+		at := time.Now().UTC().Add(-time.Hour)
+		older := f.accept(t, f.tag, at, aLicensedInventory)
+		if _, err := f.reader.Once(ctx); err != nil {
+			t.Fatal(err)
+		}
+		newer := f.accept(t, f.tag, at.Add(time.Minute), aLicensedInventory)
+		// Asked for while the older is the one shown, and again once it is not.
+		f.unrecord(t, f.tag)
+		if err := f.reader.Relabel(ctx, older); err != nil {
+			t.Fatal(err)
+		}
+		if missing, _ := f.unrecorded(t, f.tag); missing != 0 {
+			t.Fatalf("the inventory shown left %d nodes unrecorded", missing)
+		}
+		if _, err := f.reader.Once(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.jobState(t, newer); got != queue.Done {
+			t.Fatalf("the newer inventory is %q, want it read", got)
+		}
+		f.unrecord(t, f.tag)
+		if err := f.reader.Relabel(ctx, older); err != nil {
+			t.Fatal(err)
+		}
+		if missing, _ := f.unrecorded(t, f.tag); missing != 3 {
+			t.Errorf("a replaced inventory left %d nodes unrecorded, want all 3", missing)
+		}
+	})
+}
+
 // sameNodes is whether two reads of a build hold the same rows about the same
 // components.
 func sameNodes(before, after []graph.Node) bool {
