@@ -17,6 +17,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/dbtest"
 	fixtures "github.com/nexthop-ai/openpsirt/internal/dbtest/fixture"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
@@ -243,10 +244,38 @@ func TestAnImageIsListedAtTheVersionTheBuildStates(t *testing.T) {
 		}
 		f.apply(t, f.buildID, flat(image("1")))
 		f.apply(t, f.buildID, flat(image("2")))
-		_, now := f.shipped(t, f.buildID)
+		build, now := f.shipped(t, f.buildID)
+		if got := build.Counts().Components; got != 1 {
+			t.Errorf("the image is listed %d times, want once at the version it is at now", got)
+		}
 		if got := now["docker-fpm"]; got.Version != "2" || got.Purl != "pkg:oci/docker-fpm@2" ||
 			got.Ecosystem != "oci" || got.License.Value != "Apache-2.0" || len(now) != 1 {
 			t.Errorf("the image is listed as %+v among %d", got, len(now))
+		}
+	})
+}
+
+// Recorded onto nodes that hold none, a build's vendors and licenses are what
+// applying the inventory writes: on an image held by its name, and on two of
+// one name, each held at its version.
+func TestRecordingLabelsWritesWhatAnApplyWrites(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		image := func(name, version, license string) graph.Described {
+			return labeled(graph.Described{Purl: "pkg:oci/" + name + "@" + version, Name: name, Version: version}, "SONiC", license)
+		}
+		snap := flat(image("docker-fpm", "2", "Apache-2.0"), image("layer", "1", "MIT"), image("layer", "2", "GPL"), labeled(zlib, "Debian", "Zlib"), curl)
+		f.apply(t, f.buildID, snap)
+		applied, _ := f.shipped(t, f.buildID)
+		want := applied.Components(graph.LabeledFilter{}, graph.ByName, false)
+		f.unrecord(t, "")
+		if err := database.InTransaction(t.Context(), f.db.DB, func(ctx context.Context, tx bun.Tx) error {
+			return graph.RelabelWithin(ctx, tx, f.buildID, snap)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		recorded, _ := f.shipped(t, f.buildID)
+		if got := recorded.Components(graph.LabeledFilter{}, graph.ByName, false); !slices.Equal(got, want) {
+			t.Errorf("recorded as %+v, want %+v", got, want)
 		}
 	})
 }
@@ -369,6 +398,26 @@ func TestAGroupCountsWhatItsListHolds(t *testing.T) {
 		}
 		if examined == 0 {
 			t.Fatal("no group was examined")
+		}
+	})
+}
+
+// A group without a value is found by the words that say why, and every reason
+// has some.
+func TestGroupsWithoutAValueAreSearchedByTheReason(t *testing.T) {
+	for _, why := range graph.LabelAbsences() {
+		if why.Said() == "" {
+			t.Errorf("%q is said in no words", why)
+		}
+	}
+	each(t, func(t *testing.T, f *fixture) {
+		f.apply(t, f.buildID, flat(labeled(zlib, "Debian", "Zlib"), curl))
+		build, _ := f.shipped(t, f.buildID)
+		for _, by := range []graph.LabelField{graph.ByVendor, graph.ByLicense} {
+			got := build.Groups(graph.LabeledFilter{}, by, "Not Stated")
+			if len(got) != 1 || got[0].Absent != graph.NotStated || got[0].Components != 1 {
+				t.Errorf("searching by %s for what is not stated answers %+v", by, got)
+			}
 		}
 	})
 }

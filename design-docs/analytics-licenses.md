@@ -56,7 +56,7 @@ first. Those without a value are a group for each reason.
 |---|---|
 | A group's count, the list it opens and the file read one filter object over one read | Two queries for one number come to disagree. A test opens every group and compares |
 | The groups hold every component the filters keep, each once | |
-| A search narrows which groups are answered and never what one counts | A build states hundreds of distinct licenses |
+| A search narrows which groups are answered and never what one counts. It finds a group without a value by the words saying why, such as "not stated" | A build states hundreds of distinct licenses |
 
 ## Files
 
@@ -76,11 +76,14 @@ CSV, JSON and Excel, of every row the filters keep, in the list's order (REQ-50;
 | On the rail under Investigate, beside the dependency tree; linked from the tree's header and listed in the analytics catalog | Somebody asked for licenses looks for the word |
 | Three views: components, by license, by vendor. A group's count opens the components it counted, the other filters kept | |
 | The view, filters, order and columns are in the address, in the server's own parameter names | A link carries the question |
-| License, vendor and type each open a list of the values the build holds with how many components carry each, searched on the server, to include or to exclude | Licenses are free text; nobody types one from memory |
+| License, vendor and type each open a list of the values the build holds with how many components carry each, to include or to exclude | Licenses are free text; nobody types one from memory |
+| Licenses and vendors are searched on the server; types in the browser, by the label shown or the word the identifier spells | A build holds hundreds of licenses and a handful of types, and the server knows no type by its label |
+| A picker opens from the keyboard on its search box. The arrows reach and move between the values, with Home and End; Escape returns to the control; Tab past the values closes it | As the menus of `design-docs/interface-filters.md` § Multi-value filters are worked, with a search box to reach first |
+| Another build, or another question in the address, starts at its first page, and nothing of the last build is drawn while the next is read | A page belongs to one question, and one build's licenses under another's name are a false statement |
 | A picker's values are counted under every filter but its own | Under its own it offers only what is already picked |
 | Every filter in force is a chip that removes it | |
 | The files carry the screen's filters, order and columns, in every view | |
-| A build whose labels are not recorded says so above the list, and gives no count of components without one | |
+| A build whose labels are not recorded says so above the list, that a newer SBOM records them and the same file does not, and gives no count of components without one | A file already held is not read again (`design-docs/ingest.md` § The arrival decision) |
 
 ## Limits
 
@@ -88,4 +91,5 @@ CSV, JSON and Excel, of every row the filters keep, in the list's order (REQ-50;
 |---|---|
 | Nothing is judged, normalized or completed; license policy and legal analysis are out of scope | A license stated as `GPL` names no version, and none is guessed. A component whose inventory states none is listed as such, and no package index is asked |
 | One build at a time | |
+| A grouped view has no file of its counts | Its files hold the components, as every view's do; a spreadsheet counts them |
 | A build of an earlier day is not listed | A node holds what its build's latest inventory stated |

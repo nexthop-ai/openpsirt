@@ -28,6 +28,17 @@ const (
 // LabelAbsences is every reason, in the order they are declared.
 func LabelAbsences() []LabelAbsence { return []LabelAbsence{NotStated, NotRecorded} }
 
+// Said is a reason in words, as a file writes it and a search finds it.
+func (a LabelAbsence) Said() string {
+	switch a {
+	case NotStated:
+		return "not stated"
+	case NotRecorded:
+		return "not recorded"
+	}
+	return ""
+}
+
 // Label is a vendor or a license as one build's inventory stated it. Exactly
 // one of the two is empty.
 type Label struct {
@@ -35,6 +46,15 @@ type Label struct {
 	Value string
 	// Absent is why there is no value.
 	Absent LabelAbsence
+}
+
+// Said is a label in words: what the inventory stated, or why there is
+// nothing.
+func (l Label) Said() string {
+	if l.Absent != "" {
+		return l.Absent.Said()
+	}
+	return l.Value
 }
 
 // LabelOf reads a node's column: null where the node was written before it
@@ -302,8 +322,8 @@ type LabelGroup struct {
 // Groups is the components asked about by one field, the largest group first.
 // Those without the field are a group of their own for each reason.
 //
-// Holding is part of a value to keep groups by, without regard to capitals;
-// it narrows which groups are answered and never what one counts.
+// Holding is part of a value to keep groups by, or of the words for why there
+// is none, without regard to capitals; it narrows which groups are answered and never what one counts.
 func (b *LabeledBuild) Groups(asked LabeledFilter, by LabelField, holding string) []LabelGroup {
 	asked = asked.folded()
 	holding = strings.ToLower(strings.TrimSpace(holding))
@@ -315,7 +335,7 @@ func (b *LabeledBuild) Groups(asked LabeledFilter, by LabelField, holding string
 	}
 	out := make([]LabelGroup, 0, len(counts))
 	for label, n := range counts {
-		if !strings.Contains(strings.ToLower(label.Value), holding) {
+		if !strings.Contains(strings.ToLower(label.Said()), holding) {
 			continue
 		}
 		out = append(out, LabelGroup{Label: label, Components: n})

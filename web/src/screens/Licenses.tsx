@@ -3,10 +3,10 @@
 
 import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { api, type Body } from "../api/client";
 import { exportQuery, fileAt } from "../api/links";
-import { unwrap } from "../api/queries";
+import { keptWithin, unwrap } from "../api/queries";
 import { type Build, componentAt } from "../app/routes";
 import { Choices } from "../ui/Choices";
 import { Crumbs } from "../ui/Crumbs";
@@ -18,6 +18,7 @@ import { LabelAbsent } from "../ui/LabelAbsent";
 import { Loading } from "../ui/Loading";
 import { Paged } from "../ui/Paged";
 import { usePage } from "../ui/paging";
+import { useReseed } from "../ui/reseed";
 import { Wide } from "../ui/Wide";
 import { Words } from "../ui/Words";
 import {
@@ -62,11 +63,9 @@ export function Licenses() {
   const columns = columnsOf(params);
   const chips = chipsOf(params);
 
-  // Every change to what is asked goes back to the first page.
-  const ask = (next: URLSearchParams) => {
-    setOffset(0);
-    setParams(next);
-  };
+  // A page belongs to one question, however the address came to ask another.
+  useReseed(JSON.stringify([build, params.toString()]), () => setOffset(0));
+  const ask = (next: URLSearchParams) => setParams(next);
   const asking = (key: string, values: readonly string[]) => {
     const next = new URLSearchParams(params);
     next.delete(key);
@@ -78,7 +77,7 @@ export function Licenses() {
   const listed = view === "";
   const list = useQuery({
     queryKey: ["component-licenses", build, filters, order, listed ? offset : 0, listed],
-    placeholderData: keepPreviousData,
+    placeholderData: keptWithin(build),
     queryFn: async () =>
       unwrap(
         await api.GET(
@@ -125,8 +124,8 @@ export function Licenses() {
 
       {data.not_recorded > 0 && (
         <p className="hint">
-          Vendor and license not recorded for {data.not_recorded.toLocaleString()} components.
-          Upload an SBOM for this build to record them.
+          Vendor and license not recorded for {data.not_recorded.toLocaleString()} components. A
+          newer SBOM records them; the same file again does not.
         </p>
       )}
 
@@ -353,7 +352,7 @@ function GroupPage({ build, by, params, onOpen }: Parameters<typeof Groups>[0]) 
   const { offset, go } = usePage();
   const groups = useQuery({
     queryKey: ["component-license-groups", "view", build, by, filters, offset],
-    placeholderData: keepPreviousData,
+    placeholderData: keptWithin(build),
     queryFn: async () =>
       unwrap(
         await api.GET(

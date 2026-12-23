@@ -104,27 +104,13 @@ func (f ComponentLicenseFilter) asked() graph.LabeledFilter {
 	}
 }
 
-// absentWords is what a file says where a component has no label.
-var absentWords = map[graph.LabelAbsence]string{
-	graph.NotStated:   "not stated",
-	graph.NotRecorded: "not recorded",
-}
-
-// labelSaid is a label as a file writes it.
-func labelSaid(label graph.Label) string {
-	if label.Absent != "" {
-		return absentWords[label.Absent]
-	}
-	return label.Value
-}
-
 // stated is the filters in force, in words, for the head of a file. A filter
 // left empty says nothing and is left out.
 func (f ComponentLicenseFilter) stated() []core.Stated {
 	either := func(values []string, absent []core.LabelAbsence) string {
 		out := slices.Clone(values)
 		for _, one := range absent {
-			out = append(out, absentWords[graph.LabelAbsence(one)])
+			out = append(out, graph.LabelAbsence(one).Said())
 		}
 		return strings.Join(out, "; ")
 	}
@@ -235,7 +221,7 @@ func registerComponentLicenseGroups(api huma.API, in core.Deps) {
 		BranchOrTag string             `path:"branch_or_tag"`
 		Variant     string             `path:"variant"`
 		By          core.LabelGrouping `query:"by" doc:"The field to group by, license where none is given"`
-		Search      string             `query:"search" maxLength:"191" doc:"Keep groups whose value holds this, without regard to capitals. What a group counts does not change"`
+		Search      string             `query:"search" maxLength:"191" doc:"Keep groups whose value holds this, or whose reason for having none does, such as \"not stated\", without regard to capitals. What a group counts does not change"`
 		ComponentLicenseFilter
 		Limit  int `query:"limit" default:"200" minimum:"1" maximum:"500" doc:"The number returned"`
 		Offset int `query:"offset" minimum:"0" doc:"The number skipped"`
@@ -273,8 +259,8 @@ var licenseColumns = []licenseColumn{
 	{"name", func(one graph.Labeled) string { return one.Name }},
 	{"version", func(one graph.Labeled) string { return one.Version }},
 	{"type", func(one graph.Labeled) string { return one.Ecosystem }},
-	{"vendor", func(one graph.Labeled) string { return labelSaid(one.Vendor) }},
-	{"license", func(one graph.Labeled) string { return labelSaid(one.License) }},
+	{"vendor", func(one graph.Labeled) string { return one.Vendor.Said() }},
+	{"license", func(one graph.Labeled) string { return one.License.Said() }},
 	{"purl", func(one graph.Labeled) string { return one.Purl }},
 }
 

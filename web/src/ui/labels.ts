@@ -10,6 +10,6 @@ export const ABSENT: Record<LabelAbsence, { called: string; title: string }> = {
   "not-stated": { called: "not stated", title: "This build's SBOM does not say" },
   "not-recorded": {
     called: "not recorded",
-    title: "Known once an SBOM is uploaded for this build again",
+    title: "Known once a newer SBOM for this build is read",
   },
 };

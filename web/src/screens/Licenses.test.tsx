@@ -1,10 +1,13 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { act } from "react";
+import { Link } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { api } from "../api/client";
 import { Licenses } from "./Licenses";
 import { location, mounted, screen, serve, settle } from "../test/mount";
-import { type Init, press, tick } from "../test/controls";
+import { button, change, type Init, press, tick } from "../test/controls";
 
 const mount = mounted();
 
@@ -38,14 +41,45 @@ const GROUPS = {
   ],
 };
 
-async function drawn(query = "", list: object = LIST) {
+// The screen beside what a person moves on to: the scope picker's other build,
+// a link asking this one something else, and the next control along.
+const BESIDE = (
+  <>
+    <Licenses />
+    <Link to={AT.replace("master", "v1")}>another build</Link>
+    <Link to={`${AT}?license=MIT`}>another question</Link>
+    <button type="button">the next control</button>
+  </>
+);
+const follow = async (link: string) => {
+  const found = Array.from(mount.host().querySelectorAll("a")).find(
+    (each) => each.textContent === link,
+  );
+  await act(async () => found?.click());
+  await settle();
+};
+
+const TYPES = {
+  total: 3,
+  items: [
+    { value: "deb", components: 700 },
+    { value: "pypi", components: 90 },
+    { absent: "not-stated", components: 12 },
+  ],
+};
+const offered = () =>
+  Array.from(mount.host().querySelectorAll(".valuepicker .check")).map(
+    (each) => each.querySelector("span")?.textContent,
+  );
+
+async function drawn(query = "", list: object = LIST, groups: object = GROUPS) {
   const spy = serve((path) => {
     if (path === `${BUILD}/component-licenses`) return { data: list };
-    if (path === `${BUILD}/component-license-groups`) return { data: GROUPS };
+    if (path === `${BUILD}/component-license-groups`) return { data: groups };
     return { data: { items: [] } };
   });
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
-  mount.render(screen(<Licenses />, AT + query, PATTERN));
+  mount.render(screen(BESIDE, AT + query, PATTERN));
   await settle();
   // The queries each route was asked with, the latest last.
   const asked = (route: string) =>
@@ -78,6 +112,8 @@ describe("the licenses of a build", () => {
   it("says when a build's vendors and licenses are not recorded", async () => {
     await drawn("", { ...LIST, not_recorded: 1200 });
     expect(text()).toContain("Vendor and license not recorded for 1,200 components");
+    // The SBOM at hand is not advice: sent again, it is not read.
+    expect(text()).toContain("the same file again does not");
     // Unknown is never told as none.
     expect(text()).not.toContain("with no license stated");
   });
@@ -172,7 +208,21 @@ describe("the licenses of a build", () => {
     expect([...query()]).toEqual([["license_absent", "not-stated"]]);
   });
 
-  it("offers a field's values under the other filters, to keep or to leave out", async () => {
+  it("offers a field's values under every filter but its own", async () => {
+    const { asked } = await drawn(
+      "?license=MIT&license_absent=not-stated&exclude_license=GPL" +
+        "&exclude_license_absent=not-recorded&exclude_vendor=Acme",
+    );
+    await press(mount.host(), "LicenseMIT +3▾");
+    await settle();
+    expect(asked("component-license-groups").at(-1)).toEqual({
+      by: "license",
+      exclude_vendor: ["Acme"],
+      limit: 100,
+    });
+  });
+
+  it("offers a field's values to keep or to leave out", async () => {
     const { asked } = await drawn("?license=MIT&exclude_vendor=Acme");
     expect(asked("component-license-groups")).toEqual([]);
     await press(mount.host(), "LicenseMIT▾");
@@ -202,10 +252,87 @@ describe("the licenses of a build", () => {
   });
 
   it("removes one filter by its chip, and all of them at once", async () => {
-    await drawn("?license=MIT&license=Zlib&column=name");
+    await drawn("?license=MIT&license=Zlib&exclude_name=a&vendor_absent=not-stated&column=name");
     await press(mount.host(), "License: MIT×");
     await settle();
     expect(query().getAll("license")).toEqual(["Zlib"]);
+    await press(mount.host(), "Clear all 3 filters");
+    await settle();
+    // The columns are no filter.
+    expect([...query()]).toEqual([["column", "name"]]);
+  });
+
+  it("finds a type by what it is called here, and by its own word", async () => {
+    const { asked } = await drawn("", LIST, TYPES);
+    await press(mount.host(), "TypeAny▾");
+    await settle();
+    const search = () => mount.host().querySelector<HTMLInputElement>('input[type="search"]');
+    expect(offered()).toEqual(["Debian", "Python", "not stated"]);
+    change(search(), "PYTH");
+    expect(offered()).toEqual(["Python"]);
+    change(search(), "pypi");
+    expect(offered()).toEqual(["Python"]);
+    change(search(), "not st");
+    expect(offered()).toEqual(["not stated"]);
+    // The server knows no type by its name here, so it is never asked to look.
+    expect(asked("component-license-groups")).toEqual([{ by: "ecosystem", limit: 500 }]);
+  });
+
+  it("works its pickers from the keyboard", async () => {
+    await drawn("", LIST, TYPES);
+    const trigger = button(mount.host(), "TypeAny▾");
+    const list = () => mount.host().querySelector(".valuepicker");
+    const at = () => document.activeElement;
+    const key = (name: string) =>
+      act(() => {
+        at()?.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
+      });
+    const boxes = () =>
+      Array.from(mount.host().querySelectorAll<HTMLInputElement>(".valuepicker .check input"));
+    act(() => trigger.focus());
+    key("ArrowDown");
+    await settle();
+    expect(at()?.getAttribute("aria-label")).toBe("Search type");
+    key("ArrowDown");
+    expect(at()).toBe(boxes()[0]);
+    key("ArrowUp");
+    expect(at()).toBe(boxes()[2]);
+    key("Home");
+    expect(at()).toBe(boxes()[0]);
+    key("End");
+    expect(at()).toBe(boxes()[2]);
+    // One stop for Tab, which is the value last reached.
+    expect(boxes().map((each) => each.tabIndex)).toEqual([-1, -1, 0]);
+    key("Escape");
+    expect(list()).toBeNull();
+    expect(at()).toBe(trigger);
+    key("ArrowDown");
+    await settle();
+    // Tab moves focus on, and the list does not stay over what it moves to.
+    act(() => button(mount.host(), "the next control").focus());
+    expect(list()).toBeNull();
+  });
+
+  it("goes back to the first page when the build or the question moves", async () => {
+    const { asked } = await drawn("", { ...LIST, total: 1000 });
+    await press(mount.host(), "Next");
+    await settle();
+    expect(asked("component-licenses").at(-1)).toMatchObject({ offset: 200 });
+    await follow("another build");
+    expect(asked("component-licenses").at(-1)).toEqual({ limit: 200, offset: 0 });
+    await press(mount.host(), "Next");
+    await settle();
+    await follow("another question");
+    expect(asked("component-licenses").at(-1)).toMatchObject({ license: ["MIT"], offset: 0 });
+  });
+
+  it("draws nothing of the last build under the next one's name", async () => {
+    await drawn();
+    expect(text()).toContain("zlib");
+    vi.spyOn(api, "GET").mockImplementation((() => new Promise(() => undefined)) as never);
+    await follow("another build");
+    expect(text()).not.toContain("zlib");
+    expect(text()).not.toContain("1,200");
   });
 
   it("says a build with nothing read holds nothing", async () => {

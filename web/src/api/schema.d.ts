@@ -22626,7 +22626,7 @@ export interface operations {
             query?: {
                 /** @description The field to group by, license where none is given */
                 by?: "license" | "vendor" | "ecosystem";
-                /** @description Keep groups whose value holds this, without regard to capitals. What a group counts does not change */
+                /** @description Keep groups whose value holds this, or whose reason for having none does, such as "not stated", without regard to capitals. What a group counts does not change */
                 search?: string;
                 /** @description Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches */
                 name?: string[] | null;

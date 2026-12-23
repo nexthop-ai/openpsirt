@@ -25147,12 +25147,12 @@ paths:
               - vendor
               - ecosystem
             type: string
-        - description: Keep groups whose value holds this, without regard to capitals. What a group counts does not change
+        - description: Keep groups whose value holds this, or whose reason for having none does, such as "not stated", without regard to capitals. What a group counts does not change
           explode: false
           in: query
           name: search
           schema:
-            description: Keep groups whose value holds this, without regard to capitals. What a group counts does not change
+            description: Keep groups whose value holds this, or whose reason for having none does, such as "not stated", without regard to capitals. What a group counts does not change
             maxLength: 191
             type: string
         - description: Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches
