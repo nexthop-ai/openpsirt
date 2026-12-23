@@ -27,6 +27,7 @@ Benchmark runs behind the analytics rules.
 - [Moments from the group index](#moments-from-the-group-index)
 - [Closures before the window](#closures-before-the-window)
 - [Levels at period ends](#levels-at-period-ends)
+- [Licenses of one build](#licenses-of-one-build)
 
 ## Early grouping
 
@@ -1139,3 +1140,21 @@ Each cell is the first round, then the second, in milliseconds.
 | The demo's one day | Every closure fell on the day its uploads were applied. Read whole, the last day's backlog reads them all; read for its level, only what is open at the day's end |
 | The demo's longer windows | Every closure is after the first period's end of any window longer than a day, so a 12-week backlog reads what it read whole |
 
+## Licenses of one build
+
+The rule is in `design-docs/analytics-licenses.md` § The component list.
+`make measure` over the full-size image, 6,866 components under 284 stated
+licenses, alone and beside 30 tags holding the same image. Medians of nine, in
+milliseconds:
+
+| Read of the build | SQLite | PostgreSQL | MySQL | MariaDB |
+|---|---:|---:|---:|---:|
+| One build, just loaded | 29 | 35 | 145 | 30 |
+| One build, analyzed | 29 | 28 | 31 | 29 |
+| 31 builds, just loaded | 54 | 50 | 36 | 357 |
+| 31 builds, analyzed | 30 | 29 | 39 | 34 |
+
+Narrowing, listing and grouping the components read takes 11 to 14 ms on top,
+and is the same work on every engine. Recording the vendors and licenses of a
+build whose nodes hold none takes an unchanged inventory from 160 to 190 ms on
+SQLite, 173 to 355 on PostgreSQL, 158 to 291 on MySQL and 183 to 245 on MariaDB.

@@ -28,7 +28,7 @@ is shown (REQ-95). The build's root is the product, and is not a row.
 | The build's counts stand beside the list whatever narrows it: components, without a license, without a vendor, not recorded. A component not recorded counts as without neither | An unknown counted as missing is a false figure |
 | Read by whoever may read what the build sent (`design-docs/access.md`), checked in the data layer with the subject before the build is read; a product, branch or variant out of reach answers as one never declared (REQ-42) | An inventory is the product's |
 | Nothing about a finding is in a row, a count or a file | A count of issues beside a component would tell a reader of disclosed work of an undisclosed one |
-| The build is read whole by one statement, then filtered, grouped, ordered and paged in the application | A build holds thousands of components. The package type is read from the identifier, which no engine parses, and engines fold capitals differently, so one answer on four engines is worked out in one place |
+| The build is read whole by one statement, then filtered, grouped, ordered and paged in the application | A build holds thousands of components, read in tens of milliseconds (`design-docs/analytics-measurements.md` § Licenses of one build). The package type is read from the identifier, which no engine parses, and engines fold capitals differently, so one answer on four engines is worked out in one place |
 
 ## Filters
 
