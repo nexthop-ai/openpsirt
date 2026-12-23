@@ -144,6 +144,10 @@ func TestAnExpressionKeepsItsOperatorsAndNamesWhatItKnows(t *testing.T) {
 		{"(MIT)AND(ISC)", "MIT AND ISC", nil},
 		{"MIT AND Expat AND MIT", "MIT", nil},
 		{"(MIT OR Expat) AND ISC", "MIT AND ISC", nil},
+		// Operators in small letters outside parentheses, where all is listed.
+		{"(mit or isc) and zlib", "(MIT OR ISC) AND Zlib", nil},
+		// A name in capitals holds an operator's word, and is one name.
+		{"GNU GENERAL PUBLIC LICENSE V2.0 OR LATER", "GPL-2.0-or-later", nil},
 		// A deprecated identifier the list names as another, and one it does not.
 		{"GPL-2.0 OR GPL-2.0+", "GPL-2.0-only OR GPL-2.0-or-later", nil},
 		{"AGPL-3.0", "AGPL-3.0", nil},
