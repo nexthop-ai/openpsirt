@@ -189,6 +189,7 @@ inputs.
 | REQ-87 | Security testing results are counted per testing method and are never added to dependency vulnerability counts | A rule at a place and an advisory at a component are different units, and one total would misstate both |
 | REQ-91 | Charts can be built from a query language of this product's own, whose queries name measures, breakdowns and filters from a fixed catalog and are checked and translated by the server, which adds the reader's visibility; nobody writes SQL | SQL somebody writes skips the subject the data layer requires, runs on one engine, and is bounded by nothing |
 | REQ-92 | Every count a chart draws can be opened as the list of what it counted, under the same filters and the reader's visibility | A chart showing a change without its cause cannot be acted on |
+| REQ-95 | The components of a build are listed with the vendor and license stated for each, filtered, and exported as shown | Customers and legal teams ask what a release ships and under which licenses, and the inventory already holds the answer |
 
 ### 3.13 Interface
 
@@ -242,7 +243,7 @@ inputs.
 | A portal that vulnerability reporters submit to | A flaw somebody reports is recorded by hand, with who reported it and when (REQ-19) |
 | Deploying fixes | Remediation is tracked (REQ-35); nothing ships from here |
 | Customer-facing status pages | This application does not host a status page or a disclosure page. It serves the security documents it writes, read-only, where an operator turns that on, and nothing else that needs no sign-in |
-| License and compliance analysis of SBOM contents | Adjacent, and likely to be asked for. Noted, not built |
+| License policy and legal analysis of SBOM contents | Adjacent, and likely to be asked for. Noted, not built |
 | Replacing an issue tracker | Hand-off is optional and configured (REQ-36) |
 | Multi-tenancy | One deployment serves one organization. Isolation by having no shared boundary is stronger than isolation by remembering a filter — and the filter would live where reports, aggregates and exports do |
 

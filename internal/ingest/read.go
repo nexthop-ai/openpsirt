@@ -194,11 +194,19 @@ const betweenReads = 5 * time.Second
 // four supported engines and nothing portable replaces it, so the queue is
 // asked. The interval is what a producer waits to see its scan reflected,
 // which is not a number anybody is watching a clock for.
+//
+// With no upload to read, it records the vendors and licenses of builds that
+// hold none. An upload is claimed first every time, so none waits for more
+// than the one inventory being read.
 func (r *Reader) Run(ctx context.Context, interval time.Duration) {
+	labels := labeler{Reader: r}
 	background.Drain(ctx, interval, betweenReads, func(ctx context.Context) (bool, error) {
 		result, err := r.Once(ctx)
-		if err != nil || result == nil {
+		if err != nil {
 			return false, err
+		}
+		if result == nil {
+			return labels.once(ctx)
 		}
 		if result.Superseded {
 			r.logger.Info("skipped a scan a newer one had already replaced", "scan", result.ScanID)

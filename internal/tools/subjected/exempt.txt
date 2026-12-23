@@ -218,6 +218,7 @@ graph.MatchingAs Not varying by reader: resolving a component pattern among node
 graph.NamedAs Not varying by reader: resolving a component name among nodes its caller narrowed to a build or product it resolved for the subject.
 graph.Reaching Not varying by reader: every component at or beneath each start in a build, for the grouped list after it read the groups with a subject.
 graph.Replaced Not varying by reader: which components of a build replaced others by name, for a build its caller already resolved.
+graph.RelabelWithin A background pass: the ingest reader records the vendors and licenses of an inventory it already applied, on the build that inventory was sent for.
 graph.ReplacedWithin Not varying by reader: the replaced components beneath a start in a build its caller already resolved.
 graph.RootAmong Not varying by reader: whether a walk starts from a build's root, for a build its caller already resolved.
 graph.RootsOf Not varying by reader: the roots of builds its callers already resolved for the subject.

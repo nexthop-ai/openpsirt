@@ -88,16 +88,22 @@ finding names a package to take until a run judges it.
 
 ## The v0.19.0 upgrade
 
-Migration 53. Two tables gain a column.
+Migration 53. Three tables gain columns, and one loses two.
 
 | Table | Gains |
 |---|---|
 | `finding` | The other names of the component's product it was matched under, one a line, null where its own name matched (`design-docs/findings-components.md` § Match methods) |
 | `source_correction` | What it answers by, as its decision's kind: `source` by default, or `name` (`design-docs/triage-names.md`) |
+| `graph_node` | The vendor and the license its build's inventory states, null where that is not recorded (`design-docs/findings-components.md` § Component suppliers) |
+
+`component` loses its supplier and its license. Each held what the first
+inventory to state one said, for every product, and no row records which
+product that was; so nothing is carried onto the nodes, and a build shows
+neither until its inventory is read.
 
 Each column is added where its table lacks it, so a start that stopped before
-recording its version, or between the two tables on MySQL and MariaDB,
-finishes. The second carries a default, so adding it is one statement: every
+recording its version, or between two statements on MySQL and MariaDB,
+finishes. The correction's carries a default, so adding it is one statement: every
 correction the upgrade reaches is by source paths. Every finding it reaches
 names no other name, because it was matched under its component's own.
 
@@ -105,7 +111,9 @@ names no other name, because it was matched under its component's own.
 |---|---|
 | A v0.18.x database | Upgraded, the tables built as declared |
 | The same, upgraded and run again with its version unrecorded | Upgraded the same |
-| The same, stopped between the two tables | Upgraded, the tables built as declared |
+| The same, stopped between the finding's column and the correction's | Upgraded, the tables built as declared |
+| A v0.18.x database holding a component with a license | The build's node has none recorded |
+| The same, stopped between the node's columns and the component's | Upgraded, the tables built as declared |
 | A v0.18.x database holding a finding and a correction | The finding names no other name, and the correction is by source paths |
 
 ## Limits

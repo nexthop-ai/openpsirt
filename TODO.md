@@ -175,15 +175,6 @@ Missing or wrong. Where fixing one needs the owner, the item says which question
 | Work | Read a one-line description, and an upstream homepage where one is stated, from each distribution's own index (Debian `Packages`, Alpine `APKINDEX`, RPM `primary.xml`) and show them on the Component screen |
 | Waits on | Nothing, though it is large. A distribution index is one large file per release, never one request per package, so it needs a different fetcher. It is a new outbound path and stays opt-in (REQ-69) |
 
-### TODO-20 License listing per build
-
-| | |
-|---|---|
-| Today | Each component's license is read from the inventory and shown on its Component screen. 4,483 of 6,866 components on one switch image carry one |
-| Problem | "Does release X ship anything GPL-3.0?" cannot be answered without opening components one at a time. No listing, filter or export gathers licenses across a build |
-| Work | List a build's distinct license expressions with a component count each, add a license filter to the component list, and export the listing as CSV. No new data is needed |
-| Waits on | The owner confirming it is in scope. `REQUIREMENTS.md` § Out of scope lists license and compliance analysis of inventories as not built |
-
 ### TODO-21 Versions on the component chart
 
 | | |

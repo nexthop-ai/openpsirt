@@ -131,6 +131,9 @@
   "unmatchedComponents": {
     "path": "/products/:product/branches-and-tags/:branch_or_tag/variants/:variant/unmatched-components"
   },
+  "licenses": {
+    "path": "/products/:product/branches-and-tags/:branch_or_tag/variants/:variant/licenses"
+  },
   "vex": {
     "path": "/products/:product/branches-and-tags/:branch_or_tag/variants/:variant/vex",
     "query": ["kind"]

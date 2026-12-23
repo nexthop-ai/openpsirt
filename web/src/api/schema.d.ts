@@ -3266,6 +3266,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/component-license-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count a build's components by license
+         * @description Returns each distinct license, vendor or package type the build's components carry, with how many carry it, the most common first. Components without one are a group of their own for each reason.
+         *
+         *     Takes the filters the component list takes, and counts what that list holds.
+         *
+         *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
+         */
+        get: operations["group-component-licenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/component-licenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a build's components with their licenses
+         * @description Returns the components the build holds now, each with the vendor and the license its own SBOM states. Another product shipping the same package may state others.
+         *
+         *     A license is as the producer wrote it, so `Apache-2.0` and `Apache 2.0` are two. Filters on different fields all apply; values of one filter are alternatives, and an excluded value is left out whatever else matches.
+         *
+         *     Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
+         */
+        get: operations["list-component-licenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/component-licenses.{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a build's components with their licenses
+         * @description Every component the list returns for the same filters and order, as a CSV, JSON or Excel file. The file states the build, the filters and when it was taken.
+         *
+         *     A vendor or license the SBOM does not state reads `not stated`, and one that is not known reads `not recorded`.
+         *
+         *     An Excel file holds the components on one sheet and what the file states about itself on a second. A value or a row past what Excel holds is cut, and the second sheet says so.
+         *
+         *     Requires: any signed-in person, and not a pipeline key. Exports only what you may see.
+         */
+        get: operations["export-component-licenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/components": {
         parameters: {
             query?: never;
@@ -9944,6 +10018,65 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        ComponentLicenseBody: {
+            /** @description The package type its identifier spells, such as deb, golang or npm. Absent without an identifier */
+            ecosystem?: string;
+            /** @description The license the build's own SBOM states, as its producer wrote it. Several are joined with AND */
+            license?: string;
+            /**
+             * @description Why there is no license, in the words vendor_absent uses
+             * @enum {string}
+             */
+            license_absent?: "not-stated" | "not-recorded";
+            /** @description The component name, as the build's SBOM states it */
+            name: string;
+            /** @description The package identifier the SBOM states, where it states one */
+            purl?: string;
+            /** @description Who supplied the component, as the build's own SBOM states it */
+            vendor?: string;
+            /**
+             * @description Why there is no vendor. not-stated: the SBOM names none. not-recorded: the build's SBOM was read before vendors were kept for each build, and what it states is not known until an SBOM is read for the build again
+             * @enum {string}
+             */
+            vendor_absent?: "not-stated" | "not-recorded";
+            /** @description The version the build ships. Empty where the SBOM states none */
+            version: string;
+        };
+        ComponentLicensesBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ComponentLicensesBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description The number of components the build holds, whatever was asked for
+             */
+            components: number;
+            /** @description The components matching every filter, in the order asked for */
+            items: components["schemas"]["ComponentLicenseBody"][] | null;
+            /**
+             * Format: int64
+             * @description The number of those whose vendor and license are not known, because the build's SBOM was read before they were kept for each build
+             */
+            not_recorded: number;
+            /**
+             * Format: int64
+             * @description The number of items across every page
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description The number of those whose license the SBOM does not state
+             */
+            without_license: number;
+            /**
+             * Format: int64
+             * @description The number of those whose vendor the SBOM does not state
+             */
+            without_vendor: number;
+        };
         ComponentMatchBody: {
             /**
              * Format: int64
@@ -11739,8 +11872,13 @@ export interface components {
              * @description Distinct vulnerabilities open against this binary alone
              */
             issues: number;
-            /** @description The license the inventory declares for it: an SPDX expression where the producer wrote one, a producer's own license names joined with AND where it listed several, and what somebody concluded where nothing was declared. Absent where the inventory states none */
+            /** @description The license this build's own SBOM states for the package, as its producer wrote it: an SPDX expression where the producer wrote one, a producer's own license names joined with AND where it listed several, and what somebody concluded where nothing was declared */
             license?: string;
+            /**
+             * @description Why there is no license, in the words vendor_absent uses
+             * @enum {string}
+             */
+            license_absent?: "not-stated" | "not-recorded";
             /** @description The binary package's name */
             name: string;
             /** @description The namespace the package identifier names, where it names one. Send it back with the version and ecosystem where a build holds one name at one version as two components */
@@ -11761,8 +11899,13 @@ export interface components {
             stated_versions?: components["schemas"]["StatedVersionBody"][] | null;
             /** @description One line saying what the package is, as its ecosystem's index states it. Absent where no index serves one — the Go module protocol has no such field — and where no index is asked, which is every distribution package */
             summary?: string;
-            /** @description The supplier the scan named — a distribution, a vendor, a project. From the inventory rather than from an index, and absent for plenty of it */
-            supplier?: string;
+            /** @description Who supplied the package, as this build's own SBOM states it: a distribution, a company, a project */
+            vendor?: string;
+            /**
+             * @description Why there is no vendor. not-stated: the SBOM names none. not-recorded: the build's SBOM was read before vendors were kept for each build, and what it states is not known until an SBOM is read for the build again
+             * @enum {string}
+             */
+            vendor_absent?: "not-stated" | "not-recorded";
             /** @description The version this build ships the binary at */
             version: string;
         };
@@ -12356,6 +12499,20 @@ export interface components {
             version?: string;
             vulnerability: string;
         };
+        LicenseGroupBody: {
+            /**
+             * @description Why these components have none. Absent where value is given
+             * @enum {string}
+             */
+            absent?: "not-stated" | "not-recorded";
+            /**
+             * Format: int64
+             * @description The number of components in the group. Asked for with the same filters and this value, the component list has this total
+             */
+            components: number;
+            /** @description The license or vendor as the SBOM states it, or the package type. Absent for the components without one */
+            value?: string;
+        };
         LinkBody: {
             /** @description The destination — the issue's record, a distribution's answer about it, or the package's own page */
             name: string;
@@ -12611,6 +12768,17 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["LateBody"][] | null;
+            /** Format: int64 */
+            total?: number;
+        };
+        ListBodyLicenseGroupBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListBodyLicenseGroupBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["LicenseGroupBody"][] | null;
             /** Format: int64 */
             total?: number;
         };
@@ -22441,6 +22609,213 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ListBodyGroupBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "group-component-licenses": {
+        parameters: {
+            query?: {
+                /** @description The field to group by, license where none is given */
+                by?: "license" | "vendor" | "ecosystem";
+                /** @description Keep groups whose value holds this, or whose reason for having none does, such as "not stated", without regard to capitals. What a group counts does not change */
+                search?: string;
+                /** @description Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches */
+                name?: string[] | null;
+                /** @description Leave out components whose name holds this, without regard to capitals. Repeatable */
+                exclude_name?: string[] | null;
+                /** @description Keep components of this package type, as the package identifier spells it. Repeatable; any of them matches */
+                ecosystem?: string[] | null;
+                /** @description Leave out components of this package type. Repeatable */
+                exclude_ecosystem?: string[] | null;
+                /** @description Keep components without a package type, which is those without a package identifier. Beside ecosystem, either matches */
+                ecosystem_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Leave out components without a package type */
+                exclude_ecosystem_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Keep components with this license, matched whole and as the SBOM states it. Repeatable; any of them matches */
+                license?: string[] | null;
+                /** @description Keep components without a license, for this reason. Beside license, either matches */
+                license_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Leave out components with this license, matched whole and as the SBOM states it. Repeatable */
+                exclude_license?: string[] | null;
+                /** @description Leave out components without a license, for this reason */
+                exclude_license_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches */
+                vendor?: string[] | null;
+                /** @description Keep components without a vendor, for this reason. Beside vendor, either matches */
+                vendor_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Leave out components from this vendor, matched whole and as the SBOM states it. Repeatable */
+                exclude_vendor?: string[] | null;
+                /** @description Leave out components without a vendor, for this reason */
+                exclude_vendor_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description The number returned */
+                limit?: number;
+                /** @description The number skipped */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                product: string;
+                branch_or_tag: string;
+                variant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListBodyLicenseGroupBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-component-licenses": {
+        parameters: {
+            query?: {
+                /** @description Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches */
+                name?: string[] | null;
+                /** @description Leave out components whose name holds this, without regard to capitals. Repeatable */
+                exclude_name?: string[] | null;
+                /** @description Keep components of this package type, as the package identifier spells it. Repeatable; any of them matches */
+                ecosystem?: string[] | null;
+                /** @description Leave out components of this package type. Repeatable */
+                exclude_ecosystem?: string[] | null;
+                /** @description Keep components without a package type, which is those without a package identifier. Beside ecosystem, either matches */
+                ecosystem_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Leave out components without a package type */
+                exclude_ecosystem_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Keep components with this license, matched whole and as the SBOM states it. Repeatable; any of them matches */
+                license?: string[] | null;
+                /** @description Keep components without a license, for this reason. Beside license, either matches */
+                license_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Leave out components with this license, matched whole and as the SBOM states it. Repeatable */
+                exclude_license?: string[] | null;
+                /** @description Leave out components without a license, for this reason */
+                exclude_license_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches */
+                vendor?: string[] | null;
+                /** @description Keep components without a vendor, for this reason. Beside vendor, either matches */
+                vendor_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Leave out components from this vendor, matched whole and as the SBOM states it. Repeatable */
+                exclude_vendor?: string[] | null;
+                /** @description Leave out components without a vendor, for this reason */
+                exclude_vendor_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description The order to list in, by name where none is given. A component without the field sorts last either way */
+                sort?: "name" | "ecosystem" | "vendor" | "license";
+                /** @description Order the other way */
+                desc?: boolean;
+                /** @description The number returned */
+                limit?: number;
+                /** @description The number skipped */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                product: string;
+                branch_or_tag: string;
+                variant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentLicensesBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "export-component-licenses": {
+        parameters: {
+            query?: {
+                /** @description Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches */
+                name?: string[] | null;
+                /** @description Leave out components whose name holds this, without regard to capitals. Repeatable */
+                exclude_name?: string[] | null;
+                /** @description Keep components of this package type, as the package identifier spells it. Repeatable; any of them matches */
+                ecosystem?: string[] | null;
+                /** @description Leave out components of this package type. Repeatable */
+                exclude_ecosystem?: string[] | null;
+                /** @description Keep components without a package type, which is those without a package identifier. Beside ecosystem, either matches */
+                ecosystem_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Leave out components without a package type */
+                exclude_ecosystem_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Keep components with this license, matched whole and as the SBOM states it. Repeatable; any of them matches */
+                license?: string[] | null;
+                /** @description Keep components without a license, for this reason. Beside license, either matches */
+                license_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Leave out components with this license, matched whole and as the SBOM states it. Repeatable */
+                exclude_license?: string[] | null;
+                /** @description Leave out components without a license, for this reason */
+                exclude_license_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches */
+                vendor?: string[] | null;
+                /** @description Keep components without a vendor, for this reason. Beside vendor, either matches */
+                vendor_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description Leave out components from this vendor, matched whole and as the SBOM states it. Repeatable */
+                exclude_vendor?: string[] | null;
+                /** @description Leave out components without a vendor, for this reason */
+                exclude_vendor_absent?: ("not-stated" | "not-recorded")[] | null;
+                /** @description The order to list in, by name where none is given. A component without the field sorts last either way */
+                sort?: "name" | "ecosystem" | "vendor" | "license";
+                /** @description Order the other way */
+                desc?: boolean;
+                /** @description The columns the file holds, every one where none is given. Repeatable. They are written in the order offered here, whatever order they are asked for in */
+                column?: ("name" | "version" | "type" | "vendor" | "license" | "purl")[] | null;
+            };
+            header?: never;
+            path: {
+                product: string;
+                branch_or_tag: string;
+                variant: string;
+                format: "csv" | "json" | "xlsx";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

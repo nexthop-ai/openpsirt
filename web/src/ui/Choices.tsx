@@ -34,6 +34,7 @@ export function Choices({
   onChange,
   disabled,
   anything = "Any",
+  everything,
   bare,
 }: {
   label: string;
@@ -46,13 +47,17 @@ export function Choices({
   disabled?: boolean;
   // The label for nothing ticked, which differs by question.
   anything?: string;
+  // The label for everything ticked, where that is the resting state and
+  // nothing is left to clear.
+  everything?: string;
   // Drawn without its own label, for a toolbar that names it alongside the
   // other controls rather than above them.
   bare?: boolean;
 }) {
   const offered = options.filter(([word]) => word !== "");
   const ticked = offered.filter(([word]) => chosen.includes(word));
-  const says = summary(ticked, anything);
+  const whole = everything !== undefined && ticked.length === offered.length;
+  const says = whole ? everything : summary(ticked, anything);
   // Opened on the first box ticked, so a keyboard lands where the answer is.
   const menu = useMenu<HTMLInputElement>({
     count: offered.length,
@@ -69,7 +74,7 @@ export function Choices({
         disabled={disabled}
         aria-expanded={open}
         aria-haspopup="true"
-        data-on={ticked.length > 0 ? "yes" : undefined}
+        data-on={ticked.length > 0 && !whole ? "yes" : undefined}
         onClick={menu.toggle}
         onKeyDown={onTriggerKey}
       >
@@ -92,9 +97,9 @@ export function Choices({
               <span>{said}</span>
             </label>
           ))}
-          {ticked.length > 0 && (
+          {ticked.length > 0 && !whole && (
             <button type="button" className="linkish" onClick={() => onChange([])}>
-              Clear
+              {everything ?? "Clear"}
             </button>
           )}
         </div>

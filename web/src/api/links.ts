@@ -23,7 +23,7 @@ type Filled<Names extends string> = [Names] extends [never]
   ? { path?: undefined; query?: Asked }
   : { path: Record<Names, string | number>; query?: Asked };
 
-// A route the server answers as a file, in either format.
+// A route the server answers as a file.
 type FileRoute = Extract<keyof paths, `${string}.{format}`>;
 
 // The query a link carries, encoded, or the empty string.
@@ -86,11 +86,19 @@ export function linkTo<P extends keyof paths & string>(
   return query ? filled + "?" + query : filled;
 }
 
+// The formats a route answers as a file. Every one offers CSV and JSON, and a
+// few more than those.
+type FileFormat<P extends FileRoute> = paths[P] extends {
+  get: { parameters: { path: { format: infer Format extends string } } };
+}
+  ? Format
+  : never;
+
 // The address a report's file is fetched from, in the format asked for, with
 // the same question the screen asked.
 export function fileAt<P extends FileRoute>(
   path: P,
-  format: "csv" | "json",
+  format: FileFormat<P>,
   ...[given]: [Exclude<Placeholders<P>, "format">] extends [never]
     ? [Filled<never>?]
     : [Filled<Exclude<Placeholders<P>, "format">>]

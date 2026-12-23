@@ -3489,6 +3489,88 @@ components:
         - items
         - total
       type: object
+    ComponentLicenseBody:
+      additionalProperties: false
+      properties:
+        ecosystem:
+          description: The package type its identifier spells, such as deb, golang or npm. Absent without an identifier
+          type: string
+        license:
+          description: The license the build's own SBOM states, as its producer wrote it. Several are joined with AND
+          type: string
+        license_absent:
+          description: Why there is no license, in the words vendor_absent uses
+          enum:
+            - not-stated
+            - not-recorded
+          type: string
+        name:
+          description: The component name, as the build's SBOM states it
+          type: string
+        purl:
+          description: The package identifier the SBOM states, where it states one
+          type: string
+        vendor:
+          description: Who supplied the component, as the build's own SBOM states it
+          type: string
+        vendor_absent:
+          description: "Why there is no vendor. not-stated: the SBOM names none. not-recorded: the build's SBOM was read before vendors were kept for each build, and what it states is not known until an SBOM is read for the build again"
+          enum:
+            - not-stated
+            - not-recorded
+          type: string
+        version:
+          description: The version the build ships. Empty where the SBOM states none
+          type: string
+      required:
+        - name
+        - version
+      type: object
+    ComponentLicensesBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ComponentLicensesBody.json
+          format: uri
+          readOnly: true
+          type: string
+        components:
+          description: The number of components the build holds, whatever was asked for
+          format: int64
+          type: integer
+        items:
+          description: The components matching every filter, in the order asked for
+          items:
+            $ref: "#/components/schemas/ComponentLicenseBody"
+          type:
+            - array
+            - "null"
+        not_recorded:
+          description: The number of those whose vendor and license are not known, because the build's SBOM was read before they were kept for each build
+          format: int64
+          type: integer
+        total:
+          description: The number of items across every page
+          format: int64
+          type: integer
+        without_license:
+          description: The number of those whose license the SBOM does not state
+          format: int64
+          type: integer
+        without_vendor:
+          description: The number of those whose vendor the SBOM does not state
+          format: int64
+          type: integer
+      required:
+        - components
+        - without_license
+        - without_vendor
+        - not_recorded
+        - items
+        - total
+      type: object
     ComponentMatchBody:
       additionalProperties: false
       properties:
@@ -6562,7 +6644,13 @@ components:
           format: int64
           type: integer
         license:
-          description: "The license the inventory declares for it: an SPDX expression where the producer wrote one, a producer's own license names joined with AND where it listed several, and what somebody concluded where nothing was declared. Absent where the inventory states none"
+          description: "The license this build's own SBOM states for the package, as its producer wrote it: an SPDX expression where the producer wrote one, a producer's own license names joined with AND where it listed several, and what somebody concluded where nothing was declared"
+          type: string
+        license_absent:
+          description: Why there is no license, in the words vendor_absent uses
+          enum:
+            - not-stated
+            - not-recorded
           type: string
         name:
           description: The binary package's name
@@ -6598,8 +6686,14 @@ components:
         summary:
           description: One line saying what the package is, as its ecosystem's index states it. Absent where no index serves one — the Go module protocol has no such field — and where no index is asked, which is every distribution package
           type: string
-        supplier:
-          description: The supplier the scan named — a distribution, a vendor, a project. From the inventory rather than from an index, and absent for plenty of it
+        vendor:
+          description: "Who supplied the package, as this build's own SBOM states it: a distribution, a company, a project"
+          type: string
+        vendor_absent:
+          description: "Why there is no vendor. not-stated: the SBOM names none. not-recorded: the build's SBOM was read before vendors were kept for each build, and what it states is not known until an SBOM is read for the build again"
+          enum:
+            - not-stated
+            - not-recorded
           type: string
         version:
           description: The version this build ships the binary at
@@ -7673,6 +7767,25 @@ components:
         - branch_or_tag
         - variant
       type: object
+    LicenseGroupBody:
+      additionalProperties: false
+      properties:
+        absent:
+          description: Why these components have none. Absent where value is given
+          enum:
+            - not-stated
+            - not-recorded
+          type: string
+        components:
+          description: The number of components in the group. Asked for with the same filters and this value, the component list has this total
+          format: int64
+          type: integer
+        value:
+          description: The license or vendor as the SBOM states it, or the package type. Absent for the components without one
+          type: string
+      required:
+        - components
+      type: object
     LinkBody:
       additionalProperties: false
       properties:
@@ -8182,6 +8295,28 @@ components:
         items:
           items:
             $ref: "#/components/schemas/LateBody"
+          type:
+            - array
+            - "null"
+        total:
+          format: int64
+          type: integer
+      required:
+        - items
+      type: object
+    ListBodyLicenseGroupBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ListBodyLicenseGroupBody.json
+          format: uri
+          readOnly: true
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/LicenseGroupBody"
           type:
             - array
             - "null"
@@ -24976,6 +25111,843 @@ paths:
       x-openpsirt-requires:
         scope: person
         note: Answers only what you may see.
+  /v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/component-license-groups:
+    get:
+      description: |-
+        Returns each distinct license, vendor or package type the build's components carry, with how many carry it, the most common first. Components without one are a group of their own for each reason.
+
+        Takes the filters the component list takes, and counts what that list holds.
+
+        Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
+      operationId: group-component-licenses
+      parameters:
+        - in: path
+          name: product
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: branch_or_tag
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: variant
+          required: true
+          schema:
+            type: string
+        - description: The field to group by, license where none is given
+          explode: false
+          in: query
+          name: by
+          schema:
+            description: The field to group by, license where none is given
+            enum:
+              - license
+              - vendor
+              - ecosystem
+            type: string
+        - description: Keep groups whose value holds this, or whose reason for having none does, such as "not stated", without regard to capitals. What a group counts does not change
+          explode: false
+          in: query
+          name: search
+          schema:
+            description: Keep groups whose value holds this, or whose reason for having none does, such as "not stated", without regard to capitals. What a group counts does not change
+            maxLength: 191
+            type: string
+        - description: Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: name
+          schema:
+            description: Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components whose name holds this, without regard to capitals. Repeatable
+          explode: true
+          in: query
+          name: exclude_name
+          schema:
+            description: Leave out components whose name holds this, without regard to capitals. Repeatable
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components of this package type, as the package identifier spells it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: ecosystem
+          schema:
+            description: Keep components of this package type, as the package identifier spells it. Repeatable; any of them matches
+            items:
+              maxLength: 64
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components of this package type. Repeatable
+          explode: true
+          in: query
+          name: exclude_ecosystem
+          schema:
+            description: Leave out components of this package type. Repeatable
+            items:
+              maxLength: 64
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without a package type, which is those without a package identifier. Beside ecosystem, either matches
+          explode: true
+          in: query
+          name: ecosystem_absent
+          schema:
+            description: Keep components without a package type, which is those without a package identifier. Beside ecosystem, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components without a package type
+          explode: true
+          in: query
+          name: exclude_ecosystem_absent
+          schema:
+            description: Leave out components without a package type
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Keep components with this license, matched whole and as the SBOM states it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: license
+          schema:
+            description: Keep components with this license, matched whole and as the SBOM states it. Repeatable; any of them matches
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without a license, for this reason. Beside license, either matches
+          explode: true
+          in: query
+          name: license_absent
+          schema:
+            description: Keep components without a license, for this reason. Beside license, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components with this license, matched whole and as the SBOM states it. Repeatable
+          explode: true
+          in: query
+          name: exclude_license
+          schema:
+            description: Leave out components with this license, matched whole and as the SBOM states it. Repeatable
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components without a license, for this reason
+          explode: true
+          in: query
+          name: exclude_license_absent
+          schema:
+            description: Leave out components without a license, for this reason
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: vendor
+          schema:
+            description: Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without a vendor, for this reason. Beside vendor, either matches
+          explode: true
+          in: query
+          name: vendor_absent
+          schema:
+            description: Keep components without a vendor, for this reason. Beside vendor, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components from this vendor, matched whole and as the SBOM states it. Repeatable
+          explode: true
+          in: query
+          name: exclude_vendor
+          schema:
+            description: Leave out components from this vendor, matched whole and as the SBOM states it. Repeatable
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components without a vendor, for this reason
+          explode: true
+          in: query
+          name: exclude_vendor_absent
+          schema:
+            description: Leave out components without a vendor, for this reason
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: The number returned
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            description: The number returned
+            format: int64
+            maximum: 500
+            minimum: 1
+            type: integer
+        - description: The number skipped
+          explode: false
+          in: query
+          name: offset
+          schema:
+            description: The number skipped
+            format: int64
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListBodyLicenseGroupBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Count a build's components by license
+      tags:
+        - Analytics
+      x-openpsirt-requires:
+        scope: person
+        note: Answers only what you may see.
+  /v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/component-licenses:
+    get:
+      description: |-
+        Returns the components the build holds now, each with the vendor and the license its own SBOM states. Another product shipping the same package may state others.
+
+        A license is as the producer wrote it, so `Apache-2.0` and `Apache 2.0` are two. Filters on different fields all apply; values of one filter are alternatives, and an excluded value is left out whatever else matches.
+
+        Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
+      operationId: list-component-licenses
+      parameters:
+        - in: path
+          name: product
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: branch_or_tag
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: variant
+          required: true
+          schema:
+            type: string
+        - description: Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: name
+          schema:
+            description: Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components whose name holds this, without regard to capitals. Repeatable
+          explode: true
+          in: query
+          name: exclude_name
+          schema:
+            description: Leave out components whose name holds this, without regard to capitals. Repeatable
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components of this package type, as the package identifier spells it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: ecosystem
+          schema:
+            description: Keep components of this package type, as the package identifier spells it. Repeatable; any of them matches
+            items:
+              maxLength: 64
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components of this package type. Repeatable
+          explode: true
+          in: query
+          name: exclude_ecosystem
+          schema:
+            description: Leave out components of this package type. Repeatable
+            items:
+              maxLength: 64
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without a package type, which is those without a package identifier. Beside ecosystem, either matches
+          explode: true
+          in: query
+          name: ecosystem_absent
+          schema:
+            description: Keep components without a package type, which is those without a package identifier. Beside ecosystem, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components without a package type
+          explode: true
+          in: query
+          name: exclude_ecosystem_absent
+          schema:
+            description: Leave out components without a package type
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Keep components with this license, matched whole and as the SBOM states it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: license
+          schema:
+            description: Keep components with this license, matched whole and as the SBOM states it. Repeatable; any of them matches
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without a license, for this reason. Beside license, either matches
+          explode: true
+          in: query
+          name: license_absent
+          schema:
+            description: Keep components without a license, for this reason. Beside license, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components with this license, matched whole and as the SBOM states it. Repeatable
+          explode: true
+          in: query
+          name: exclude_license
+          schema:
+            description: Leave out components with this license, matched whole and as the SBOM states it. Repeatable
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components without a license, for this reason
+          explode: true
+          in: query
+          name: exclude_license_absent
+          schema:
+            description: Leave out components without a license, for this reason
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: vendor
+          schema:
+            description: Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without a vendor, for this reason. Beside vendor, either matches
+          explode: true
+          in: query
+          name: vendor_absent
+          schema:
+            description: Keep components without a vendor, for this reason. Beside vendor, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components from this vendor, matched whole and as the SBOM states it. Repeatable
+          explode: true
+          in: query
+          name: exclude_vendor
+          schema:
+            description: Leave out components from this vendor, matched whole and as the SBOM states it. Repeatable
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components without a vendor, for this reason
+          explode: true
+          in: query
+          name: exclude_vendor_absent
+          schema:
+            description: Leave out components without a vendor, for this reason
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: The order to list in, by name where none is given. A component without the field sorts last either way
+          explode: false
+          in: query
+          name: sort
+          schema:
+            description: The order to list in, by name where none is given. A component without the field sorts last either way
+            enum:
+              - name
+              - ecosystem
+              - vendor
+              - license
+            type: string
+        - description: Order the other way
+          explode: false
+          in: query
+          name: desc
+          schema:
+            description: Order the other way
+            type: boolean
+        - description: The number returned
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            description: The number returned
+            format: int64
+            maximum: 500
+            minimum: 1
+            type: integer
+        - description: The number skipped
+          explode: false
+          in: query
+          name: offset
+          schema:
+            description: The number skipped
+            format: int64
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComponentLicensesBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List a build's components with their licenses
+      tags:
+        - Analytics
+      x-openpsirt-requires:
+        scope: person
+        note: Answers only what you may see.
+  /v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/component-licenses.{format}:
+    get:
+      description: |-
+        Every component the list returns for the same filters and order, as a CSV, JSON or Excel file. The file states the build, the filters and when it was taken.
+
+        A vendor or license the SBOM does not state reads `not stated`, and one that is not known reads `not recorded`.
+
+        An Excel file holds the components on one sheet and what the file states about itself on a second. A value or a row past what Excel holds is cut, and the second sheet says so.
+
+        Requires: any signed-in person, and not a pipeline key. Exports only what you may see.
+      operationId: export-component-licenses
+      parameters:
+        - in: path
+          name: product
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: branch_or_tag
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: variant
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: format
+          required: true
+          schema:
+            enum:
+              - csv
+              - json
+              - xlsx
+            type: string
+        - description: Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: name
+          schema:
+            description: Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components whose name holds this, without regard to capitals. Repeatable
+          explode: true
+          in: query
+          name: exclude_name
+          schema:
+            description: Leave out components whose name holds this, without regard to capitals. Repeatable
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components of this package type, as the package identifier spells it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: ecosystem
+          schema:
+            description: Keep components of this package type, as the package identifier spells it. Repeatable; any of them matches
+            items:
+              maxLength: 64
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components of this package type. Repeatable
+          explode: true
+          in: query
+          name: exclude_ecosystem
+          schema:
+            description: Leave out components of this package type. Repeatable
+            items:
+              maxLength: 64
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without a package type, which is those without a package identifier. Beside ecosystem, either matches
+          explode: true
+          in: query
+          name: ecosystem_absent
+          schema:
+            description: Keep components without a package type, which is those without a package identifier. Beside ecosystem, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components without a package type
+          explode: true
+          in: query
+          name: exclude_ecosystem_absent
+          schema:
+            description: Leave out components without a package type
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Keep components with this license, matched whole and as the SBOM states it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: license
+          schema:
+            description: Keep components with this license, matched whole and as the SBOM states it. Repeatable; any of them matches
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without a license, for this reason. Beside license, either matches
+          explode: true
+          in: query
+          name: license_absent
+          schema:
+            description: Keep components without a license, for this reason. Beside license, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components with this license, matched whole and as the SBOM states it. Repeatable
+          explode: true
+          in: query
+          name: exclude_license
+          schema:
+            description: Leave out components with this license, matched whole and as the SBOM states it. Repeatable
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components without a license, for this reason
+          explode: true
+          in: query
+          name: exclude_license_absent
+          schema:
+            description: Leave out components without a license, for this reason
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: vendor
+          schema:
+            description: Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without a vendor, for this reason. Beside vendor, either matches
+          explode: true
+          in: query
+          name: vendor_absent
+          schema:
+            description: Keep components without a vendor, for this reason. Beside vendor, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components from this vendor, matched whole and as the SBOM states it. Repeatable
+          explode: true
+          in: query
+          name: exclude_vendor
+          schema:
+            description: Leave out components from this vendor, matched whole and as the SBOM states it. Repeatable
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components without a vendor, for this reason
+          explode: true
+          in: query
+          name: exclude_vendor_absent
+          schema:
+            description: Leave out components without a vendor, for this reason
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: The order to list in, by name where none is given. A component without the field sorts last either way
+          explode: false
+          in: query
+          name: sort
+          schema:
+            description: The order to list in, by name where none is given. A component without the field sorts last either way
+            enum:
+              - name
+              - ecosystem
+              - vendor
+              - license
+            type: string
+        - description: Order the other way
+          explode: false
+          in: query
+          name: desc
+          schema:
+            description: Order the other way
+            type: boolean
+        - description: The columns the file holds, every one where none is given. Repeatable. They are written in the order offered here, whatever order they are asked for in
+          explode: true
+          in: query
+          name: column
+          schema:
+            description: The columns the file holds, every one where none is given. Repeatable. They are written in the order offered here, whatever order they are asked for in
+            items:
+              enum:
+                - name
+                - version
+                - type
+                - vendor
+                - license
+                - purl
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+      responses:
+        "200":
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Export a build's components with their licenses
+      tags:
+        - Analytics
+      x-openpsirt-requires:
+        scope: person
+        note: Exports only what you may see.
   /v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/components:
     get:
       description: |-

@@ -13,6 +13,7 @@ import {
   codeFindingsAt,
   componentAt,
   repositoriesAt,
+  licensesAt,
   unmatchedComponentsAt,
 } from "../app/routes";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -400,7 +401,8 @@ function Whole({ who }: { who: Who | null | undefined }) {
                 {(top.data?.unmatched ?? 0).toLocaleString()} unmatched
               </Link>
             </>
-          )}
+          )}{" "}
+          · <Link to={licensesAt({ product, branch_or_tag: branchOrTag, variant })}>licenses</Link>
         </p>
       </div>
       <HeldLine at={dependencies} />

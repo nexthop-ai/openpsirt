@@ -1503,3 +1503,14 @@ under another name, such as those of curl filed under libcurl. A finding says
 which other name matched it. Where that name is a different product's, Different
 product on the finding screen turns it off for the component across the product,
 once a second person agrees.
+
+A component's vendor and license are kept for each build, as its own SBOM states
+them, where v0.18.0 kept one for every product. The upgrade carries none across:
+
+| Build | Vendors and licenses |
+|---|---|
+| A tag | Recorded in the background after the first start, from the SBOM it kept, the newest uploads first. One that cannot be read is listed among the failed jobs |
+| A branch | "Not recorded" until its next SBOM is uploaded. The same file sent again is not read, so send a new build's |
+
+The API names the vendor `vendor` where it named it `supplier`, and `vendor_absent`
+and `license_absent` say why one is missing.

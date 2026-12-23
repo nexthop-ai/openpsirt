@@ -72,6 +72,15 @@ type Node struct {
 	// SourceFolded is the source package this build stated, else Name,
 	// folded: what an assignment rule's source pattern is matched on.
 	SourceFolded string `bun:"source_folded"`
+	// Supplier and License are who this build stated supplied the component
+	// and the license it stated for it, as the producer wrote them. The
+	// component row is shared by every product that ships the package, and
+	// what one product's inventory states is not what another's does. Empty is
+	// an inventory that stated none. Nil is a node written before they were
+	// kept, whose build's inventory has not been read since: what it stated is
+	// not known.
+	Supplier *string `bun:"supplier"`
+	License  *string `bun:"license"`
 }
 
 // Edge is one component depending on another.
@@ -190,24 +199,10 @@ func ApplyWithin(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 
 		components := NewComponents(tx)
 
-		// The product itself is stored without the version that moves every
-		// build. Everything the document said about it — including every edge
-		// hanging off it — has to resolve to that one row, or the version
-		// arrives again through the edges and the churn it causes with it.
-		// An image the document states once is stored the same way, by its
-		// name, for the same reason.
 		root := snap.Root.AsRoot()
 		described := snap.Root.Identity()
 		images := imagesByName(snap.Components)
-		asStored := func(d Described) Described {
-			if d.Identity() == described {
-				return root
-			}
-			if image, ok := images[d.Identity()]; ok {
-				return image
-			}
-			return d
-		}
+		asStored := snap.storing(images)
 
 		all := []Described{root}
 		for _, d := range snap.Components {
@@ -236,6 +231,7 @@ func ApplyWithin(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 					aptSuite:        bound.HeadRunes(strings.TrimSpace(stored.AptSuite), statedWidth),
 					name:            strings.TrimSpace(stored.Name),
 					version:         strings.TrimSpace(stored.Version),
+					labels:          stored.labels(),
 				}
 			}
 		}
@@ -278,6 +274,27 @@ func ApplyWithin(ctx context.Context, tx bun.IDB, buildID, scanID int64,
 		return err
 	}()
 	return applied, err
+}
+
+// storing answers how each component of the snapshot is stored.
+//
+// The product itself is stored without the version that moves every build.
+// Everything the document said about it — including every edge hanging off it
+// — has to resolve to that one row, or the version arrives again through the
+// edges and the churn it causes with it. An image the document states once is
+// stored the same way, by its name, for the same reason: images is those, as
+// imagesByName reads them.
+func (snap Snapshot) storing(images map[string]Described) func(Described) Described {
+	root, described := snap.Root.AsRoot(), snap.Root.Identity()
+	return func(d Described) Described {
+		if d.Identity() == described {
+			return root
+		}
+		if image, ok := images[d.Identity()]; ok {
+			return image
+		}
+		return d
+	}
 }
 
 // CurrentComponents returns what a build contains now, as the scanner needs

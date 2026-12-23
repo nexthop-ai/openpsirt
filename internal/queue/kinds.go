@@ -29,6 +29,10 @@ const (
 	// Deadlines names the work of rewriting stored deadlines and urgency after
 	// a policy change.
 	Deadlines = "deadline.rewrite"
+	// Label names the work of recording a build's vendors and licenses from
+	// the inventory it already shows. Apart from Parse, because the job that
+	// read an upload is what its receipt is told from.
+	Label = "inventory.label"
 )
 
 // Kinds is every kind of work this deployment queues.
@@ -37,4 +41,6 @@ const (
 // operator looking at what is waiting. The cap is per kind, so a single number
 // across the queue would hide the kind that is actually backed up behind the
 // two that are not.
-func Kinds() []string { return []string{Parse, Scan, AssignmentSweep, Analyze, Check, Deadlines} }
+func Kinds() []string {
+	return []string{Parse, Scan, AssignmentSweep, Analyze, Check, Deadlines, Label}
+}

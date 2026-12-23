@@ -109,6 +109,16 @@ export function at(error: unknown, location: string): Choice[] {
     }));
 }
 
+// The last answer kept on screen while the next is read, only where both are
+// about the same thing. The query names that thing as one part of its key: a
+// page of one build drawn under another's name is a wrong statement about it.
+export const keptWithin =
+  (about: unknown) =>
+  <T>(kept: T | undefined, before?: { queryKey: readonly unknown[] }): T | undefined => {
+    const wanted = JSON.stringify(about);
+    return before?.queryKey.some((part) => JSON.stringify(part) === wanted) ? kept : undefined;
+  };
+
 type Answer<T> = { data?: T; error?: unknown; response: Response };
 
 // unwrap turns the client's { data, error } into a value or a throw, so every

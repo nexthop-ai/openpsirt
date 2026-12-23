@@ -16,6 +16,7 @@ REQ-18, REQ-21.
 - [Retention](#retention)
 - [Scan application](#scan-application)
 - [Concurrent scans of one build](#concurrent-scans-of-one-build)
+- [Vendors and licenses of held inventories](#vendors-and-licenses-of-held-inventories)
 - [Scheduled rescanning](#scheduled-rescanning)
 - [The upload a run read](#the-upload-a-run-read)
 - [Limits](#limits)
@@ -173,6 +174,22 @@ describe in one transaction (REQ-06).
 | The newer one fails | After its last failure, the newest still standing is read again where the build lacks it and nothing is reading it; the receipt reports the latest reading |
 | A read fails and its retry succeeds | The failure marks the scan failed meanwhile; the applying attempt clears it and makes it newest. The overtaken scan is not re-read while a retry is to come |
 | Two applies for one build | Applying takes the build row by an ordinary update, so the second waits on every engine |
+
+## Vendors and licenses of held inventories
+
+A build whose nodes hold no vendor or license shows an inventory read before a
+node kept them (`design-docs/findings-components.md` § Component suppliers).
+Where that inventory is still held, a job reads it again and writes both.
+
+| Rule | Reason |
+|---|---|
+| A kind of job of its own, never the one that reads an upload | A receipt is told from the job that read the upload and the runs after it: read again as an upload, a scanned release goes back to waiting for a scan |
+| It opens and closes no node, queues no scan, tells nobody, and writes nothing once a newer inventory is applied | |
+| A failure is the job's, tried again by the queue and listed among the failed jobs after its last attempt; the upload stands | The upload was applied |
+| Claimed by the reader when no upload waits | An upload waits for one inventory at most |
+| The newest inventories are asked for first, 50 waiting at once or as many as the queue takes, and more as those are read | A deployment holds more releases than a queue takes |
+| An inventory is asked for once, whatever came of it | One nothing can read stays unrecorded, and asked for again would be read for ever. An administrator puts its failed job back |
+| Once every such build has been asked for, a reader asks no more until it starts again | Every inventory applied records its own |
 
 ## Scheduled rescanning
 

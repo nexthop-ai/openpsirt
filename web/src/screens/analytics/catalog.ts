@@ -6,6 +6,7 @@ import {
   auditLogAt,
   comparisonAt,
   uploadsAt,
+  licensesAt,
   unmatchedComponentsAt,
   analyticsReportAt,
   type Build,
@@ -172,6 +173,12 @@ export const GROUPS: Group[] = [
         name: "Unmatched components",
         answers: "Components in a build the scanner can't match, and why. They report no findings.",
         to: (at) => unmatchedComponentsAt(buildOf(at)),
+        needs: "build",
+      },
+      {
+        name: "Licenses",
+        answers: "What a build ships, with each component's vendor and license. Exports to Excel.",
+        to: (at) => licensesAt(buildOf(at)),
         needs: "build",
       },
       {

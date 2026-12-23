@@ -65,7 +65,12 @@ func TestWhoMayReachWhat(t *testing.T) {
 			// What the scanner cannot match in one build, and its file.
 			mineUnmatched   = "/v1/products/mine/branches-and-tags/master/variants/broadcom/unmatched-components"
 			theirsUnmatched = "/v1/products/theirs/branches-and-tags/master/variants/broadcom/unmatched-components"
-			theirFound      = "/v1/products/theirs/findings?branch_or_tag=master&variant=broadcom"
+			// What a build ships under which licenses, its groups and its file.
+			mineLicenses        = "/v1/products/mine/branches-and-tags/master/variants/broadcom/component-licenses"
+			theirsLicenses      = "/v1/products/theirs/branches-and-tags/master/variants/broadcom/component-licenses"
+			mineLicenseGroups   = "/v1/products/mine/branches-and-tags/master/variants/broadcom/component-license-groups"
+			theirsLicenseGroups = "/v1/products/theirs/branches-and-tags/master/variants/broadcom/component-license-groups"
+			theirFound          = "/v1/products/theirs/findings?branch_or_tag=master&variant=broadcom"
 			// The same list with the branch and the variant left
 			// at "all". Widening the selection is exactly the
 			// shape that leaves a check behind on the narrow path.
@@ -237,6 +242,36 @@ func TestWhoMayReachWhat(t *testing.T) {
 			{"reader", http.MethodGet, theirsUnmatched, http.StatusNotFound},
 			{"reader", http.MethodGet, theirsUnmatched + ".csv", http.StatusNotFound},
 			{"", http.MethodGet, mineUnmatched, http.StatusUnauthorized},
+			{"reader", http.MethodGet, mineLicenses, http.StatusOK},
+			{"reader", http.MethodGet, mineLicenseGroups, http.StatusOK},
+			{"reader", http.MethodGet, mineLicenses + ".csv", http.StatusOK},
+			{"reader", http.MethodGet, mineLicenses + ".xlsx", http.StatusOK},
+			{"private", http.MethodGet, mineLicenses, http.StatusOK},
+			{"private", http.MethodGet, mineLicenseGroups, http.StatusOK},
+			{"private", http.MethodGet, mineLicenses + ".csv", http.StatusOK},
+			{"private", http.MethodGet, mineLicenses + ".xlsx", http.StatusOK},
+			{"triager", http.MethodGet, mineLicenses, http.StatusOK},
+			{"triager", http.MethodGet, mineLicenseGroups, http.StatusOK},
+			{"triager", http.MethodGet, mineLicenses + ".csv", http.StatusOK},
+			{"triager", http.MethodGet, mineLicenses + ".xlsx", http.StatusOK},
+			{"admin", http.MethodGet, mineLicenses, http.StatusOK},
+			{"admin", http.MethodGet, mineLicenseGroups, http.StatusOK},
+			{"admin", http.MethodGet, mineLicenses + ".csv", http.StatusOK},
+			{"admin", http.MethodGet, mineLicenses + ".xlsx", http.StatusOK},
+			{"approver", http.MethodGet, mineLicenses, http.StatusNotFound},
+			{"approver", http.MethodGet, mineLicenseGroups, http.StatusNotFound},
+			{"approver", http.MethodGet, mineLicenses + ".csv", http.StatusNotFound},
+			{"approver", http.MethodGet, mineLicenses + ".xlsx", http.StatusNotFound},
+			{"", http.MethodGet, mineLicenses, http.StatusUnauthorized},
+			{"", http.MethodGet, mineLicenseGroups, http.StatusUnauthorized},
+			{"", http.MethodGet, mineLicenses + ".csv", http.StatusUnauthorized},
+			{"", http.MethodGet, mineLicenses + ".xlsx", http.StatusUnauthorized},
+			{"reader", http.MethodGet, theirsLicenses, http.StatusNotFound},
+			{"reader", http.MethodGet, theirsLicenseGroups, http.StatusNotFound},
+			{"reader", http.MethodGet, theirsLicenses + ".json", http.StatusNotFound},
+			{"reader", http.MethodGet, theirsLicenses + ".xlsx", http.StatusNotFound},
+			{"reader", http.MethodGet, theirsLicenses + "?license=nothing-carries-this", http.StatusNotFound},
+			{"reader", http.MethodGet, "/v1/products/nosuch/branches-and-tags/master/variants/broadcom/component-licenses", http.StatusNotFound},
 
 			// The code finding queue, its file, its counts by series and the standing
 			// rules are security testing work. The queue and its file answer a reader

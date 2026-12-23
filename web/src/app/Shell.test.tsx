@@ -462,6 +462,7 @@ describe("the rail by workflow", () => {
           "Dependency findings",
           "Security testing",
           "Dependencies",
+          "Licenses",
           "Builds and releases",
           "Uploads",
           "Planned upgrades",

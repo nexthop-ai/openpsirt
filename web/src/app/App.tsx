@@ -88,6 +88,7 @@ const Incidents = retrying(() => import("../screens/Incidents").then((m) => m.In
 const PlannedUpgrades = retrying(() =>
   import("../screens/PlannedUpgrades").then((m) => m.PlannedUpgrades),
 );
+const Licenses = retrying(() => import("../screens/Licenses").then((m) => m.Licenses));
 const UnmatchedComponents = retrying(() =>
   import("../screens/UnmatchedComponents").then((m) => m.UnmatchedComponents),
 );
@@ -210,6 +211,7 @@ export function App() {
               <Route path={ROUTES.inventoryChanges} element={<InventoryChanges />} />
               <Route path={ROUTES.run} element={<Run />} />
               <Route path={ROUTES.plannedUpgrades} element={<PlannedUpgrades />} />
+              <Route path={ROUTES.licenses} element={<Licenses />} />
               <Route path={ROUTES.unmatchedComponents} element={<UnmatchedComponents />} />
               <Route path={ROUTES.vex} element={<PublishedVEX />} />
               <Route path={ROUTES.comparison} element={<Compare />} />
