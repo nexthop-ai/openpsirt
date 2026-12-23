@@ -40,6 +40,15 @@ product uses data from the NVD API but is not endorsed or certified by the NVD.
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
   THE SOFTWARE.
 
+This product includes the identifiers and names of the SPDX License List,
+version 3.29.0, Copyright (c) SPDX Workgroup, licensed under the Creative
+Commons Attribution 3.0 Unported License. See
+https://creativecommons.org/licenses/by/3.0/ and
+https://github.com/spdx/license-list-data
+
+They are in internal/spdxlicense/list.txt, extracted from the published list
+by "make license-list", without the texts of the licenses.
+
 This product includes version-ordering test cases from the Python Packaging
 Authority's "packaging" project, the reference implementation of PEP 440,
 licensed under the Apache License, Version 2.0 or the 2-clause BSD License at

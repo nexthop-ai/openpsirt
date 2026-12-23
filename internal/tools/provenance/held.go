@@ -112,6 +112,12 @@ var Held = []Entry{
 	// of the United States government.
 	{"internal/cpename/names.txt", "MIT", "https://github.com/scanoss/purl2cpe"},
 
+	// The SPDX License List's identifiers and names, without its texts. The
+	// list is part of the SPDX specification, whose license names CC-BY-3.0
+	// and, for contributions since 2021, the Community Specification License,
+	// which asks for the name, the version and the source NOTICE gives.
+	{"internal/spdxlicense/list.txt", "CC-BY-3.0", "https://github.com/spdx/license-list-data"},
+
 	// Version-ordering suites, taken whole from the project defining each
 	// ordering.
 	{"internal/vercmp/pypi_test.go", "Apache-2.0 OR BSD-2-Clause", "https://github.com/pypa/packaging"},

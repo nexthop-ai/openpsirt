@@ -155,6 +155,7 @@ tools (REQ-75). The Go package pattern is `go list` minus `node_modules`, never
 | `make reserved-words` | Rewrites the asked half of the reserved-word list from the engines |
 | `make weakness-names` | Rewrites weakness names and primary parents from the catalog. In no gate, since the catalog is unpinned |
 | `make cpe-names` | Rewrites the names one product is filed under in the National Vulnerability Database (`design-docs/ingest-scanner.md` § Other names of a product). In no gate, since neither source is pinned |
+| `make license-list` | Rewrites the SPDX License List's identifiers and names, at the release its program pins (`design-docs/analytics-licenses.md` § SPDX names). In no gate, since it asks the network |
 | `make cppcheck-weaknesses` | Rewrites cppcheck's check-to-weakness table from `cppcheck --errorlist`. In no gate; `CPPCHECK` names the binary |
 | `make clang-checkers` | Fails on each clang C checker the weakness table lacks. Run per clang release; `CLANG` names the binary |
 | `make reserved-current` | The committed reserved-word list against the engines, inside `check-engines` |

@@ -6,7 +6,7 @@
 # internal/tools, the generated files that must match what generates them, and
 # the pinned versions that must agree with each other.
 
-.PHONY: govulncheck licenses sbom secrets web-audit unreachable readable negatives reserved confined granted narrowed subjected attached reserved-words weakness-names cpe-names cppcheck-weaknesses clang-checkers reserved-current unclaimed vendored spdx spdx-fix openapi-current
+.PHONY: govulncheck licenses sbom secrets web-audit unreachable readable negatives reserved confined granted narrowed subjected attached reserved-words weakness-names cpe-names license-list cppcheck-weaknesses clang-checkers reserved-current unclaimed vendored spdx spdx-fix openapi-current
 
 # Permissive only, for anything that ships. Build tooling is unrestricted.
 ALLOWED_LICENSES := 0BSD,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,MIT,MPL-2.0
@@ -234,6 +234,12 @@ weakness-names:
 # head of the generated file.
 cpe-names:
 	$(GO) run ./internal/tools/cpenames
+
+# The SPDX License List a stated license is read against, at the release named
+# in the program. Not in any gate, because it asks the network. Move the
+# version and the commit there together, run it and commit what it writes.
+license-list:
+	$(GO) run ./internal/tools/licenselist
 
 # The weakness each cppcheck check finds, asked of cppcheck itself, for the
 # cppcheck releases whose SARIF tags no rule with one. Not in any gate: CI

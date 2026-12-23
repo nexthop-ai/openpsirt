@@ -47,7 +47,7 @@ const (
 	cweTerms     = provenance.CWETerms
 )
 
-var dataLicenses = []string{"CC0-1.0", "CC-BY-4.0", publicDomain, cweTerms}
+var dataLicenses = []string{"CC0-1.0", "CC-BY-3.0", "CC-BY-4.0", publicDomain, cweTerms}
 
 // unattributed is the licenses that ask nothing of a recipient, so a file
 // under one is not named in NOTICE. Every other license here asks for
