@@ -606,7 +606,7 @@ func checkedAfterReplacement(t *testing.T, db *database.DB, build int64, held gr
 	if checked.Recorded != 1 {
 		t.Fatalf("the check recorded %+v; want the one issue found after the inventory was replaced", checked)
 	}
-	if err := findings.Finish(ctx, run.ID, "0.112.0", "2026-08-28", "", nil); err != nil {
+	if err := findings.Finish(ctx, run.ID, "0.112.0", "2026-08-28", "names were left out", nil); err != nil {
 		t.Fatal(err)
 	}
 	return run.ID
@@ -633,8 +633,9 @@ func TestAReplacedInventoryReceiptSaysWhatItsCheckFound(t *testing.T) {
 			t.Fatalf("got %d receipts, want the two that were sent", len(out.Body.Items))
 		}
 		replacement, replaced := out.Body.Items[0], out.Body.Items[1]
-		if c := replaced.Checked; c == nil || c.RunID != run || c.At == "" || c.FoundAfter == nil || *c.FoundAfter != 1 {
-			t.Errorf("the replaced upload's receipt carries the check %+v; want run %d, when it finished, and one found", c, run)
+		if c := replaced.Checked; c == nil || c.RunID != run || c.At == "" || c.FoundAfter == nil || *c.FoundAfter != 1 ||
+			c.Caution != "names were left out" {
+			t.Errorf("the replaced upload's receipt carries the check %+v; want run %d, when it finished, what it qualified and one found", c, run)
 		}
 		if replacement.Checked != nil {
 			t.Errorf("the replacement's receipt carries a check %+v; want none", replacement.Checked)

@@ -89,6 +89,25 @@ describe("the decisions somebody proposed", () => {
     expect(links).toEqual(["/decisions/2"]);
   });
 
+  it("names a correction by name and opens the rule", async () => {
+    const rule = {
+      ...ROW,
+      decision: { id: 2, kind: "name" },
+      issues: 661,
+      rows: 10547,
+      outliers: undefined,
+      source: { package: "curl", source: "haxx:libcurl", paths: [] },
+    } as unknown as Body<"BecameBody">;
+    mount.render(screen(<Became rows={[rule]} query={settled} />));
+    await settle();
+    expect(text()).toContain("By name");
+    expect(text()).toContain("curl as haxx:libcurl");
+    expect(text()).not.toContain("CVE-2026-1");
+    expect(text()).not.toContain("master");
+    const links = Array.from(mount.host().querySelectorAll("a")).map((a) => a.getAttribute("href"));
+    expect(links).toEqual(["/decisions/2"]);
+  });
+
   it("says one decision where a decision covers one issue", async () => {
     mount.render(
       screen(<Became rows={[{ ...ROW, issues: 1, outliers: undefined }]} query={settled} />),

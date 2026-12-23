@@ -1,10 +1,13 @@
 // Copyright Nexthop Systems Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+import { act } from "react";
+import { Link } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import { belongTo } from "../app/drafts";
 import { Finding } from "./Finding";
-import { mounted, screen, serve, settle } from "../test/mount";
+import { press } from "../test/controls";
+import { location, mounted, screen, serve, settle } from "../test/mount";
 
 const mount = mounted();
 
@@ -46,7 +49,7 @@ function serving(decisions: Record<number, unknown>, about: typeof finding = fin
           name: "Ana",
           admin: false,
           kind: "person",
-          reach: [{ product: "sonic", name: "sonic", triages_public: true }],
+          reach: [{ product: "sonic", name: "sonic", triages_public: true, may_triage: true }],
         },
       };
     }
@@ -119,5 +122,41 @@ describe("what the build says about a finding", () => {
     expect(says?.textContent).toContain("says fixed of libnl 3.8");
     expect(says?.textContent).toContain(notes);
     expect(says?.querySelector(".why i, .why strong")).toBeNull();
+  });
+});
+
+describe("a finding matched under another name", () => {
+  it("names it, and closes a correction begun on the finding before", async () => {
+    serving({}, { ...finding, standing: [], matched_names: ["haxx:libcurl"] } as typeof finding);
+    mount.render(
+      screen(
+        <>
+          <Link to={ADDRESS}>first finding</Link>
+          <Link to={ADDRESS.replace("CVE-2026-1", "CVE-2026-2")}>second finding</Link>
+          <Finding />
+        </>,
+        ADDRESS,
+        PATTERN,
+      ),
+    );
+    const walk = async (to: string) => {
+      const link = Array.from(mount.host().querySelectorAll("a")).find(
+        (each) => each.textContent === to,
+      );
+      await act(async () => link?.click());
+      await settle();
+    };
+    await settle();
+    expect(mount.host().textContent).toContain("haxx:libcurl");
+    // Both read once, so the walk after the press draws no loading state,
+    // which would drop the form by itself.
+    await walk("second finding");
+    await walk("first finding");
+    await press(mount.host(), "Different product");
+    expect(mount.host().querySelector("#correctionreasoning")).not.toBeNull();
+    await walk("second finding");
+    expect(location()).toContain("CVE-2026-2");
+    expect(mount.host().textContent).toContain("Different product");
+    expect(mount.host().querySelector("#correctionreasoning")).toBeNull();
   });
 });

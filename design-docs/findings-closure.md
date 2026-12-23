@@ -226,6 +226,7 @@ against a component only where tied to it.
 | Entry CPE names the component CPE's vendor and product | That component, as upstream's release |
 | Entry package identifier names the component's type, namespace and name | The same |
 | Neither, and its vendor and product are a known name | The components listed for the name |
+| Entry CPE names another name the match was made under (`design-docs/ingest-scanner.md` § Other names of a product) | That component, for that match |
 | A distribution's or vendor's own CPE or identifier | Nothing; its lines are in the distribution's numbering |
 | A distribution's or vendor's entry carrying upstream's CPE | Nothing (REQ-31) |
 
@@ -346,7 +347,8 @@ still recorded (REQ-88).
 | The issues are taken in order of their identifiers | Two checks taking the same issues in different orders each hold a batch the other waits on |
 | An issue the check's own report merged is left out of the take, and dated again as it stands once the merge has taken it; a chain of merges in one check is followed to the issue that stands | The merge took it and moved it, so taking it as read would never match and the check would go again without end; a merge carries the absorbed issue's date onto one with none |
 | The check goes again where an issue its report merged gained a date the merge does not explain | The date pass dated it between the check's read and the merge, and a name left out as undated may be one to write |
-| Nothing is notified, assigned or given a deadline | Nothing is left to act on |
+| A match is notified to nobody, assigned to nobody and given no deadline | Nothing is left to act on |
+| An issue the check merges is told as a scan's merge is: a decision, rating claim or incident superseded, and an answer of a standing correction withdrawn, once each (`design-docs/findings-issues.md` § Merged issues, `design-docs/triage-source-paths.md` § Withdrawn answers) | It is work handed back in builds that still ship |
 | The replaced upload's receipt counts what it found as found after fixed, less any match withdrawn; no other receipt answers from it | |
 | A check run is never a build's last scan: rescheduling, readiness and the latest run ignore it | |
 

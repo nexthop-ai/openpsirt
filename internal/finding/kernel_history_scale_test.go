@@ -58,7 +58,7 @@ const findingColumns = `"build_id", "kind", "visibility", "vulnerability_id", "c
 	"moved_to", "assigned_to", "assigned_at", "assigned_by_rule", "matched", "matched_from", "matched_in",
 	"matched_range", "disclose_at", "opened_at", "opened_run_id", "closed_at", "due_at", "closed_run_id",
 	"closed_by", "closed_note", "closed_because", "rated_at", "unaffected_by", "stated_by", "claimed_by",
-	"matched_through"`
+	"matched_through", "matched_names"`
 
 // The findings list of one build under the decision filters, the count beside
 // it, and the same lists across the product and across products, with one

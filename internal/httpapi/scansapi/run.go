@@ -37,7 +37,7 @@ type RunBody struct {
 	StartedAt       string `json:"started_at"`
 	FinishedAt      string `json:"finished_at,omitempty" doc:"Absent while it is still going"`
 	Failure         string `json:"failure,omitempty" doc:"The reason it produced nothing"`
-	Caution         string `json:"caution,omitempty" doc:"The scanner's own words while succeeding — a qualification on what it found rather than a failure"`
+	Caution         string `json:"caution,omitempty" doc:"A qualification on what was found rather than a failure: how many other names of its components' products were left out, where the inventory holds more than one scan matches, then the scanner's own words while succeeding"`
 
 	Opened RunChangeBody `json:"opened"`
 	Closed RunChangeBody `json:"closed"`

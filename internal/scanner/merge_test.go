@@ -4,6 +4,7 @@
 package scanner_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -774,4 +775,47 @@ func deref(s *string) string {
 		return "<nil>"
 	}
 	return *s
+}
+
+// An answer of a standing correction a merge withdraws is told to whoever
+// proposed it, once, and counted among what the scan lapsed.
+func TestAMergeWithdrawingAnAnswerTellsWhoProposedIt(t *testing.T) {
+	eachRun(t, func(t *testing.T, f *runFixture) {
+		ctx := t.Context()
+		covered := named(national, libnl)
+		covered.MatchedNames = "vendor:libnl"
+		f.reporting(t, covered, named(advisory, libnl))
+		proposer, approver := f.triagers(t)
+		product, err := catalog.NewStore(f.db.DB).ProductByName(ctx, "sonic")
+		if err != nil {
+			t.Fatal(err)
+		}
+		store := triage.NewStore(f.db.DB)
+		made, err := store.ProposeByName(ctx, proposer, triage.NameProposal{ProductID: product.ID,
+			Component: "libnl-3-200", Name: "vendor:libnl", Justification: triage.CodeNotPresent,
+			Reasoning: "That is another library.", By: proposer.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.ApproveDecision(ctx, approver, made.DecisionID, "", nil, ""); err != nil {
+			t.Fatal(err)
+		}
+
+		f.waiting(t)
+		var told []triage.ForPerson
+		joined := named(national, libnl, advisory)
+		outcome, err := scanner.NewRunner(f.db, f.queue, &stub{reported: []finding.Reported{joined}},
+			slog.New(slog.DiscardHandler), "test").
+			Telling(func(_ context.Context, some []triage.ForPerson) { told = append(told, some...) }).Once(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(outcome.Applied.Withdrawn) != 1 || outcome.Lapsed != 1 {
+			t.Errorf("the merge withdrew %d answers and the scan lapsed %d, want one each",
+				len(outcome.Applied.Withdrawn), outcome.Lapsed)
+		}
+		if len(told) != 1 || told[0].PersonID != proposer.ID || told[0].SourceWithdrawn != triage.WithdrawnByMatch {
+			t.Errorf("the scan told %+v, want the proposer once, for the match", told)
+		}
+	})
 }

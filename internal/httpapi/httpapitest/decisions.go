@@ -458,8 +458,14 @@ var (
 // having become known at a moment, and returns the record.
 func (r *Reach) AttackedAt(t *testing.T, known time.Time) int64 {
 	t.Helper()
+	return r.AttackedThrough(t, "CVE-2026-9999", known)
+}
+
+// AttackedThrough is AttackedAt through this issue.
+func (r *Reach) AttackedThrough(t *testing.T, issue string, known time.Time) int64 {
+	t.Helper()
 	got := AsPerson(t, r, "private-triage", http.MethodPost,
-		"/v1/products/mine/issues/CVE-2026-9999/incidents",
+		"/v1/products/mine/issues/"+issue+"/incidents",
 		`{"known_at":"`+known.UTC().Format(time.RFC3339)+`",`+
 			`"grounds":"A customer sent packet captures."}`)
 	if got.Code != http.StatusCreated {

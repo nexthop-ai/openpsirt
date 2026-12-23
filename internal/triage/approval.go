@@ -86,11 +86,11 @@ func (s *Store) revise(ctx context.Context, subject access.Subject, decisionID i
 	if err != nil {
 		return Revised{}, err
 	}
-	// A correction by source paths ends at its withdrawal, and an answer of
+	// A standing correction ends at its withdrawal, and an answer of
 	// one ends where something withdrew it: revising brings back neither,
 	// because no pass re-checks them afterwards.
 	var recanted map[int64]SourceAnswer
-	if decision.Kind == SourceDecision {
+	if decision.Kind.Standing() {
 		ended, err := s.db.NewSelect().Model((*SourceCorrection)(nil)).
 			Where(`"sc"."decision_id" = ?`, decisionID).
 			Where(`"sc"."withdrawn_at" IS NOT NULL`).Exists(ctx)
@@ -258,8 +258,8 @@ func (s *Store) Withdraw(ctx context.Context, subject access.Subject, decisionID
 			Where(`"withdrawn_at" IS NULL`).Exec(ctx); err != nil {
 			return fmt.Errorf("withdraw a decision: %w", err)
 		}
-		// A correction by source paths answers nothing more, its rows a later
-		// record withdrew included.
+		// A standing correction answers nothing more, its rows a later scan
+		// withdrew included.
 		if _, err := tx.NewUpdate().Model((*SourceCorrection)(nil)).
 			Set(`"withdrawn_at" = ?`, now).
 			Where(`"sc"."decision_id" = ?`, decisionID).
@@ -361,8 +361,8 @@ type ForPerson struct {
 	// RatedWorse says the rows lapsed because the issue was rated worse,
 	// rather than because the code moved.
 	RatedWorse bool
-	// SourceWithdrawn says the rows were answers of a correction by source
-	// paths, and what withdrew them.
+	// SourceWithdrawn says the rows were answers of a standing
+	// correction, and what withdrew them.
 	SourceWithdrawn SourceWithdrawal
 }
 

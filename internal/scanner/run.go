@@ -303,6 +303,27 @@ func (r *Runner) scan(ctx context.Context, reference string, records *cverecord.
 	return outcome, nil
 }
 
+// tellMerged tells people what a merge took out of force: a record another
+// stands in place of, and an answer withdrawn. Both are committed, so a failure
+// is reported and not fatal.
+func (r *Runner) tellMerged(ctx context.Context, displaced []finding.Displaced,
+	withdrawn []finding.AnswerWithdrawn) {
+
+	if r.superseded != nil && len(displaced) > 0 {
+		r.superseded(ctx, displaced)
+	}
+	if len(withdrawn) == 0 {
+		return
+	}
+	told, err := triage.NewStore(r.db.DB).AnswersWithdrawn(ctx, withdrawn)
+	if err != nil {
+		r.logger.Error("could not read whose answers a merge withdrew", "error", err)
+	}
+	if r.told != nil && len(told) > 0 {
+		r.told(ctx, told)
+	}
+}
+
 // finish records the end of a run, logging where it cannot. Recorded under a
 // context of its own, because a shutdown that canceled the run must not also
 // cancel the record of it, or the run is left open for ever. what names the
@@ -330,7 +351,8 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 	var result Result
 	if len(components) > 0 {
 		var inventory bytes.Buffer
-		if err := sbom.WriteInventory(&inventory, components); err != nil {
+		left, err := sbom.WriteInventory(&inventory, components)
+		if err != nil {
 			return nil, Result{}, err
 		}
 		scanned, err := r.scanner.Scan(ctx, &inventory)
@@ -338,6 +360,8 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 			return nil, Result{}, err
 		}
 		result = scanned
+		result.Reported = folded(result.Reported)
+		result.Caution = cautioned(left, result.Caution)
 	}
 
 	if err := narrow(records, components, result.Reported); err != nil {
@@ -348,17 +372,15 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 	if err != nil {
 		return nil, result, err
 	}
-	if r.superseded != nil && len(applied.Displaced) > 0 {
-		r.superseded(ctx, applied.Displaced)
-	}
+	r.tellMerged(ctx, applied.Displaced, applied.Withdrawn)
 
-	// Answer what a correction by source paths covers, an issue published
+	// Answer what a standing correction covers, an issue published
 	// since it was agreed to among them. A failure is reported and not fatal:
 	// what was found is recorded, and the findings wait for a person, or for
 	// the next scan to answer them.
 	bySource, err := triage.NewStore(r.db.DB).AnswerBySource(ctx, buildID)
 	if err != nil {
-		r.logger.Error("could not answer by the corrections by source paths",
+		r.logger.Error("could not answer by the standing corrections",
 			"build", buildID, "error", err)
 	}
 	if r.told != nil && len(bySource.Withdrawn.Told) > 0 {
@@ -397,7 +419,7 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 	if r.told != nil && len(worse.Told) > 0 {
 		r.told(ctx, worse.Told)
 	}
-	lapsed.Rows += worse.Rows + bySource.Withdrawn.Rows
+	lapsed.Rows += worse.Rows + bySource.Withdrawn.Rows + int64(len(applied.Withdrawn))
 
 	// A scan is the write that moves the tables furthest, so it is where the
 	// planner's statistics fall behind. Not fatal: what was found is recorded,

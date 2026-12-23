@@ -16,6 +16,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -218,7 +219,10 @@ type Evidence struct {
 	// RecordFiles the files the issue's CVE record lists: together what a
 	// correction by source paths answers on.
 	MatchedThrough string
-	RecordFiles    []string
+	// MatchedNames is the other names of the component's product the scanner
+	// matched this under. Empty where its own name was enough.
+	MatchedNames []string
+	RecordFiles  []string
 }
 
 // occurrencesOf folds the open rows of one finding into the occurrences it sits
@@ -383,6 +387,9 @@ func evidenceFrom(rows []evidenceRow, issue Vulnerability, component graph.Compo
 	evidence.MatchedIn = rows[0].MatchedIn
 	evidence.MatchedRange = rows[0].MatchedRange
 	evidence.MatchedThrough = rows[0].MatchedThrough
+	if names := rows[0].MatchedNames; names != "" {
+		evidence.MatchedNames = strings.Split(names, "\n")
+	}
 	if component.LatestVersion != nil {
 		evidence.LatestVersion = *component.LatestVersion
 	}
@@ -542,6 +549,7 @@ type evidenceRow struct {
 	MatchedIn          string     `bun:"matched_in"`
 	MatchedRange       string     `bun:"matched_range"`
 	MatchedThrough     string     `bun:"matched_through"`
+	MatchedNames       string     `bun:"matched_names"`
 	ArrivedFrom        string     `bun:"arrived_from"`
 	Visibility         string     `bun:"visibility"`
 	DiscloseAt         *time.Time `bun:"disclose_at"`
@@ -653,6 +661,7 @@ func (s *Store) Detail(ctx context.Context, subject access.Subject, buildID, vul
 		ColumnExpr(`COALESCE("f"."matched_in", '') AS "matched_in"`).
 		ColumnExpr(`COALESCE("f"."matched_range", '') AS "matched_range"`).
 		ColumnExpr(`COALESCE("f"."matched_through", '') AS "matched_through"`).
+		ColumnExpr(`COALESCE("f"."matched_names", '') AS "matched_names"`).
 		ColumnExpr(`COALESCE("f"."arrived_from", '') AS "arrived_from"`).
 		ColumnExpr(`"f"."kind" AS "kind"`).
 		// The first appearance of this occurrence here, and the run that put it

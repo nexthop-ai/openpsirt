@@ -147,6 +147,7 @@ finding.CodeFindingEnded Not varying by reader: whether every release a code fin
 finding.CodeFindingFlaw.Unlink A helper over a narrowed read: undoing a flaw record deletes the record the caller read and authorized inside its own transaction.
 finding.CodeFindingFlawAt A helper over a narrowed read: the flaw record at an occurrence, read inside the analysis transactions after their own authorization. Routes use CodeFindingFlawFor and CodeFindingFlawManaged, which take a subject.
 finding.CoveredInBuild A helper over a narrowed read: it reads only at the visibilities its caller passes, which the VEX documents work out for their reader.
+finding.DecisionStamps A helper over a narrowed read: the stamps of decisions the caller's write already authorized or a background pass re-examines, inside its transaction. It answers numbers and nothing about a decision.
 finding.Describing A background pass: an analyzer run marks the flaw records it describes before writing their source.
 finding.FoldsNamed A helper over a narrowed read: it resolves a component name to its folds within builds the caller already resolved with a subject.
 finding.FromDecisionOccurrences A helper over a narrowed read: it starts a statement from a table of decision occurrences, and the caller narrows the statement to its subject.
@@ -156,7 +157,10 @@ finding.Incident A helper over a narrowed read: whether an issue stands as an in
 finding.IncidentChanged A helper over a narrowed read: it records an incident starting or ending inside the caller's authorized write.
 finding.IssuesOf Not varying by reader: which issue each identifier is read as after merges. The triage writes ask it of issues they already authorized.
 finding.KeyedDecisionOccurrences A helper over a narrowed read: it builds a table of decision occurrences for a statement the caller narrows to its subject.
+finding.LapseOccurrences A background pass: it lapses decision occurrences a scan, an analyzer run, a merge, a rating, an incident or a flaw given another build found no longer holding, by the identifiers that writer read.
 finding.LastScanned A background pass: when a scan last reached an inventory, asked by the redating pass and by the scanner checking a replaced inventory.
+finding.MatchedOtherwise A background pass: a scan, a merge or a flaw given another build reads which answers of one correction no longer hold, in every build of the product, whoever may read them. Its answer is withdrawn by and never shown.
+finding.MatchedOtherwiseAmong A helper over a narrowed read: which rows of a correction the caller already read and may decide on are matched otherwise. An undisclosed finding counts, and the answer says only that the row waits.
 finding.MergesInto Not varying by reader: the merges into one issue. The issue route asks it only once the reader sees the issue somewhere, and withholds it where the record is out of reach.
 finding.MinimumSeverityFor Not varying by reader: the minimum severity a product states, or the deployment's.
 finding.OneFoldNamed A helper over a narrowed read: the writing form of FoldsNamed, over builds the assignment and occurrence writes resolved with a subject.
@@ -170,6 +174,7 @@ finding.RecordedElsewhere Not varying by reader: whether another product recorde
 finding.RecordedVector A helper over a narrowed read: the advisory reads the vector a product recorded for an issue after authorizing the product.
 finding.Redate A background pass: the issue date pass and a merge redate what checks matched once an issue's publication date is known.
 finding.Reranked A background pass: a scan re-ranks the findings of issues whose exploitation signal moved, inside its own transaction.
+finding.Restamp A helper over a narrowed read: it moves the stamp of a decision the caller's write already authorized, or a background pass writes to, inside its transaction.
 finding.RevisionCounts A helper over a narrowed read: how often each report was edited, for reports the caller already read with a subject.
 finding.SetCodeFindingVisibility A helper over a narrowed read: disclosing a flaw moves the code findings it covers to public, inside the disclosure's own transaction.
 finding.StatedBy A helper over a narrowed read: the published statements for occurrences the VEX and advisory documents already selected at their reader's visibilities.
@@ -203,6 +208,8 @@ finding.Vulnerabilities.IDsByName Not varying by reader: resolving names to issu
 finding.Vulnerabilities.Intern A background pass: it files the issues a scan or an authorized recording names.
 finding.Vulnerabilities.Ratings Not varying by reader: the ratings held for an issue. Read beside a finding the caller was authorized for.
 finding.Vulnerabilities.Rule A background pass: it files the rules an analyzer run names.
+finding.WithdrawAnswers A background pass: it withdraws answers of a correction a scan, a merge, a flaw given another build or an incident found no longer holding, inside the transaction that found it.
+finding.WithdrawForIncident A background pass: it withdraws what standing corrections answer about an issue an incident stands through, for the recording of the incident, already authorized, and for a merge. Its answer is told to whoever proposed each and never shown.
 graph.ApplyWithin A background pass: ingest applies an inventory's graph to a build.
 graph.ComponentAsIn Not varying by reader: resolving a component name inside a build its callers already resolved for the subject, within their own transaction.
 graph.Components.Intern A background pass: ingest files the components a graph names, shared by every product that ships them.
@@ -338,9 +345,9 @@ trail.NameAdministrators Who is asking: startup names the administrators its con
 trail.Store.RecordByConfiguration A background pass: startup records a change its configuration made, in the transaction that makes it.
 trail.Store.RecordByMerge A background pass: it records what merging two issues changed, inside the merge's transaction.
 triage.LapseCodeFindings A background pass: an analyzer run lapses the decisions on code findings it paired, inside the transaction recording the pairing.
-triage.Restamp A helper over a narrowed read: it moves the stamp of a decision the caller's write already authorized, inside its transaction.
 triage.Store.AgreedSince A background pass: the health report counts agreements for the deployment.
 triage.Store.AnswerBySource A background pass: a scan answers by the corrections by source paths standing in its build's product, after applying the build's findings.
+triage.Store.AnswersWithdrawn A background pass: who proposed the answers a merge or a flaw given another build withdrew, so each is told of their own.
 triage.Store.Applying Not varying by reader: whether a decision stands at a place. Its route resolves the place for the caller first.
 triage.Store.HiddenWithNobodyAgreeing A background pass: the health report finds dismissals standing with nobody agreeing.
 triage.Store.Lapse A background pass: it lapses decisions whose versions moved.

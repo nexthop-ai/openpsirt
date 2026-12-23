@@ -441,6 +441,11 @@ type Finding struct {
 	// in lower case, where every detail of the match was through it. Empty
 	// where the match was on the package's own name or a CPE.
 	MatchedThrough string `bun:"matched_through,nullzero"`
+	// MatchedNames is the other names the vulnerability database files the
+	// component's product under that this was matched under, one a line in
+	// byte order (REQ-93). Empty where the match was under the component's own
+	// name or made another way.
+	MatchedNames string `bun:"matched_names,nullzero"`
 	// DiscloseAt is when the embargo on this ends, on a finding nobody has
 	// announced. Nil on a disclosed one, which is already public.
 	//
@@ -519,6 +524,15 @@ type Reported struct {
 	// in lower case, where every detail of the match was through that source.
 	// Empty where the match was on the package's own name or a CPE.
 	MatchedThrough string
+	// MatchedNames is the other names of the component's product this was
+	// matched under, one a line in byte order, each a CPE's vendor and
+	// product, its part in front where the two are the component's own. Empty
+	// where its own name was enough.
+	MatchedNames string
+	// MatchedUnder is every other name this was matched under, written the
+	// same way, whether or not its own name matched too. It is what the
+	// issue's record is read under, and is never stored.
+	MatchedUnder string
 	// Unaffected is the CVE record lines stating that the component's
 	// upstream release is not affected, as JSON, where a record says so.
 	// Present means the run closes the finding rather than opening it.
@@ -573,6 +587,9 @@ type Applied struct {
 	// decision at the same occurrence, a rating claim, or a record of being
 	// attacked. The product's triagers are told.
 	Displaced []Displaced
+	// Withdrawn is the answers of standing corrections a merge withdrew, in
+	// any product. Whoever proposed each is told.
+	Withdrawn []AnswerWithdrawn
 }
 
 // OccurrenceIdentity keys a component under the thing that pulled it in, each

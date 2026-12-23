@@ -118,7 +118,7 @@ func (s *Store) LapseRatedWorse(ctx context.Context, where RatedWorseWhere) (Lap
 			// A row another sweep, a withdrawal or an approval moved in
 			// between is not this sweep's to report. Run again, the read no
 			// longer finds it, and nobody is told twice.
-			changed, err := markLapsed(ctx, tx, chunk, moment)
+			changed, err := finding.LapseOccurrences(ctx, tx, chunk, moment)
 			if err != nil {
 				return fmt.Errorf("mark what a severity rise outgrew: %w", err)
 			}

@@ -12,7 +12,7 @@ import (
 
 	"github.com/uptrace/bun"
 
-	"github.com/nexthop-ai/openpsirt/internal/filed"
+	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/trail"
 )
 
@@ -20,6 +20,7 @@ import (
 // settles it.
 type liveDecision struct {
 	ID              int64     `bun:"id"`
+	DecisionID      int64     `bun:"decision_id"`
 	ProductID       int64     `bun:"product_id"`
 	VulnerabilityID int64     `bun:"vulnerability_id"`
 	Occurrence      string    `bun:"occurrence_identity"`
@@ -27,7 +28,14 @@ type liveDecision struct {
 	Consumer        *string   `bun:"consumer_upstream_version"`
 	State           string    `bun:"state"`
 	ProposedAt      time.Time `bun:"proposed_at"`
-	Outcome         string    `bun:"outcome"`
+	// Outcome and Kind are the decision's.
+	Outcome, Kind string
+}
+
+// answers is whether the decision is a standing correction, whose rows are
+// answers the transaction may yet withdraw.
+func (d liveDecision) answers() bool {
+	return d.Kind == CorrectionBySource || d.Kind == CorrectionByName
 }
 
 // anyVersion is whether the decision stands at whatever versions the occurrence
@@ -88,6 +96,21 @@ const (
 	DisplacedIncident DisplacedKind = "incident"
 )
 
+// merged settles the decisions two issues held as one, but for those beside an
+// answer that may yet be withdrawn, which finish settles.
+func (o *settling) merged(ctx context.Context, db bun.IDB, kept, merge int64, now time.Time) error {
+	m := laterDecisions{kept: kept, merge: merge, at: now}
+	if err := db.NewSelect().Table("vulnerability").Column("id").
+		Where(`"issue_id" = ?`, kept).OrderExpr(`"id"`).Scan(ctx, &m.names); err != nil {
+		return fmt.Errorf("read what an issue is filed under: %w", err)
+	}
+	waits, err := o.settleDecisions(ctx, db, m, true)
+	if waits {
+		o.later = append(o.later, m)
+	}
+	return err
+}
+
 // settleDecisions leaves one live decision at each occurrence of the merged
 // issue, and holds every live decision under the key of the issue it is read
 // as.
@@ -103,19 +126,14 @@ const (
 // key is what makes one live decision per occurrence a rule the database keeps.
 // Left under the name it was filed under, a new decision about the same
 // occurrence under the issue that stands would find nothing in its way.
-func (v *Vulnerabilities) settleDecisions(ctx context.Context, kept, mergeID int64, now time.Time) error {
-	var live []liveDecision
-	if err := v.db.NewSelect().
-		TableExpr(`"decision_occurrence" AS "de"`).
-		Join(`JOIN "decision" AS "cl" ON "cl"."id" = "de"."decision_id"`).
-		ColumnExpr(`"de"."id", "de"."product_id", "de"."vulnerability_id", "de"."occurrence_identity"`).
-		ColumnExpr(`"de"."component_upstream_version", "de"."consumer_upstream_version"`).
-		ColumnExpr(`"de"."state", "de"."proposed_at", "cl"."outcome"`).
-		Where(FiledUnder(filed.DecisionOccurrenceIssue), kept).
-		Where(`"de"."live_key" IS NOT NULL`).
-		OrderExpr(`"de"."id"`).
-		Scan(ctx, &live); err != nil {
-		return fmt.Errorf("read what stands about the merged issue: %w", err)
+//
+// Where one of two is an answer of a standing correction and waiting is set,
+// both are left as they are and it reports so: the answer may be withdrawn
+// once the transaction's findings are written.
+func (o *settling) settleDecisions(ctx context.Context, db bun.IDB, m laterDecisions, waiting bool) (bool, error) {
+	live, err := liveAbout(ctx, db, m.names)
+	if err != nil {
+		return false, err
 	}
 
 	type at struct {
@@ -131,28 +149,84 @@ func (v *Vulnerabilities) settleDecisions(ctx context.Context, kept, mergeID int
 		}
 		byOccurrence[key] = append(byOccurrence[key], d)
 	}
-	lapsed := map[int64]bool{}
+	lapsed, left := map[int64]bool{}, map[int64]bool{}
 	for _, key := range order {
 		for _, set := range colliding(byOccurrence[key]) {
-			if err := v.supersede(ctx, set, mergeID, now, lapsed); err != nil {
-				return err
+			if waiting && slices.ContainsFunc(set, liveDecision.answers) {
+				for _, d := range set {
+					left[d.ID] = true
+				}
+				continue
+			}
+			if err := o.supersede(ctx, db, set, m.merge, m.at, lapsed); err != nil {
+				return false, err
 			}
 		}
 	}
 
 	for _, d := range live {
-		if lapsed[d.ID] || d.VulnerabilityID == kept {
+		if lapsed[d.ID] || left[d.ID] || d.VulnerabilityID == m.kept {
 			continue
 		}
-		key := LiveKey(d.ProductID, kept, d.Occurrence, orBlank(d.Component), orBlank(d.Consumer),
+		key := LiveKey(d.ProductID, m.kept, d.Occurrence, orBlank(d.Component), orBlank(d.Consumer),
 			d.anyVersion())
-		if _, err := v.db.NewUpdate().TableExpr(`"decision_occurrence"`).
+		if _, err := db.NewUpdate().TableExpr(`"decision_occurrence"`).
 			Set(`"live_key" = ?`, key).
 			Where(`"id" = ?`, d.ID).Exec(ctx); err != nil {
-			return fmt.Errorf("hold decision occurrence %d under the issue it is read as: %w", d.ID, err)
+			return false, fmt.Errorf("hold decision occurrence %d under the issue it is read as: %w", d.ID, err)
 		}
 	}
-	return nil
+	return len(left) > 0, nil
+}
+
+// liveAbout is every live decision filed under these names, oldest row first.
+//
+// What each decision is is read apart from its rows. Joined, two engines start
+// from the few decisions there are and read every row of each, 84,000 for one
+// correction, at every merge.
+func liveAbout(ctx context.Context, db bun.IDB, names []int64) ([]liveDecision, error) {
+	var live []liveDecision
+	if err := db.NewSelect().
+		TableExpr(`"decision_occurrence" AS "de"`).
+		ColumnExpr(`"de"."id", "de"."decision_id", "de"."product_id", "de"."vulnerability_id", "de"."occurrence_identity"`).
+		ColumnExpr(`"de"."component_upstream_version", "de"."consumer_upstream_version"`).
+		ColumnExpr(`"de"."state", "de"."proposed_at"`).
+		Where(`"de"."vulnerability_id" IN (?)`, bun.List(names)).
+		Where(`"de"."live_key" IS NOT NULL`).
+		OrderExpr(`"de"."id"`).
+		Scan(ctx, &live); err != nil {
+		return nil, fmt.Errorf("read what stands about the merged issue: %w", err)
+	}
+	of := map[int64]decisionSaid{}
+	var ids []int64
+	for _, d := range live {
+		if _, seen := of[d.DecisionID]; !seen {
+			of[d.DecisionID] = decisionSaid{}
+			ids = append(ids, d.DecisionID)
+		}
+	}
+	if err := database.IDsInBatches(ctx, ids, func(ctx context.Context, batch []int64) error {
+		var some []decisionSaid
+		err := db.NewSelect().TableExpr(`"decision"`).Column("id", "outcome", "kind").
+			Where(`"id" IN (?)`, bun.List(batch)).Scan(ctx, &some)
+		for _, one := range some {
+			of[one.ID] = one
+		}
+		return err
+	}); err != nil {
+		return nil, fmt.Errorf("read the decisions about the merged issue: %w", err)
+	}
+	for i := range live {
+		live[i].Outcome, live[i].Kind = of[live[i].DecisionID].Outcome, of[live[i].DecisionID].Kind
+	}
+	return live, nil
+}
+
+// decisionSaid is what a decision says and which kind it is.
+type decisionSaid struct {
+	ID      int64  `bun:"id"`
+	Outcome string `bun:"outcome"`
+	Kind    string `bun:"kind"`
 }
 
 // colliding is the sets of live decisions at one occurrence that hold one key
@@ -197,7 +271,7 @@ func colliding(here []liveDecision) [][]liveDecision {
 
 // supersede keeps the decision in a colliding set with the most standing and
 // lapses the rest, recording why.
-func (v *Vulnerabilities) supersede(ctx context.Context, set []liveDecision, mergeID int64,
+func (o *settling) supersede(ctx context.Context, db bun.IDB, set []liveDecision, mergeID int64,
 	now time.Time, lapsed map[int64]bool) error {
 
 	winner := set[0]
@@ -210,7 +284,7 @@ func (v *Vulnerabilities) supersede(ctx context.Context, set []liveDecision, mer
 		if d.ID == winner.ID {
 			continue
 		}
-		if _, err := v.db.NewUpdate().TableExpr(`"decision_occurrence"`).
+		if _, err := db.NewUpdate().TableExpr(`"decision_occurrence"`).
 			Set(`"state" = ?`, StateLapsed).
 			Set(`"ended_at" = ?`, now).
 			Set(`"live_key" = NULL`).
@@ -221,12 +295,12 @@ func (v *Vulnerabilities) supersede(ctx context.Context, set []liveDecision, mer
 			DecisionOccurrenceID: d.ID, StandingID: winner.ID, MergeID: mergeID,
 			Disagreed: d.Outcome != winner.Outcome,
 		}
-		if _, err := v.db.NewInsert().Model(record).Exec(ctx); err != nil {
+		if _, err := db.NewInsert().Model(record).Exec(ctx); err != nil {
 			return fmt.Errorf("record why decision occurrence %d lapsed: %w", d.ID, err)
 		}
 		lapsed[d.ID] = true
 		if record.Disagreed {
-			v.displaced = append(v.displaced, Displaced{
+			o.displaced = append(o.displaced, Displaced{
 				Kind: DisplacedDecisionOccurrence, ProductID: d.ProductID,
 				RecordID: d.ID, StandingID: winner.ID, MergeID: mergeID,
 			})
@@ -426,7 +500,7 @@ func (v *Vulnerabilities) settleRatingClaims(ctx context.Context, kept, gone, me
 			return err
 		}
 		if c.Severity != winner.Severity {
-			v.displaced = append(v.displaced, Displaced{
+			v.owed.displaced = append(v.owed.displaced, Displaced{
 				Kind: DisplacedRating, ProductID: product,
 				RecordID: c.ID, StandingID: winner.ID, MergeID: mergeID,
 			})
@@ -550,7 +624,7 @@ func (v *Vulnerabilities) settleAttacks(ctx context.Context, kept, gone, mergeID
 			return err
 		}
 		if !a.KnownAt.Equal(winner.KnownAt) {
-			v.displaced = append(v.displaced, Displaced{
+			v.owed.displaced = append(v.owed.displaced, Displaced{
 				Kind: DisplacedIncident, ProductID: product,
 				RecordID: a.ID, StandingID: winner.ID, MergeID: mergeID,
 			})

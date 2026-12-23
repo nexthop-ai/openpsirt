@@ -32,6 +32,7 @@ type heldFinding struct {
 	MatchedIn          string     `bun:"matched_in"`
 	MatchedRange       string     `bun:"matched_range"`
 	MatchedThrough     string     `bun:"matched_through"`
+	MatchedNames       string     `bun:"matched_names"`
 	SuppressedBy       *int64     `bun:"suppressed_by"`
 	StatedBy           *int64     `bun:"stated_by"`
 	ClaimedBy          *int64     `bun:"claimed_by"`
@@ -82,7 +83,7 @@ type changeKey struct {
 	fixedAt                              string
 	matched                              Matched
 	matchedFrom, matchedIn, matchedRange string
-	matchedThrough                       string
+	matchedThrough, matchedNames         string
 	suppressedBy, statedBy, claimedBy    reference
 	described                            bool
 	moved                                bool
@@ -131,6 +132,7 @@ func (m moving) key() changeKey {
 		k.fixedPackage = m.f.FixedPackage
 		k.matched, k.matchedFrom, k.matchedIn = m.f.Matched, m.f.MatchedFrom, m.f.MatchedIn
 		k.matchedRange, k.matchedThrough = m.f.MatchedRange, m.f.MatchedThrough
+		k.matchedNames = m.f.MatchedNames
 		k.suppressedBy, k.statedBy = referenceOf(m.f.SuppressedBy), referenceOf(m.f.StatedBy)
 		k.claimedBy = referenceOf(m.f.ClaimedBy)
 	}
@@ -178,6 +180,7 @@ func (m moving) update(tx bun.IDB, first, last int) *bun.UpdateQuery {
 			Set(`"matched_in" = ?`, f.MatchedIn).
 			Set(`"matched_range" = ?`, f.MatchedRange).
 			Set(`"matched_through" = ?`, absentIfEmpty(f.MatchedThrough)).
+			Set(`"matched_names" = ?`, absentIfEmpty(f.MatchedNames)).
 			Set(`"suppressed_by" = ?`, f.SuppressedBy).
 			Set(`"stated_by" = ?`, f.StatedBy).
 			Set(`"claimed_by" = ?`, f.ClaimedBy)

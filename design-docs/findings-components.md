@@ -4,7 +4,7 @@ What is kept about a component beyond its identity: who supplied it, its
 license, how a scanner matched it, its declared scope, the addresses a reader
 is offered, and the line saying what it is.
 
-Satisfies REQ-08, REQ-13.
+Satisfies REQ-08, REQ-13, REQ-93.
 
 ## Contents
 
@@ -76,6 +76,9 @@ distribution's package. The method is kept on the finding (REQ-13).
 | Kept on the finding, never the issue | One issue reached through two ecosystems has two answers |
 | One answer per group | Every occurrence of an issue at a component comes from one report line |
 | The source package a match was made through is kept, where every detail of the match was through one source other than the package | A correction by source paths answers on it (`design-docs/triage-source-paths.md`); a CPE match or one on the package's own name is about the package |
+| The other names of the component's product a match was made under are kept, one a line in byte order, and none where the component's own name matched or the match was made another way (REQ-93) | The finding states the name it was matched under, and a correction by name answers on it (`design-docs/triage-names.md`) |
+| A name is a CPE's vendor and product, with the part in front where the two are the component's own, as `o:linux:linux_kernel` | The scanner reads the part, and without it the name reads as the component's own |
+| A finding naming no other name was matched under the component's own, whichever release's scan wrote it | A release matching under no other name matched under that one alone |
 | A scan run records whether it recorded sources, which every run since v0.15.0 does | A finding whose build last applied a run that did not is not known to hold its source, so its match is unknown |
 
 ## Declared dependency scope

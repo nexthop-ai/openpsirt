@@ -55,17 +55,20 @@ A decision a severity bears on also lapses when its issue is rated worse
 ### Merged issues
 
 When a report merges two issues, the live decision with less standing of two at
-one occurrence lapses, in the transaction applying the report, the merge naming
+one occurrence lapses, in the transaction merging them, the merge naming
 its replacement (`design-docs/findings-issues.md` § Merged issues;
-`design-docs/notifications-work.md` § Decision outcomes).
+`design-docs/notifications-work.md` § Decision outcomes). An answer the merge
+withdraws lapses first, and takes no decision out of force.
 
 ### A source answer withdrawn
 
-An answer of a correction by source paths lapses when it is withdrawn: the
-issue's record no longer bears it out, a scan matches the issue on the package
-itself, or an incident is recorded through the issue
-(`design-docs/triage-source-paths.md` § Withdrawn answers). The proposer is
-told which.
+An answer of a correction by source paths or by name lapses when it is
+withdrawn: the issue's record no longer bears it out, for one by source paths;
+the issue is no longer matched only the way the correction names; or an incident
+stands through the issue
+(`design-docs/triage-source-paths.md` § Withdrawn answers,
+`design-docs/triage-names.md` § Standing and ending). The proposer is told
+which.
 
 ### Stopped standing
 
@@ -83,7 +86,7 @@ reason and no second approver.
 |---|---|
 | Nobody agreed to the previous decision | Asked of its agreements, never its state, since a proposed decision lapses too |
 | A severity risen since, on a decision it bears on | The agreement was about the lower risk |
-| An answer of a correction by source paths that was withdrawn | The agreement was not given over what withdrew it |
+| An answer of a correction by source paths or by name that was withdrawn | The agreement was not given over what withdrew it |
 
 | Decision | A risen severity bears on it | Reason |
 |---|---|---|
@@ -128,7 +131,7 @@ was made at.
 | The proposer's act alone | An approver doing it sits on both sides |
 | Any row escalating sends the whole act back (REQ-28) | An approver works at the proposer's unit |
 | The carried agreement is one row, effective on all rows together | |
-| A row replaced by a later decision of another made at its occurrence after it stopped standing is not re-made; an earlier sibling at another version replaces nothing, nor do rows of one decision, except a correction by source paths answering the occurrence again (`design-docs/triage-source-paths.md` § Withdrawn answers) | The later one is what the occurrence last said |
+| A row replaced by a later decision of another made at its occurrence after it stopped standing is not re-made; an earlier sibling at another version replaces nothing, nor do rows of one decision, except a correction by source paths or by name answering the occurrence again (`design-docs/triage-source-paths.md` § Withdrawn answers) | The later one is what the occurrence last said |
 | A row whose versions are still open is re-made at them alone | It lapsed for a rating, its code unmoved |
 | A row filed under an issue that merged into another is re-made at the findings the other holds, filed under it | A merge moves the findings and leaves the decision filed where it was made |
 | A re-made row keeps the visibility of the row it re-makes; rows leading to one occurrence and versions are re-made once, undisclosed where any of them was | Re-affirming is not an occasion to change who may see it. Rows under two names that merged lead to one finding |
@@ -136,7 +139,7 @@ was made at.
 
 Lapsed decisions are reached by the findings list's `lapsed` state and the
 queue's To reaffirm tab, the reader's own. Neither lists nor offers a decision
-with a withdrawn row, nor a correction by source paths that was withdrawn, nor a
+with a withdrawn row, nor a correction by source paths or by name that was withdrawn, nor a
 row at a code finding past its end of life, nor a decision with no other row (`design-docs/analysis-triage.md` § End of life).
 
 ## Re-affirmation across decisions

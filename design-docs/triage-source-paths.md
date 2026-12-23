@@ -28,7 +28,7 @@ for every issue the kernel collects; of 20,372 CVE records listing files on
 | Part | Rule |
 |---|---|
 | Product | One; it answers in that product's builds only |
-| Package | Matched by the name the component is identified by, without regard to capitals, held in lower case |
+| Package | Named as a finding shows it, without regard to capitals, and held by its identifying name in lower case (`design-docs/data-model-components.md` § The identifying name), so a name holding its own version answers at every version; a name several packages of different identifying names are shown under answers nothing |
 | Source | Matched as the scanner records it, in lower case; differs from the package |
 | Paths | One to 64, each at most 1,024 bytes, relative to the source's root; leading and trailing slashes, `.` segments and repeated slashes are removed; the root, a path leaving it and a path holding a control character are refused; held in byte order, one a line |
 | Reason | One of the two saying something is not there |
@@ -96,14 +96,21 @@ published after the agreement is answered on the first scan that reports it.
 
 ## Withdrawn answers
 
-An answer stands only while what it rests on holds. On each scan's pass, and
-when an incident is recorded, an answer is withdrawn for one of three reasons.
+An answer stands only while what it rests on holds. It is withdrawn for one of
+three reasons.
 
 | Reason | Withdrawn when |
 |---|---|
 | Record | The issue's record now lists a file under the paths, or lists no files |
 | Match | An open finding of the issue at the occurrence, in any build of the product, is matched on the package's own name, a CPE or another source, as the last run its build applied recorded it |
-| Incident | An incident is recorded through the issue in the product |
+| Incident | An incident stands through the issue in the product |
+
+| Moment | Asked about |
+|---|---|
+| A scan's pass, a transaction of its own after the scan's findings are applied | Incident, then record, then match, over every live answer in the build's product |
+| Two issues merging, in the transaction merging them, once every finding it writes is written: a scan applied, a replaced inventory checked, or an issue filed for a check | Incident, then match, over every answer about the issue kept, in every product |
+| A recorded flaw made to affect another build, in the transaction adding it | Match, over every answer about the flaw's issue |
+| An incident recorded, in its transaction | Incident |
 
 | Rule | Reason |
 |---|---|
@@ -112,7 +119,19 @@ when an incident is recorded, an answer is withdrawn for one of three reasons.
 | A list read as none, past a bound or leaving the root, withdraws it the same way | It is the same answer as a record listing none (`design-docs/ingest-scanner.md` § Program files) |
 | A record whose files changed and all still lie outside leaves the answer | The rule still holds of it |
 | A match on the package itself withdraws the answer | The match is then a claim about the package, which the correction does not answer |
+| A flaw recorded by hand is a match on the package itself, for a correction by source paths and one by name alike | A person said the package has the issue |
+| It is one whatever the last run its build applied recorded | No run reads a recorded flaw |
+| A merge or an added build withdraws the answer with the rows that contradict it, for a correction by source paths and one by name alike | No document is generated between the two. 100 merges in one scan, withdrawing 3,000 of 84,000 answers, add 0.2 to 1.0 s to it on the four engines |
+| A scan whose report merges two issues judges its own build by what it reports, never by the rows it replaces | The rows are closed or rewritten in the same transaction; judged by them, an answer is withdrawn that no finding contradicts |
+| A merge bringing a standing incident onto an answered issue withdraws the answer in the incident's product alone, however the issue is matched | The incident stands through the issue kept, as if recorded through it |
+| Either restamps every correction whose package holds the issue matched otherwise, and a merge every correction in a product an incident stands in through the issue, an answer withdrawn or not (`design-docs/database-transactions.md` § Reads a write depends on) | A pass or an approval beside it reads neither what it wrote nor that it withdrew nothing |
+| An incident is asked about by the issue an answer is read as, never the name it is filed under | A merge moves the incident to the issue kept, and the answer keeps its name |
+| Recording an incident restamps every correction standing in the product, an answer withdrawn or not | A pass or an approval beside it reads no incident |
+| Approval leaves out an answer whose issue is matched otherwise or has a standing incident, which waits until the next pass withdraws it; with none left the approval is refused, saying the next scan withdraws them for one of the two | A correction proposed or revised beside either event is agreed to before any pass; naming which would tell of a finding the approver need not read |
+| Re-affirming a lapsed answer whose issue is matched otherwise or has a standing incident waits for a second person | The agreement was given over the match the correction names |
+| The reason, the notice and the history say the issue is matched another way, and never name the finding, its build or whether a person recorded it | The finding can be undisclosed, and the proposer need not read undisclosed work |
 | A finding holding no source withdraws nothing where the last run its build applied did not record sources | Its match was never read; withdrawing on it hides nothing and loses every answer a build not yet scanned again holds |
+| Whoever proposed an answer a scan, a replaced inventory's check or an issue filed for one withdrew is told once, after the transaction commits | An attempt rolled back withdrew nothing |
 | The row lapses: the finding is open for a person, the proposer is told why, and the decision is in their To reaffirm with that reason | Lapsing is how a decision that stopped holding is handed back |
 | Re-affirming a withdrawn answer waits for a second person | The agreement was not given over what withdrew it, and the decision re-made is one no pass re-checks |
 | The answer keeps the files it was answered on, and records when it was withdrawn, why, and the files the record then listed | Fixed at that moment, since the record can move again |
@@ -126,7 +145,7 @@ when an incident is recorded, an answer is withdrawn for one of three reasons.
 | Surface | Carries |
 |---|---|
 | A finding's evidence | The source it was matched through and the files its record lists |
-| The decision | The package, source and paths |
+| The decision | The package, with `*` where its name holds its own version, the source and the paths |
 | A decision occurrence | The files it was answered on; where it was withdrawn, why, and the files the record then listed |
 | To reaffirm | What withdrew the answer, beside a version move and a worse rating |
 | The review queue | The package, paths and source, and the issues it answers; titled by the package and source, opening the decision |

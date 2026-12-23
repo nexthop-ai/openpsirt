@@ -31,7 +31,7 @@ type ReceiptBody struct {
 	Failure string `json:"failure,omitempty" doc:"The reason it could not be used, where it could not"`
 	// Caution qualifies the answer rather than saying there is none, so it is
 	// reported beside a scan that succeeded rather than instead of one.
-	Caution string `json:"caution,omitempty" doc:"The scanner's own words while still succeeding — a qualification on what it found rather than a failure. Usually empty: the scan runs over an inventory written from what is held here, so most of what a scanner would warn about a producer's document it has no grounds to say about ours"`
+	Caution string `json:"caution,omitempty" doc:"A qualification on what was found rather than a failure: how many other names of its components' products were left out, where the inventory holds more than one scan matches, then the scanner's own words while succeeding. Usually empty"`
 	// Opened is what the run covering this upload changed, counted as
 	// issues at components rather than as occurrences. Absent where no run has
 	// covered it yet, and absent on an upload whose run was already
@@ -84,6 +84,7 @@ type ReceiptBody struct {
 type CheckedBody struct {
 	RunID      int64  `json:"run_id" doc:"The run that checked it"`
 	At         string `json:"at" doc:"When the check finished"`
+	Caution    string `json:"caution,omitempty" doc:"A qualification on what the check found, as on a scan"`
 	FoundAfter *int   `json:"found_after_fixed,omitempty" doc:"Findings the check recorded, each published after the inventory was last scanned and gone from its replacement, so recorded closed. Absent where you may read none of its findings"`
 }
 
@@ -245,7 +246,8 @@ func registerReceipts(api huma.API, in core.Deps) {
 			// pipeline key is one — is told nothing about what a run changed,
 			// which is not the same as being told it changed nothing.
 			if r.Checked != nil && r.Checked.FinishedAt != nil {
-				body.Checked = &CheckedBody{RunID: r.Checked.ID, At: core.Stamp(*r.Checked.FinishedAt)}
+				body.Checked = &CheckedBody{RunID: r.Checked.ID, At: core.Stamp(*r.Checked.FinishedAt),
+					Caution: r.Checked.Caution}
 				if change, counted := changed[r.Checked.ID]; counted {
 					found := change.Opened
 					body.Checked.FoundAfter = &found

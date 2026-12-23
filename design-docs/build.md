@@ -71,6 +71,7 @@ Satisfies REQ-43, REQ-61, REQ-62, REQ-63, REQ-75.
 | `internal/signing/` | Signing with the operator's key. See `design-docs/publishing.md` |
 | `internal/supplier/` | Supplier advisories read on a schedule. See `design-docs/ingest-suppliers.md` |
 | `internal/upstream/` | Trusted upstreams and their VEX pass. See `design-docs/upstream.md` |
+| `internal/cpename/` | The names one product is filed under in the National Vulnerability Database, compiled in. See `design-docs/ingest-scanner.md` § Other names of a product |
 | `internal/cverecord/` | The CVE record snapshot. See `design-docs/findings-closure.md` § CVE record ranges and `design-docs/ingest-scanner.md` § CVE records |
 | `internal/distrorecord/` | A distribution's record of an issue at one of its packages, read from the scanner's database. See `design-docs/findings-installed.md` § Distribution records |
 | `internal/distrorecord/distrotest/` | A scanner database holding a few distribution records, for tests in any package |
@@ -153,6 +154,7 @@ tools (REQ-75). The Go package pattern is `go list` minus `node_modules`, never
 | `make check-engines` | All four engines ran as claimed, and the reserved-word list matches them. Which engines each test must have reached is read from the application's enumeration of engines, never a list in the makefile |
 | `make reserved-words` | Rewrites the asked half of the reserved-word list from the engines |
 | `make weakness-names` | Rewrites weakness names and primary parents from the catalog. In no gate, since the catalog is unpinned |
+| `make cpe-names` | Rewrites the names one product is filed under in the National Vulnerability Database (`design-docs/ingest-scanner.md` § Other names of a product). In no gate, since neither source is pinned |
 | `make cppcheck-weaknesses` | Rewrites cppcheck's check-to-weakness table from `cppcheck --errorlist`. In no gate; `CPPCHECK` names the binary |
 | `make clang-checkers` | Fails on each clang C checker the weakness table lacks. Run per clang release; `CLANG` names the binary |
 | `make reserved-current` | The committed reserved-word list against the engines, inside `check-engines` |

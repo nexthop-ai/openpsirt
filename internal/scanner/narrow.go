@@ -6,7 +6,10 @@ package scanner
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 
+	"github.com/nexthop-ai/openpsirt/internal/cpename"
 	"github.com/nexthop-ai/openpsirt/internal/cverecord"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
@@ -20,6 +23,11 @@ import (
 // The component read is the inventory's, not the scanner's account of it: the
 // inventory carries the CPE and the upstream name and version a record is tied
 // by, and the scanner's artifact carries neither.
+//
+// A match under another name of the component's product is read against the
+// record's entries for that name as well as its own, whether or not it was
+// matched under its own too (REQ-93). Read against its own alone, an entry
+// about the name it was matched under is another product's.
 //
 // Where the record names a fix on the component's own branch and the
 // component is upstream's own release, that fix replaces the scanner's. A
@@ -44,7 +52,7 @@ func narrow(snapshot *cverecord.Snapshot, components []graph.Described, reported
 		identifiers := append([]string{r.Issue.Identifier}, r.Issue.Aliases...)
 		listed := snapshot.Files(identifiers)
 		r.RecordRead, r.RecordFiles = listed.Held, listed.Files
-		verdict := snapshot.Decide(identifiers, component)
+		verdict := snapshot.Decide(identifiers, component, underNames(component, r.MatchedUnder)...)
 		if verdict.Narrows() {
 			lines, err := json.Marshal(verdict.Unaffected)
 			if err != nil {
@@ -62,4 +70,19 @@ func narrow(snapshot *cverecord.Snapshot, components []graph.Described, reported
 		}
 	}
 	return nil
+}
+
+// underNames is a component's CPE under each of the names it was matched under.
+func underNames(component graph.Described, names string) []string {
+	if names == "" {
+		return nil
+	}
+	matched := strings.Split(names, "\n")
+	var out []string
+	for _, other := range cpename.Others(component.CPE) {
+		if slices.Contains(matched, other.Name) {
+			out = append(out, other.CPE)
+		}
+	}
+	return out
 }

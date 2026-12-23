@@ -269,8 +269,8 @@ type DecisionOccurrenceDetail struct {
 	ProposedAt     string           `json:"proposed_at" doc:"The moment the decision was made"`
 	AgeDays        int              `json:"age_days" doc:"The age of the decision. An old decision should look like one"`
 	AnsweredOn     []string         `json:"answered_on,omitempty" doc:"The files the issue's CVE record listed when a correction by source paths answered this occurrence, every one outside the paths the package is built from. Absent for any other decision"`
-	Recanted       bool             `json:"recanted,omitempty" doc:"Whether this answer of a correction by source paths was withdrawn. The row has lapsed and the finding is open for a person"`
-	RecantedBy     SourceWithdrawal `json:"recanted_by,omitempty" doc:"What withdrew the answer: a later CVE record listing a file under the paths or no files, a scan matching the issue other than through the source package, or an incident recorded through the issue"`
+	Recanted       bool             `json:"recanted,omitempty" doc:"Whether this answer of a correction by source paths or by name was withdrawn. The row has lapsed and the finding is open for a person"`
+	RecantedBy     SourceWithdrawal `json:"recanted_by,omitempty" doc:"What withdrew the answer: a later CVE record listing a file under the paths or no files, the issue no longer matched only the way the correction names, or an incident recorded through the issue"`
 	RecantedOn     []string         `json:"recanted_on,omitempty" doc:"The files the CVE record listed when it withdrew the answer. Absent where it listed none"`
 }
 

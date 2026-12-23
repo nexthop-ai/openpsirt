@@ -36,6 +36,9 @@ var ErrNotOursToSay = refusal.New(
 type Reset struct {
 	Added  int
 	Closed int
+	// Withdrawn is the answers of standing corrections a build added withdrew.
+	// Whoever proposed each is told.
+	Withdrawn []AnswerWithdrawn
 }
 
 // Affects makes the builds a recorded flaw is filed against exactly these.
@@ -104,7 +107,7 @@ func (s *Store) Affects(ctx context.Context, subject access.Subject,
 	}
 
 	out := &Reset{}
-	err = database.Within(ctx, s.db, func(ctx context.Context, tx bun.IDB) error {
+	owed, err := s.settled(ctx, func(ctx context.Context, tx bun.IDB, owed *settling) error {
 		now := s.now().UTC().Truncate(time.Microsecond)
 		out.Added, out.Closed = 0, 0
 
@@ -248,11 +251,17 @@ func (s *Store) Affects(ctx context.Context, subject access.Subject,
 				out.Closed++
 			}
 		}
+		if opened > 0 {
+			// A correction may still answer this issue where a scanned finding
+			// of it closed, and would cover the build just added.
+			owed.issues = append(owed.issues, vulnerabilityID)
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	out.Withdrawn = owed.withdrawn
 	return out, nil
 }
 

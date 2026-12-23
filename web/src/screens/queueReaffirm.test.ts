@@ -34,12 +34,12 @@ describe("whyLapsed", () => {
       "Rated worse: unrated → critical",
     ]);
   });
-  it("names what withdrew an answer of a correction by source paths", () => {
+  it("names what withdrew an answer of a standing correction", () => {
     expect(
       whyLapsed({ code_moved: false, rated_worse: false, source_withdrawn: "record" }),
     ).toEqual(["Record no longer bears out the paths"]);
     expect(whyLapsed({ code_moved: false, rated_worse: false, source_withdrawn: "match" })).toEqual(
-      ["Matched other than through the source"],
+      ["Matched another way"],
     );
     expect(
       whyLapsed({ code_moved: false, rated_worse: false, source_withdrawn: "incident" }),

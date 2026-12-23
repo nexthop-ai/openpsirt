@@ -13,6 +13,7 @@ import {
   type Decision,
 } from "../api/decisions";
 import { decisionAt, decisionOccurrenceAt, findingOf, issueAt } from "../app/routes";
+import { ruleMark } from "../ui/standing";
 import { notACredential } from "../ui/noautofill";
 import { Failed } from "../ui/Failed";
 import { Markdown } from "../ui/Markdown";
@@ -233,10 +234,10 @@ export function Card({
   // occurrence, and one issue can sit at many.
   const rejecting = issuesIn(decision.outliers?.rows ?? [], aside);
   const draftKey = `send-back:${decision.key}`;
-  // A correction by source paths is one rule over every issue it answers, so
-  // it is read and agreed to the way a bulk act is.
-  const source = decision.kind === "source";
-  const bulk = decision.kind === "bulk" || source;
+  // A standing correction is one rule over every issue it answers, so it is
+  // read and agreed to the way a bulk act is.
+  const rule = decision.source;
+  const bulk = decision.kind === "bulk" || rule !== null;
   const extension = decision.kind === "extension";
   const busy = approveDecision.isPending || rejectDecision.isPending;
   const error = approveDecision.error ?? rejectDecision.error;
@@ -280,7 +281,7 @@ export function Card({
           onChange={(event) => onPick(event.target.checked)}
           aria-label="Select this decision"
         />
-        {bulk && <span className="bulkmark">{source ? "By source paths" : "Bulk decision"}</span>}
+        {bulk && <span className="bulkmark">{rule ? ruleMark(rule) : "Bulk decision"}</span>}
         {f?.severity && <Severity word={f.severity} />}
         {f?.exploited && <Exploited when />}
         {/* The issue opens its finding, which carries everything an approver
@@ -289,7 +290,7 @@ export function Card({
           to={
             f
               ? findingOf(f)
-              : source
+              : rule
                 ? decisionAt(decision.id)
                 : decisionOccurrenceAt(decision.decisionOccurrenceId)
           }
@@ -571,19 +572,25 @@ export function Card({
           </p>
         </div>
       )}
-      {decision.source && (
+      {rule?.by === "name" && (
         <p className="hint" style={{ margin: 0 }}>
-          <span className="id">{decision.source.package}</span> built from{" "}
-          {(decision.source.paths ?? []).map((path, i) => (
+          <span className="id">{rule.package}</span> is not{" "}
+          <span className="id">{rule.source}</span>
+        </p>
+      )}
+      {rule?.by === "source" && (
+        <p className="hint" style={{ margin: 0 }}>
+          <span className="id">{rule.package}</span> built from{" "}
+          {(rule.paths ?? []).map((path, i) => (
             <span key={path}>
               {i > 0 && ", "}
               <span className="id">{path}</span>
             </span>
           ))}{" "}
-          of <span className="id">{decision.source.source}</span>
+          of <span className="id">{rule.source}</span>
         </p>
       )}
-      {bulk && !source && !decision.outliers && (
+      {bulk && !rule && !decision.outliers && (
         <p className="hint" style={{ margin: 0 }}>
           One decision over {decision.issues.toLocaleString()} issues, read once and approved once.
         </p>
@@ -633,7 +640,7 @@ export function Card({
               scan, and an approval covers the later ones too, so a count on the
               button reads as a fixed batch. */}
           <button type="button" className="btn" disabled={busy} onClick={doApprove}>
-            {source
+            {rule
               ? "Approve the rule"
               : bulk && aside.size > 0
                 ? `Approve ${(decision.issues - rejecting).toLocaleString()}, reject ${rejecting}`
@@ -642,9 +649,9 @@ export function Card({
                   : "Approve"}
           </button>
           <button type="button" className="btn ghost" onClick={() => setAsking(true)}>
-            {source ? "Reject the rule" : bulk ? "Reject all" : "Reject"}
+            {rule ? "Reject the rule" : bulk ? "Reject all" : "Reject"}
           </button>
-          {source ? (
+          {rule ? (
             <span
               className="consequence"
               title="Approved, it answers later issues with no second look, until it is withdrawn"

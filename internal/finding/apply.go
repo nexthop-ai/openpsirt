@@ -54,7 +54,7 @@ type at struct {
 func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Reported) (Applied, error) {
 	var applied Applied
 
-	err := database.Within(ctx, s.db, func(ctx context.Context, tx bun.IDB) error {
+	owed, err := s.settled(ctx, func(ctx context.Context, tx bun.IDB, owed *settling) error {
 		// A retry re-runs this against a database that has moved, and what an
 		// attempt that rolled back counted is not what was applied.
 		applied = Applied{}
@@ -71,7 +71,7 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 			return fmt.Errorf("take the build: %w", err)
 		}
 
-		run, err := s.readRun(ctx, tx, buildID, runID, reported, graph.Now)
+		run, err := s.readRun(ctx, tx, owed, buildID, runID, reported, graph.Now)
 		if err != nil {
 			return err
 		}
@@ -104,7 +104,6 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 			ClaimsReachingNothing: run.claimsReachingNothing,
 			Unplaced:              want.unplaced,
 			Merged:                len(run.interned.absorbed),
-			Displaced:             run.interned.displaced,
 		}
 		if wrote.opened > 0 {
 			if err := Arrived(ctx, tx, s.sweeps, run.productID); err != nil {
@@ -112,7 +111,7 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 			}
 		}
 
-		// Last, and over every build rather than this one. Three of the four
+		// After the rest, and over every build rather than this one. Three of the four
 		// signals the order is worked out from are properties of the issue,
 		// so a report raising one here leaves every open finding of it in
 		// every build nothing rescanned carrying a number worked out from a
@@ -126,6 +125,7 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 		// no scan was going to touch.
 		return Reranked(ctx, tx, run.interned.Moved(), run.startedAt, buildID)
 	})
+	applied.Displaced, applied.Withdrawn = owed.displaced, owed.withdrawn
 	return applied, err
 }
 
@@ -163,7 +163,7 @@ type applyRun struct {
 
 // readRun reads what applying a scan works from, inside the transaction that
 // writes, with the build's inventory as it stood at a moment.
-func (s *Store) readRun(ctx context.Context, tx bun.IDB, buildID, runID int64,
+func (s *Store) readRun(ctx context.Context, tx bun.IDB, owed *settling, buildID, runID int64,
 	reported []Reported, at graph.Moment) (*applyRun, error) {
 
 	run := &applyRun{buildID: buildID, runID: runID}
@@ -171,8 +171,7 @@ func (s *Store) readRun(ctx context.Context, tx bun.IDB, buildID, runID int64,
 	for _, r := range reported {
 		issues = append(issues, r.Issue)
 	}
-	run.interned = NewVulnerabilities(tx)
-	run.interned.run = runID
+	run.interned = owed.vulnerabilities(tx, runID)
 	vulnerabilities, err := run.interned.Intern(ctx, issues)
 	if err != nil {
 		return nil, err
@@ -374,7 +373,7 @@ func (run *applyRun) wanted(ctx context.Context, reported []Reported) (wantedSet
 	// Every name each issue was reported under, which is what a
 	// distribution's record of it is asked by.
 	names := map[int64][]string{}
-	for _, r := range reported {
+	for _, r := range oneReportEach(reported, run.vulnerabilities) {
 		component, held := run.present.byIdentity[r.Component.Identity()]
 		if !held {
 			// Reported against something this variant does not contain. It has
@@ -440,12 +439,12 @@ func (run *applyRun) wanted(ctx context.Context, reported []Reported) (wantedSet
 				FixState:           r.FixState, FixedIn: r.FixedIn, FixedAt: r.FixedAt,
 				Matched: r.Matched, MatchedFrom: r.MatchedFrom,
 				MatchedIn: r.MatchedIn, MatchedRange: r.MatchedRange,
-				MatchedThrough: r.MatchedThrough,
-				SuppressedBy:   covering,
-				StatedBy:       answeredBy,
-				ClaimedBy:      claimedBy,
-				OpenedAt:       run.startedAt,
-				OpenedRunID:    &run.runID,
+				MatchedThrough: r.MatchedThrough, MatchedNames: r.MatchedNames,
+				SuppressedBy: covering,
+				StatedBy:     answeredBy,
+				ClaimedBy:    claimedBy,
+				OpenedAt:     run.startedAt,
+				OpenedRunID:  &run.runID,
 			}
 			rated := run.ratings[vulnerabilityID]
 			ranked := Ranked{
@@ -1240,6 +1239,7 @@ func same(held heldFinding, found Finding) bool {
 		held.MatchedIn == found.MatchedIn &&
 		held.MatchedRange == found.MatchedRange &&
 		held.MatchedThrough == found.MatchedThrough &&
+		held.MatchedNames == found.MatchedNames &&
 		equalRef(held.SuppressedBy, found.SuppressedBy) &&
 		equalRef(held.StatedBy, found.StatedBy) &&
 		equalRef(held.ClaimedBy, found.ClaimedBy)

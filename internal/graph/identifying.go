@@ -73,6 +73,12 @@ func IdentifyingExpr(alias string) string {
 	return `COALESCE("` + alias + `"."identifying_folded", "` + alias + `"."name_folded")`
 }
 
+// IdentifyingShown is an identifying name as a person reads it, with a star
+// where the name held its own version. The mark itself is not printable.
+func IdentifyingShown(identifying string) string {
+	return strings.ReplaceAll(identifying, versionMark, "*")
+}
+
 // StoredIdentifying is what a component row stores as its identifying
 // name folded: empty where the name holds no version of its own.
 func StoredIdentifying(name, version, purl string) string {

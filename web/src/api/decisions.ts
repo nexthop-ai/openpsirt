@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Body } from "./client";
 import { unwrap } from "./queries";
+import { ruleTitle, standingRule, type StandingRule } from "../ui/standing";
 
 // The review queue at the grain of a decision: one proposer's action, however
 // many occurrences it covers. The row carries the decision, what it wrote, how
@@ -53,22 +54,22 @@ export type Decision = {
   // The decision's subject, for the approver's card: the issue, the component
   // and version, how bad, where it sits, and where to open it.
   finding: FindingRef | null;
-  // What a correction by source paths names, which its approver agrees to.
-  source: QueueRow["source"] | null;
+  // What a standing correction covers, which its approver agrees to.
+  source: StandingRule | null;
 };
 
 export function decisionOf(row: QueueRow): Decision {
-  // A correction by source paths is stored against one issue it answers, and
-  // that issue is not what was proposed: the card names the rule, opens the
+  // A standing correction is stored against one issue it answers, and that
+  // issue is not what was proposed: the card names the rule, opens the
   // decision, and carries nothing read from the one occurrence.
-  const rule = row.decision.kind === "source" ? (row.source ?? null) : null;
+  const rule = standingRule(row.decision.kind, row.source);
   return {
     key: `decision:${row.decision.id}`,
     id: row.decision.id,
     decisionOccurrenceId: row.decision_occurrence.id ?? 0,
     kind: row.decision.kind,
     derivedFrom: row.decision.derived_from ?? null,
-    title: rule ? `${rule.package} through ${rule.source}` : (row.occurrence.vulnerability ?? ""),
+    title: rule ? ruleTitle(rule) : (row.occurrence.vulnerability ?? ""),
     product: row.occurrence.product_name || row.occurrence.product || "",
     outcome: row.decision_occurrence.outcome ?? "",
     justification: row.decision_occurrence.justification ?? "",
@@ -94,7 +95,7 @@ export function decisionOf(row: QueueRow): Decision {
     outliers: row.outliers ?? null,
     counter: rule ? null : (row.counter ?? null),
     finding: rule ? null : (row.finding ?? null),
-    source: row.source ?? null,
+    source: rule,
   };
 }
 

@@ -1493,3 +1493,13 @@ the upgrades before it.
 10. Deploy this release.
 
 A database v0.16.0 or a later release built needs none of this.
+
+### From v0.18.0
+
+A component is matched under every name its product has in the National
+Vulnerability Database, where v0.18.0 matched it under the one its CPE states.
+The first scan of each build after the upgrade reports the issues filed only
+under another name, such as those of curl filed under libcurl. A finding says
+which other name matched it. Where that name is a different product's, Different
+product on the finding screen turns it off for the component across the product,
+once a second person agrees.

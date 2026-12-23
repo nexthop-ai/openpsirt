@@ -115,18 +115,22 @@ func registerMyDecisionsExport(api huma.API, in core.Deps) {
 	})
 }
 
-// sourceColumn names the rule a correction by source paths is, as
-// "linux-perf through linux: tools/lib, tools/perf", and is empty for any
+// sourceColumn names the rule a standing correction is, as "linux-perf through
+// linux: tools/lib, tools/perf" for one by source paths and "openssh-client
+// matched as vendor:server" for one by name, and is empty for any
 // other decision. A row naming such a rule leaves the issue, build and
 // component blank: they are the one occurrence it is stored against, which is
 // one of many issues it answers.
 func sourceColumn(ctx context.Context, store *triage.Store, decision triage.Decision) (string, error) {
-	if decision.Kind != triage.SourceDecision {
+	if !decision.Kind.Standing() {
 		return "", nil
 	}
 	rule, err := store.SourceOf(ctx, decision.ID)
 	if err != nil || rule == nil {
 		return "", err
 	}
-	return rule.Package + " through " + rule.Source + ": " + strings.Join(rule.PathList(), ", "), nil
+	if rule.Kind == triage.NameDecision {
+		return rule.PackageShown() + " matched as " + rule.Source, nil
+	}
+	return rule.PackageShown() + " through " + rule.Source + ": " + strings.Join(rule.PathList(), ", "), nil
 }

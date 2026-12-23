@@ -140,6 +140,7 @@ each version is a row of its own, and the identifying name is what joins them.
 | The name shown is the one the build states, the later where two differ | |
 | A claim matches a name as written, its release included | A statement that one release is unaffected says nothing of the next, which REQ-25 asks again |
 | A typed name, an assignment rule and the fold read the name as stated | They find what a person typed, and are not identity |
+| A correction by source paths or by name takes the name as stated, holds the identifying one, and shows `*` where the release stood | It answers at every version (`design-docs/triage-names.md` § The name rule) |
 
 | Ecosystem | Release |
 |---|---|

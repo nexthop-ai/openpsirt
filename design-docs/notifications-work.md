@@ -44,9 +44,9 @@ are separate.
 |---|---|
 | One per person per sweep, counting their rows, gathered over every bounded batch | One a decision is a channel nobody reads |
 | A sweep failing part way still tells | Earlier batches are committed |
-| Says why: the code moved, the issue was rated worse, or an answer of a correction by source paths was withdrawn by the issue's record, a match on the package itself or an incident | They ask different things (`design-docs/triage-lapse.md` § Lapse marking) |
+| Says why: the code moved, the issue was rated worse, or an answer of a correction by source paths or by name was withdrawn by the issue's record, a match another way than the correction names or an incident | They ask different things (`design-docs/triage-lapse.md` § Lapse marking) |
 | Links to the review queue's To reaffirm tab | The work is every lapsed decision |
-| Sent by the scan's sweep and by a rating put in or out of force here | |
+| Sent by the scan's sweep, by a rating put in or out of force here, and by what withdraws an answer: a merge a scan or a replaced inventory's check makes, an incident recorded, a recorded flaw given another build | |
 
 A merge keeps one of two answers in a product and ends the other, and nobody
 chooses which (`design-docs/findings-issues.md` § Merged issues), so the
@@ -57,7 +57,7 @@ product's triagers are told, never whoever merged.
 | Only where the two differ: another outcome, rating or date of attack | Two that agree collapse to one |
 | To everybody who triages the product: privately where either decision is private, and for a rating claim or incident unless a finding of the issue there is disclosed | It names both issues, so it is as private as the more private |
 | Names both issues and the product, linking to the standing decision, or for the other two to the issue | |
-| Sent by the merging scan once applied, to each person in turn | One person not told leaves the rest told |
+| Sent by the merging scan or replaced inventory's check once applied, to each person in turn | One person not told leaves the rest told |
 
 ## Code finding notices
 

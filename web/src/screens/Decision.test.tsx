@@ -148,6 +148,34 @@ describe("a correction by source paths on its own page", () => {
     expect(heading).toContain("linux-perf through linux");
     expect(heading).not.toContain("CVE-2026-64066");
   });
+
+  it("is headed by the name where it is a correction by name", async () => {
+    serve((path) => {
+      if (path === "/v1/session/me") return { data: ANA };
+      if (path === "/v1/decisions/{id}") {
+        return {
+          data: {
+            decision: { id: 2, kind: "name", proposed_by: "ana" },
+            occurrence: { product: "sonic", vulnerability: "CVE-2026-64066" },
+            argument: { outcome: "mismatched" },
+            source: { package: "curl", source: "haxx:libcurl", paths: [] },
+            happened: "waiting",
+            issues: 1,
+            occurrences: 1,
+            age_days: 1,
+          },
+        };
+      }
+      return { data: { items: [], total: 0 } };
+    });
+    mount.render(screen(<Decision who={ANA} />, "/decisions/2", "/decisions/:id", client()));
+    await settle();
+    const heading = mount.host().querySelector("h2")?.textContent ?? "";
+    expect(heading).toContain("curl as haxx:libcurl");
+    expect(heading).not.toContain("CVE-2026-64066");
+    expect(mount.host().textContent).toContain("matched under this name alone");
+    expect(mount.host().textContent).not.toContain("Built from");
+  });
 });
 
 describe("the answer a second person gives", () => {

@@ -65,7 +65,7 @@ describe("a match made through a source package", () => {
       "tools/perf\n\n tools/lib \n",
     );
     change(
-      mount.host().querySelector<HTMLTextAreaElement>("#sourcereasoning"),
+      mount.host().querySelector<HTMLTextAreaElement>("#correctionreasoning"),
       "Built from tools/.",
     );
     await press("Propose");

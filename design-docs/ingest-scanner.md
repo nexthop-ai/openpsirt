@@ -3,11 +3,12 @@
 The scanner as a subprocess: what it is given, what its report may hold, the
 ratings and evidence kept from it, and the offline data it reads.
 
-Satisfies REQ-12, REQ-13, REQ-31, REQ-69.
+Satisfies REQ-12, REQ-13, REQ-31, REQ-69, REQ-93.
 
 ## Contents
 
 - [Scanner environment](#scanner-environment)
+- [Other names of a product](#other-names-of-a-product)
 - [Scanner output](#scanner-output)
 - [Ratings a report carries](#ratings-a-report-carries)
 - [Scanner warnings](#scanner-warnings)
@@ -26,6 +27,64 @@ Satisfies REQ-12, REQ-13, REQ-31, REQ-69.
 
 Nothing else is given: this deployment's settings hold the database password,
 sign-in secrets, mail password and object store keys.
+
+## Other names of a product
+
+The National Vulnerability Database files one product under several names, each
+a CPE's part, vendor and product. A component matched under one of them is also
+matched under every other, with nothing to configure (REQ-93).
+
+| Two names are one product where | Read from |
+|---|---|
+| One source repository has both | purl2cpe, which records the package identifiers behind each name; an identifier on GitHub, GitLab, Bitbucket, Gitee or SourceForge names a repository |
+| One replaced the other, in either direction | The database's CPE dictionary, by its deprecated entries, where half or more of the replaced name's entries are deprecated |
+
+| Rule | Reason |
+|---|---|
+| The list is compiled in, written by `make cpe-names`, and heads itself with the purl2cpe commit and the dictionary's date | Matching asks nothing of the network, and an air-gapped deployment holds the same list |
+| Two names each joined to a third are not joined to one another | A chain says nothing about its ends: `linux:kernel` and `kernel:linux_kernel` each stand beside `linux:linux_kernel` on a line of their own |
+| A name with fewer than half its entries deprecated is not joined to what replaced them | The dictionary replaces entry by entry, and corrects an entry filed under the wrong name the same way: 11 of `pcre:pcre`'s 91 are deprecated for `pcre:pcre2`, another product, and 414 of `mysql:mysql`'s 415, which is `oracle:mysql` renamed |
+| Names differing in the part alone are two names | The scanner reads the part: `a:linux:linux_kernel` matches nothing filed under `o:linux:linux_kernel` |
+| The scanner's inventory holds the component once more under each other name, differing in its CPE and its reference alone | A component carries one CPE; two entries of one package identifier with different references are matched apart, and the match states the reference |
+| The version and every later field of the CPE are the component's own | |
+| A CPE of any part, `*`, has the names its vendor and product have under every part, its own vendor and product left out | OpenEmbedded writes every CPE so, and the scanner matches one under each part |
+| A component whose package type is matched by advisory alone is written once | Its matcher reads no CPE |
+| A match on a copy counts only where every detail compared the CPE | The copy carries the component's package too, and the component's own entry reports a match on that |
+| An issue matched under the component's own name is one report, naming no other name | The other names add nothing to it |
+| The issue's CVE record is read under every name the issue was matched by, the component's own or not | A record can exclude a version of curl and affect that version of libcurl; read under one name alone it closes a finding that stands |
+| Two reports sharing no identifier are one where this deployment holds both as one issue: the one under the component's own name is kept, two under other names are one naming both, and a record's exclusion stands only where every one has it | An earlier scan may have recorded one identifier as an alias of the other |
+| An issue matched only under other names is one report naming each, in byte order, with the evidence of the first by name, then by fix and range; two matches are one issue where they share an identifier | A rescan says the same thing whatever order the scanner reported in |
+
+One inventory is written with 5,000 other names at most. A switch image of
+6,940 components has 4, and a Wolfi image of 119 has 20, the most of any fixture.
+
+| Rule | Reason |
+|---|---|
+| Every component is written under its own name, whatever the bound | Its own name is what a scan without other names would match |
+| A component's other names are written all or not at all, the components with the fewest first, ties by name, version and identity | A few hardware components sharing hundreds of names each leave every other component whole, and a rescan writes the same ones |
+| A name that does not fit is counted and never written out | 100,000 components naming `h:intel:core_i7` hold 4.4 GB of names written out, and 124 MB counted |
+| Past it the run says how many components were matched under their own name only and how many names were left out, on the run and on the upload's receipt | A person is told what was not looked for |
+| The check of a replaced inventory is held to the same bound, and says so on the replaced upload's receipt | It scans two inventories at once |
+
+| Inventory | Other names | Scanner time | Scanner memory |
+|---|---|---|---|
+| 2,000 components with no other name | 0 | 1.9 s | 85 MB |
+| The same, with 21 naming `h:intel:core_i7`, which has 233 others | 4,893 | 35 s | 644 MB |
+| The same, with 42 naming it | 9,786 | 58 s | 1,331 MB |
+
+Issues matched for one component by its CPE, against the scanner's database of
+2026-12-08:
+
+| Component | Under its own name | Added by the others |
+|---|---|---|
+| curl 7.60.0 | 69 | 14 |
+| edk2 202302 | 21 | 10 |
+| 7-zip 22.01 | 21 | 1 |
+| linux 6.6.1 | 10,695 | 0 |
+
+Names are kept on the finding (`design-docs/findings-components.md` § Match
+methods). One that is another product's is turned off by a correction
+(`design-docs/triage-names.md`).
 
 ## Scanner output
 
@@ -77,7 +136,8 @@ differs from the publisher's wherever exploitation was claimed.
 ## Scanner warnings
 
 Warnings are recorded on the run, apart from any failure, and travel with the
-receipt. None is captured: the scanner reads an inventory written here from the
+receipt, after what the run says of its own inventory (§ Other names of a
+product). The scanner gives none: it reads an inventory written here from the
 components held (name, version, package identifier, CPE), so it lacks what it
 warns about. Given the producer's document it warns that Go binaries carry no
 symbols; given ours it says nothing, with the same findings.
@@ -161,5 +221,11 @@ source paths (`design-docs/triage-source-paths.md`).
 
 | Limit | Detail |
 |---|---|
+| Names one product has under two repositories, with no replacement recorded, are not joined | Nothing published says so; `samba:rsync` and `rsync:rsync` are such a pair, and `python:python` and `python_software_foundation:python` another |
+| A name the dictionary has moved in part, with fewer than half its entries deprecated, is not joined to its successor | Nothing tells the move from a correction; `atlassian:jira` and `atlassian:jira_server` are such a pair |
+| The matches of every copy count toward the report's size, and a report past it fails the run (§ Scanner output) | One component on `a:linux:linux_kernel` at 6.6.1 gets 10,695 matches and 38 MB from its `o:` copy, so about seven pass the default; `OPENPSIRT_SCANNER_MAX_OUTPUT` raises it |
+| An inventory past the bound on other names misses the issues filed only under those left out, and a finding an earlier scan opened under one closes | The run says how many names were left out, never which findings |
+| A name filed since the list was written is not matched under until a release carries a newer list | |
+| Some names joined are different products' | A repository can hold several products, and purl2cpe can record the wrong one; a correction by name answers it |
 | A day's 622 MB archive is downloaded to keep half a megabyte | The hourly change files are not read; the scanner's own data is a day behind |
 | Behind a proxy, no CVE records are fetched | The guarded client dials directly; such a deployment imports |
