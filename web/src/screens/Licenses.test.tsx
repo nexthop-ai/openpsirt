@@ -265,7 +265,10 @@ describe("the licenses of a build", () => {
       limit: 100,
     };
     expect(asked("component-license-groups").at(-1)).toEqual(others);
-    change(mount.host().querySelector<HTMLInputElement>('input[type="search"]'), "no spdx");
+    change(
+      mount.host().querySelector<HTMLInputElement>('[aria-label="Search SPDX license"]'),
+      "no spdx",
+    );
     await settle();
     expect(asked("component-license-groups").at(-1)).toEqual({ ...others, search: "no spdx" });
   });

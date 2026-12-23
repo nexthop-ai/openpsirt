@@ -171,7 +171,7 @@ export function LicensePicker({
             {...notACredential}
             type="search"
             autoFocus
-            aria-label={`Search ${label.toLowerCase()}`}
+            aria-label={`Search ${label.replace(/^[A-Z](?=[a-z])/, (first) => first.toLowerCase())}`}
             placeholder="Search"
             value={typed}
             maxLength={191}
