@@ -33,11 +33,40 @@ func TestAProductFiledUnderSeveralNamesIsFoundUnderEach(t *testing.T) {
 	}
 }
 
+// OpenEmbedded writes every CPE with any part, and the scanner matches one under
+// each. Its own vendor and product under a part is no other name.
+func TestACPENamingNoPartHasItsProductsNamesUnderEach(t *testing.T) {
+	for _, c := range []struct{ from, to, never string }{
+		{"cpe:2.3:*:haxx:curl:7.60.0:*:*:*:*:*:*:*", "a:haxx:libcurl", "a:haxx:curl"},
+		{"cpe:2.3:*:linux:linux_kernel:6.6:*:*:*:*:*:*:*", "o:kernel:linux_kernel", "o:linux:linux_kernel"},
+		{"cpe:2.3:*:intel:core_i3:-:*:*:*:*:*:*:*", "h:intel:core_i3-530", "h:intel:core_i3"},
+		// Filed under two parts, each joined to one name.
+		{"cpe:2.3:*:amazon:freertos:10.0:*:*:*:*:*:*:*", "a:amazon:freertos-plus-tcp", "o:amazon:freertos"},
+	} {
+		seen := map[string]int{}
+		for _, other := range cpename.Others(c.from) {
+			key, _ := cpename.Key(other.CPE)
+			seen[key]++
+			if seen[key] > 1 {
+				t.Errorf("%s is found under %s twice", c.from, key)
+			}
+		}
+		if seen[c.to] == 0 || seen[c.never] != 0 {
+			t.Errorf("%s is found under %v, want %s among them and never %s", c.from, seen, c.to, c.never)
+		}
+	}
+	for _, part := range []string{"*", "-", ""} {
+		if name, ok := cpename.Key("cpe:2.3:" + part + ":haxx:curl:7.60.0"); ok {
+			t.Errorf("a CPE of part %q reads as the one name %s", part, name)
+		}
+	}
+}
+
 func TestANameWithNoOtherIsFoundUnderNone(t *testing.T) {
 	for _, cpe := range []string{
 		"", "curl", "cpe:2.3:a", "cpe:2.3:a:nobody:has_filed_this:1.0:*:*:*:*:*:*:*",
 		"cpe:2.3:a:*:curl:1.0:*:*:*:*:*:*:*", "cpe:2.3:a:haxx:-:1.0:*:*:*:*:*:*:*",
-		"cpe:2.3:a:haxx:curl:1:2:3:4:5:6:7:8:9:10",
+		"cpe:2.3:a:haxx:curl:1:2:3:4:5:6:7:8:9:10", "cpe:2.3:-:haxx:curl:1.0:*:*:*:*:*:*:*",
 	} {
 		if got := cpename.Others(cpe); len(got) != 0 {
 			t.Errorf("%q is found under %v, want none", cpe, got)
@@ -53,12 +82,30 @@ func TestAnotherNameKeepsTheRestOfTheCPE(t *testing.T) {
 		{"cpe:/a:7-zip:7zip:22.01", "cpe:2.3:a:7-zip:7-zip:22.01:*:*:*:*:*:*:*"},
 		{"cpe:/a:7-zip:7zip:22.01%3ax:beta:~~pro~windows~x64~:en",
 			`cpe:2.3:a:7-zip:7-zip:22.01\:x:beta:*:en:pro:windows:x64:*`},
+		{"cpe:/a:7-zip:7zip:22.01::~~~windows~~", "cpe:2.3:a:7-zip:7-zip:22.01:*:*:*:*:windows:*:*"},
 		{"cpe:2.3:A:7-ZIP:7Zip:22.01", "cpe:2.3:a:7-zip:7-zip:22.01:*:*:*:*:*:*:*"},
 	} {
 		got := cpename.Others(c.from)
 		if len(got) != 1 || got[0].CPE != c.want {
 			t.Errorf("%s under its other name is %+v, want %s", c.from, got, c.want)
 		}
+	}
+}
+
+// The dictionary replaces an entry filed under the wrong name as it replaces a
+// renamed product's, so a few entries moved join nothing.
+func TestAProductAFewEntriesWereMovedFromStandsApart(t *testing.T) {
+	for _, c := range []struct{ from, never string }{
+		{"cpe:2.3:a:pcre:pcre:8.45:*:*:*:*:*:*:*", "pcre:pcre2"},
+		{"cpe:2.3:a:golang:go:1.20:*:*:*:*:*:*:*", "golang:net"},
+		{"cpe:2.3:o:linux:linux_kernel:6.6:*:*:*:*:*:*:*", "mcafee:endpoint_security_for_linux_threat_prevention"},
+	} {
+		if got := namesOf(c.from); slices.Contains(got, c.never) {
+			t.Errorf("%s is found under %v, which holds %s", c.from, got, c.never)
+		}
+	}
+	if got := namesOf("cpe:2.3:a:mysql:mysql:8.0:*:*:*:*:*:*:*"); !slices.Contains(got, "oracle:mysql") {
+		t.Errorf("mysql:mysql is found under %v, want oracle:mysql, its new name", got)
 	}
 }
 
@@ -106,6 +153,9 @@ func TestEveryNameReadsPlainlyAndIsSpelledAsTheListHoldsIt(t *testing.T) {
 		others := cpename.Others("cpe:2.3:" + name + ":1.0")
 		if len(others) == 0 {
 			t.Errorf("%s is in the list and has no other name", name)
+		}
+		if n := cpename.Count("cpe:2.3:" + name + ":1.0"); n != len(others) {
+			t.Errorf("%s counts %d other names and has %d", name, n, len(others))
 		}
 		for _, other := range others {
 			_, stated, _ := strings.Cut(strings.ToLower(name), ":")

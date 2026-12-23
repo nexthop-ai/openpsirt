@@ -1,9 +1,10 @@
 # Written by internal/tools/cpenames; make cpe-names rewrites it.
 #
 # Each line is names of one product in the National Vulnerability Database:
-# those one source repository has in https://github.com/scanoss/purl2cpe, or an
-# entry of the database's CPE dictionary and the one that replaced it. Each name
-# is a part, a vendor and a product as a formatted CPE writes them.
+# those one source repository has in https://github.com/scanoss/purl2cpe, or one
+# with half its entries or more deprecated in the database's CPE dictionary and
+# one that replaced an entry of it. Each name is a part, a vendor and a product
+# as a formatted CPE writes them.
 #
 # purl2cpe commit: 163131801bfebf83470a5d2f799f872de3d3f7ee
 # CPE dictionary:  2026-12-22
@@ -96,9 +97,6 @@ a:adguard-dns:adguard_dns a:adguard:adguard_dns
 a:adguard:adguard a:adguard:adguard_for_windows
 a:adguard:adguard_home a:adguard:adguardhome
 a:adive:framework a:schben:adive
-a:adobe:acrobat a:adobe:acrobat_dc
-a:adobe:acrobat_reader a:adobe:acrobat_reader_dc
-a:adobe:acrobat_reader a:adobe:reader
 a:adobe:connect a:adobe:connect_desktop_application
 a:adobe:creative_cloud_desktop_application a:adobe:creative_cloud_desktop_applocation
 a:adobe:flash_playe_for_linux a:adobe:flash_player_for_linux
@@ -110,7 +108,6 @@ a:adodb_project:adodb a:john_lim:adodb
 a:adp:lifion-verifiy-dependencies a:adp:lifion-verify-dependencies
 a:adp:lifion-verify-dependencies a:lifion:lifion-verify-dependencies
 a:adplug:adplug a:adplug_project:adplug
-a:adrianmercurio:gym_management_system a:gym_management_system_project:gym_management_system
 a:adrotate_project:adrotate a:adrotateplugin:adrotate a:ajdg:adrotate
 a:adrotate_project:adrotate a:ajdg:adrotate
 a:advanced_access_manager_project:advanced_access_manager a:vasyltech:advanced_access_manager
@@ -196,7 +193,6 @@ a:amazon:amazon_simple_storage_service a:amazon:web_services_simple_storage_serv
 a:amazon:amazon_virtual_private_cloud a:amazon:web_services_virtual_private_cloud
 a:amazon:amazon_web_services_cloudformation_bootstrap a:amazon:aws_cloudformation
 a:amazon:amazon_web_services_freertos a:amazon:freertos a:amazon:freertos-plus-tcp o:amazon:freertos
-a:amazon:amazon_web_services_freertos o:amazon:freertos
 a:amazon:amazon_web_services_software_development_kit a:amazon:aws_software_development_kit
 a:amazon:aws-lambda a:amazon:aws_lambda
 a:amazon:aws_cloudtrail a:amazon:web_services_cloudtrail
@@ -234,7 +230,6 @@ a:angeljudesuarez:placement_management_system a:placement_management_system_proj
 a:angeljudesuarez:tailoring_management_system a:angeljudesuarez:tailoring_management_system_project
 a:angrybte:wordpress_exit_box_lite a:angrybyte:wordpress_exit_box_lite
 a:angrydonuts:ctools a:chaos_tool_suite_project:ctools
-a:angular:angular a:angularjs:angularjs
 a:angular:angular-cli a:angular:angular_cli
 a:angularjs:angular a:angularjs:angular.js a:angularjs:angularjs
 a:angularjs:angular a:angularjs:angularjs
@@ -292,7 +287,6 @@ a:apache:guacamole a:guac-dev:guacamole
 a:apache:hadoop a:cloudera:hadoop
 a:apache:hertzbeat a:dromara:hertzbeat
 a:apache:hop a:apache:hop_engine
-a:apache:http_server a:oracle:http_server
 a:apache:httpasyncclient a:apache:httpclient
 a:apache:incubator_superset a:apache:superset
 a:apache:iotdb_web_workbench a:apache:iotdb_workbench
@@ -317,7 +311,6 @@ a:apache:rust_sgx_sdk a:apache:teaclave_sgx_sdk a:sgx_tstd_project:sgx_tstd
 a:apache:santuario_xml_security_for_java a:apache:xml_security_for_java
 a:apache:sentry a:sentry:sentry
 a:apache:simple_object_access_protocol a:apache:soap
-a:apache:skywalking a:apache:skywalking_nodejs_agent
 a:apache:spamassassin a:spamassassin:spamassassin
 a:apache:storm_docker a:docker:storm_docker_image
 a:apache:struts a:apache:struts2-showcase
@@ -439,11 +432,9 @@ a:atlassian:confluence a:atlassian:confluence_server
 a:atlassian:data_center a:atlassian:jira_data_center
 a:atlassian:floodlight a:atlassian:floodlight_controller a:projectfloodlight:floodlight
 a:atlassian:floodlight a:atlassian:floodlight_controller a:projectfloodlight:floodlight a:projectfloodlight:open_sdn_controller
-a:atlassian:jira a:atlassian:jira_server
 a:atlassian:jira_data_center a:atlassian:jira_software_data_center
 a:atlassian:jira_server a:atlassian:jira_server_and_data_center
 a:atlassian:jira_service_desk a:atlassian:jira_service_desk_server
-a:atlassian:jira_service_desk a:atlassian:jira_service_management
 a:atlassian:jira_service_management a:atlassian:jira_service_management_server_and_data_center
 a:atmail:atmail_open a:atmail:atmail_webmail a:atmail:webmail
 a:atom:electron a:electronjs:electron
@@ -480,7 +471,6 @@ a:avaya:visual_messenger a:avaya:visual_messenger_tm
 a:avaya:vpnmanager a:avaya:vpnmanager_console
 a:averta:master_slider a:masterslider:master_slider
 a:averta:shortcodes_and_extra_features_for_phlox_theme a:depicter:shortcodes_and_extra_features_for_phlox_theme
-a:aveva:clearscada a:schneider-electric:clearscada
 a:aveva:clearscada a:schneider-electric:clearscada_2005
 a:aveva:clearscada a:schneider-electric:clearscada_2007
 a:aveva:clearscada a:schneider-electric:clearscada_2009
@@ -507,7 +497,6 @@ a:babel:babel a:babeljs:babel a:babeljs:babel-helper-define-polyfill-provider a:
 a:babelcli_project:babelcli a:shadowsock_project:shadowsock
 a:babeljs:babel-plugin-polyfill-corejs2 a:babeljs:babel-plugin-polyfill-es-shims a:babeljs:babel-plugin-polyfill-regenerator
 a:baby_care_system_project:baby_care_system a:janobe:baby_care_system
-a:backdropcms:backdrop a:backdropcms:backdrop_cms
 a:backdropcms:backdrop a:backdropcms:backdrop_cms a:backdropcms:backdrop_core
 a:backhoff:tf6100 a:beckhoff:tf6100
 a:backstage:backstage a:linuxfoundation:backstage
@@ -528,7 +517,6 @@ a:banu:tinyproxy a:tinyproxy:tinyproxy a:tinyproxy_project:tinyproxy
 a:barclamp-trove_project:barclamp-trove a:crowbar-openstack_project:crowbar-openstack
 a:barracuda:load_balancer_adc o:barracuda:load_balancer_adc_firmware
 a:barracuda:yosemite_server_backup a:barracudanetworks:yosemite_server_backup
-a:barracudadrive:barracudadrive a:realtimelogic:barracudadrive
 a:barton:ngircd a:ngircd:ngircd
 a:basercms:basercms a:basercms:mail a:e-catchup:basercms
 a:basercms:basercms a:e-catchup:basercms
@@ -1023,7 +1011,6 @@ a:cisco:adaptive_security_appliance_software o:cisco:adaptive_security_appliance
 a:cisco:adaptive_security_appliance_software o:cisco:adaptive_security_appliance_software
 a:cisco:adaptive_security_virtual_appliance h:cisco:adaptive_security_virtual_appliance
 a:cisco:as5200 h:cisco:as5200
-a:cisco:carrier_routing_system o:cisco:carrier_routing_system
 a:cisco:catalyst_center a:cisco:dna_center
 a:cisco:catalyst_sd-wan_manager a:cisco:sd-wan_manager
 a:cisco:catalyst_sd-wan_manager a:cisco:sd-wan_vmanage
@@ -1046,13 +1033,9 @@ a:cisco:optical_networking_systems_software o:cisco:ons_15454sdh
 a:cisco:optical_networking_systems_software o:cisco:ons_15600
 a:cisco:pix_firewall a:cisco:pix_firewall_manager
 a:cisco:sd-wan_manager a:cisco:sd-wan_vmanage
-a:cisco:secure_access_control_server a:cisco:secure_access_control_server_solution_engine
-a:cisco:secure_access_control_server h:cisco:secure_access_control_server_solution_engine
 a:cisco:secure_firewall_threat_defense o:cisco:firepower_threat_defense
-a:cisco:snort a:snort:snort
 a:cisco:ucs_central_software a:cisco:unified_computing_system_central_software
 a:cisco:umbrella_virtual_appliance o:cisco:umbrella_insights_virtual_appliance
-a:cisco:unified_computing_system o:cisco:unified_computing_system
 a:cisco:unified_computing_system_software o:cisco:unified_computing_system_infrastructure_and_unified_computing_system_software
 a:cisco:unified_contact_center_express_editor_software h:cisco:unified_contact_center_express
 a:cisco:unified_intelligence_center o:cisco:unified_intelligence_center
@@ -1061,10 +1044,8 @@ a:cisco:web_security_appliance o:cisco:web_security_appliance
 a:cisco:webex_app a:cisco:webex_web_app
 a:cisco:webns o:cisco:content_services_switch_11500
 a:cisco:wireless_lan_controller o:cisco:wireless_lan_controller_software
-a:cisco:wireless_lan_controller_software o:cisco:wireless_lan_controller_software
 a:citadel:ux a:citadel:webcit
 a:citrix:application_gateway a:citrix:broadcast_server
-a:citrix:netscaler_sd-wan a:citrix:sd-wan
 a:cjson_project:cjson a:davegamble:cjson
 a:ckeditor-wordcount-plugin_project:ckeditor-wordcount-plugin a:herbote-services:ckeditor-wordcount-plugin
 a:ckeditor:ckeditor5 a:ckeditor:ckeditor5-html-embed a:ckeditor:ckeditor5-html-support a:ckeditor:ckeditor_5
@@ -1440,7 +1421,6 @@ a:dell:bsafe_ssl-j a:rsa:bsafe_ssl-j
 a:dell:bsafe_ssl-j a:rsa:bsafe_ssl-j_sdk
 a:dell:dbutil a:dell:dbutil_2_3.sys
 a:dell:emc_m\&r a:emc:m\&r
-a:dell:emc_recoverpoint a:emc:recoverpoint
 a:dell:emc_recoverpoint_for_virtual_machines a:emc:recoverpoint_for_virtual_machines
 a:dell:emc_secure_connect_gateway a:dell:secure_connect_gateway
 a:dell:emc_secure_connect_gateway_policy_manager a:dell:policy_manager_for_secure_connect_gateway
@@ -1485,7 +1465,6 @@ a:dfactory:post_views_counter a:post_views_count_project:post_views_count
 a:dfinity:canister_developer_kit_for_the_internet_computer a:dfinity:rust_canister_development_kit
 a:dgraph:dgraph a:mobilemouse:mobile_mouse
 a:dgtl:huemagic a:dgtl:node-red-contrib-huemagic a:node-red-contrib-huemagic_project:node-red-contrib-huemagic
-a:dgtl:huemagic a:node-red-contrib-huemagic_project:node-red-contrib-huemagic
 a:dhclient_project:dhclient a:isc:dhcp a:isc:dhcp_client a:isc:dhcpd
 a:dhclient_project:dhclient a:isc:dhcp_client a:isc:dhcpd
 a:diagrams:drawio a:draw:draw.io_diagrams a:jgraph:drawio
@@ -1926,7 +1905,6 @@ a:fileutils_project:fileutils a:ruby:fileutils
 a:filezilla-project:filezilla a:filezilla-project:filezilla_client
 a:filezilla-project:filezilla a:filezilla-project:filezilla_client a:filezilla-project:filezilla_server
 a:filigran:openaev a:openaev:openaev
-a:finn:podium_layout a:finn:podium_proxy
 a:fire.ly:spark a:fire:spark
 a:firebase_admin_sdk_for_php_project:firebase_admin_sdk_for_php a:firebase_admin_software_development_kit_project:firebase_admin_software_development_kit
 a:firebird:firebird a:firebirdsql:firebird
@@ -1980,12 +1958,10 @@ a:formidableforms:formidable a:strategy11:formidable_form_builder
 a:formsplayer.formsplayer:1.5 a:formsplayer:formsplayer
 a:fort_validator_project:fort_validator a:fortproject:fort_validator a:nicmx:fort_validator
 a:foxit:pdf_reader a:foxitsoftware:pdf_reader
-a:foxitsoftware:foxit_reader a:foxitsoftware:reader
 a:foxmail:foxmail a:tencent:foxmail
 a:fp-masterquiz_project:fp-masterquiz a:fp_masterquiz_project:fp_masterquiz a:master-quiz_project:master-quiz
 a:francisco_burzi:php-nuke a:php-nuke:php-nuke a:phpnuke:php-nuke
 a:frappe:frappe_lms a:frappe:learning
-a:free5gc:free5gc a:free5gc:webconsole
 a:freebsd:freebsd a:freebsd:libfetch o:freebsd:freebsd
 a:freebsd:freebsd o:freebsd:freebsd
 a:freebsd:heimdal a:h5l:heimdal a:heimdal:heimdal a:heimdal_project:heimdal
@@ -2093,7 +2069,6 @@ a:getshopped:wp_e-commerce a:wp-ecommerce:wp_ecommerce
 a:getsol:eopkg a:solus:eopkg
 a:getsymphony:symphony a:getsymphony:symphony_cms
 a:getsymphony:symphony a:symphony-cms:symphony_cms
-a:getsymphony:symphony_cms a:symphony-cms:symphony_cms
 a:getusedtoit:wp_slimstat a:wp-slimstat:slimstat_analytics
 a:getwooplugins:woo-variation-swatches a:variation_swatches_for_woocommerce_project:variation_swatches_for_woocommerce
 a:gfi:kerio_connect a:kerio:connect
@@ -2102,7 +2077,6 @@ a:gifsicle_project:gifsicle a:lcdf:gifsicle
 a:gigpress:gigpress a:tri.be:gigpress a:tri:gigpress
 a:gigpress:gigpress a:tri:gigpress
 a:gilles_lamiral:imapsync a:imapsync_project:imapsync
-a:gimly:matlab a:microsoft:visual_studio_code
 a:gimp:gimp a:gnu:gimp
 a:gimp:gimp a:gnu:gimp a:the_gimp_team:gimp
 a:giribaz:file_manager a:wpjos:library_file_manager
@@ -2198,8 +2172,6 @@ a:godotengine:godot a:godotengine:godot_engine
 a:gofiber:django a:gofiber:template a:gofiber:template_django
 a:gogits:gogs a:gogs:gogs
 a:goharbor:harbor a:linuxfoundation:harbor
-a:golang:go a:golang:net
-a:golang:go a:golang:ssh
 a:golang:protobuf a:protobuf:protobuf
 a:goldplugins:easy_testimonials a:goldplugins:testimonials_plugin_easy_testimonials
 a:gonitro:nitro_pdf_pro a:nitro_software:nitro_pro
@@ -2308,7 +2280,6 @@ a:henning_makholm:xcftools a:xcftools_project:xcftools
 a:hestiacp:control_panel a:hestiacp:hestiacp
 a:hex:hex_core a:hexpm:hex_core
 a:hexchat:hexchat a:hexchat_project:hexchat
-a:heyewei:jfinalcms a:jfinalcms_project:jfinalcms
 a:hfiref0x:lightftp a:lightftp_project:lightftp
 a:hgw168cc:yii-cms a:yii2-cms_project:yii-cms
 a:hiawatha-webserver:hiawatha a:hiawatha.leisink:hiawatha_webserver
@@ -2345,7 +2316,6 @@ a:horde:passwd a:horde:pssword
 a:horde:trean a:online-bookmarks:web_based_bookmark_application
 a:horde:turba a:horde:turba_contact_manager_h3
 a:hospital_management_system_project:hospital_management_system a:kishan0725:hospital_management_system a:kishanlal:hospital_management_system
-a:hospital_management_system_project:hospital_management_system a:phpgurukul:hospital_management_system
 a:hostel_management_system_project:hostel_management_system a:phpgurukul:hostel_management_system
 a:hostosm:tasking_manager a:hotosm:tasking_manager
 a:hotaru:hotaru_cms a:hotarucms:hotarucms
@@ -2353,7 +2323,6 @@ a:hotel_and_lodge_booking_management_system_project:hotel_and_lodge_booking_mana
 a:hp:ignite-ux o:hp:ignite-ux
 a:hp:integrated_lights_out h:hp:integrated_lights-out
 a:hp:linux_imaging_and_printing a:hp:linux_imaging_and_printing_project
-a:hp:oneview a:hpe:oneview
 a:hp:openview_report a:hp:openview_reporter
 a:hp:openvms o:hp:openvms
 a:hp:service_manager h:hp:service_manager
@@ -2469,9 +2438,7 @@ a:inspircd:inspircd a:inspire_ircd:inspircd
 a:insyde:insydeh20 a:insyde:insydeh2o
 a:intel:active_management_technology o:intel:active_management_technology_firmware
 a:intel:active_management_technology_firmware o:intel:active_management_technology_firmware
-a:intel:converged_security_management_engine_firmware o:intel:converged_security_management_engine_firmware
 a:intel:cryptography_for_intel_integrated_performance_primitives a:intel:integrated_performance_primitives_cryptography
-a:intel:graphics_driver a:intel:graphics_drivers
 a:intel:hyperscan a:intel:hyperscan_library
 a:intel:microcode o:intel:microcode
 a:intel:nios_ii h:intel:nios_ii
@@ -2520,10 +2487,8 @@ a:isec7:enterprise_mobility_management a:isec7:sphere
 a:ishii:pukiwikimod a:pukiwiki:pukiwiki
 a:ishikawa_mutsumi:kon2 a:redhat:kon2
 a:isync_project:isync a:oswald_buddenhagen:isync
-a:ithemes:paypal_pro a:webdevstudios:ithemes_paypal_pro
 a:itzoovim:wp_image_carousel a:wp_image_carousel_project:wp_image_carousel
 a:ivanti:connect_secure a:pulsesecure:pulse_connect_secure
-a:ivanti:policy_secure a:pulsesecure:pulse_policy_secure
 a:ivanti:virtual_traffic_management a:ivanti:virtual_traffic_manager
 a:ivanti:zero_trust_access a:ivanti:zero_trust_access_gateway
 a:ixprim-cms:ixprim a:ixprim:ixprim_cms
@@ -3035,7 +3000,6 @@ a:mend:renovate_ce a:mend:renovate_ee
 a:mendix:database_replication a:mendix:excel_importer a:mendix:forgot_password a:mendix:mendix a:mendix:mendixsso a:mendix:saml
 a:meomundo:related_youtube_videos a:related_youtube_videos_project:related_youtube_videos
 a:merchandise_online_store_product:merchandise_online_store a:merchandise_online_store_project:merchandise_online_store
-a:mercurial-scm:mercurial a:mercurial:mercurial
 a:mermaid-js:mermaid a:mermaid_project:mermaid
 a:messagepack_project:messagepack a:shamaton:msgpack
 a:metadata-extractor_project:metadata-extractor a:metadataextractor_project:metadataextractor
@@ -3051,7 +3015,6 @@ a:micrium:uc-http a:weston-embedded:uc-http
 a:micro_focus:service_manager a:microfocus:service_manager
 a:micro_focus:solutions_business_manager a:microfocus:solutions_business_manager
 a:microchip:maxview_storage_manager a:microsemi:maxview_storage_manager
-a:microfocus:access_manager a:netiq:access_manager
 a:microfocus:analysis_center a:netiq:analysis_center
 a:microfocus:appmanager_agent a:netiq:appmanager_agent
 a:microfocus:appmanager_console a:netiq:appmanager_console
@@ -3080,9 +3043,6 @@ a:microfocus:unix_manager a:netiq:unix_manager
 a:microfocus:vertica a:opentext:vertica
 a:microfocus:zenworks_endpoint_security_management a:netiq:endpoint
 a:micropyramid:django-crm a:micropyramid:django_crm
-a:microsoft:.net a:microsoft:.net_core
-a:microsoft:.net a:microsoft:.net_framework
-a:microsoft:365_copilot a:microsoft:office
 a:microsoft:application_inspector a:microsoft:applicationinspector
 a:microsoft:asp.net_model_view_controller a:microsoft:asp.net_mvc
 a:microsoft:asp.net_model_view_controller a:microsoft:microsoft.aspnetcore.mvc
@@ -3094,7 +3054,6 @@ a:microsoft:azure_hdinsight a:microsoft:azure_hdinsights
 a:microsoft:azure_open_management_infrastructure a:microsoft:open_management_infrastructure
 a:microsoft:biztalk_server a:microsoft:biztalk_srv
 a:microsoft:chakra_javascript a:microsoft:chakracore
-a:microsoft:edge a:microsoft:edge_chromium
 a:microsoft:eslint a:microsoft:visual_studio_code_eslint_extension
 a:microsoft:excel a:microsoft:excel_2013_rt
 a:microsoft:exchange_server a:microsoft:exchange_srv
@@ -3110,9 +3069,6 @@ a:microsoft:microsoft.data.sqlclient a:microsoft:system.data.sqlclient
 a:microsoft:mono a:mono-project:mono a:mono_project:mono a:monocms:monocms
 a:microsoft:npm a:microsoft:visual_studio_code_npm-script_extension
 a:microsoft:nuget a:microsoft:nugetgallery
-a:microsoft:office a:microsoft:office_2016
-a:microsoft:office a:microsoft:office_2024
-a:microsoft:office a:microsoft:office_long_term_servicing_channel
 a:microsoft:office_2021 a:microsoft:office_long_term_servicing_channel
 a:microsoft:office_2024 a:microsoft:office_long_term_servicing_channel
 a:microsoft:open_enclave_sdk a:microsoft:open_enclave_software_development_kit a:openenclave:openenclave
@@ -3125,24 +3081,16 @@ a:microsoft:powershell a:microsoft:powershell_core a:microsoft:powershell_editor
 a:microsoft:powershell a:microsoft:powershell_extension
 a:microsoft:powershell_core o:microsoft:powershell_core
 a:microsoft:python a:microsoft:python_extension
-a:microsoft:python a:microsoft:visual_studio_code
 a:microsoft:remote_desktop a:microsoft:remote_desktop_client
 a:microsoft:remote_desktop a:microsoft:windows_app
 a:microsoft:remote_desktop_connection a:microsoft:remote_desktop_protocol
 a:microsoft:small_business_server a:microsoft:small_business_srv
-a:microsoft:sql_server a:microsoft:sql_server_2016
-a:microsoft:sql_server a:microsoft:sql_server_2017
-a:microsoft:sql_server a:microsoft:sql_server_2019
-a:microsoft:sql_server a:microsoft:sql_server_2022
 a:microsoft:sql_server a:microsoft:sql_srv
 a:microsoft:systems_management_server a:microsoft:systems_management_srv
-a:microsoft:tslint a:microsoft:visual_studio_code
 a:microsoft:virtual_machine_manager o:microsoft:virtual_machine_manager
 a:microsoft:visio a:microsoft:visio_2000
 a:microsoft:visio a:microsoft:visio_2003-
 a:microsoft:visio a:microsoft:visio_2007
-a:microsoft:visual_studio a:microsoft:visual_studio_2017
-a:microsoft:visual_studio_code a:redhat:language_support_for_java
 a:microsoft:windows-nt o:microsoft:windows_2003_server
 a:microsoft:windows-nt o:microsoft:windows_server_2008
 a:microsoft:windows_2000_terminal_services o:microsoft:windows_2000_terminal_services
@@ -3228,9 +3176,7 @@ a:motopress:getwid a:motopress:getwid_-_gutenberg_blocks
 a:movabletype:movable_type a:movabletype:movable_type_enterprise a:movabletype:movabletype a:movabletype:six_apart_movable_type a:sixapart:movable_type_open_source
 a:moxiecode:plupload a:plupload:plupload a:tiny:plupload
 a:mozilla:firefox a:mozilla:firefox_esr
-a:mozilla:firefox a:mozilla:firefox_mobile
 a:mozilla:network_security_services a:mozilla:nss
-a:mozilla:thunderbird a:mozilla:thunderbird_esr
 a:mp3gain:mp3gain a:mp3gain_project:mp3gain
 a:mp4v2:mp4v2 a:mp4v2_project:mp4v2 a:techsmith:mp4v2
 a:mpc-hc:mpc-hc a:rob_schultz:media_player_classic
@@ -3288,8 +3234,6 @@ a:naviwebs:navigate_cms a:naviwebs:navigatecms
 a:naxsi_project:naxsi a:wargio:naxsi
 a:nayem-howlader:sup_online_shopping a:nayemhowlader:sup_online_shopping
 a:nbdkit_project:nbdkit a:redhat:libnbd
-a:ncp-e:vpn_universal_secure_enterprise_client a:ncp:vpn_universal_secure_enterprise_client
-a:ncp-e:vpn_universal_secure_entry_client a:ncp:vpn_universal_secure_entry_client
 a:nearform:urql a:notion:web_clipper
 a:nebula-graph:nebula a:nebula-graph:nebulagraph a:vesoft:nebulagraph_database
 a:nebulab:solidus a:nebulab:solidus_frontend
@@ -3316,7 +3260,6 @@ a:netbox:netbox a:netbox_project:netbox
 a:netfilter:iptables a:suse:suse_iptables
 a:netfortis:trixbox a:netfortris:trixbox
 a:netgate:acme a:netgate:haproxy a:pfsense:pfsense-pkg-freeradius3
-a:netgate:pfsense a:pfsense:pfsense
 a:netgate:pfsense_acme_package a:pfsense:snort_package a:pfsense:suricata_package
 a:netkit:linux_netkit a:netkit:netkit
 a:netless:agora_flat_server a:netless:flat_server
@@ -3330,7 +3273,6 @@ a:news_portal_project:news_portal a:phpgurukul:news_portal
 a:newtonsoft:json a:newtonsoft:json.net
 a:next-auth:nextauth.js a:nextauth.js:next-auth
 a:nextcloud:mail a:nextcloud:nextcloud_mail
-a:nextcloud:nextcloud a:nextcloud:nextcloud_server
 a:nextcloud:nextcloud_server a:nextcloud:server
 a:nextcloud:nextcloud_talk a:nextcloud:talk
 a:nextendweb:facebook_connect a:nextendweb:nextend_facebook_connect
@@ -3376,7 +3318,6 @@ a:node-uuid_project:node-uuid a:uuidjs:uuid
 a:node-wixtoolset_project:node-wixtoolset a:wixtoolset_project:wixtoolset
 a:node_packaged_modules_project:node_packaged_modules a:npm:npm a:npmjs:arborist a:npmjs:npm
 a:nooralam:magical_addons_for_elementor a:wpthemespace:magical_addons_for_elementor
-a:notaryproject:notation a:notaryproject:notation-go
 a:notaryproject:notation-go a:notation-go_project:notation-go
 a:nothings:stb a:nothings:stb_image a:nothings:stb_image.h a:nothings:stb_truetype.h a:stb_project:stb a:stb_vorbis_project:stb_vorbis
 a:nothings:stb a:nothings:stb_image.h
@@ -3546,7 +3487,6 @@ a:openupload:openupload a:openupload_project:openupload
 a:openvas:openvas-scanner a:openvas:openvas_scanner
 a:openvpn-monitor_project:openvpn-monitor a:openvpnmonitor_project:openvpn-monitor
 a:openvpn:openvpn a:openvpn:openvpn_3
-a:openvpn:openvpn a:openvpn:openvpn_access_server
 a:openwall:crypt_blowfish a:solar_designer:crypt_blowfish
 a:openwrt:lede a:openwrt:openwrt o:openwrt:lede o:openwrt:openwrt
 a:openwrt:lede o:openwrt:lede
@@ -3616,7 +3556,6 @@ a:ourvideo_cms:ourvideo_cms a:ourvideocms:ourvideo_cms
 a:overleaf:overleaf a:sharelatex:sharelatex
 a:ovirt:ovirt a:ovirt:ovirt-engine a:redhat:ovirt-engine
 a:ovirt:ovirt a:redhat:ovirt-engine
-a:ovirt:ovirt-engine a:redhat:ovirt-engine
 a:ovirt:ovirt-node a:redhat:ovirt-node o:ovirt:node
 a:owasp:enterprise_security_api a:owasp:enterprise_security_api_for_java
 a:owasp:modsecurity a:trustwave:modsecurity
@@ -3657,8 +3596,6 @@ a:pcman:ftp_server a:pcman\'s_ftp_server_project:pcman\'s_ftp_server
 a:pcman:ftp_server a:pcman_ftp_server_project:pcman_ftp_server
 a:pcprotect:anti-virus a:pcprotect:antivirus
 a:pcre:libpcre a:pcre:pcre
-a:pcre:pcre a:pcre:pcre2
-a:pcre:pcre a:pcre:perl_compatible_regular_expression_library
 a:pcre:pcre a:perl:pcre
 a:pdf-xchange:pdf-tools a:tracker-software:pdf-tools
 a:pdf-xchange:pdf-xchange_editor a:tracker-software:pdf-xchange_editor
@@ -3719,7 +3656,6 @@ a:phpgurukul:human_metapneumovirus a:phpgurukul:human_metapneumovirus_testing_ma
 a:phpgurukul:job_portal a:phpgurukul:phpgurukul_job_portal
 a:phpgurukul:news_portal a:phpgurukul:news_portal_project_report
 a:phpgurukul:online_book_store a:phpgurukul:phpgurukul_online_book_store
-a:phpgurukul:small_crm a:small_crm_project:small_crm
 a:phpgurukul:student_record_system a:student_record_system_project:student_record_system
 a:phpgurukul:student_study_center_management_system a:student_study_center_management_system_project:student_study_center_management_system
 a:phpgurukul:teachers_record_management_system a:teachers_record_management_system_project:teachers_record_management_system
@@ -3775,7 +3711,6 @@ a:pixelpost:photoblog a:pixelpost:pixelpost
 a:pjsip:pjsip a:teluu:pjsip
 a:pkp:pkb-lib a:pkp:pkp_web_application_library a:sfu:pkp_web_application_library
 a:plainblack:webgui a:webgui:plain_black_webgui
-a:plantuml:plantuml a:snyk:plantumi
 a:plarnl:polarlearn a:polarlearn:polarlearn a:polarnl:polarlearn
 a:playsms:playsms a:playsms_project:playsms
 a:plex:media_server a:plex:plex_media_server
@@ -3797,7 +3732,6 @@ a:pluxml:pluxml a:pluxxml:pluxxml
 a:pmb_project:pmb a:sigb:pmb
 a:pocoproject:poco a:pocoproject:poco_c\+\+_libraries
 a:podcast_generator:podcast_generator a:podcastgenerator:podcast_generator
-a:point-to-point_protocol_project:point-to-point_protocol a:samba:ppp
 a:polipo:polipo a:polipo_project:polipo a:pps.jussieu:polipo
 a:polipo:polipo a:pps.jussieu:polipo
 a:popup-builder:popup-builder a:sygnoos:popup-builder a:sygnoos:popup_builder
@@ -3880,7 +3814,6 @@ a:puppet:facter a:puppetlabs:facter
 a:puppet:hiera a:puppetlabs:hiera
 a:puppet:marionette_collective a:puppetlabs:marionette-collective
 a:puppet:mcollective-sshkey-security a:puppetlabs:mcollective-sshkey-security
-a:puppet:puppet a:puppet:puppet_enterprise
 a:puppet:puppet a:puppet:puppet_enterprise a:puppetlabs:puppet
 a:puppet:puppet a:puppetlabs:puppet
 a:puppet:puppet_agent a:puppetlabs:puppet_agent
@@ -3995,7 +3928,6 @@ a:reg-keygen-git-hash_project:reg-keygen-git-hash a:reg_suit_project:reg-keygen-
 a:relative:synchrony o:relative:synchrony
 a:remoteclinic:remote_clinic a:remoteclinic:remoteclinic
 a:remove_footer_credit:1.0.6 a:wpchill:remove_footer_credit
-a:rems:qr_code_login_system a:remyandrade:qr_code_login_system
 a:remyandrade:sticky_notes_app a:sticky_notes_app_project:sticky_notes_app
 a:rengine_project:rengine a:tengine_project:tengine a:yogeshojha:rengine
 a:rengine_project:rengine a:yogeshojha:rengine
@@ -4070,7 +4002,6 @@ a:sap:cla-assistant a:sap:contributor_license_agreement_assistant
 a:sap:diagnostics_agent a:sap:diagnostics_agents
 a:sap:graphical_user_interface a:sap:gui
 a:sap:hana_extend_application_services a:sap:hana_extended_application_services
-a:sap:netweaver a:sap:netweaver_application_server_java
 a:sap:netweaver_abap a:sap:netweaver_application_server_abap
 a:sap:netweaver_application_server_abap a:sap:netweaver_application_server_for_abap
 a:sap:netweaver_application_server_abap a:sap:netweaver_as_abap
@@ -4124,7 +4055,6 @@ a:semantic-mediawiki:mediawiki a:semantic-mediawiki:semantic_mediawiki
 a:semperfiwebdesign:all_in_one_seo_pack a:semperplugins:all_in_one_seo_pack
 a:sendit_project:sendit a:sendit_project:sendit_wp_newsletter
 a:sensiolabs:symfony a:sensiolabsy:symfony a:symfony:symfony a:sympony:sympony
-a:sensiolabs:twig a:symfony:twig
 a:sensiolabs:twig a:symfony:twig a:twig:twig
 a:sensiolabsy:symfony a:symfony:symfony a:sympony:sympony
 a:sequelize_project:sequelize a:sequelizejs:sequelize
@@ -4178,7 +4108,6 @@ a:siteserver:siteserver_cms a:sscms:siteserver_cms
 a:sitex:sitex_cms a:sitex_cms_project:sitex_cms
 a:sitracker:support_incident_tracker a:turnkeylinux:support_incident_tracker
 a:sivel:pagerestrict a:theandystratton:pagerestrict
-a:sixapart:movable_type a:sixapart:movabletype
 a:skeemas_project:skeemas o:netcommwireless:nf20_firmware
 a:sleuth_kit:the_sleuth_kith a:sleuthkit:sleuthkit
 a:sleuth_kit:the_sleuth_kith a:sleuthkit:sleuthkit a:sleuthkit:the_sleuth_kit a:the_sleuth_kit:the_sleuth_kit
@@ -4438,7 +4367,6 @@ a:toxicbishop:dsa-with-tsx a:toxicbishop:dsa_study_hub
 a:tpm2-tools_project:tpm2-tools a:tpm2-tools_project:tpm2.0-tools
 a:traccar:server a:traccar:traccar
 a:tracker-software:pdf-xchange a:tracker-software:pdf-xchange_viewer
-a:traefik:traefik a:traefik:traefik_enterprise
 a:transloadit:uppy a:uppy:uppy
 a:trellix:endpoint_security a:trellix:endpoint_security_agent
 a:trend_micro:endpoint_sensor a:trendmicro:endpoint_sensor
@@ -4616,7 +4544,6 @@ a:webtoffee:product_import_export_for_woocommerce a:webtoffee:product_reviews_im
 a:wecube-platform_project:3.2.2 a:wecube-platform_project:wecube-platform
 a:wesnoth:battle_for_wesnoth a:wesnoth:the_battle_for_wesnoth a:wesnoth:wesnoth
 a:wger:wger a:wger:workout_manager
-a:whatsapp:whatsapp a:whatsapp:whatsapp_business
 a:white_dune:white_dune a:white_dune_project:white_dune
 a:wikidforum:wikidforum a:wikidforum_project:wikidforum
 a:williamluis:wp-curriculo_vitae_free a:wphive:wp-curriculo_vitae_free
@@ -4747,7 +4674,6 @@ a:zephyr-one:zephyr_project_manager a:zephyr_project:zephyr a:zephyrproject:zeph
 a:zephyr-one:zephyr_project_manager a:zephyr_project_manager_project:zephyr_project_manager
 a:zephyr_project:zephyr a:zephyrproject:zephyr o:zephyrproject:zephyr
 a:zephyrproject:zephyr o:zephyrproject:zephyr
-a:zephyrproject:zephyr_project_manager o:zephyrproject:zephyr
 a:zero-channel_plus_project:zero-channel_plus a:zerochplus_project:zerochplus
 a:zetacomponenets:mvctools a:zetacomponents:mvctools
 a:zh-jieli:fw-ac63_bt_sdk o:zh-jieli:fw-ac63_bt_sdk
@@ -5307,7 +5233,6 @@ h:hitachi:relion_sam600-io h:hitachienergy:relion_sam600-io
 h:hitachi:sys600 h:hitachienergy:sys600
 h:hitachiabb-powergrids:sdm600 h:hitachienergy:sdm600
 h:hp:720s-14ikbr h:lenovo:720s-14ikbr
-h:hp:integrated_lights-out h:hp:integrated_lights-out_4
 h:hp:integrated_lights_out o:hp:integrated_lights-out_firmware
 h:hp:xx_chao5000-ikbra h:lenovo:xx_chao5000-ikbra
 h:hp:yoga_520-14ikb h:lenovo:yoga_520-14ikb
@@ -6756,11 +6681,9 @@ o:abb:txpert_hub_coretec_5_firmware o:hitachienergy:txpert_hub_coretec_5_firmwar
 o:abbott:merlin\@home_firmware o:st._jude_medical:merlin\@home_firmware
 o:allwinner:linux-3.4-sunxi o:allwinnertech:linux-3.4-sunxi
 o:altaware:palo_alto_networks_panos o:paloaltonetworks:pan-os
-o:amazon:amazon_linux o:amazon:linux_2
 o:apple:apple_tv o:apple:tvos
 o:apple:ipad_os o:apple:ipados
 o:apple:mac_os o:apple:macos
-o:apple:mac_os_x o:apple:macos
 o:apple:watch_os o:apple:watchos
 o:arm:cortex-35p_firmware o:arm:cortex-m35p_firmware
 o:arm:mbed o:arm:mbed-os o:arm:mbed_os o:mbed:mbed o:mbed:mbed_os
@@ -6773,7 +6696,6 @@ o:aruba:cx_8320_firmware o:arubanetworks:cx_8320_firmware
 o:aruba:cx_8325_firmware o:arubanetworks:cx_8325_firmware
 o:aruba:cx_8400_firmware o:arubanetworks:cx_8400_firmware
 o:asuswrt-merlin_project:asuswrt-merlin_firmware o:asuswrt-merlin_project:rt-ac1200_firmware o:asuswrt-merlin_project:rt-ac3100_firmware o:asuswrt-merlin_project:rt-ac3200_firmware o:asuswrt-merlin_project:rt-ac51u_firmware o:asuswrt-merlin_project:rt-ac52u_firmware o:asuswrt-merlin_project:rt-ac5300_firmware o:asuswrt-merlin_project:rt-ac53_firmware o:asuswrt-merlin_project:rt-ac55u_firmware o:asuswrt-merlin_project:rt-ac56u_firmware o:asuswrt-merlin_project:rt-ac58u_firmware o:asuswrt-merlin_project:rt-ac66u_b1_firmware o:asuswrt-merlin_project:rt-ac66u_firmware o:asuswrt-merlin_project:rt-ac68p_firmware o:asuswrt-merlin_project:rt-ac68u_firmware o:asuswrt-merlin_project:rt-ac88u_firmware o:asuswrt-merlin_project:rt-n12\+_firmware o:asuswrt-merlin_project:rt-n12d1_firmware o:asuswrt-merlin_project:rt-n12hp_b1_firmware o:asuswrt-merlin_project:rt-n12hp_firmware o:asuswrt-merlin_project:rt-n16_firmware o:asuswrt-merlin_project:rt-n18u_firmware o:asuswrt-merlin_project:rt-n300_firmware o:asuswrt-merlin_project:rt-n56u_firmware o:asuswrt-merlin_project:rt-n66u_firmware o:asuswrt-merlin_project:rt_ac1200g_firmware o:asuswrt-merlin_project:rt_ac1200gu_firmware o:asuswrt-merlin_project:rt_ac1900p_firmware o:asuswrt-merlin_project:rt_n12\+_pro_firmware
-o:bluecoat:proxysg o:bluecoat:sgos
 o:brickcom:100ap_device_firmware o:brickom:100ap_device_firmware
 o:broadcom:bcm4352_firmware o:broadcom:bcm43684_firmware o:espressif:esp32_firmware
 o:broadcom:fabric_operating_system o:brocade:fabric_operating_system
@@ -6816,7 +6738,6 @@ o:cisco:vpn_3000_concentrator o:cisco:vpn_3000_concentrator_series_software
 o:cisco:vpn_3000_concentrator_series_software o:cisco:vpn_3005_concentrator
 o:cisco:vpn_3000_concentrator_series_software o:cisco:vpn_3015_concentrator
 o:cisco:vpn_3000_concentrator_series_software o:cisco:vpn_3020_concentrator
-o:cisco:vpn_3000_concentrator_series_software o:cisco:vpn_3030_concentator
 o:cisco:vpn_3000_concentrator_series_software o:cisco:vpn_3060_concentrator
 o:cisco:vpn_3000_concentrator_series_software o:cisco:vpn_3080_concentrator
 o:cisco:vpn_3005_concentrator o:cisco:vpn_3005_concentrator_software
@@ -7034,7 +6955,6 @@ o:hitachi:relion_650_firmware o:hitachienergy:relion_650_firmware
 o:hitachi:relion_670_firmware o:hitachienergy:relion_670_firmware
 o:hitachi:relion_sam600-io_firmware o:hitachienergy:relion_sam600-io_firmware
 o:hp:720s-14ikbr_firmware o:lenovo:720s-14ikbr_firmware
-o:hp:arubaos o:hpe:arubaos
 o:hp:e42-80_firmware o:lenovo:e42-80_firmware
 o:hp:e52-80_firmware o:lenovo:e52-80_firmware
 o:hp:laserjet_pro_mfp_m478-m479_w1a75a_firmware o:hp:w1a75a_firmware
@@ -7099,7 +7019,6 @@ o:kraftway:24f2xg_firmware o:kraftway:24f2xg_router_firmware
 o:leagoo:power_5_firmware o:legaoo:power_5_firmware
 o:linaro:op-tee o:trustedfirmware:op-tee
 o:linux:kernel o:linux:linux_kernel
-o:linux:linux_kernel o:mcafee:endpoint_security_for_linux_threat_prevention
 o:linux:tizen o:tizen:tizen
 o:logitec:lan-w300n\/pgrb_firmware o:logitech:lan-w300n\/pgrb_firmware
 o:logitec:lan-w300n\/pr5b_firmware o:logitech:lan-w300n\/pr5b_firmware
@@ -7140,15 +7059,8 @@ o:microsoft:windows_10 o:microsoft:windows_10_21h1
 o:microsoft:windows_10 o:microsoft:windows_10_21h2
 o:microsoft:windows_10 o:microsoft:windows_10_22h2
 o:microsoft:windows_10 o:microsoft:windows_server
-o:microsoft:windows_10_20h2 o:microsoft:windows_10_21h2
-o:microsoft:windows_10_20h2 o:microsoft:windows_10_22h2
-o:microsoft:windows_10_20h2 o:microsoft:windows_11_21h2
-o:microsoft:windows_10_21h1 o:microsoft:windows_10_21h2
-o:microsoft:windows_10_21h2 o:microsoft:windows_10_22h2
-o:microsoft:windows_10_21h2 o:microsoft:windows_11_21h2
 o:microsoft:windows_11 o:microsoft:windows_11_21h2
 o:microsoft:windows_11 o:microsoft:windows_11_22h2
-o:microsoft:windows_11_21h2 o:microsoft:windows_11_22h2
 o:microsoft:windows_2003_server o:microsoft:windows_server_2003
 o:microsoft:windows_8 o:microsoft:windows_8.0
 o:microsoft:windows_ce o:microsoft:windows_embedded_compact
@@ -7158,11 +7070,6 @@ o:microsoft:windows_server o:microsoft:windows_server_2012
 o:microsoft:windows_server o:microsoft:windows_server_2016
 o:microsoft:windows_server o:microsoft:windows_server_2022
 o:microsoft:windows_server_1709 o:microsoft:windows_server_2016
-o:microsoft:windows_server_1803 o:microsoft:windows_server_2016
-o:microsoft:windows_server_1903 o:microsoft:windows_server_2016
-o:microsoft:windows_server_1909 o:microsoft:windows_server_2016
-o:microsoft:windows_server_2004 o:microsoft:windows_server_2016
-o:microsoft:windows_server_2016 o:microsoft:windows_server_20h2
 o:microsoft:windows_vista o:microsoft:windowst
 o:moxa:edr-g903_firmware o:moxa:edr_g903_firmware
 o:moxa:mgate_mb3170_firmware o:moxa:mgate_mb3170_router_firmware
@@ -7189,15 +7096,10 @@ o:nokia:service_router_operating_system o:nokia:sr_os
 o:novell:leap o:opensuse:leap
 o:novell:opensuse o:opensuse:opensuse
 o:novell:suse_linux o:suse:linux
-o:novell:suse_linux o:suse:suse_linux
-o:novell:suse_linux_enterprise_server o:opensuse:suse_linux_enterprise_server
 o:opensuse:leap o:opensuse_project:leap
 o:opensuse:linux_enterprise_high_availability_extension o:suse:linux_enterprise_high_availability_extension
 o:opensuse:opensuse o:opensuse_project:opensuse
 o:opensuse:opensuse o:suse:suse_linux
-o:opensuse:suse_linux_enterprise_server o:opensuse_project:suse_linux_enterprise_server
-o:opensuse:suse_linux_enterprise_server o:suse:linux_enterprise_server
-o:opensuse:suse_linux_enterprise_server o:suse:suse_linux_enterprise_server
 o:pheonixcontact-software:proconos_eclr o:phoenixcontact-software:proconos_eclr
 o:phicomm:k2\(psg1218\)-firmware o:phicomm:k2\(psg1218\)_firmware
 o:philips:intellivue_mp2_firmware o:philips:intellivue_patient_monitors_mp2_firmware
@@ -7296,7 +7198,6 @@ o:sharp-nec-display:v864q_firmware o:sharp-nec-displays:v864q_firmware
 o:sharp-nec-display:v964q_firmware o:sharp-nec-displays:v964q_firmware
 o:smoothwall:smoothwall o:smoothwall:smoothwall_express
 o:sun:solaris o:sun:sunos
-o:suse:linux_enterprise_server o:suse:suse_linux_enterprise_server
 o:swisscom:internet-box_2_firmware o:swisscom:internet_box_2_firmware
 o:swisscom:internet-box_3_firmware o:swisscom:internet_box_3_firmware
 o:swisscom:internet-box_light_firmware o:swisscom:internet_box_light_firmware

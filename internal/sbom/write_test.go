@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"slices"
 	"strconv"
@@ -231,6 +232,40 @@ func TestAComponentWhoseMatcherReadsNoCPEIsWrittenOnce(t *testing.T) {
 		CPE: "cpe:2.3:a:haxx:curl:8.0.0:*:*:*:*:*:*:*"})
 	if len(refs) != 1 {
 		t.Errorf("a Debian package is written %d times, want once", len(refs))
+	}
+}
+
+// OpenEmbedded writes its CPEs with any part.
+func TestAComponentWhoseCPENamesNoPartIsWrittenUnderItsOtherNames(t *testing.T) {
+	refs, cpes := writtenAs(t, graph.Described{Name: "curl", Version: "7.60.0",
+		CPE: "cpe:2.3:*:haxx:curl:7.60.0:*:*:*:*:*:*:*"})
+	at := slices.Index(cpes, "cpe:2.3:a:haxx:libcurl:7.60.0:*:*:*:*:*:*:*")
+	if at < 0 || sbom.NamedIn(refs[at]) != "haxx:libcurl" {
+		t.Errorf("written under %v as %v, want a copy under haxx:libcurl", cpes, refs)
+	}
+}
+
+// Every other name of every component is more than the server has memory for,
+// so a name left out is counted and never written out.
+func TestANameLeftOutCostsNoMemory(t *testing.T) {
+	const many = 1_000
+	held := builds(many, "processor", "cpe:2.3:h:intel:core_i7:-:*:*:*:*:*:*:*")
+	for i := range held {
+		// Two of one name and version are ordered by a digest of each.
+		held[i].Name = fmt.Sprintf("processor-%d", i)
+	}
+	var left sbom.LeftOut
+	allocs := testing.AllocsPerRun(1, func() {
+		var err error
+		if left, err = sbom.WriteInventory(io.Discard, held); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if left.Names < 100*many {
+		t.Fatalf("%d names were left out, so this checks nothing", left.Names)
+	}
+	if allocs >= float64(left.Names) {
+		t.Errorf("%.0f allocations with %d names left out, want fewer than one each", allocs, left.Names)
 	}
 }
 

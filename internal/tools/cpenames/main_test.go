@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -66,7 +67,7 @@ func TestAReplacedNameIsJoinedToWhatReplacedIt(t *testing.T) {
 		"d/one.json": `{"products": [
 			{"cpe": {"cpeName": "cpe:2.3:a:7-zip:7zip:1.0:*:*:*:*:*:*:*", "deprecated": true,
 				"deprecatedBy": [{"cpeName": "cpe:2.3:a:7-zip:7-zip:1.0:*:*:*:*:*:*:*"}]}},
-			{"cpe": {"cpeName": "cpe:2.3:a:same:name:1:*:*:*:*:*:*:*",
+			{"cpe": {"cpeName": "cpe:2.3:a:same:name:1:*:*:*:*:*:*:*", "deprecated": true,
 				"deprecatedBy": [{"cpeName": "cpe:2.3:a:same:name:1.0:*:*:*:*:*:*:*"}]}}]}`,
 	}))
 	if err != nil {
@@ -77,6 +78,52 @@ func TestAReplacedNameIsJoinedToWhatReplacedIt(t *testing.T) {
 	}
 	if got := grouped(nil, replaced); !slices.Equal(got, []string{"a:7-zip:7-zip a:7-zip:7zip"}) {
 		t.Errorf("joined as %v", got)
+	}
+}
+
+// Half of old:name is deprecated, in a file apart from the rest of it, and one
+// entry of three of pcre:pcre.
+func TestANameAFewEntriesWereMovedFromIsNotReplaced(t *testing.T) {
+	_, replaced, err := dictionary(archived(t, time.Now(), map[string]string{
+		"d/one.json": `{"products": [
+			{"cpe": {"cpeName": "cpe:2.3:a:pcre:pcre:10.0:*:*:*:*:*:*:*", "deprecated": true,
+				"deprecatedBy": [{"cpeName": "cpe:2.3:a:pcre:pcre2:10.0:*:*:*:*:*:*:*"}]}},
+			{"cpe": {"cpeName": "cpe:2.3:a:pcre:pcre:8.44:*:*:*:*:*:*:*"}},
+			{"cpe": {"cpeName": "cpe:2.3:a:old:name:1.0:*:*:*:*:*:*:*", "deprecated": true,
+				"deprecatedBy": [{"cpeName": "cpe:2.3:a:new:name:1.0:*:*:*:*:*:*:*"}]}}]}`,
+		"d/two.json": `{"products": [
+			{"cpe": {"cpeName": "cpe:2.3:a:pcre:pcre:8.45:*:*:*:*:*:*:*"}},
+			{"cpe": {"cpeName": "cpe:2.3:a:old:name:2.0:*:*:*:*:*:*:*"}}]}`,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := grouped(nil, replaced); !slices.Equal(got, []string{"a:new:name a:old:name"}) {
+		t.Errorf("joined as %v, want the name half replaced alone", got)
+	}
+}
+
+// A repository read with no name behind it joins nothing, so counting
+// repositories would pass a source whose names were never read.
+func TestASourceJoiningTooFewNamesIsRefused(t *testing.T) {
+	shared, replaced := map[string][]string{}, map[[2]string]bool{}
+	for i := range fewest {
+		n := strconv.Itoa(i)
+		shared[n] = []string{"a:x:" + n, "a:y:" + n}
+		replaced[[2]string{"a:x:" + n, "a:z:" + n}] = true
+	}
+	if err := enough(shared, replaced); err != nil {
+		t.Errorf("enough names were refused: %v", err)
+	}
+	unread := map[string][]string{}
+	for repository := range shared {
+		unread[repository] = nil
+	}
+	if enough(unread, replaced) == nil {
+		t.Error("repositories with no names behind them were taken as a source")
+	}
+	if enough(shared, nil) == nil {
+		t.Error("a dictionary replacing nothing was taken as a source")
 	}
 }
 

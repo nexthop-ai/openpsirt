@@ -74,8 +74,10 @@ func WriteInventory(w io.Writer, components []graph.Described) (LeftOut, error) 
 
 	type named struct {
 		component graph.Described
-		others    []cpename.Other
+		others    int
 	}
+	// Counted here and written only where they fit: written for every
+	// component, an inventory at the component bound held 4.4 GB of names.
 	var renamed []named
 	for _, c := range sorted {
 		out.Components = append(out.Components, written{
@@ -87,23 +89,23 @@ func WriteInventory(w io.Writer, components []graph.Described) (LeftOut, error) 
 		if !c.ReadsCPE() {
 			continue
 		}
-		if others := cpename.Others(c.CPE); len(others) > 0 {
+		if others := cpename.Count(c.CPE); others > 0 {
 			renamed = append(renamed, named{c, others})
 		}
 	}
 
-	sort.SliceStable(renamed, func(i, j int) bool { return len(renamed[i].others) < len(renamed[j].others) })
+	sort.SliceStable(renamed, func(i, j int) bool { return renamed[i].others < renamed[j].others })
 	copies := 0
 	var left LeftOut
 	for _, one := range renamed {
-		if copies+len(one.others) > MostCopies {
+		if copies+one.others > MostCopies {
 			left.Components++
-			left.Names += len(one.others)
+			left.Names += one.others
 			continue
 		}
-		copies += len(one.others)
+		copies += one.others
 		c := one.component
-		for _, other := range one.others {
+		for _, other := range cpename.Others(c.CPE) {
 			out.Components = append(out.Components, written{
 				BomRef: c.Identity() + copied + other.Part + copied + other.Name, Type: "library",
 				Name: c.Name, Version: c.Version, Purl: withDistro(c.Purl), CPE: other.CPE,

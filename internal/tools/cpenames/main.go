@@ -7,8 +7,8 @@
 // Two published sources say two names are one product. purl2cpe records the
 // package identifiers behind each name, a source repository among them, and
 // two names of one repository are joined. The database's own CPE dictionary
-// records which entry replaced which, and the two names of a replacement are
-// joined. Neither alone finds what the other does: the dictionary joins
+// records which entry replaced which, and a name mostly replaced is joined to
+// each name that replaced it. Neither alone finds what the other does: the dictionary joins
 // 7-zip:7zip to 7-zip:7-zip, and purl2cpe haxx:libcurl to haxx:curl.
 //
 // What was read is recorded in the generated file. It is not gated against
@@ -84,15 +84,24 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if len(shared) < fewest || len(replaced) < fewest {
-		return fmt.Errorf("read %d repositories and %d replacements, too few to be either source",
-			len(shared), len(replaced))
+	if err := enough(shared, replaced); err != nil {
+		return err
 	}
 	groups := grouped(shared, replaced)
 	if err := os.WriteFile(written, []byte(render(commit, newest, groups)), 0o600); err != nil {
 		return fmt.Errorf("write %s: %w", written, err)
 	}
 	fmt.Printf("%d groups of names written to %s\n", len(groups), written)
+	return nil
+}
+
+// enough refuses an answer in which either source alone joins too few names.
+func enough(shared map[string][]string, replaced map[[2]string]bool) error {
+	repositories, replacements := len(grouped(shared, nil)), len(grouped(nil, replaced))
+	if repositories < fewest || replacements < fewest {
+		return fmt.Errorf("read %d groups of names sharing a repository and %d replacements, too few to be either source",
+			repositories, replacements)
+	}
 	return nil
 }
 
@@ -206,13 +215,33 @@ func repositoryOf(purl string) (string, bool) {
 	return purl, ok && repositories[kind]
 }
 
+// standing is how many entries a name has in the dictionary, and how many of
+// them are deprecated.
+type standing struct{ entries, deprecated int }
+
+// replacedMostly is whether a name was replaced, and not a few entries of it.
+// The dictionary replaces entry by entry, so an entry filed under the wrong
+// name is corrected the way a renamed product is: 11 of pcre:pcre's 91 entries
+// were replaced by pcre:pcre2, another product, where 414 of mysql:mysql's 415
+// are deprecated and oracle:mysql is its new name. Asking for every entry
+// would lose that one.
+func (s standing) replacedMostly() bool { return 2*s.deprecated >= s.entries }
+
 // dictionary reads which name replaced which, and when the newest file it
 // holds was written.
 func dictionary(r *tar.Reader) (newest time.Time, replaced map[[2]string]bool, err error) {
-	replaced = map[[2]string]bool{}
+	names := map[string]standing{}
+	replacing := map[[2]string]bool{}
 	for {
 		h, err := r.Next()
 		if errors.Is(err, io.EOF) {
+			replaced = map[[2]string]bool{}
+			for pair := range replacing {
+				if names[pair[0]].replacedMostly() {
+					slices.Sort(pair[:])
+					replaced[pair] = true
+				}
+			}
 			return newest, replaced, nil
 		}
 		if err != nil {
@@ -225,6 +254,7 @@ func dictionary(r *tar.Reader) (newest time.Time, replaced map[[2]string]bool, e
 			Products []struct {
 				CPE struct {
 					Name         string `json:"cpeName"`
+					Deprecated   bool   `json:"deprecated"`
 					DeprecatedBy []struct {
 						Name string `json:"cpeName"`
 					} `json:"deprecatedBy"`
@@ -242,11 +272,15 @@ func dictionary(r *tar.Reader) (newest time.Time, replaced map[[2]string]bool, e
 			if !ok {
 				continue
 			}
+			held := names[old]
+			held.entries++
+			if p.CPE.Deprecated {
+				held.deprecated++
+			}
+			names[old] = held
 			for _, by := range p.CPE.DeprecatedBy {
 				if name, ok := cpename.Key(by.Name); ok && name != old {
-					pair := [2]string{old, name}
-					slices.Sort(pair[:])
-					replaced[pair] = true
+					replacing[[2]string{old, name}] = true
 				}
 			}
 		}
@@ -284,9 +318,10 @@ func render(commit string, newest time.Time, groups []string) string {
 	fmt.Fprintf(&out, `# Written by internal/tools/cpenames; make cpe-names rewrites it.
 #
 # Each line is names of one product in the National Vulnerability Database:
-# those one source repository has in https://github.com/scanoss/purl2cpe, or an
-# entry of the database's CPE dictionary and the one that replaced it. Each name
-# is a part, a vendor and a product as a formatted CPE writes them.
+# those one source repository has in https://github.com/scanoss/purl2cpe, or one
+# with half its entries or more deprecated in the database's CPE dictionary and
+# one that replaced an entry of it. Each name is a part, a vendor and a product
+# as a formatted CPE writes them.
 #
 # purl2cpe commit: %s
 # CPE dictionary:  %s

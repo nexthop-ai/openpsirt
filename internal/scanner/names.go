@@ -4,6 +4,7 @@
 package scanner
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -17,7 +18,8 @@ import (
 // A match under the component's own name, or made another way, is kept as it
 // is and says no other name for a person to read: the other names add nothing
 // to it. An issue matched only under other names is one report naming each of
-// them, the rest taken from the match under the first in byte order, so a
+// them, the rest taken from the match under the first in byte order, then the
+// first by its fix and its range, because two parts can state one name. A
 // rescan says the same thing whatever order the scanner reported in.
 //
 // Either way the report carries every other name it was matched under for
@@ -50,7 +52,9 @@ func folded(reported []finding.Reported) []finding.Reported {
 		}
 	}
 	slices.SortStableFunc(copies, func(a, b finding.Reported) int {
-		return strings.Compare(a.MatchedNames, b.MatchedNames)
+		return cmp.Or(strings.Compare(a.MatchedNames, b.MatchedNames),
+			strings.Compare(a.FixedIn, b.FixedIn),
+			strings.Compare(a.MatchedRange, b.MatchedRange))
 	})
 	for _, r := range copies {
 		component := r.Component.Identity()

@@ -63,6 +63,15 @@ func read(list string) map[string][]string {
 	return out
 }
 
+// Count is how many other names Others gives a CPE, without writing them.
+func Count(cpe string) int {
+	fields, ok := fieldsOf(cpe)
+	if !ok {
+		return 0
+	}
+	return len(othersOf(fields))
+}
+
 // Others is the CPE under each other name of the product it names, keeping the
 // version and everything after it. Empty where the CPE cannot be read, names
 // any vendor or product, or has no other name.
@@ -71,7 +80,7 @@ func Others(cpe string) []Other {
 	if !ok {
 		return nil
 	}
-	others := joined()[key(fields)]
+	others := othersOf(fields)
 	out := make([]Other, 0, len(others))
 	for _, name := range others {
 		renamed := slices.Clone(fields)
@@ -85,6 +94,31 @@ func Others(cpe string) []Other {
 	return out
 }
 
+// anyPart is the part of a CPE that names none, which is how OpenEmbedded
+// writes every one of its own. The scanner matches it under each part.
+const anyPart = "*"
+
+// othersOf is the other names of the product a CPE's fields name, as the list
+// spells them, in order. A CPE naming no part has the names of its product
+// under each, and its own vendor and product under a part is none of them: it
+// is matched there already.
+func othersOf(fields []string) []string {
+	if fields[0] != anyPart {
+		return joined()[key(fields)]
+	}
+	_, own, _ := strings.Cut(key(fields), ":")
+	var out []string
+	for _, part := range []string{"a", "h", "o"} {
+		for _, other := range joined()[part+":"+own] {
+			if _, name, _ := strings.Cut(other, ":"); name != own {
+				out = append(out, other)
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // nameOf is the vendor and product a CPE's fields name, as a person reads it.
 func nameOf(fields []string) string {
 	return strings.ToLower(Unescaped(fields[1]) + ":" + Unescaped(fields[2]))
@@ -94,7 +128,8 @@ func nameOf(fields []string) string {
 const width = 11
 
 // fieldsOf is a CPE's fields in the formatted form, whichever form it is
-// written in.
+// written in, or false where it names no one vendor and product. Its part may
+// be any.
 func fieldsOf(cpe string) ([]string, bool) {
 	cpe = strings.TrimSpace(cpe)
 	var fields []string
@@ -112,7 +147,10 @@ func fieldsOf(cpe string) ([]string, bool) {
 	for len(fields) < width {
 		fields = append(fields, "*")
 	}
-	for _, named := range fields[:3] {
+	if fields[0] == "" || fields[0] == "-" {
+		return nil, false
+	}
+	for _, named := range fields[1:3] {
 		if named == "" || named == "*" || named == "-" {
 			return nil, false
 		}
@@ -173,7 +211,7 @@ func key(fields []string) string {
 // where it names no one product.
 func Key(cpe string) (string, bool) {
 	fields, ok := fieldsOf(cpe)
-	if !ok {
+	if !ok || fields[0] == anyPart {
 		return "", false
 	}
 	return key(fields), true

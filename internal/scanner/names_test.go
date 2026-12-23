@@ -57,6 +57,27 @@ func TestAnIssueUnderOtherNamesAloneNamesEachOnce(t *testing.T) {
 
 // A match can state an identifier no other of its issue's does, and the next
 // may state that one alone.
+// FreeRTOS is filed as an application and as an operating system, so two copies
+// state one name, and each can match by a range and a fix of its own.
+func TestTwoMatchesUnderOneNameReportTheSameEvidenceInEitherOrder(t *testing.T) {
+	copyAt := func(fixed, matched string) finding.Reported {
+		r := under("amazon:freertos", "CVE-1")
+		r.FixedIn, r.MatchedRange = fixed, matched
+		return r
+	}
+	for what, two := range map[string][2]finding.Reported{
+		"by range": {copyAt("2.0", "< 2.0"), copyAt("2.0", ">= 1.0, < 2.0")},
+		"by fix":   {copyAt("2.0", "< 3.0"), copyAt("3.0", "< 2.0")},
+	} {
+		for _, order := range [][]finding.Reported{{two[0], two[1]}, {two[1], two[0]}} {
+			got := folded(order)
+			if len(got) != 1 || got[0].FixedIn != two[0].FixedIn || got[0].MatchedRange != two[0].MatchedRange {
+				t.Errorf("%s: reported as %+v, want once with the evidence of %+v", what, got, two[0])
+			}
+		}
+	}
+}
+
 func TestAnIssueIsOneThroughEveryIdentifierItsMatchesState(t *testing.T) {
 	for what, c := range map[string]struct {
 		reported []finding.Reported
