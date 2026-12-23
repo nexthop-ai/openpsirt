@@ -45,6 +45,9 @@ import { LicensePicker } from "./LicensePicker";
 const PAGE = 200;
 
 // The views the components are read through: each, or counted by a field.
+// The longest license name the server looks for.
+const LONGEST_NAME = 191;
+
 const VIEWS = {
   "": "Components",
   spdx_license: "By SPDX license",
@@ -215,11 +218,13 @@ export function Licenses() {
             <Words
               label="License contains"
               placeholder="GPL-3.0"
+              most={LONGEST_NAME}
               words={params.getAll("license_contains").filter(Boolean)}
               onChange={(words) => asking("license_contains", words)}
             />
             <Words
               label="License excludes"
+              most={LONGEST_NAME}
               words={params.getAll("exclude_license_contains").filter(Boolean)}
               onChange={(words) => asking("exclude_license_contains", words)}
             />

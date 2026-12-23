@@ -82,7 +82,7 @@ boxes, the component, label, VEX publisher and weakness are chip fields.
 | Ticks sit behind a control saying what is ticked, and the chips name each | A closed control reading "Any" over three ticks looks unnarrowed |
 | Carried as the parameter repeated, marked exploded on both sides; an HTTP test asks for two states and counts rows | A server reading the first word narrows less, silently |
 | A word the server does not take is left off the request; each parameter's words are checked against the generated client both ways | A stale saved word refuses the whole list |
-| A comma ends a word in a typed filter | A pasted list is several words |
+| A comma ends a word in a typed filter. A license is typed whole, and Enter ends it | A pasted list is several words, and a comma is part of a license's name (`design-docs/analytics-licenses.md` § Filters) |
 
 | Rule over a group | Reason |
 |---|---|

@@ -333,7 +333,8 @@ describe("the licenses of a build", () => {
       const box = Array.from(mount.host().querySelectorAll("label"))
         .find((each) => each.textContent?.startsWith(label))
         ?.querySelector<HTMLInputElement>("input");
-      change(box ?? null, "MIT");
+      expect(box?.maxLength).toBe(191);
+      change(box ?? null, "Apache License, Version 2.0");
       act(() => {
         box?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       });
@@ -341,8 +342,8 @@ describe("the licenses of a build", () => {
       expect(asked("component-licenses").at(-1)).toMatchObject({ offset: 0 });
     }
     expect([...query()]).toEqual([
-      ["license_contains", "MIT"],
-      ["exclude_license_contains", "MIT"],
+      ["license_contains", "Apache License, Version 2.0"],
+      ["exclude_license_contains", "Apache License, Version 2.0"],
     ]);
   });
 
@@ -533,13 +534,34 @@ describe("the licenses of a build", () => {
   it("names the SPDX license of each wording", async () => {
     serve((path) =>
       path === `${BUILD}/component-license-groups`
-        ? { data: { total: 1, items: [{ value: "Expat", components: 4, spdx_license: "MIT" }] } }
+        ? {
+            data: {
+              total: 4,
+              items: [
+                { value: "GPL", components: 9, spdx_license_absent: "no-spdx-name" },
+                { value: "Expat", components: 4, spdx_license: "MIT" },
+                {
+                  value: "Expat AND GPL",
+                  components: 2,
+                  spdx_license: "MIT AND GPL",
+                  unlisted_licenses: ["GPL"],
+                },
+                { absent: "not-stated", components: 1, spdx_license_absent: "not-stated" },
+              ],
+            },
+          }
         : { data: LIST },
     );
     mount.render(screen(<Licenses />, `${AT}?by=license`, PATTERN));
     await settle();
     expect(headings()).toEqual(["SBOM license", "SPDX license", "Components"]);
-    expect(mount.host().querySelector("tbody tr")?.textContent).toBe("ExpatMIT4");
+    const rows = Array.from(mount.host().querySelectorAll("tbody tr"));
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "GPLno SPDX name9",
+      "ExpatMIT4",
+      "Expat AND GPLMIT AND GPL partly SPDX2",
+      "not statednot stated1",
+    ]);
   });
 
   it("says a build with nothing read holds nothing", async () => {
