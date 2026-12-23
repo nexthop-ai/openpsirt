@@ -1509,7 +1509,7 @@ them, where v0.18.0 kept one for every product. The upgrade carries none across:
 
 | Build | Vendors and licenses |
 |---|---|
-| A tag | Recorded within minutes of the first start, from the SBOM it kept |
+| A tag | Recorded in the background after the first start, from the SBOM it kept, the newest uploads first. One that cannot be read is listed among the failed jobs |
 | A branch | "Not recorded" until its next SBOM is uploaded. The same file sent again is not read, so send a new build's |
 
 The API names the vendor `vendor` where it named it `supplier`, and `vendor_absent`

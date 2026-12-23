@@ -28,7 +28,7 @@ names. Each document lists the decisions it satisfies; `REQUIREMENTS.md` says wh
 
 | Document | Covers | Terms |
 |---|---|---|
-| [ingest](design-docs/ingest.md) | A scan from arrival to application | upload, producer behavior, request handling, admission, refusals, arrival decision, submission identity, build time, document storage, retention, scan application, overtaken scans, scheduled rescanning |
+| [ingest](design-docs/ingest.md) | A scan from arrival to application | upload, producer behavior, request handling, admission, refusals, arrival decision, submission identity, build time, document storage, retention, scan application, overtaken scans, inventories read again for licenses, scheduled rescanning |
 | [ingest-parsing](design-docs/ingest-parsing.md) | How an inventory is read, within bounds | header pass, bounds, component bound, claim bound, file identifiers, edges, tolerated, refused, all or nothing, unread fields |
 | [ingest-formats](design-docs/ingest-formats.md) | The inventory formats and where each states each fact | CycloneDX JSON and XML, SPDX 2.x, SPDX 3.x, format declaration, format spellings, structural relationships, lifecycle scopes, files, the root |
 | [ingest-claims](design-docs/ingest-claims.md) | What builds and publishers claim, and how claims meet components | build-declared suppressions, carried patches, claim matching, product placement, stored claims, administrator VEX, CSAF VEX, OpenVEX, supplier advisories, CSAF bounds, name folding |

@@ -55,6 +55,7 @@ const aSuppression = `{"@context": "https://openvex.dev/ns/v0.2.0", "@id": "urn:
 // readerFixture is a migrated database with a declared branch and tag, a
 // queue, and a reader over both.
 type readerFixture struct {
+	w      *fixture.World
 	db     *database.DB
 	queue  *queue.Queue
 	reader *ingest.Reader
@@ -126,7 +127,7 @@ func eachReader(t *testing.T, fn func(t *testing.T, f *readerFixture)) {
 		q := queue.New(db, queue.DefaultOptions())
 		told := &[]ingest.Stored{}
 		fn(t, &readerFixture{
-			db: db, queue: q, branch: branchBuild.ID, tag: tagBuild.ID,
+			w: w, db: db, queue: q, branch: branchBuild.ID, tag: tagBuild.ID,
 			told: told,
 			reader: ingest.NewReader(db, q, sbom.Limits{}, quiet, "test").
 				Telling(func(_ context.Context, stored ingest.Stored) {

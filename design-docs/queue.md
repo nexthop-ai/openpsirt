@@ -224,7 +224,7 @@ The caller states whether a job commits with the rows it is about.
 | Mode | Used for | Failure it prevents |
 |---|---|---|
 | Commit with the rows | Work describing what the same transaction wrote, such as an upload | A job committed alone can be claimed before its rows exist; rows committed alone wait on nothing |
-| Queue on its own | Work no write of the act describes: a build the periodic pass finds due, the next batch of an assignment sweep, an overtaken scan read again | None: a failure to queue returns to the asker and leaves no rows waiting |
+| Queue on its own | Work no write of the act describes: a build the periodic pass finds due, the next batch of an assignment sweep, an overtaken scan read again, a held inventory read again for its vendors and licenses | None: a failure to queue returns to the asker and leaves no rows waiting |
 
 Every write the queue makes, queueing, claiming, renewing, finishing, failing,
 putting back, and taking or releasing a lease, runs through the retry helper

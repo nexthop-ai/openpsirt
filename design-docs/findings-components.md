@@ -45,7 +45,7 @@ What a node written before the column existed says:
 
 | Build | Until recorded | Recorded by |
 |---|---|---|
-| A tag | Not recorded | The server's first start: it reads the inventory the build shows again, where it is still held (`design-docs/ingest.md` § Retention), and writes the vendors and licenses alone. No node opens or closes and no scan is queued |
+| A tag | Not recorded | The server, which reads the inventory the build shows again where it is still held (`design-docs/ingest.md` § Retention) and writes the vendors and licenses alone (`design-docs/ingest.md` § Vendors and licenses of held inventories) |
 | A branch | Not recorded | Its next upload, because its inventory is gone |
 
 An unchanged inventory sent again to a branch counts as already held and is
