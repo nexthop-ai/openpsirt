@@ -105,6 +105,7 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 			Unplaced:              want.unplaced,
 			Merged:                len(run.interned.absorbed),
 			Displaced:             run.interned.displaced,
+			Withdrawn:             run.interned.rematched.withdrawn,
 		}
 		if wrote.opened > 0 {
 			if err := Arrived(ctx, tx, s.sweeps, run.productID); err != nil {
@@ -112,7 +113,7 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 			}
 		}
 
-		// Last, and over every build rather than this one. Three of the four
+		// After the rest, and over every build rather than this one. Three of the four
 		// signals the order is worked out from are properties of the issue,
 		// so a report raising one here leaves every open finding of it in
 		// every build nothing rescanned carrying a number worked out from a
@@ -124,7 +125,10 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 		// After this build's own rows are written, so what the scan changed
 		// here is counted as the scan's; the rows this corrects are the ones
 		// no scan was going to touch.
-		return Reranked(ctx, tx, run.interned.Moved(), run.startedAt, buildID)
+		if err := Reranked(ctx, tx, run.interned.Moved(), run.startedAt, buildID); err != nil {
+			return err
+		}
+		return run.interned.rematched.restamp(ctx, tx)
 	})
 	return applied, err
 }

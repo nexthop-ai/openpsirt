@@ -96,14 +96,21 @@ published after the agreement is answered on the first scan that reports it.
 
 ## Withdrawn answers
 
-An answer stands only while what it rests on holds. On each scan's pass, and
-when an incident is recorded, an answer is withdrawn for one of three reasons.
+An answer stands only while what it rests on holds. It is withdrawn for one of
+three reasons.
 
 | Reason | Withdrawn when |
 |---|---|
 | Record | The issue's record now lists a file under the paths, or lists no files |
 | Match | An open finding of the issue at the occurrence, in any build of the product, is matched on the package's own name, a CPE or another source, as the last run its build applied recorded it |
 | Incident | An incident is recorded through the issue in the product |
+
+| Moment | Asked about |
+|---|---|
+| A scan's pass, a transaction of its own after the scan's findings are applied | Record and match, over every live answer in the build's product |
+| Two issues merging, in the transaction merging them | Match, over every answer about the issue kept, in every product holding it |
+| A recorded flaw made to affect another build, in the transaction adding it | Match, over every answer about the flaw's issue |
+| An incident recorded, in its transaction | Incident |
 
 | Rule | Reason |
 |---|---|
@@ -113,6 +120,12 @@ when an incident is recorded, an answer is withdrawn for one of three reasons.
 | A record whose files changed and all still lie outside leaves the answer | The rule still holds of it |
 | A match on the package itself withdraws the answer | The match is then a claim about the package, which the correction does not answer |
 | A flaw recorded by hand is a match on the package itself, for a correction by source paths and one by name alike | A person said the package has the issue |
+| It is one whatever the last run its build applied recorded | No run reads a recorded flaw |
+| A merge or an added build withdraws the answer with the rows that contradict it, for a correction by source paths and one by name alike | No document is generated between the two. 100 merges in one scan, withdrawing 3,000 of 84,000 answers, add 0.1 to 1.2 s to it on the four engines |
+| Either restamps every correction whose package holds the issue matched otherwise, an answer withdrawn or not (`design-docs/database-transactions.md` § Reads a write depends on) | A pass or an approval beside it reads neither what it wrote nor that it withdrew nothing |
+| Approval leaves out an answer whose issue is matched otherwise, which waits until the next pass withdraws it; with none left the approval is refused | A correction proposed or revised beside either event is agreed to before any pass |
+| Re-affirming a lapsed answer whose issue is matched otherwise waits for a second person | The agreement was given over the match the correction names |
+| The reason, the notice and the history say the issue is matched another way, and never name the finding, its build or whether a person recorded it | The finding can be undisclosed, and the proposer need not read undisclosed work |
 | A finding holding no source withdraws nothing where the last run its build applied did not record sources | Its match was never read; withdrawing on it hides nothing and loses every answer a build not yet scanned again holds |
 | The row lapses: the finding is open for a person, the proposer is told why, and the decision is in their To reaffirm with that reason | Lapsing is how a decision that stopped holding is handed back |
 | Re-affirming a withdrawn answer waits for a second person | The agreement was not given over what withdrew it, and the decision re-made is one no pass re-checks |

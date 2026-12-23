@@ -303,6 +303,18 @@ func (r *Runner) scan(ctx context.Context, reference string, records *cverecord.
 	return outcome, nil
 }
 
+// tellWithdrawn tells whoever proposed answers a merge withdrew. They are
+// withdrawn already, so a failure is reported and not fatal.
+func (r *Runner) tellWithdrawn(ctx context.Context, ids []int64) {
+	told, err := triage.NewStore(r.db.DB).AnswersWithdrawn(ctx, ids)
+	if err != nil {
+		r.logger.Error("could not read whose answers a merge withdrew", "error", err)
+	}
+	if r.told != nil && len(told) > 0 {
+		r.told(ctx, told)
+	}
+}
+
 // finish records the end of a run, logging where it cannot. Recorded under a
 // context of its own, because a shutdown that canceled the run must not also
 // cancel the record of it, or the run is left open for ever. what names the
@@ -355,6 +367,10 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 		r.superseded(ctx, applied.Displaced)
 	}
 
+	if len(applied.Withdrawn) > 0 {
+		r.tellWithdrawn(ctx, applied.Withdrawn)
+	}
+
 	// Answer what a standing correction covers, an issue published
 	// since it was agreed to among them. A failure is reported and not fatal:
 	// what was found is recorded, and the findings wait for a person, or for
@@ -400,7 +416,7 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 	if r.told != nil && len(worse.Told) > 0 {
 		r.told(ctx, worse.Told)
 	}
-	lapsed.Rows += worse.Rows + bySource.Withdrawn.Rows
+	lapsed.Rows += worse.Rows + bySource.Withdrawn.Rows + int64(len(applied.Withdrawn))
 
 	// A scan is the write that moves the tables furthest, so it is where the
 	// planner's statistics fall behind. Not fatal: what was found is recorded,

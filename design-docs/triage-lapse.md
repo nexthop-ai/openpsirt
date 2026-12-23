@@ -57,7 +57,8 @@ A decision a severity bears on also lapses when its issue is rated worse
 When a report merges two issues, the live decision with less standing of two at
 one occurrence lapses, in the transaction applying the report, the merge naming
 its replacement (`design-docs/findings-issues.md` § Merged issues;
-`design-docs/notifications-work.md` § Decision outcomes).
+`design-docs/notifications-work.md` § Decision outcomes). An answer the merge
+withdraws lapses first, and takes no decision out of force.
 
 ### A source answer withdrawn
 

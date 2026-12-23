@@ -388,11 +388,15 @@ func (s *Store) planReaffirm(ctx context.Context, subject access.Subject,
 	if err != nil {
 		return reaffirmPlan{}, err
 	}
+	rematched, err := s.rematched(ctx, *previous, lapsed)
+	if err != nil {
+		return reaffirmPlan{}, err
+	}
 	full := false
 	for _, row := range lapsed {
 		key := [2]int64{row.ProductID, row.VulnerabilityID}
 		if needsFullApproval(row, *previous, severity[key], carryable != nil) ||
-			answers[row.ID].Withdrawn {
+			answers[row.ID].Withdrawn || rematched[row.ID] {
 			full = true
 		}
 	}

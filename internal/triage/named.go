@@ -15,13 +15,14 @@ import (
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/database"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/refusal"
 )
 
 // NameDecision is a correction by name: a wrong match answering every issue a
 // component is matched for only under one other name.
-const NameDecision DecisionKind = "name"
+const NameDecision DecisionKind = finding.CorrectionByName
 
 // Standing reports whether a decision is one rule answering what later scans
 // report.

@@ -587,6 +587,10 @@ type Applied struct {
 	// decision at the same occurrence, a rating claim, or a record of being
 	// attacked. The product's triagers are told.
 	Displaced []Displaced
+	// Withdrawn is the decision occurrences of standing corrections a merge
+	// withdrew, in any product, because the issue is matched another way than
+	// the correction names. Whoever proposed each is told.
+	Withdrawn []int64
 }
 
 // OccurrenceIdentity keys a component under the thing that pulled it in, each

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/nexthop-ai/openpsirt/internal/database"
-	"github.com/nexthop-ai/openpsirt/internal/triage"
+	"github.com/nexthop-ai/openpsirt/internal/finding"
 )
 
 // stampOf is the stamp a decision holds, zero where it has no row.
@@ -30,13 +30,13 @@ func TestADecisionRestampedFromAStaleStampIsALostRace(t *testing.T) {
 		ctx := t.Context()
 		decisionID := f.decisions(t, f.at()).DecisionID
 		read := stampOf(t, f, decisionID)
-		if err := triage.Restamp(ctx, f.db.DB, decisionID, read); err != nil {
+		if err := finding.Restamp(ctx, f.db.DB, decisionID, read); err != nil {
 			t.Fatalf("restamping from the stamp read answered %v", err)
 		}
 		if got := stampOf(t, f, decisionID); got == read {
 			t.Fatalf("the stamp is %d after a restamp; want it changed", got)
 		}
-		err := triage.Restamp(ctx, f.db.DB, decisionID, read)
+		err := finding.Restamp(ctx, f.db.DB, decisionID, read)
 		if !errors.Is(err, database.ErrGoAgain) || !database.WorthRetrying(err) {
 			t.Fatalf("restamping from a stale stamp answered %v; want a lost race to take again", err)
 		}
@@ -53,10 +53,10 @@ func TestTwoFirstStampsOfADecisionAreOneLostRace(t *testing.T) {
 		if got := stampOf(t, f, decisionID); got != 0 {
 			t.Fatalf("a decision nobody wrote to holds the stamp %d; want zero", got)
 		}
-		if err := triage.Restamp(ctx, f.db.DB, decisionID, 0); err != nil {
+		if err := finding.Restamp(ctx, f.db.DB, decisionID, 0); err != nil {
 			t.Fatalf("the first stamp answered %v", err)
 		}
-		err := triage.Restamp(ctx, f.db.DB, decisionID, 0)
+		err := finding.Restamp(ctx, f.db.DB, decisionID, 0)
 		if !errors.Is(err, database.ErrGoAgain) || !database.WorthRetrying(err) {
 			t.Fatalf("a second first stamp answered %v; want a lost race to take again", err)
 		}
@@ -71,16 +71,16 @@ func TestALaterStampFromAStaleValueIsALostRace(t *testing.T) {
 	each(t, func(t *testing.T, f *fixture) {
 		ctx := t.Context()
 		decisionID := f.decisions(t, f.at()).DecisionID
-		if err := triage.Restamp(ctx, f.db.DB, decisionID, 0); err != nil {
+		if err := finding.Restamp(ctx, f.db.DB, decisionID, 0); err != nil {
 			t.Fatalf("the first stamp answered %v", err)
 		}
-		if err := triage.Restamp(ctx, f.db.DB, decisionID, 1); err != nil {
+		if err := finding.Restamp(ctx, f.db.DB, decisionID, 1); err != nil {
 			t.Fatalf("restamping from the stamp read answered %v", err)
 		}
 		if got := stampOf(t, f, decisionID); got != 2 {
 			t.Fatalf("the stamp is %d after two stamps; want 2", got)
 		}
-		err := triage.Restamp(ctx, f.db.DB, decisionID, 1)
+		err := finding.Restamp(ctx, f.db.DB, decisionID, 1)
 		if !errors.Is(err, database.ErrGoAgain) || !database.WorthRetrying(err) {
 			t.Fatalf("restamping from a stale stamp answered %v; want a lost race to take again", err)
 		}

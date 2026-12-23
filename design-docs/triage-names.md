@@ -63,6 +63,7 @@ the rules of `design-docs/triage-source-paths.md` § Agreement and ending and
 | It is not bounded: no cap on how many occurrences it answers | The reviewer reads one rule, and each scan re-checks every answer; 90,000 occurrences are proposed in 3.5 s on SQLite, 13.5 s on PostgreSQL, 6.2 s on MySQL and 4.7 s on MariaDB, and a steady pass takes 1.9 to 5.0 s |
 | An answer is withdrawn where an open finding of the issue at the occurrence, in any build of the product, is matched under the component's own name or a further one | The issue is then filed under a name the correction does not speak of |
 | An answer is withdrawn where an incident is recorded through the issue in the product | An attack outranks a rule about names |
+| A merge of two issues, a recorded flaw made to affect another build, approval and re-affirmation follow `design-docs/triage-source-paths.md` § Withdrawn answers | One rule for both kinds |
 | A record that moves withdraws nothing | The answer rests on no record |
 
 ## Readback by name

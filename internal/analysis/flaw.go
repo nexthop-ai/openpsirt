@@ -774,7 +774,7 @@ func RecordAsFlaw(ctx context.Context, db bun.IDB, subject access.Subject, in Re
 			return ErrNotConfirmed
 		}
 		for _, c := range standing {
-			if err := triage.Restamp(ctx, tx, c.ID, c.Stamp); err != nil {
+			if err := finding.Restamp(ctx, tx, c.ID, c.Stamp); err != nil {
 				return err
 			}
 		}

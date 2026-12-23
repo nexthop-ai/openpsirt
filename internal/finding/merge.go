@@ -331,6 +331,11 @@ func (v *Vulnerabilities) absorb(ctx context.Context, kept int64, gone Vulnerabi
 	if err := v.moveFindings(ctx, kept, gone, now); err != nil {
 		return err
 	}
+	// Before the decisions settle, so an answer about to be withdrawn takes no
+	// decision a person made out of force.
+	if err := v.rematched.settle(ctx, v.db, kept, now); err != nil {
+		return err
+	}
 	if err := v.settleDecisions(ctx, kept, record.ID, now); err != nil {
 		return err
 	}
@@ -513,6 +518,30 @@ func (v *Vulnerabilities) moveFindings(ctx context.Context, kept int64, gone Vul
 					gone.Identifier, err)
 			}
 			stays.AssignedTo, stays.AssignedAt = f.AssignedTo, f.AssignedAt
+			first[at] = stays
+		}
+		// The one that stays was matched every way either was, by the rule one
+		// report naming both is read by: a match on the package itself, or
+		// through two sources, names no source, and one under the
+		// component's own name names no other.
+		through, names := stays.MatchedThrough, stays.MatchedNames
+		if f.MatchedThrough != through {
+			through = ""
+		}
+		if f.MatchedNames == "" || names == "" {
+			names = ""
+		} else {
+			names = NamesJoined(names, f.MatchedNames)
+		}
+		if through != stays.MatchedThrough || names != stays.MatchedNames {
+			if _, err := v.db.NewUpdate().Model((*Finding)(nil)).
+				Set(`"matched_through" = ?`, absentIfEmpty(through)).
+				Set(`"matched_names" = ?`, absentIfEmpty(names)).
+				Where(`"f"."id" = ?`, stays.ID).Exec(ctx); err != nil {
+				return fmt.Errorf("carry how an occurrence held twice under %s was matched: %w",
+					gone.Identifier, err)
+			}
+			stays.MatchedThrough, stays.MatchedNames = through, names
 			first[at] = stays
 		}
 	}

@@ -80,45 +80,27 @@ func (c SourceCorrection) PathList() []string {
 // PackageShown is the package a correction names, for a person to read.
 func (c SourceCorrection) PackageShown() string { return graph.IdentifyingShown(c.Package) }
 
+// standing is what the correction names, as the finding package asks whether an
+// issue is matched otherwise.
+func (c SourceCorrection) standing() finding.StandingRule {
+	return finding.StandingRule{DecisionID: c.DecisionID, ProductID: c.ProductID,
+		Kind: string(c.Kind), Package: c.Package, Source: c.Source}
+}
+
 // holds reports whether an issue whose record lists these files is one the
 // correction can answer. One by name asks nothing of the record.
 func (c SourceCorrection) holds(files []string) bool {
 	return c.Kind == NameDecision || outsideAll(files, c.PathList())
 }
 
-// sourceAnswer is the files that justified one occurrence a correction by
-// source paths answered. A correction by name writes one too, with no files:
-// it is what a later scan withdraws.
-type sourceAnswer struct {
-	bun.BaseModel `bun:"table:source_answer,alias:sa"`
-
-	ID                   int64  `bun:"id,pk,autoincrement"`
-	DecisionOccurrenceID int64  `bun:"decision_occurrence_id,notnull"`
-	Files                string `bun:"files,notnull"`
-	// WithdrawnAt is when the answer was withdrawn, WithdrawnBecause what
-	// withdrew it, and WithdrawnOn the files the record listed then, empty
-	// where it listed none or the record did not withdraw it.
-	WithdrawnAt      *time.Time        `bun:"withdrawn_at"`
-	WithdrawnBecause *SourceWithdrawal `bun:"withdrawn_because"`
-	WithdrawnOn      *string           `bun:"withdrawn_on"`
-}
-
 // SourceWithdrawal is what withdrew an answer of a standing correction.
-type SourceWithdrawal string
+type SourceWithdrawal = finding.AnswerWithdrawal
 
+// What withdraws an answer, as the finding package records it.
 const (
-	// WithdrawnByRecord is the issue's record listing a file under the paths,
-	// or no files.
-	WithdrawnByRecord SourceWithdrawal = "record"
-	// WithdrawnByMatch is an open finding of the issue at the occurrence
-	// matched another way than the correction names: for one by source paths,
-	// on the package's own name, a CPE or another source; for one by name,
-	// under the component's own name or a further one. A flaw a person
-	// recorded is a match on the package itself, for either.
-	WithdrawnByMatch SourceWithdrawal = "match"
-	// WithdrawnByIncident is an incident recorded through the issue in the
-	// product.
-	WithdrawnByIncident SourceWithdrawal = "incident"
+	WithdrawnByRecord   = finding.WithdrawnByRecord
+	WithdrawnByMatch    = finding.WithdrawnByMatch
+	WithdrawnByIncident = finding.WithdrawnByIncident
 )
 
 // SourceWithdrawals is every reason an answer is withdrawn, in the order the
@@ -434,6 +416,36 @@ func (s *Store) AnswerBySource(ctx context.Context, buildID int64) (BySource, er
 	return out, nil
 }
 
+// rematched is which of these rows of a standing correction, live or not,
+// are at an occurrence matched otherwise than it names, and none of any other
+// decision's. A pass withdraws them, so nothing between two passes agrees to
+// one: a correction proposed beside a writer that made it untrue is seen by
+// neither, and its revision brings back what a merge took out of force.
+func (s *Store) rematched(ctx context.Context, decision Decision, rows []DecisionOccurrence) (map[int64]bool, error) {
+	if !decision.Kind.Standing() || len(rows) == 0 {
+		return nil, nil
+	}
+	rule, err := s.SourceOf(ctx, decision.ID)
+	if err != nil || rule == nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.ID)
+	}
+	return finding.MatchedOtherwiseAmong(ctx, s.db, rule.standing(), ids)
+}
+
+// AnswersWithdrawn is who to tell that answers of theirs were withdrawn because
+// an issue is matched another way, for a writer beside a scan's own pass.
+func (s *Store) AnswersWithdrawn(ctx context.Context, ids []int64) ([]ForPerson, error) {
+	told, err := s.proposersOfAll(ctx, ids, database.InBulk.Most)
+	for i := range told {
+		told[i].SourceWithdrawn = WithdrawnByMatch
+	}
+	return told, err
+}
+
 // recheckBy withdraws every live answer of a correction that no longer holds,
 // by what withdrew it:
 //
@@ -481,9 +493,13 @@ func (s *Store) recheckBy(ctx context.Context, rule SourceCorrection) (map[Sourc
 	if err != nil {
 		return nil, err
 	}
-	rematched, err := s.matchedOtherwise(ctx, rule)
+	ids, err := finding.MatchedOtherwise(ctx, s.db, rule.standing(), 0)
 	if err != nil {
 		return nil, err
+	}
+	rematched := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		rematched[id] = true
 	}
 	type withdrawal struct {
 		because SourceWithdrawal
@@ -520,109 +536,12 @@ func (s *Store) recheckBy(ctx context.Context, rule SourceCorrection) (map[Sourc
 	moment := s.now().Truncate(time.Microsecond)
 	for _, w := range order {
 		ids := byReason[w]
-		if err := s.withdrawAnswers(ctx, ids, moment, w.because, w.on); err != nil {
+		if err := finding.WithdrawAnswers(ctx, s.db, ids, moment, w.because, w.on); err != nil {
 			return nil, fmt.Errorf("withdraw what correction %d answered: %w", rule.DecisionID, err)
 		}
 		out[w.because] = append(out[w.because], ids...)
 	}
 	return out, nil
-}
-
-// withdrawAnswers lapses these rows of standing corrections and records
-// on each answer when, why, and the files the record listed where it was the
-// record. A row another writer moved in between is a lost race.
-func (s *Store) withdrawAnswers(ctx context.Context, ids []int64, moment time.Time,
-	because SourceWithdrawal, on *string) error {
-
-	for start := 0; start < len(ids); start += database.BatchSize {
-		chunk := ids[start:min(start+database.BatchSize, len(ids))]
-		changed, err := markLapsed(ctx, s.db, chunk, moment)
-		if err != nil {
-			return err
-		}
-		if changed != int64(len(chunk)) {
-			return database.ErrGoAgain
-		}
-		if _, err := s.db.NewUpdate().Model((*sourceAnswer)(nil)).
-			Set(`"withdrawn_at" = ?`, moment).
-			Set(`"withdrawn_because" = ?`, because).
-			Set(`"withdrawn_on" = ?`, on).
-			Where(`"sa"."decision_occurrence_id" IN (?)`, bun.List(chunk)).
-			Exec(ctx); err != nil {
-			return fmt.Errorf("record why an answer was withdrawn: %w", err)
-		}
-	}
-	return nil
-}
-
-// matchedOtherwise is the live answers of a correction at an occurrence
-// matchedOtherwiseAt holds.
-func (s *Store) matchedOtherwise(ctx context.Context, rule SourceCorrection) (map[int64]bool, error) {
-	otherwise, args := matchedOtherwiseAt(`"de"."product_id"`, `"dv"."issue_id"`, `"de"."occurrence_identity"`, rule)
-	var ids []int64
-	if err := s.db.NewSelect().Model((*DecisionOccurrence)(nil)).
-		ColumnExpr(`"de"."id"`).
-		Join(finding.DecisionOccurrenceIssue).
-		Where(`"de"."decision_id" = ?`, rule.DecisionID).
-		Where(`"de"."state" IN (?, ?)`, Proposed, Approved).
-		Where(otherwise, args...).
-		Scan(ctx, &ids); err != nil {
-		return nil, fmt.Errorf("read what is matched otherwise than through %s: %w", rule.Source, err)
-	}
-	out := make(map[int64]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
-	}
-	return out, nil
-}
-
-// matchedOtherwiseAt is the condition, with its arguments, that an open
-// finding of the issue at the occurrence, in any build of the product, is not
-// matched the way the correction names. For one by source paths that is a match
-// on the package's own name, a CPE, or another source; for one by name, a match
-// under the component's own name or any name beside the one it names, a further
-// name among them. The withdrawal and the answer both ask it, so an answer
-// written is never one the next pass withdraws.
-//
-// For a correction by source paths, a finding holding no source is read as
-// matched on the package only where the last run its build applied recorded
-// sources. Under an earlier run its match was never read, and an unknown match
-// withdraws nothing: withdrawing on it hides nothing, and loses every answer a
-// build not yet scanned again holds.
-//
-// A flaw a person recorded is asked like any other finding, and names no source
-// and no other name: somebody said the package itself has it.
-//
-// product, issue and occurrence are the columns the statement names them by,
-// the issue being the one findings are held under. Anything else is a
-// programming error, because each is placed in the statement as written.
-func matchedOtherwiseAt(product, issue, occurrence string, rule SourceCorrection) (string, []any) {
-	switch {
-	case product == `"de"."product_id"` && issue == `"dv"."issue_id"` && occurrence == `"de"."occurrence_identity"`:
-	case product == `"st"."product_id"` && issue == `"f"."vulnerability_id"` && occurrence == `"f"."occurrence_identity"`:
-	default:
-		panic("triage.matchedOtherwiseAt: " + product + ", " + issue + " and " + occurrence +
-			" are not columns a statement here names")
-	}
-	matched := `("f2"."matched_through" <> ?` +
-		` OR ("f2"."matched_through" IS NULL AND "r2"."sources_recorded" = ?))`
-	args := []any{rule.Source, true}
-	if rule.Kind == NameDecision {
-		// A finding naming no other name is under the component's own,
-		// whichever release's scan wrote it: before other names were matched
-		// under, its own was the only one.
-		matched = `("f2"."matched_names" IS NULL OR "f2"."matched_names" <> ?)`
-		args = []any{rule.Source}
-	}
-	return `EXISTS (SELECT 1 FROM "finding" AS "f2"` +
-		` JOIN "build" AS "b2" ON "b2"."id" = "f2"."build_id"` +
-		` JOIN "branch_or_tag" AS "st2" ON "st2"."id" = "b2"."branch_or_tag_id"` +
-		` LEFT JOIN "scan_run" AS "r2" ON "r2"."id" = "b2"."last_run_id"` +
-		` WHERE "st2"."product_id" = ` + product +
-		` AND "f2"."vulnerability_id" = ` + issue +
-		` AND "f2"."occurrence_identity" = ` + occurrence +
-		` AND "f2"."closed_at" IS NULL` +
-		` AND ` + matched + `)`, args
 }
 
 // withdrawForIncident withdraws every live answer of a standing correction
@@ -647,7 +566,7 @@ func (s *Store) withdrawForIncident(ctx context.Context, productID, vulnerabilit
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	if err := s.withdrawAnswers(ctx, ids, moment, WithdrawnByIncident, nil); err != nil {
+	if err := finding.WithdrawAnswers(ctx, s.db, ids, moment, WithdrawnByIncident, nil); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -692,7 +611,7 @@ func (s *Store) SourceAnswers(ctx context.Context, occurrenceIDs []int64) (map[i
 	out := map[int64]SourceAnswer{}
 	for start := 0; start < len(occurrenceIDs); start += database.BatchSize {
 		end := min(start+database.BatchSize, len(occurrenceIDs))
-		var answers []sourceAnswer
+		var answers []finding.StandingAnswer
 		if err := s.db.NewSelect().Model(&answers).
 			Where(`"sa"."decision_occurrence_id" IN (?)`, bun.List(occurrenceIDs[start:end])).
 			Scan(ctx); err != nil {
@@ -731,7 +650,7 @@ type matchedThrough struct {
 // paths, the issue's record lists files, none of them under the paths. An
 // undisclosed finding is left for a
 // person, and so is an issue this product records as attacked through, and an
-// occurrence matchedOtherwiseAt holds in any build of the product.
+// occurrence finding.MatchedOtherwiseAt holds in any build of the product.
 //
 // A row waits for a second person unless an approval of the reasoning the
 // decision rests on stands, which is what a second person agreed to: the
@@ -784,10 +703,10 @@ func (s *Store) answerBy(ctx context.Context, decision *Decision, rule SourceCor
 	if err != nil {
 		return 0, err
 	}
-	answers := make([]sourceAnswer, 0, len(written))
+	answers := make([]finding.StandingAnswer, 0, len(written))
 	ids := make([]int64, 0, len(written))
 	for i, row := range written {
-		answers = append(answers, sourceAnswer{DecisionOccurrenceID: row.ID, Files: justified[i]})
+		answers = append(answers, finding.StandingAnswer{DecisionOccurrenceID: row.ID, Files: justified[i]})
 		ids = append(ids, row.ID)
 	}
 	if err := database.InBatchesUnkeyed(ctx, s.db, answers); err != nil {
@@ -978,7 +897,7 @@ func matchedAs(rule SourceCorrection) string {
 
 // matchedThrough reads the open public findings of published issues at the
 // correction's package, matched through its source, once per occurrence and
-// filed under the issue each is read as. An occurrence matchedOtherwiseAt
+// filed under the issue each is read as. An occurrence finding.MatchedOtherwiseAt
 // holds is left out: the next pass would withdraw its answer.
 func (s *Store) matchedThrough(ctx context.Context, rule SourceCorrection, buildID int64) ([]matchedThrough, error) {
 	var rows []struct {
@@ -992,8 +911,8 @@ func (s *Store) matchedThrough(ctx context.Context, rule SourceCorrection, build
 		ScoreCenti         int    `bun:"score_centi"`
 		OnTag              int    `bun:"on_tag"`
 	}
-	otherwise, otherwiseArgs := matchedOtherwiseAt(`"st"."product_id"`, `"f"."vulnerability_id"`,
-		`"f"."occurrence_identity"`, rule)
+	otherwise, otherwiseArgs := finding.MatchedOtherwiseAt(`"st"."product_id"`, `"f"."vulnerability_id"`,
+		`"f"."occurrence_identity"`, rule.standing())
 	query := s.db.NewSelect().
 		TableExpr(`"finding" AS "f"`).
 		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).

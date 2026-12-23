@@ -153,7 +153,7 @@ func (s *Store) Lapse(ctx context.Context, buildID int64) (Lapsed, error) {
 				return nil
 			}
 			moment := s.now().Truncate(time.Microsecond)
-			n, err := markLapsed(ctx, tx, ids, moment)
+			n, err := finding.LapseOccurrences(ctx, tx, ids, moment)
 			if err != nil {
 				return fmt.Errorf("mark what the code moved out from under: %w", err)
 			}
@@ -186,28 +186,6 @@ func (s *Store) Lapse(ctx context.Context, buildID int64) (Lapsed, error) {
 		return out, failed
 	}
 	return out, err
-}
-
-// markLapsed marks these rows as lapsed at a moment and answers how many
-// it matched.
-//
-// The live key is released for the same reason a withdrawal releases it: the
-// decision no longer covers what is there, and somebody has to be able to
-// decide about what is there now. Only a proposed or approved row is marked,
-// so a row another sweep, a withdrawal or an approval moved in between is not
-// counted here as well.
-func markLapsed(ctx context.Context, tx bun.IDB, ids []int64, moment time.Time) (int64, error) {
-	result, err := tx.NewUpdate().Model((*DecisionOccurrence)(nil)).
-		Set(`"state" = ?`, LapsedState).
-		Set(`"ended_at" = ?`, moment).
-		Set(`"live_key" = ?`, nil).
-		Where(`"de"."id" IN (?)`, bun.List(ids)).
-		Where(`"de"."state" IN (?, ?)`, Proposed, Approved).
-		Exec(ctx)
-	if err != nil {
-		return 0, err
-	}
-	return database.Affected(result)
 }
 
 // LapseCodeFindings marks lapsed the decisions dismissing a code finding at these occurrences of a
@@ -244,7 +222,7 @@ func LapseCodeFindings(ctx context.Context, tx bun.IDB, productID int64, occurre
 		if len(ids) == 0 {
 			continue
 		}
-		n, err := markLapsed(ctx, tx, ids, moment.Truncate(time.Microsecond))
+		n, err := finding.LapseOccurrences(ctx, tx, ids, moment.Truncate(time.Microsecond))
 		if err != nil {
 			return out, fmt.Errorf("lapse the decisions on code findings paired probably: %w", err)
 		}

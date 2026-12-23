@@ -19,6 +19,7 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/markdown"
 	"github.com/nexthop-ai/openpsirt/internal/notify"
 	"github.com/nexthop-ai/openpsirt/internal/setting"
+	"github.com/nexthop-ai/openpsirt/internal/triage"
 	"github.com/nexthop-ai/openpsirt/internal/weblink"
 )
 
@@ -861,6 +862,8 @@ func registerAffects(api huma.API, in core.Deps) {
 			"Widening opens findings; narrowing closes them as `invalid` — never " +
 			"affected rather than no longer affected, so they count as no fix and appear in " +
 			"no release note. The record stays, with the reason.\n\n" +
+			"Adding a build withdraws a correction's answer, by source paths or by name, " +
+			"that would call the flaw not affected there.\n\n" +
 			"A reason is required whenever anything is taken out.\n\n" +
 			"Only a flaw recorded here. Which builds hold an issue a scanner reported is " +
 			"what the scans found, and this would overwrite it.\n\n" +
@@ -922,6 +925,17 @@ func registerAffects(api huma.API, in core.Deps) {
 				return nil, huma.Error404NotFound(finding.ErrNothingOpenThere.Error())
 			}
 			return nil, core.RefusedFinding(in, err)
+		}
+		if len(changed.Withdrawn) > 0 {
+			// Withdrawn already, so a failure to say so is no failure to widen.
+			told, err := triage.NewStore(in.DB.DB).AnswersWithdrawn(ctx, changed.Withdrawn)
+			if err != nil {
+				in.Log().ErrorContext(ctx, "whose answers were withdrawn could not be read", "error", err)
+			}
+			for _, one := range told {
+				core.Tell(ctx, in, "could not say that a decision lapsed", notify.Lapse(one),
+					"person", one.PersonID, "decision_occurrence", one.DecisionOccurrenceID)
+			}
 		}
 		return &struct{ Body AffectsBody }{
 			Body: AffectsBody{Added: changed.Added, Closed: changed.Closed},

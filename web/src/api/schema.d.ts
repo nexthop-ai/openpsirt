@@ -5006,6 +5006,8 @@ export interface paths {
          *
          *     Widening opens findings; narrowing closes them as `invalid` — never affected rather than no longer affected, so they count as no fix and appear in no release note. The record stays, with the reason.
          *
+         *     Adding a build withdraws a correction's answer, by source paths or by name, that would call the flaw not affected there.
+         *
          *     A reason is required whenever anything is taken out.
          *
          *     Only a flaw recorded here. Which builds hold an issue a scanner reported is what the scans found, and this would overwrite it.

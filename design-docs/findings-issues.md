@@ -58,6 +58,8 @@ applies the scan, and is a record of its own (REQ-22).
 | Before the findings move, a replaced inventory's check matches marked publication date unknown under either issue are rewritten as the merged issue dates them (`design-docs/findings-closure.md` § Replaced inventories) | The marker is worked out from the issue a match is read as; a merge clearing it unrewritten counts a guessed opening as dated |
 | A scanned finding open under both names at one occurrence keeps the longer-open row; the other closes `invalid` | One finding held twice. A finding a person entered is never closed this way |
 | The surviving finding takes the other's assignment where it has none | |
+| Of two findings in one build, the one that stays is matched as one report naming both would be: on the package itself where either was or their sources differ, under its own name where either was, and otherwise under the other names of both | A match on the package itself is a claim a correction does not answer |
+| An answer of a standing correction whose issue is now matched otherwise is withdrawn, in every product, before two decisions are compared | `design-docs/triage-source-paths.md` § Withdrawn answers |
 | Two live decisions at one product and occurrence collide where their versions agree, or where both stand at any version | Those hold one key under one issue (REQ-25) |
 | Of two that collide, approved beats proposed, otherwise the newer; the other lapses, naming the merge and its replacement | One live decision per occurrence |
 | A live decision under the absorbed issue holds its key under the kept issue | The key is the database's guard of one live decision per occurrence |

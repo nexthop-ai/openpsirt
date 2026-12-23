@@ -509,6 +509,11 @@ func (s *Store) approveDecision(ctx context.Context, subject access.Subject, dec
 	}
 	samePerson := author == subject.ID || decision.ProposedBy == subject.ID
 
+	rematched, err := s.rematched(ctx, *decision, agreeing)
+	if err != nil {
+		return nil, err
+	}
+
 	var approving, returning []int64
 	var returnedIn int64
 	var returnedSecurityTesting bool
@@ -535,6 +540,10 @@ func (s *Store) approveDecision(ctx context.Context, subject access.Subject, dec
 		// agreeing to it before they answer would undo the sending back. It
 		// is not in the queue for the same reason.
 		if row.SentBackAt != nil {
+			continue
+		}
+		// Left waiting for the next pass, which withdraws it.
+		if rematched[row.ID] {
 			continue
 		}
 		if samePerson {
@@ -1083,7 +1092,7 @@ func (s *Store) writableRows(ctx context.Context, subject access.Subject, decisi
 // to finish.
 func (s *Store) restamp(ctx context.Context, decisionID int64, read int) error {
 	if s.restamps == nil {
-		return Restamp(ctx, s.db, decisionID, read)
+		return finding.Restamp(ctx, s.db, decisionID, read)
 	}
 	if _, held := s.restamps[decisionID]; !held {
 		s.restamps[decisionID] = read
@@ -1100,58 +1109,9 @@ func (s *Store) restampAll(ctx context.Context) error {
 	}
 	slices.Sort(ids)
 	for _, id := range ids {
-		if err := Restamp(ctx, s.db, id, s.restamps[id]); err != nil {
+		if err := finding.Restamp(ctx, s.db, id, s.restamps[id]); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-// decisionStamp is the stamp a decision's writers match on (Restamp).
-type decisionStamp struct {
-	bun.BaseModel `bun:"table:decision_stamp,alias:cs"`
-
-	DecisionID int64 `bun:"decision_id,pk"`
-	Stamp      int   `bun:"stamp,notnull"`
-}
-
-// Restamp changes a decision's stamp from the value read, inside the transaction
-// that read it. A decision whose stamp another writer changed since matched
-// nothing, and the attempt is a lost race the retry helper takes again whole.
-//
-// The stamp is a row of its own, which no foreign key points at, so nothing
-// but another stamp's writer holds its lock. A decision nobody has stamped has no
-// row and reads as zero; its first stamp inserts the row, and a duplicate key
-// there is another writer's first stamp, the same lost race.
-//
-// The new value is always another number. MySQL and MariaDB leave unwritten a
-// row an update leaves as it was, and a cluster certifies only rows that were
-// written, so an update to the value already held lets both writers pass.
-func Restamp(ctx context.Context, db bun.IDB, decisionID int64, read int) error {
-	doing := fmt.Sprintf("restamp decision %d", decisionID)
-	result, err := db.NewUpdate().Model((*decisionStamp)(nil)).
-		Set(`"stamp" = ?`, read+1).
-		Where(`"decision_id" = ?`, decisionID).
-		Where(`"stamp" = ?`, read).
-		Exec(ctx)
-	if err != nil {
-		return fmt.Errorf("%s: %w", doing, err)
-	}
-	if read != 0 {
-		return database.MovedAll(result, 1, doing)
-	}
-	n, err := database.Affected(result)
-	if err != nil {
-		return fmt.Errorf("%s: %w", doing, err)
-	}
-	if n == 1 {
-		return nil
-	}
-	if _, err := db.NewInsert().Model(&decisionStamp{DecisionID: decisionID, Stamp: read + 1}).Exec(ctx); err != nil {
-		if database.IsDuplicate(err) {
-			return fmt.Errorf("%s: %w", doing, database.ErrGoAgain)
-		}
-		return fmt.Errorf("%s: %w", doing, err)
 	}
 	return nil
 }
@@ -1160,19 +1120,5 @@ func Restamp(ctx context.Context, db bun.IDB, decisionID int64, read int) error 
 // transaction reads it. A decision with no stamp row holds zero, which is what
 // the map answers for a decision it has no entry for.
 func (s *Store) stampsOf(ctx context.Context, decisionIDs []int64) (map[int64]int, error) {
-	out := make(map[int64]int, len(decisionIDs))
-	if err := database.IDsInBatches(ctx, decisionIDs, func(ctx context.Context, batch []int64) error {
-		var rows []decisionStamp
-		if err := s.db.NewSelect().Model(&rows).
-			Where(`"cs"."decision_id" IN (?)`, bun.List(batch)).Scan(ctx); err != nil {
-			return err
-		}
-		for _, row := range rows {
-			out[row.DecisionID] = row.Stamp
-		}
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("read the decisions' stamps: %w", err)
-	}
-	return out, nil
+	return finding.DecisionStamps(ctx, s.db, decisionIDs)
 }
