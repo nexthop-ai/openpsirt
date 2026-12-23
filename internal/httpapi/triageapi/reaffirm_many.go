@@ -27,7 +27,7 @@ type ToReaffirmBody struct {
 	Finding            *core.FindingRefBody        `json:"finding,omitempty" doc:"The finding at the representative occurrence. Absent where no open finding sits there"`
 	LapsedAt           string                      `json:"lapsed_at,omitempty" doc:"When it lapsed"`
 	CodeMoved          bool                        `json:"code_moved" doc:"Whether a version moved under it"`
-	SourceWithdrawn    core.SourceWithdrawal       `json:"source_withdrawn,omitempty" doc:"What withdrew an answer of a correction by source paths or by name among the rows: the issue's record listing a file under the paths or no files, a scan matching the issue another way than the correction names, or an incident recorded through the issue"`
+	SourceWithdrawn    core.SourceWithdrawal       `json:"source_withdrawn,omitempty" doc:"What withdrew an answer of a correction by source paths or by name among the rows: the issue's record listing a file under the paths or no files, the issue matched another way than the correction names or recorded by hand, or an incident recorded through the issue"`
 	// Was and Now are about the first issue rated worse, where one was.
 	RatedWorse bool   `json:"rated_worse" doc:"Whether an issue the decision covers now sits in a higher band than when the decision was made, on a decision a severity bears on"`
 	Was        string `json:"was,omitempty" doc:"How bad that issue was judged to be when the decision was made, or the representative issue where none was rated worse. Absent where it was unrated"`

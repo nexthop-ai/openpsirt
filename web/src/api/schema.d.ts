@@ -5443,7 +5443,7 @@ export interface paths {
          * Propose a correction by name
          * @description Records that another name a component is matched under is a different product: a wrong match answering every issue the component is matched for only under that name. A client matched under the name of the server built from the same repository is the case. A finding lists the names it was matched under as `matched_names`.
          *
-         *     It answers in this product only, at every version, and keeps answering issues published later as scans report them, however many there are. It never answers an issue also matched under the component's own name or a further one, an undisclosed finding, or an issue this product records an incident through; those stay for a person.
+         *     It answers in this product only, at every version, and keeps answering issues published later as scans report them, however many there are. It never answers an issue also matched under the component's own name or a further one, or recorded by hand against the component in any build of the product, an undisclosed finding, or an issue this product records an incident through; those stay for a person.
          *
          *     The reason is one of the two saying something is not there, and the reasoning is required. A second person agrees, always; until then it answers nothing, and an issue answered after the reasoning changes waits for agreement again. It ends only when withdrawn, and is published as not affected with its reason.
          *
@@ -6173,7 +6173,7 @@ export interface paths {
          * Propose a correction by source paths
          * @description Records that a package is not the rest of the source it is built from: a wrong match answering every issue the package is matched through that source for, where the issue's CVE record lists the files it is in and every one of them lies outside the paths the package is built from. linux-perf, matched through linux and built from tools/perf, tools/lib and tools/include, is the case.
          *
-         *     It answers in this product only, at every version, and keeps answering issues published later as scans report them. It never answers an issue whose record lists no files or any file under the paths, a finding matched on the package's own name or a CPE, an undisclosed finding, or an issue this product records an incident through; those stay for a person.
+         *     It answers in this product only, at every version, and keeps answering issues published later as scans report them. It never answers an issue whose record lists no files or any file under the paths, a finding matched on the package's own name or a CPE, an issue recorded by hand against the package in any build of the product, an undisclosed finding, or an issue this product records an incident through; those stay for a person.
          *
          *     The reason is one of the two saying something is not there, and the reasoning is required. A second person agrees, always; until then it answers nothing, and an issue answered after the reasoning changes waits for agreement again. It ends only when withdrawn, and is published as not affected with its reason.
          *
@@ -10677,7 +10677,7 @@ export interface components {
             /** @description Whether this answer of a correction by source paths or by name was withdrawn. The row has lapsed and the finding is open for a person */
             recanted?: boolean;
             /**
-             * @description What withdrew the answer: a later CVE record listing a file under the paths or no files, a scan matching the issue another way than the correction names, or an incident recorded through the issue
+             * @description What withdrew the answer: a later CVE record listing a file under the paths or no files, the issue matched another way than the correction names or recorded by hand, or an incident recorded through the issue
              * @enum {string}
              */
             recanted_by?: "record" | "match" | "incident";
@@ -16721,7 +16721,7 @@ export interface components {
              */
             rows: number;
             /**
-             * @description What withdrew an answer of a correction by source paths or by name among the rows: the issue's record listing a file under the paths or no files, a scan matching the issue another way than the correction names, or an incident recorded through the issue
+             * @description What withdrew an answer of a correction by source paths or by name among the rows: the issue's record listing a file under the paths or no files, the issue matched another way than the correction names or recorded by hand, or an incident recorded through the issue
              * @enum {string}
              */
             source_withdrawn?: "record" | "match" | "incident";

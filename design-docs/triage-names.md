@@ -45,7 +45,7 @@ An occurrence is answered when every condition holds.
 |---|---|
 | An open finding of a published issue, at the component, in the product | |
 | Matched under that name and no other, the component's own included | An issue also filed under the component's own name is about the component |
-| No open finding a scanner matched, of the issue at the occurrence in any build of the product, is matched another way | The next pass would withdraw the answer; a flaw a person recorded was matched under no name |
+| No open finding of the issue at the occurrence, in any build of the product, is matched another way, a flaw recorded by hand among them (`design-docs/triage-source-paths.md` § Withdrawn answers) | The next pass would withdraw the answer |
 | Public, with no incident standing, held by no live decision, never set aside from the correction, and never withdrawn from it by an incident | As for a correction by source paths (`design-docs/triage-source-paths.md` § Answered occurrences) |
 
 A CVE record's files are not asked for: the correction is about the name, which
@@ -60,8 +60,8 @@ the rules of `design-docs/triage-source-paths.md` § Agreement and ending and
 | Rule | Reason |
 |---|---|
 | A second person agrees, always, to the rule over whatever it reaches | It hides risk with nothing scheduled to look again |
-| It is not bounded: no cap on how many occurrences it answers | The reviewer reads one rule, and each scan re-checks every answer; 90,000 occurrences are proposed in 3.4 s on SQLite, 13.0 s on PostgreSQL, 7.6 s on MySQL and 6.8 s on MariaDB, and a steady pass takes 1.4 to 4.7 s |
-| An answer is withdrawn where a scan matches the issue at the occurrence under the component's own name or a further one | The issue is then filed under a name the correction does not speak of |
+| It is not bounded: no cap on how many occurrences it answers | The reviewer reads one rule, and each scan re-checks every answer; 90,000 occurrences are proposed in 3.5 s on SQLite, 13.5 s on PostgreSQL, 6.2 s on MySQL and 4.7 s on MariaDB, and a steady pass takes 1.9 to 5.0 s |
+| An answer is withdrawn where an open finding of the issue at the occurrence, in any build of the product, is matched under the component's own name or a further one | The issue is then filed under a name the correction does not speak of |
 | An answer is withdrawn where an incident is recorded through the issue in the product | An attack outranks a rule about names |
 | A record that moves withdraws nothing | The answer rests on no record |
 

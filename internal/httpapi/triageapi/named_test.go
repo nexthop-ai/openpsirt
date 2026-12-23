@@ -216,3 +216,74 @@ func TestACorrectionIsProposedWithTheComponentAFindingShows(t *testing.T) {
 		}
 	})
 }
+
+// curlIn is a build shipping curl under its root.
+var curlIn = graph.Snapshot{
+	Root: httpapitest.SeededRoot, Components: []graph.Described{curl8},
+	Dependencies: []graph.Dependency{{Parent: httpapitest.SeededRoot, Child: curl8}},
+}
+
+var curl8 = graph.Described{Purl: "pkg:generic/curl@8.0.0", Name: "curl", Version: "8.0.0"}
+
+// A CVE a person recorded against curl in a shipped release, which a scan of
+// another build then matches only under another name, is not published as not
+// affected for that release once the correction by that name is agreed to.
+func TestACorrectionByNamePublishesNothingAboutAFlawRecordedElsewhere(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		r.ScannedTag(t, "202611", "9.9")
+		r.ScanAt(t, httpapitest.Build{Product: "mine", BranchOrTag: "202611", Variant: "broadcom"}, "shipped", curlIn, nil)
+		got := httpapitest.AsPerson(t, r, "private-triage", http.MethodPost, "/v1/products/mine/findings",
+			`{"builds":[{"branch_or_tag":"202611","variant":"broadcom"}],"component":"curl",`+
+				`"summary":"The transfer reads past its buffer.","severity":"high","disclosed":true,"found_here":true}`)
+		if got.Code != http.StatusCreated {
+			t.Fatalf("recording answered %d: %s", got.Code, got.Body.String())
+		}
+		var flaw struct {
+			Identifier string `json:"identifier"`
+		}
+		if err := json.Unmarshal(got.Body.Bytes(), &flaw); err != nil {
+			t.Fatal(err)
+		}
+		if code := r.Alias(t, http.MethodPut, flaw.Identifier, "CVE-2023-38039"); code != http.StatusNoContent {
+			t.Fatalf("naming it answered %d", code)
+		}
+		r.Scan(t, "under-names", curlIn, []finding.Reported{
+			{Issue: finding.Named{Identifier: "CVE-2023-38039", Severity: "high"},
+				Component: curl8, MatchedNames: "haxx:libcurl"},
+			{Issue: finding.Named{Identifier: "CVE-2023-38545", Severity: "high"},
+				Component: curl8, MatchedNames: "haxx:libcurl"},
+		})
+		got = httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/products/mine/name-corrections",
+			`{"component":"curl","name":"haxx:libcurl","justification":"vulnerable_code_not_present",`+
+				`"reasoning":"Only the tool is here."}`)
+		var made struct {
+			DecisionID int64 `json:"decision_id"`
+			Answered   int   `json:"answered"`
+		}
+		if err := json.Unmarshal(got.Body.Bytes(), &made); err != nil || got.Code != http.StatusCreated {
+			t.Fatalf("proposing answered %d: %s", got.Code, got.Body.String())
+		}
+		if made.Answered != 1 {
+			t.Errorf("the correction answers %d occurrences, want the one issue nobody recorded", made.Answered)
+		}
+		r.Agreed(t, made.DecisionID)
+		for build, want := range map[string][]string{"202611": nil, "master": {"CVE-2023-38545"}} {
+			var published struct {
+				Statements []struct {
+					Vulnerability struct {
+						Name string `json:"name"`
+					} `json:"vulnerability"`
+				} `json:"statements"`
+			}
+			httpapitest.Read(t, r, "triager",
+				"/v1/products/mine/branches-and-tags/"+build+"/variants/broadcom/vex", &published)
+			var stated []string
+			for _, one := range published.Statements {
+				stated = append(stated, one.Vulnerability.Name)
+			}
+			if !slices.Equal(stated, want) {
+				t.Errorf("%s publishes about %v, want %v", build, stated, want)
+			}
+		}
+	})
+}

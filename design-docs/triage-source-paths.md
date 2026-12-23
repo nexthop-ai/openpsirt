@@ -112,6 +112,7 @@ when an incident is recorded, an answer is withdrawn for one of three reasons.
 | A list read as none, past a bound or leaving the root, withdraws it the same way | It is the same answer as a record listing none (`design-docs/ingest-scanner.md` § Program files) |
 | A record whose files changed and all still lie outside leaves the answer | The rule still holds of it |
 | A match on the package itself withdraws the answer | The match is then a claim about the package, which the correction does not answer |
+| A flaw recorded by hand is a match on the package itself, for a correction by source paths and one by name alike | A person said the package has the issue |
 | A finding holding no source withdraws nothing where the last run its build applied did not record sources | Its match was never read; withdrawing on it hides nothing and loses every answer a build not yet scanned again holds |
 | The row lapses: the finding is open for a person, the proposer is told why, and the decision is in their To reaffirm with that reason | Lapsing is how a decision that stopped holding is handed back |
 | Re-affirming a withdrawn answer waits for a second person | The agreement was not given over what withdrew it, and the decision re-made is one no pass re-checks |

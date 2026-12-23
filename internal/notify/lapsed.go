@@ -54,7 +54,7 @@ func Lapse(one triage.ForPerson) Telling {
 	case one.SourceWithdrawn == triage.WithdrawnByRecord:
 		why = " stopped applying: the issue's record no longer puts every file outside the paths the package is built from."
 	case one.SourceWithdrawn == triage.WithdrawnByMatch:
-		why = " stopped applying: a scan now matches the issue there another way than the correction names."
+		why = " stopped applying: the issue there is now matched another way than the correction names, or recorded by hand."
 	case one.SourceWithdrawn == triage.WithdrawnByIncident:
 		why = " stopped applying: an incident was recorded through the issue in this product."
 	case one.RatedWorse:

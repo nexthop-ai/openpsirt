@@ -344,32 +344,65 @@ func TestAnAnswerMatchedUnderAnotherNameSinceIsWithdrawn(t *testing.T) {
 	})
 }
 
-// A flaw a person recorded in another build was matched under no name, so it
-// neither withdraws the answer nor stops one being given.
-func TestARecordedFlawLeavesACorrectionByNameStanding(t *testing.T) {
+// recordedAt opens an issue against curl in a build as a flaw a person recorded.
+func (f *fixture) recordedAt(t *testing.T, in build, issue, componentID int64) {
+	t.Helper()
+	id := f.throughSource(t, in, issue, componentID, placeOfCurl, "", access.Public)
+	if _, err := f.db.DB.NewUpdate().Table("finding").Set(`"kind" = ?`, finding.Entered).
+		Where(`"id" = ?`, id).Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An issue a person recorded against the component in another build of the
+// product is never answered there: not as the correction is proposed, nor
+// agreed to, nor on a later pass of either build.
+func TestAnIssueRecordedByHandFirstIsNeverAnsweredByName(t *testing.T) {
 	each(t, func(t *testing.T, f *fixture) {
 		w := f.curlWorld(t)
-		record := func(in build, issue int64) {
-			t.Helper()
-			id := f.throughSource(t, in, issue, w.curl, placeOfCurl, "", access.Public)
-			if _, err := f.db.DB.NewUpdate().Table("finding").Set(`"kind" = ?`, finding.Entered).
-				Where(`"id" = ?`, id).Exec(t.Context()); err != nil {
+		elsewhere := f.build(t, f.product, "2026.12")
+		f.recordedAt(t, elsewhere, w.alsoWrong, w.curl)
+		decision, rows := f.agreedCurl(t)
+		if _, answered := rows[w.wrong]; !answered || len(rows) != 2 {
+			t.Fatalf("answered %d issues, want the two nobody recorded", len(rows))
+		}
+		for _, in := range []build{elsewhere, w.in} {
+			pass, err := f.store.AnswerBySource(t.Context(), in.build)
+			if err != nil {
 				t.Fatal(err)
 			}
+			if pass.Withdrawn.Rows != 0 {
+				t.Errorf("a pass withdrew %d answers, want none", pass.Withdrawn.Rows)
+			}
+			if rows, _ = f.answeredIssues(t, decision); len(rows) != 2 {
+				t.Errorf("a pass left %d issues answered, want the two nobody recorded", len(rows))
+			}
 		}
-		elsewhere := f.build(t, f.product, "2026.12")
-		record(elsewhere, w.alsoWrong)
+	})
+}
+
+// An answer is withdrawn by the pass after a person records the issue against
+// the component in another build of the product, and the other answers stand.
+func TestAnIssueRecordedByHandSinceWithdrawsTheAnswerByName(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		w := f.curlWorld(t)
 		_, rows := f.agreedCurl(t)
-		if _, answered := rows[w.alsoWrong]; !answered {
-			t.Error("an issue also recorded by hand in another build was not answered")
+		elsewhere := f.build(t, f.product, "2026.12")
+		f.recordedAt(t, elsewhere, w.wrong, w.curl)
+		for i, want := range []int64{1, 0} {
+			pass, err := f.store.AnswerBySource(t.Context(), w.in.build)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if int64(pass.Withdrawn.Rows) != want {
+				t.Errorf("pass %d withdrew %d answers, want %d", i+1, pass.Withdrawn.Rows, want)
+			}
 		}
-		record(elsewhere, w.wrong)
-		pass, err := f.store.AnswerBySource(t.Context(), elsewhere.build)
-		if err != nil {
-			t.Fatal(err)
+		if got := f.rowOf(t, rows[w.wrong].ID); got.State != triage.LapsedState {
+			t.Errorf("the answer about the recorded issue is %q, want lapsed", got.State)
 		}
-		if got := f.rowOf(t, rows[w.wrong].ID); pass.Withdrawn.Rows != 0 || got.State != triage.Approved {
-			t.Errorf("a flaw recorded by hand withdrew %d answers, leaving this one %q", pass.Withdrawn.Rows, got.State)
+		if got := f.rowOf(t, rows[w.alsoWrong].ID); got.State != triage.Approved {
+			t.Errorf("an answer about another issue is %q, want approved", got.State)
 		}
 	})
 }

@@ -110,10 +110,11 @@ const (
 	// WithdrawnByRecord is the issue's record listing a file under the paths,
 	// or no files.
 	WithdrawnByRecord SourceWithdrawal = "record"
-	// WithdrawnByMatch is a scan matching the issue at the occurrence
-	// another way than the correction names: for one by source paths, on the
-	// package's own name, a CPE or another source; for one by name, under the
-	// component's own name or a further one.
+	// WithdrawnByMatch is an open finding of the issue at the occurrence
+	// matched another way than the correction names: for one by source paths,
+	// on the package's own name, a CPE or another source; for one by name,
+	// under the component's own name or a further one. A flaw a person
+	// recorded is a match on the package itself, for either.
 	WithdrawnByMatch SourceWithdrawal = "match"
 	// WithdrawnByIncident is an incident recorded through the issue in the
 	// product.
@@ -589,8 +590,8 @@ func (s *Store) matchedOtherwise(ctx context.Context, rule SourceCorrection) (ma
 // withdraws nothing: withdrawing on it hides nothing, and loses every answer a
 // build not yet scanned again holds.
 //
-// For one by name, only a finding a scanner matched is asked. A flaw a person
-// recorded was matched under no name, so it says nothing about the name.
+// A flaw a person recorded is asked like any other finding, and names no source
+// and no other name: somebody said the package itself has it.
 //
 // product, issue and occurrence are the columns the statement names them by,
 // the issue being the one findings are held under. Anything else is a
@@ -610,8 +611,8 @@ func matchedOtherwiseAt(product, issue, occurrence string, rule SourceCorrection
 		// A finding naming no other name is under the component's own,
 		// whichever release's scan wrote it: before other names were matched
 		// under, its own was the only one.
-		matched = `"f2"."kind" = ? AND ("f2"."matched_names" IS NULL OR "f2"."matched_names" <> ?)`
-		args = []any{finding.Vulnerable, rule.Source}
+		matched = `("f2"."matched_names" IS NULL OR "f2"."matched_names" <> ?)`
+		args = []any{rule.Source}
 	}
 	return `EXISTS (SELECT 1 FROM "finding" AS "f2"` +
 		` JOIN "build" AS "b2" ON "b2"."id" = "f2"."build_id"` +

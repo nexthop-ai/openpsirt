@@ -26,9 +26,9 @@ func registerNameCorrection(api huma.API, in core.Deps) {
 			"`matched_names`.\n\n" +
 			"It answers in this product only, at every version, and keeps answering issues " +
 			"published later as scans report them, however many there are. It never answers an " +
-			"issue also matched under the component's own name or a further one, an undisclosed " +
-			"finding, or an issue this product records an incident through; those stay for a " +
-			"person.\n\n" +
+			"issue also matched under the component's own name or a further one, or recorded by " +
+			"hand against the component in any build of the product, an undisclosed finding, or " +
+			"an issue this product records an incident through; those stay for a person.\n\n" +
 			"The reason is one of the two saying something is not there, and the reasoning is " +
 			"required. A second person agrees, always; until then it answers nothing, and an " +
 			"issue answered after the reasoning changes waits for agreement again. It ends only " +

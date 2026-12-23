@@ -56,7 +56,8 @@ func registerSourceCorrection(api huma.API, in core.Deps) {
 			"It answers in this product only, at every version, and keeps answering issues " +
 			"published later as scans report them. It never answers an issue whose record lists " +
 			"no files or any file under the paths, a finding matched on the package's own name " +
-			"or a CPE, an undisclosed finding, or an issue this product records an incident " +
+			"or a CPE, an issue recorded by hand against the package in any build of the " +
+			"product, an undisclosed finding, or an issue this product records an incident " +
 			"through; those stay for a person.\n\n" +
 			"The reason is one of the two saying something is not there, and the reasoning is " +
 			"required. A second person agrees, always; until then it answers nothing, and an " +

@@ -62,11 +62,12 @@ its replacement (`design-docs/findings-issues.md` § Merged issues;
 ### A source answer withdrawn
 
 An answer of a correction by source paths or by name lapses when it is
-withdrawn: the issue's record no longer bears it out, for one by source paths; a
-scan matches the issue another way than the correction names; or an incident is
-recorded through the issue (`design-docs/triage-source-paths.md` § Withdrawn
-answers, `design-docs/triage-names.md` § Standing and ending). The proposer is
-told which.
+withdrawn: the issue's record no longer bears it out, for one by source paths;
+the issue is matched another way than the correction names, or recorded by hand;
+or an incident is recorded through the issue
+(`design-docs/triage-source-paths.md` § Withdrawn answers,
+`design-docs/triage-names.md` § Standing and ending). The proposer is told
+which.
 
 ### Stopped standing
 
