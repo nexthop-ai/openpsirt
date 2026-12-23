@@ -226,6 +226,8 @@ func statedVocabularies() map[string][]string {
 		"visibilities":                        words(access.Visibilities()),
 		"inventory changes":                   words(graph.ChangeKinds()),
 		"reasons for no label":                words(graph.LabelAbsences()),
+		"component orders":                    words(graph.LabelFields()),
+		"component groupings by label":        words(graph.LabelGroupings()),
 		"spread over variants":                words(finding.VariantSpreads()),
 		"repository styles":                   words(sourcelink.Styles()),
 		"families":                            words(kind.Families()),
@@ -255,6 +257,8 @@ func TestEveryEnumInTheDocumentIsAListSomethingStates(t *testing.T) {
 	// answer that nothing beneath it names.
 	owned := map[string][]string{
 		"export formats":      {"csv", "json"},
+		"license formats":     {"csv", "json", "xlsx"},
+		"license columns":     {"name", "version", "type", "vendor", "license", "purl"},
 		"register sides":      {"open", "closed"},
 		"CVE record statuses": {"affected", "unaffected"},
 		"commit lookups":      {"found", "absent"},

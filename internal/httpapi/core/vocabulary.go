@@ -368,6 +368,18 @@ type LabelAbsence string
 // Schema offers every reason.
 func (LabelAbsence) Schema(huma.Registry) *huma.Schema { return words(graph.LabelAbsences()) }
 
+// LabelField is what a build's components are ordered by.
+type LabelField string
+
+// Schema offers every field, the order where none is asked for first.
+func (LabelField) Schema(huma.Registry) *huma.Schema { return words(graph.LabelFields()) }
+
+// LabelGrouping is what a build's components are grouped by.
+type LabelGrouping string
+
+// Schema offers every field they are grouped by.
+func (LabelGrouping) Schema(huma.Registry) *huma.Schema { return words(graph.LabelGroupings()) }
+
 // NoDeadline is why a finding carries no deadline.
 type NoDeadline string
 

@@ -54,8 +54,8 @@ not read (`design-docs/ingest.md` § The arrival decision).
 ## Component licenses
 
 Kept beside the supplier and shown on the component's page; 4,483 of 6,866
-components on a switch image declare one. Asking a build which licenses it
-ships is not built.
+components on a switch image declare one. A build's components are listed,
+grouped and exported by license (`design-docs/analytics-licenses.md`).
 
 | Rule | Reason |
 |---|---|

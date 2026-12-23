@@ -267,7 +267,8 @@ func DownloadName(name string) string {
 	return trimmed
 }
 
-// Export answers with a list as a CSV or JSON file.
+// Export answers with a list as a CSV, JSON or Excel file, in the formats the
+// operation offers.
 //
 // An export reading the database as it writes holds a connection for as long
 // as the file takes: a cursor for the whole of a stream, and one snapshot
@@ -293,17 +294,20 @@ func Export(in Deps, format, name string, out Exporting) (*huma.StreamResponse, 
 	}}, nil
 }
 
-// writeExport streams a list as CSV or JSON.
+// writeExport streams a list in one format.
 //
-// The two formats differ in five places — the content type, the extension,
-// what goes before the rows, how a row is written, and what is said where the
-// file stops early — and in nothing else. Written as two functions they are
-// the same page loop twice, so the incomplete marker has two homes and the
-// stall deadline two ways of being renewed.
+// The formats differ in five places — the content type, the extension, what
+// goes before the rows, how a row is written, and what is said where the file
+// stops early — and in nothing else. Written as a function each they are the
+// same page loop over again, so the incomplete marker has a home in each and
+// the stall deadline as many ways of being renewed.
 func writeExport(ctx huma.Context, in Deps, format, name string, out Exporting) {
 	kind := asCSV
-	if format == "json" {
+	switch format {
+	case "json":
 		kind = asJSON
+	case "xlsx":
+		kind = asXLSX
 	}
 	ctx.SetHeader("Content-Type", kind.contentType)
 	ctx.SetHeader("Content-Disposition",

@@ -18,6 +18,10 @@ func Register(api huma.API, in core.Deps) {
 	// Which names two builds differ on, and the same as a file.
 	registerInventoryComparison(api, in)
 	registerInventoryComparisonExport(api, in)
+	// What a build ships, with the vendor and license of each component.
+	registerComponentLicenses(api, in)
+	registerComponentLicenseGroups(api, in)
+	registerComponentLicensesExport(api, in)
 	// One product's own page.
 	registerOverview(api, in)
 	registerLastUploads(api, in)

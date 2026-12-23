@@ -13,7 +13,7 @@ Satisfies REQ-30, REQ-50.
 
 ## Exports
 
-Any list that can be read exports as CSV or JSON, through the visibility it was
+Any list that can be read exports as CSV or JSON, and one as Excel as well, through the visibility it was
 read with (REQ-50): the findings list, the cross-product findings list, the
 audit log, the review queue, what became of the reader's own decisions, the
 by-component view, what is running out of time, the last upload per build, what
@@ -21,7 +21,7 @@ is out of support, a comparison of two builds, a comparison of two builds'
 inventories, the planned upgrades of a product and of one build, the code
 finding queue, the code finding figures, what keeps being put off,
 administrative changes, what a build holds that the scanner cannot
-match, the disposition register, a chart query's answer, and what one of its
+match, what a build ships with its vendors and licenses, the disposition register, a chart query's answer, and what one of its
 counts counted.
 
 A file is the list's own query with the same subject, written as it is read; no
@@ -31,7 +31,7 @@ complete list exists to filter afterwards. A file is read one of three ways.
 |---|---|
 | Paged at the screen's page size, every page inside one read-only snapshot of the database | The findings list and its code findings, the cross-product findings list, the audit log, the review queue, the reader's own decisions, the by-component view, what is running out of time, the planned upgrades of a product, the code finding queue, administrative changes |
 | One cursor over the whole answer | The disposition register |
-| Read whole before the first byte | A chart query's answer and what one of its counts counted, the findings burndown's and the backlog over time's among them, a comparison of two builds or their inventories, the code finding figures, what keeps being put off, the last upload per build, what is out of support, one build's planned upgrades, what a build holds that the scanner cannot match |
+| Read whole before the first byte | A chart query's answer and what one of its counts counted, the findings burndown's and the backlog over time's among them, a comparison of two builds or their inventories, the code finding figures, what keeps being put off, the last upload per build, what is out of support, one build's planned upgrades, what a build holds that the scanner cannot match, what a build ships with its vendors and licenses |
 
 | Rule | Reason |
 |---|---|
@@ -72,6 +72,21 @@ complete list exists to filter afterwards. A file is read one of three ways.
 | The code finding queue's file is the queue, under its visibility, with no source text | `design-docs/analysis-queue.md` § Queue file |
 | The burndown's files are its chart queries': the backlog a day by band and fix, stating the query, day 0, what was in it then and where the pace takes it toward the no-fix floor and toward zero, and the moves a day (`design-docs/analytics-queries.md` § Files) | Each target is one the dotted line may aim at |
 | The disposition register holds no code finding | It is the Register consumer's (`design-docs/kinds.md` § Consumers) |
+
+### Excel files
+
+A workbook of two sheets: the rows under one header row, and what the file
+states about itself. Offered on what a build ships with its vendors and licenses
+(`design-docs/analytics-licenses.md` § Files) and on no other list.
+
+| Rule | Reason |
+|---|---|
+| Written by this application over the standard library's archive and XML, a row at a time | The format is a few fixed parts and two sheets of text; a spreadsheet library brings a formula engine and its own parser |
+| The stated facts sit on a second sheet, written last | A sheet sorted or filtered in place takes its first row as the header, and what was cut is known only once every row is written |
+| Every value is an inline string, in a style marking it as text | No spreadsheet evaluates one, and the style keeps it text once its cell is edited. The apostrophe a CSV cell takes would be part of the value here |
+| Markup is escaped, a character XML forbids is dropped, and text reading as the format's own escape, such as `_x0041_`, is escaped | A producer's text opens, reads back as written, and closes no element (REQ-66) |
+| A value is cut at 32,767 UTF-16 units, on a character, and rows past 1,048,576 are left out; the second sheet counts each | A workbook past either limit is one Excel repairs by discarding |
+| A file cut short is closed as a whole archive whose second sheet says it is incomplete | An archive without its end opens nowhere |
 
 ### Code findings in a findings file
 

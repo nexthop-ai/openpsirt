@@ -114,6 +114,7 @@ func TestEveryVocabularyListsEveryConstantOfItsType(t *testing.T) {
 		listed(graph.Reasons),
 		listed(graph.ChangeKinds()),
 		listed(graph.LabelAbsences()),
+		listed(graph.LabelFields()),
 		listed(notify.Kinds()),
 		listed(notify.Lifetimes()),
 		listed(ingest.Progresses()),

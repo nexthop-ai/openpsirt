@@ -19,6 +19,7 @@ import (
 const (
 	plainStrings = "a list of plain strings, whose words no type declares"
 	someOutcomes = "a part of triage.Outcomes, which is checked whole"
+	someFields   = "a part of graph.LabelFields, which is checked whole"
 	someReasons  = "a part of triage.Justifications, which is checked whole"
 )
 
@@ -41,6 +42,7 @@ var listsApart = map[string]string{
 	"finding.Sources":                 plainStrings,
 	"finding.Supports":                plainStrings,
 	"finding.VexStatuses":             plainStrings,
+	"graph.LabelGroupings":            someFields,
 	"incident.Malice":                 plainStrings,
 	"notify.Platforms":                plainStrings,
 	"sbom.Scopes":                     plainStrings,
