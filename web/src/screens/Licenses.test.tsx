@@ -20,6 +20,8 @@ const LIST = {
   without_license: 300,
   without_vendor: 900,
   not_recorded: 0,
+  without_spdx_license: 0,
+  partly_spdx_license: 0,
   total: 2,
   items: [
     {
@@ -27,10 +29,17 @@ const LIST = {
       version: "1.3",
       ecosystem: "deb",
       vendor: "Debian",
-      license: "Zlib",
+      license: "zlib license",
+      spdx_license: "Zlib",
       purl: "pkg:deb/debian/zlib@1.3",
     },
-    { name: "mux", version: "", vendor_absent: "not-stated", license_absent: "not-recorded" },
+    {
+      name: "mux",
+      version: "",
+      vendor_absent: "not-stated",
+      license_absent: "not-recorded",
+      spdx_license_absent: "not-recorded",
+    },
   ],
 };
 const GROUPS = {
@@ -105,8 +114,10 @@ describe("the licenses of a build", () => {
     await drawn();
     expect(text()).toContain("1,200 components, 300 with no license stated and 900 with no vendor");
     const rows = Array.from(mount.host().querySelectorAll("tbody tr"));
-    expect(rows[0]?.textContent).toBe("zlib1.3DebianDebianZlibpkg:deb/debian/zlib@1.3");
-    expect(rows[1]?.textContent).toBe("mux——not statednot recorded—");
+    expect(rows[0]?.textContent).toBe(
+      "zlib1.3DebianDebianzlib licenseZlibFullpkg:deb/debian/zlib@1.3",
+    );
+    expect(rows[1]?.textContent).toBe("mux——not statednot recordednot recorded——");
   });
 
   it("says when a build's vendors and licenses are not recorded", async () => {
@@ -142,9 +153,9 @@ describe("the licenses of a build", () => {
       "Name contains: lib",
       "Name excludes: a",
       "Type: Debian",
-      "License: MIT",
-      "License: Zlib",
-      "License: not stated",
+      "SBOM license: MIT",
+      "SBOM license: Zlib",
+      "SBOM license: not stated",
       "Not vendor: Acme",
     ]);
   });
@@ -172,14 +183,32 @@ describe("the licenses of a build", () => {
       "Version",
       "Type",
       "Vendor",
-      "License",
+      "SBOM license",
+      "SPDX license",
+      "SPDX match",
       "Package URL",
     ]);
     await press(mount.host(), "All▾");
     tick(mount.host().querySelector<HTMLElement>(".choicelist")!, "Package URL");
     await settle();
-    expect(headings()).toEqual(["Component", "Version", "Type", "Vendor", "License"]);
-    expect(query().getAll("column")).toEqual(["name", "version", "type", "vendor", "license"]);
+    expect(headings()).toEqual([
+      "Component",
+      "Version",
+      "Type",
+      "Vendor",
+      "SBOM license",
+      "SPDX license",
+      "SPDX match",
+    ]);
+    expect(query().getAll("column")).toEqual([
+      "name",
+      "version",
+      "type",
+      "vendor",
+      "license",
+      "spdx_license",
+      "spdx_match",
+    ]);
   });
 
   it("opens a group's count on the rows it counted", async () => {
@@ -213,7 +242,7 @@ describe("the licenses of a build", () => {
       "?license=MIT&license_absent=not-stated&exclude_license=GPL" +
         "&exclude_license_absent=not-recorded&exclude_vendor=Acme",
     );
-    await press(mount.host(), "LicenseMIT +3▾");
+    await press(mount.host(), "SBOM licenseMIT +3▾");
     await settle();
     expect(asked("component-license-groups").at(-1)).toEqual({
       by: "license",
@@ -225,7 +254,7 @@ describe("the licenses of a build", () => {
   it("offers a field's values to keep or to leave out", async () => {
     const { asked } = await drawn("?license=MIT&exclude_vendor=Acme");
     expect(asked("component-license-groups")).toEqual([]);
-    await press(mount.host(), "LicenseMIT▾");
+    await press(mount.host(), "SBOM licenseMIT▾");
     await settle();
     expect(asked("component-license-groups").at(-1)).toEqual({
       by: "license",
@@ -253,7 +282,7 @@ describe("the licenses of a build", () => {
 
   it("removes one filter by its chip, and all of them at once", async () => {
     await drawn("?license=MIT&license=Zlib&exclude_name=a&vendor_absent=not-stated&column=name");
-    await press(mount.host(), "License: MIT×");
+    await press(mount.host(), "SBOM license: MIT×");
     await settle();
     expect(query().getAll("license")).toEqual(["Zlib"]);
     await press(mount.host(), "Clear all 3 filters");
@@ -333,6 +362,127 @@ describe("the licenses of a build", () => {
     await follow("another build");
     expect(text()).not.toContain("zlib");
     expect(text()).not.toContain("1,200");
+  });
+
+  it("says how much of a license the SPDX list knows, and what it does not", async () => {
+    await drawn("", {
+      ...LIST,
+      without_spdx_license: 700,
+      partly_spdx_license: 12,
+      items: [
+        { name: "a", version: "", license: "GPL", spdx_license_absent: "no-spdx-name" },
+        {
+          name: "b",
+          version: "",
+          license: "Expat AND GPL",
+          spdx_license: "MIT AND GPL",
+          unlisted_licenses: ["GPL"],
+        },
+        {
+          name: "c",
+          version: "",
+          license_absent: "not-stated",
+          spdx_license_absent: "not-stated",
+        },
+      ],
+    });
+    expect(text()).toContain(
+      "700 state a license with no SPDX name. 12 have an SPDX name for part of theirs.",
+    );
+    const cells = Array.from(mount.host().querySelectorAll("tbody tr")).map((row) =>
+      Array.from(row.querySelectorAll("td"))
+        .slice(4, 7)
+        .map((cell) => cell.textContent),
+    );
+    expect(cells).toEqual([
+      ["GPL", "no SPDX name", "None"],
+      ["Expat AND GPL", "MIT AND GPL", "Partial"],
+      ["not stated", "not stated", "—"],
+    ]);
+    expect(
+      mount.host().querySelector('[title="Not on the SPDX License List: GPL"]')?.textContent,
+    ).toBe("Partial");
+  });
+
+  it("asks for a license inside an expression, and says what it matched", async () => {
+    const { asked } = await drawn(
+      "?license_contains=GPL-3.0&exclude_license_contains=ISC&spdx_license=MIT" +
+        "&spdx_license_absent=no-spdx-name&vendor_absent=no-spdx-name",
+      {
+        ...LIST,
+        license_names: [
+          { asked: "GPL-3.0", found: ["GPL-3.0-only", "GPL-3.0-or-later"] },
+          { asked: "ISC", found: [] },
+        ],
+      },
+    );
+    // A vendor is never without an SPDX name, and the server refuses to be asked.
+    expect(asked("component-licenses").at(-1)).toEqual({
+      license_contains: ["GPL-3.0"],
+      exclude_license_contains: ["ISC"],
+      spdx_license: ["MIT"],
+      spdx_license_absent: ["no-spdx-name"],
+      limit: 200,
+      offset: 0,
+    });
+    expect(text()).toContain("GPL-3.0 matches GPL-3.0-only, GPL-3.0-or-later");
+    expect(text()).toContain("ISC matches no license in this build");
+    await press(mount.host(), "SPDX license: no SPDX name×");
+    await settle();
+    expect(query().getAll("spdx_license_absent")).toEqual([]);
+    expect(query().getAll("spdx_license")).toEqual(["MIT"]);
+  });
+
+  it("shows a group's other wording, and opens the group by its own", async () => {
+    const counted = (items: object[]) =>
+      serve((path) =>
+        path === `${BUILD}/component-license-groups`
+          ? { data: { total: items.length, items } }
+          : { data: LIST },
+      );
+    const rows = () =>
+      Array.from(mount.host().querySelectorAll("tbody tr")).map((row) =>
+        Array.from(row.querySelectorAll("td")).map((cell) => cell.textContent),
+      );
+    vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    counted([
+      { absent: "no-spdx-name", components: 90, licenses: ["GPL", "BSD"], licenses_total: 9 },
+      {
+        value: "MIT AND GPL",
+        components: 7,
+        unlisted_licenses: ["GPL"],
+        licenses: ["Expat AND GPL"],
+        licenses_total: 1,
+      },
+      { absent: "not-stated", components: 3 },
+    ]);
+    mount.render(screen(<Licenses />, `${AT}?by=spdx_license&license=GPL`, PATTERN));
+    await settle();
+    expect(headings()).toEqual(["SPDX license", "SBOM license", "Components"]);
+    expect(rows()).toEqual([
+      ["no SPDX name", "GPL, BSD and 7 more", "90"],
+      ["MIT AND GPL partly SPDX", "Expat AND GPL", "7"],
+      ["not stated", "—", "3"],
+    ]);
+    await press(mount.host(), "90");
+    await settle();
+    // The other license filter is kept: the group was counted under it.
+    expect([...query()]).toEqual([
+      ["license", "GPL"],
+      ["spdx_license_absent", "no-spdx-name"],
+    ]);
+  });
+
+  it("names the SPDX license of each wording", async () => {
+    serve((path) =>
+      path === `${BUILD}/component-license-groups`
+        ? { data: { total: 1, items: [{ value: "Expat", components: 4, spdx_license: "MIT" }] } }
+        : { data: LIST },
+    );
+    mount.render(screen(<Licenses />, `${AT}?by=license`, PATTERN));
+    await settle();
+    expect(headings()).toEqual(["SBOM license", "SPDX license", "Components"]);
+    expect(mount.host().querySelector("tbody tr")?.textContent).toBe("ExpatMIT4");
   });
 
   it("says a build with nothing read holds nothing", async () => {

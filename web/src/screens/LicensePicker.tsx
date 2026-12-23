@@ -11,7 +11,16 @@ import { moved, summary } from "../ui/choices";
 import { Failed } from "../ui/Failed";
 import { Loading } from "../ui/Loading";
 import { notACredential } from "../ui/noautofill";
-import { chipsOf, FIELDS, type Field, isTicked, othersOf, saidOf, ticked } from "./licenseFilters";
+import {
+  chipsOf,
+  fieldOf,
+  FIELDS,
+  type Field,
+  isTicked,
+  othersOf,
+  saidOf,
+  ticked,
+} from "./licenseFilters";
 
 const OFFERED = 100;
 // Every type a build holds, asked for at once: one is searched for by what it
@@ -37,7 +46,7 @@ export function LicensePicker({
   onChange: (next: URLSearchParams) => void;
 }) {
   const label = FIELDS[field];
-  const mine = chipsOf(params).filter((chip) => chip.key.includes(field));
+  const mine = chipsOf(params).filter((chip) => fieldOf(chip.key) === field);
   const [open, setOpen] = useState(false);
   const [exclude, setExclude] = useState(false);
   const [typed, setTyped] = useState("");

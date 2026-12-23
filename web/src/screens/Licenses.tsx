@@ -15,10 +15,12 @@ import { ecosystemCalled } from "../ui/ecosystems";
 import { Empty } from "../ui/Empty";
 import { Failed } from "../ui/Failed";
 import { LabelAbsent } from "../ui/LabelAbsent";
+import { unlistedSaid } from "../ui/labels";
 import { Loading } from "../ui/Loading";
 import { Paged } from "../ui/Paged";
 import { usePage } from "../ui/paging";
 import { useReseed } from "../ui/reseed";
+import { SpdxLicense } from "../ui/SpdxLicense";
 import { Wide } from "../ui/Wide";
 import { Words } from "../ui/Words";
 import {
@@ -43,7 +45,12 @@ import { LicensePicker } from "./LicensePicker";
 const PAGE = 200;
 
 // The views the components are read through: each, or counted by a field.
-const VIEWS = { "": "Components", license: "By license", vendor: "By vendor" } as const;
+const VIEWS = {
+  "": "Components",
+  spdx_license: "By SPDX license",
+  license: "By SBOM license",
+  vendor: "By vendor",
+} as const;
 type View = keyof typeof VIEWS;
 
 type Row = Body<"ComponentLicenseBody">;
@@ -119,6 +126,12 @@ export function Licenses() {
             </>
           )}
           .
+          {data.without_spdx_license > 0 && (
+            <> {data.without_spdx_license.toLocaleString()} state a license with no SPDX name.</>
+          )}
+          {data.partly_spdx_license > 0 && (
+            <> {data.partly_spdx_license.toLocaleString()} have an SPDX name for part of theirs.</>
+          )}
         </p>
       </div>
 
@@ -194,6 +207,17 @@ export function Licenses() {
               words={params.getAll("exclude_name").filter(Boolean)}
               onChange={(words) => asking("exclude_name", words)}
             />
+            <Words
+              label="License contains"
+              placeholder="GPL-3.0"
+              words={params.getAll("license_contains").filter(Boolean)}
+              onChange={(words) => asking("license_contains", words)}
+            />
+            <Words
+              label="License excludes"
+              words={params.getAll("exclude_license_contains").filter(Boolean)}
+              onChange={(words) => asking("exclude_license_contains", words)}
+            />
             <Choices
               label="Columns"
               everything="All"
@@ -228,6 +252,15 @@ export function Licenses() {
               )}
             </div>
           )}
+
+          {(data.license_names ?? []).map((name, i) => (
+            <p key={`${name.asked} ${i}`} className="hint">
+              <b>{name.asked}</b>{" "}
+              {(name.found ?? []).length > 0
+                ? `matches ${name.found?.join(", ")}`
+                : "matches no license in this build"}
+            </p>
+          ))}
 
           <div className="controls">
             <span className="hint">
@@ -319,8 +352,39 @@ const CELLS: Record<Column, (row: Row, build: Build) => ReactNode> = {
   type: (row) => ecosystemCalled(row.ecosystem) || "—",
   vendor: (row) => row.vendor || <LabelAbsent why={row.vendor_absent} />,
   license: (row) => row.license || <LabelAbsent why={row.license_absent} />,
+  spdx_license: (row) => row.spdx_license || <LabelAbsent why={row.spdx_license_absent} />,
+  spdx_match: (row) => {
+    const unlisted = row.unlisted_licenses ?? [];
+    if (unlisted.length > 0) return <span title={unlistedSaid(unlisted)}>Partial</span>;
+    if (row.spdx_license) return "Full";
+    return row.spdx_license_absent === "no-spdx-name" ? "None" : "—";
+  },
   purl: (row) => row.purl || "—",
 };
+
+// What stands beside a group: the SBOM's wordings of an SPDX license, or the
+// SPDX license of a wording.
+const BESIDE: Record<Exclude<View, "">, string | undefined> = {
+  spdx_license: "SBOM license",
+  license: "SPDX license",
+  vendor: undefined,
+};
+
+function beside(by: Exclude<View, "">, group: Body<"LicenseGroupBody">) {
+  if (by === "license") {
+    return (
+      <SpdxLicense
+        license={group.spdx_license}
+        absent={group.spdx_license_absent}
+        unlisted={group.unlisted_licenses}
+      />
+    );
+  }
+  const stated = group.licenses ?? [];
+  const more = (group.licenses_total ?? 0) - stated.length;
+  if (stated.length === 0) return "—";
+  return stated.join(", ") + (more > 0 ? ` and ${more.toLocaleString()} more` : "");
+}
 
 // The components counted by license or vendor, each count opening its rows.
 function Groups({
@@ -330,7 +394,7 @@ function Groups({
   onOpen,
 }: {
   build: Build;
-  by: Extract<Field, "license" | "vendor">;
+  by: Exclude<View, "">;
   params: URLSearchParams;
   onOpen: (next: URLSearchParams) => void;
 }) {
@@ -375,18 +439,30 @@ function GroupPage({ build, by, params, onOpen }: Parameters<typeof Groups>[0]) 
           <thead>
             <tr>
               <th>{FIELDS[by]}</th>
+              {BESIDE[by] && <th>{BESIDE[by]}</th>}
               <th className="num">Components</th>
             </tr>
           </thead>
           <tbody>
             {items.map((group) => (
               <tr key={`${group.absent ?? ""} ${group.value ?? ""}`}>
-                <td>{group.value || <LabelAbsent why={group.absent} />}</td>
+                <td>
+                  {by === "spdx_license" ? (
+                    <SpdxLicense
+                      license={group.value}
+                      absent={group.absent}
+                      unlisted={group.unlisted_licenses}
+                    />
+                  ) : (
+                    group.value || <LabelAbsent why={group.absent} />
+                  )}
+                </td>
+                {BESIDE[by] && <td>{beside(by, group)}</td>}
                 <td className="num">
                   <button
                     type="button"
                     className="linkish"
-                    title={`Components with ${FIELDS[by].toLowerCase()} ${saidOf(by, group)}`}
+                    title={`${FIELDS[by]}: ${saidOf(by, group)}`}
                     onClick={() => onOpen(groupOpened(params, by, group))}
                   >
                     {group.components.toLocaleString()}

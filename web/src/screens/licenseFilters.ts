@@ -18,10 +18,11 @@ export type Column = NonNullable<
 export type Sort = NonNullable<ListQuery["sort"]>;
 
 // A label a component carries or lacks.
-export type Field = "license" | "vendor" | "ecosystem";
+export type Field = "spdx_license" | "license" | "vendor" | "ecosystem";
 
 export const FIELDS: Record<Field, string> = {
-  license: "License",
+  spdx_license: "SPDX license",
+  license: "SBOM license",
   vendor: "Vendor",
   ecosystem: "Type",
 };
@@ -31,7 +32,9 @@ export const COLUMNS: Record<Column, string> = {
   version: "Version",
   type: "Type",
   vendor: "Vendor",
-  license: "License",
+  license: "SBOM license",
+  spdx_license: "SPDX license",
+  spdx_match: "SPDX match",
   purl: "Package URL",
 };
 export const ALL_COLUMNS = Object.keys(COLUMNS) as Column[];
@@ -40,7 +43,8 @@ export const SORTS: Record<Sort, string> = {
   name: "Name",
   ecosystem: "Type",
   vendor: "Vendor",
-  license: "License",
+  license: "SBOM license",
+  spdx_license: "SPDX license",
 };
 
 // A filter as one key of the address, in the order the chips read.
@@ -52,10 +56,16 @@ const FILTERS: Record<FilterKey, string> = {
   ecosystem_absent: "Type",
   exclude_ecosystem: "Not type",
   exclude_ecosystem_absent: "Not type",
-  license: "License",
-  license_absent: "License",
-  exclude_license: "Not license",
-  exclude_license_absent: "Not license",
+  license_contains: "License contains",
+  exclude_license_contains: "License excludes",
+  spdx_license: "SPDX license",
+  spdx_license_absent: "SPDX license",
+  exclude_spdx_license: "Not SPDX license",
+  exclude_spdx_license_absent: "Not SPDX license",
+  license: "SBOM license",
+  license_absent: "SBOM license",
+  exclude_license: "Not SBOM license",
+  exclude_license_absent: "Not SBOM license",
   vendor: "Vendor",
   vendor_absent: "Vendor",
   exclude_vendor: "Not vendor",
@@ -65,11 +75,18 @@ const FILTER_KEYS = Object.keys(FILTERS) as FilterKey[];
 
 const isAbsence = (word: string): word is LabelAbsence => Object.hasOwn(ABSENT, word);
 
+// The field a filter narrows, whichever way it narrows it.
+export const fieldOf = (key: string) => key.replace("exclude_", "").replace("_absent", "");
+
+// A reason a field can have none. Only an SPDX license can lack a name.
+const reasonOf = (key: FilterKey, word: string) =>
+  isAbsence(word) && (word !== "no-spdx-name" || fieldOf(key) === "spdx_license");
+
 // The values of one filter the address holds, less any the server would
 // refuse.
 const held = (params: URLSearchParams, key: FilterKey) => {
   const all = params.getAll(key).filter(Boolean);
-  return key.endsWith("_absent") ? all.filter(isAbsence) : all;
+  return key.endsWith("_absent") ? all.filter((word) => reasonOf(key, word)) : all;
 };
 
 // Every filter in force, as the server takes them.
@@ -185,7 +202,7 @@ export function groupOpened(params: URLSearchParams, field: Field, label: Label)
 export function othersOf(params: URLSearchParams, field: Field): Partial<ListQuery> {
   const next = new URLSearchParams(params);
   for (const key of FILTER_KEYS) {
-    if (key.replace("exclude_", "").replace("_absent", "") === field) next.delete(key);
+    if (fieldOf(key) === field) next.delete(key);
   }
   return filtersOf(next);
 }
