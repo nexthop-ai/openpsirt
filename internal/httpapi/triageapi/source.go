@@ -16,7 +16,7 @@ import (
 
 // SourceRuleBody is what a correction by source paths or by name covers.
 type SourceRuleBody struct {
-	Package string   `json:"package" doc:"The package it answers, by the name it is identified by, in lower case"`
+	Package string   `json:"package" doc:"The package it answers, in lower case, with * where the name holds its own version"`
 	Source  string   `json:"source" doc:"The source package that package is matched through, in lower case. On a correction by name, the other name it is matched under, as a finding's matched_names states it"`
 	Paths   []string `json:"paths" doc:"The paths within the source the package is built from, in byte order. Empty on a correction by name"`
 }
@@ -32,7 +32,7 @@ func sourceRule(ctx context.Context, store *triage.Store, decisionID int64) (*So
 	if paths == nil {
 		paths = []string{}
 	}
-	return &SourceRuleBody{Package: rule.Package, Source: rule.Source, Paths: paths}, nil
+	return &SourceRuleBody{Package: rule.PackageShown(), Source: rule.Source, Paths: paths}, nil
 }
 
 // correctionProposed is a standing correction just recorded.
@@ -69,7 +69,7 @@ func registerSourceCorrection(api huma.API, in core.Deps) {
 	}, core.PerProduct, "", core.TriageRights()...), func(ctx context.Context, input *struct {
 		Product string `path:"product"`
 		Body    struct {
-			Package       string                `json:"package" minLength:"1" maxLength:"191" doc:"The package answered, by the name it is identified by, such as linux-perf"`
+			Package       string                `json:"package" minLength:"1" maxLength:"191" doc:"The package answered, by the name a finding shows, such as linux-perf. A name holding its own version answers at every version"`
 			Source        string                `json:"source" minLength:"1" maxLength:"191" doc:"The source package it is matched through, such as linux"`
 			Paths         []string              `json:"paths" minItems:"1" maxItems:"64" doc:"The paths within the source the package is built from, such as tools/perf, each at most 1,024 bytes. A file under any of them is one the package may hold"`
 			Justification core.CorrectionReason `json:"justification" doc:"Why the issues are not there"`

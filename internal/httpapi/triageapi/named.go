@@ -38,7 +38,7 @@ func registerNameCorrection(api huma.API, in core.Deps) {
 	}, core.PerProduct, "", core.TriageRights()...), func(ctx context.Context, input *struct {
 		Product string `path:"product"`
 		Body    struct {
-			Component     string                `json:"component" minLength:"1" maxLength:"191" doc:"The component answered, by the name it is identified by"`
+			Component     string                `json:"component" minLength:"1" maxLength:"191" doc:"The component answered, by the name a finding shows. A name holding its own version answers at every version"`
 			Name          string                `json:"name" minLength:"1" maxLength:"191" doc:"The other name it is matched under, as a finding's matched_names states it, such as haxx:curl"`
 			Justification core.CorrectionReason `json:"justification" doc:"Why the issues are not there"`
 			Reasoning     string                `json:"reasoning" minLength:"1" doc:"The reasoning, in markdown, holding for every issue it answers"`
@@ -61,7 +61,8 @@ func registerNameCorrection(api huma.API, in core.Deps) {
 		if err != nil {
 			if errors.Is(err, triage.ErrNothingMatchedUnder) {
 				return nil, huma.Error422UnprocessableEntity(err.Error() +
-					"; check the component and the name against a finding's matched_names")
+					"; check the component and the name against a finding's matched_names, " +
+					"and that no decision answers it already")
 			}
 			return nil, core.RefusedDecision(in.Logger, err)
 		}

@@ -9987,7 +9987,7 @@ export interface components {
              * @example https://example.com/schemas/Correct-by-nameRequest.json
              */
             readonly $schema?: string;
-            /** @description The component answered, by the name it is identified by */
+            /** @description The component answered, by the name a finding shows. A name holding its own version answers at every version */
             component: string;
             /**
              * @description Why the issues are not there
@@ -10011,7 +10011,7 @@ export interface components {
              * @enum {string}
              */
             justification: "component_not_present" | "vulnerable_code_not_present";
-            /** @description The package answered, by the name it is identified by, such as linux-perf */
+            /** @description The package answered, by the name a finding shows, such as linux-perf. A name holding its own version answers at every version */
             package: string;
             /** @description The paths within the source the package is built from, such as tools/perf, each at most 1,024 bytes. A file under any of them is one the package may hold */
             paths: string[] | null;
@@ -16264,7 +16264,7 @@ export interface components {
             vulnerability: string;
         };
         SourceRuleBody: {
-            /** @description The package it answers, by the name it is identified by, in lower case */
+            /** @description The package it answers, in lower case, with * where the name holds its own version */
             package: string;
             /** @description The paths within the source the package is built from, in byte order. Empty on a correction by name */
             paths: string[] | null;

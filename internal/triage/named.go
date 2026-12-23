@@ -30,7 +30,7 @@ func (k DecisionKind) Standing() bool { return k == SourceDecision || k == NameD
 // NameProposal is somebody proposing a correction by name.
 type NameProposal struct {
 	ProductID int64
-	// Component is the component answered, by the name it is identified by;
+	// Component is the component answered, by the name a finding shows;
 	// Name is the other name it is matched under, a CPE's vendor and product
 	// as a finding states them.
 	Component     string
@@ -42,7 +42,7 @@ type NameProposal struct {
 
 // ErrNothingMatchedUnder is returned when a correction by name proposed now
 // would answer nothing.
-var ErrNothingMatchedUnder = refusal.New("nothing open in this product is matched only under that name")
+var ErrNothingMatchedUnder = refusal.New("nothing open and unanswered in this product is matched only under that name")
 
 // normalized is a proposal with its names folded, or the refusal saying what is
 // wrong with it.

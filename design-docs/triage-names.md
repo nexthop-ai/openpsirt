@@ -15,10 +15,11 @@ Satisfies REQ-94.
 
 ## The name rule
 
-A component is matched under every name its source repository has in the
-National Vulnerability Database (`design-docs/ingest-scanner.md` § Other names
-of a product). One repository can hold separate products, such as a client and
-its server, and each name then brings the other's issues.
+A component is matched under every other name its product has in the National
+Vulnerability Database, read from its source repository and from the names the
+database replaced (`design-docs/ingest-scanner.md` § Other names of a product).
+One repository can hold separate products, such as a client and its server, and
+the sources can be wrong; each name then brings the other product's issues.
 
 A correction by name (REQ-94) names a component and one other name it is matched
 under. It is a correction (`design-docs/triage.md` § Corrections): a wrong
@@ -27,14 +28,14 @@ match, keyed without versions, answering at every version.
 | Part | Rule |
 |---|---|
 | Product | One; it answers in that product's builds only |
-| Component | Matched by the name it is identified by, without regard to capitals, held in lower case |
+| Component | Named as a finding shows it, without regard to capitals, and held by its identifying name in lower case (`design-docs/data-model-components.md` § The identifying name), so a name holding its own version answers at every version; a name several components of different identifying names are shown under answers nothing |
 | Name | One, as a finding states it: a CPE's vendor and product, with the part in front where the two are the component's own; in lower case; a line break is refused |
 | Reason | One of the two saying something is not there |
 | Reasoning | Required, and holds for every issue it answers |
 | Kind | `name`, beside the decision kinds in `design-docs/triage-decisions.md` § Decisions |
 
 Proposing takes the same rights as any decision in the product, and is refused
-where it answers nothing open now.
+where nothing it would answer is open and undecided now.
 
 ## Occurrences a name answers
 
@@ -59,7 +60,7 @@ the rules of `design-docs/triage-source-paths.md` § Agreement and ending and
 | Rule | Reason |
 |---|---|
 | A second person agrees, always, to the rule over whatever it reaches | It hides risk with nothing scheduled to look again |
-| It is not bounded: no cap on how many occurrences it answers | The reviewer reads one rule, and each scan re-checks every answer |
+| It is not bounded: no cap on how many occurrences it answers | The reviewer reads one rule, and each scan re-checks every answer; 90,000 occurrences are proposed in 3.4 s on SQLite, 13.0 s on PostgreSQL, 7.6 s on MySQL and 6.8 s on MariaDB, and a steady pass takes 1.4 to 4.7 s |
 | An answer is withdrawn where a scan matches the issue at the occurrence under the component's own name or a further one | The issue is then filed under a name the correction does not speak of |
 | An answer is withdrawn where an incident is recorded through the issue in the product | An attack outranks a rule about names |
 | A record that moves withdraws nothing | The answer rests on no record |
@@ -69,7 +70,7 @@ the rules of `design-docs/triage-source-paths.md` § Agreement and ending and
 | Surface | Carries |
 |---|---|
 | A finding's evidence | The other names it was matched under |
-| The decision, the review queue and the proposer's own decisions | The component and the name, in place of the one issue it is stored against |
+| The decision, the review queue and the proposer's own decisions | The component, with `*` where its name holds its own version, and the name, in place of the one issue it is stored against |
 | A decision occurrence | Where the answer was withdrawn, and why; no files |
 | The queue's file and the reader's own decisions file | The component matched as the name; the issue, build and component left empty |
 | The finding screen | The names under the match evidence, and the form where one name alone matched |

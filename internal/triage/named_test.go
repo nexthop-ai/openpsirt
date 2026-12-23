@@ -7,9 +7,12 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
+	"github.com/nexthop-ai/openpsirt/internal/ingest"
 	"github.com/nexthop-ai/openpsirt/internal/triage"
 )
 
@@ -38,6 +41,10 @@ type curlWorld struct {
 	wrong, alsoWrong                int64
 	own, furtherToo, further        int64
 	private, otherComponent, listed int64
+	// elsewhere is a build of another product shipping the same component at
+	// the same place, holding wrong as here and alsoWrong under curl's own
+	// name.
+	elsewhere build
 }
 
 func (f *fixture) curlWorld(t *testing.T) curlWorld {
@@ -62,6 +69,9 @@ func (f *fixture) curlWorld(t *testing.T) curlWorld {
 	f.underNames(t, w.in, w.private, w.curl, placeOfCurl, "haxx:libcurl", access.Private)
 	w.otherComponent = f.kernelIssue(t, "CVE-2026-91112")
 	f.underNames(t, w.in, w.otherComponent, other, "place-of-libcurl4", "haxx:libcurl", access.Public)
+	w.elsewhere = f.build(t, f.secondProduct(t), "2026.11-curl")
+	f.underNames(t, w.elsewhere, w.wrong, w.curl, placeOfCurl, "haxx:libcurl", access.Public)
+	f.underNames(t, w.elsewhere, w.alsoWrong, w.curl, placeOfCurl, "", access.Public)
 	return w
 }
 
@@ -129,6 +139,149 @@ func TestACorrectionByNameAnswersOnlyWhatIsMatchedUnderThatNameAlone(t *testing.
 			if len(answer.AnsweredOn) != 0 {
 				t.Errorf("row %d says it was answered on files %v", id, answer.AnsweredOn)
 			}
+		}
+	})
+}
+
+// A correction speaks for its own product: what another holds of the same
+// component is neither answered by it nor a reason to end an answer.
+func TestACorrectionByNameStaysInItsProduct(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		w := f.curlWorld(t)
+		decision, rows := f.agreedCurl(t)
+		if _, ok := rows[w.alsoWrong]; !ok {
+			t.Error("a match under curl's own name in another product kept this one's from being answered")
+		}
+		for _, in := range []build{w.in, w.elsewhere} {
+			pass, err := f.store.AnswerBySource(t.Context(), in.build)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if pass.Answered != 0 || pass.Withdrawn.Rows != 0 {
+				t.Errorf("a pass answered %d and withdrew %d, want neither", pass.Answered, pass.Withdrawn.Rows)
+			}
+		}
+		outside, err := f.db.DB.NewSelect().Table("decision_occurrence").
+			Where(`"decision_id" = ?`, decision).Where(`"product_id" <> ?`, f.product).Count(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if outside != 0 {
+			t.Errorf("the correction answers %d occurrences of another product", outside)
+		}
+	})
+}
+
+// states records the name a build calls a component it holds.
+func (f *fixture) states(t *testing.T, in build, componentID int64, name string) {
+	t.Helper()
+	scan := &ingest.Scan{BuildID: in.build, ContentHash: name, ParserVersion: "test", Status: ingest.Accepted,
+		BuiltAt: time.Now().UTC(), ReceivedAt: time.Now().UTC()}
+	if _, err := f.db.DB.NewInsert().Model(scan).Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.DB.NewInsert().Model(&graph.Node{BuildID: in.build, ComponentID: componentID,
+		OpenedScanID: scan.ID, Name: name, NameFolded: graph.Folded(name)}).Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A finding shows a component by the name its build states, which can hold the
+// component's own version. The correction proposed with it answers every
+// version, and reads back with no version in it.
+func TestACorrectionTakesTheNameAFindingShows(t *testing.T) {
+	const headers, place = "Linux-Headers-6.12.41-common-sonic", "place-of-headers"
+	each(t, func(t *testing.T, f *fixture) {
+		w := f.curlWorld(t)
+		here := f.component(t, headers, "6.12.41-1")
+		first, second := f.kernelIssue(t, "CVE-2026-91300", "fs/x.c"), f.kernelIssue(t, "CVE-2026-91301", "fs/x.c")
+		f.underNames(t, w.in, first, here, place, "haxx:libcurl", access.Public)
+		f.throughSource(t, w.in, second, here, place, "linux", access.Public)
+
+		// None of these is a finding the correction could answer, so none
+		// bears on what the name means: the name at another version in another
+		// product, undisclosed, closed and matched under its own name, and as
+		// what another product calls curl.
+		unmarked := f.component(t, headers, "1.0")
+		f.underNames(t, w.elsewhere, first, unmarked, place, "haxx:libcurl", access.Public)
+		f.throughSource(t, w.elsewhere, second, unmarked, place, "linux", access.Public)
+		f.underNames(t, w.in, first, unmarked, "elsewhere", "haxx:libcurl", access.Private)
+		f.underNames(t, w.in, second, unmarked, "elsewhere", "", access.Public)
+		f.underNames(t, w.in, w.further, unmarked, "elsewhere", "haxx:libcurl", access.Public)
+		if _, err := f.db.DB.NewUpdate().Table("finding").Set(`"closed_at" = ?`, time.Now().UTC()).
+			Where(`"component_id" = ? AND "vulnerability_id" = ?`, unmarked, w.further).Exec(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		f.states(t, w.elsewhere, w.curl, headers)
+
+		byName := f.curlCorrection()
+		byName.Component = headers
+		named, err := f.store.ProposeByName(t.Context(), f.triager, byName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		byPaths := f.perfCorrection()
+		byPaths.Package = headers
+		pathed, err := f.store.ProposeBySource(t.Context(), f.triager, byPaths)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for what, proposed := range map[string]*triage.SourceProposed{"name": named, "source paths": pathed} {
+			rule, err := f.store.SourceOf(t.Context(), proposed.DecisionID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if proposed.Answered != 1 || rule.PackageShown() != "linux-headers-*-common-sonic" {
+				t.Errorf("by %s: answered %d and reads back as %q", what, proposed.Answered, rule.PackageShown())
+			}
+			if err := agreeTo(t.Context(), f.store, f.reviewer, proposed.DecisionID, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		later := f.build(t, f.product, "2026.12")
+		moved := f.component(t, "linux-headers-6.12.94-common-sonic", "6.12.94-1")
+		f.underNames(t, later, f.kernelIssue(t, "CVE-2026-91302"), moved, place, "haxx:libcurl", access.Public)
+		f.throughSource(t, later, f.kernelIssue(t, "CVE-2026-91303", "fs/y.c"), moved, place, "linux", access.Public)
+		pass, err := f.store.AnswerBySource(t.Context(), later.build)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pass.Answered != 2 {
+			t.Errorf("the next version had %d answered, want one by each correction", pass.Answered)
+		}
+	})
+}
+
+// The name a build states need not be its component row's own.
+func TestACorrectionTakesTheNameTheBuildStates(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		w := f.curlWorld(t)
+		f.states(t, w.in, w.curl, "Curl-Tool")
+		p := f.curlCorrection()
+		p.Component = "Curl-Tool"
+		proposed, err := f.store.ProposeByName(t.Context(), f.triager, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if proposed.Answered != 3 {
+			t.Errorf("answered %d, want the three under curl", proposed.Answered)
+		}
+	})
+}
+
+// Which of two packages shown under one name is meant is not known.
+func TestANameTwoPackagesAreShownUnderIsNotGuessed(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		w := f.curlWorld(t)
+		other := f.component(t, "curl-minimal", "8.0.0")
+		f.underNames(t, w.in, w.further, other, "place-of-minimal", "haxx:libcurl", access.Public)
+		f.states(t, w.in, w.curl, "http-tool")
+		f.states(t, w.in, other, "HTTP-Tool")
+		p := f.curlCorrection()
+		p.Component = "http-tool"
+		if _, err := f.store.ProposeByName(t.Context(), f.triager, p); !errors.Is(err, triage.ErrNothingMatchedUnder) {
+			t.Errorf("a name two packages are shown under gave %v, want nothing answered", err)
 		}
 	})
 }

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -133,6 +134,85 @@ func TestACorrectionByNameIsProposedAndReadBack(t *testing.T) {
 			published.Statements[0].Status != "not_affected" ||
 			published.Statements[0].Justification != "vulnerable_code_not_present" {
 			t.Errorf("the agreed correction publishes %+v, want the one issue not affected", published.Statements)
+		}
+	})
+}
+
+// A finding shows a component whose name holds its own version with the version
+// in it, and the form proposes with what the finding shows. The rule reads back
+// with a star where the version stood.
+func TestACorrectionIsProposedWithTheComponentAFindingShows(t *testing.T) {
+	httpapitest.TwoReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		headers := graph.Described{Purl: "pkg:github/sonic-net/sonic-linux-kernel@4f3c2b1a",
+			Name: "linux-headers-6.12.41-common-sonic", Version: "6.12.41-1"}
+		r.Scan(t, "versioned-name",
+			graph.Snapshot{
+				Root: httpapitest.SeededRoot, Components: []graph.Described{headers},
+				Dependencies: []graph.Dependency{{Parent: httpapitest.SeededRoot, Child: headers}},
+			},
+			[]finding.Reported{
+				{Issue: finding.Named{Identifier: "CVE-2023-38039", Severity: "high"},
+					Component: headers, MatchedNames: "kernel:linux_kernel"},
+				{Issue: finding.Named{Identifier: "CVE-2024-26600", Severity: "high"},
+					Component: headers, MatchedThrough: "linux",
+					RecordRead: true, RecordFiles: []string{"fs/jfs/jfs_dtree.c"}},
+			})
+		const argued = `"justification":"vulnerable_code_not_present","reasoning":"Only headers are here."}`
+		rules := map[int64]string{}
+		for _, c := range []struct{ issue, at, body, column string }{
+			{"CVE-2023-38039", "name-corrections", `{"component":%q,"name":"kernel:linux_kernel",`,
+				"linux-headers-*-common-sonic matched as kernel:linux_kernel"},
+			{"CVE-2024-26600", "source-corrections", `{"package":%q,"source":"linux","paths":["include"],`,
+				"linux-headers-*-common-sonic through linux: include"},
+		} {
+			var shown struct {
+				Component string `json:"component"`
+			}
+			httpapitest.Read(t, r, "triager", "/v1/products/mine/branches-and-tags/master/variants/broadcom/findings/"+
+				c.issue+"/components/"+headers.Name, &shown)
+			got := httpapitest.AsPerson(t, r, "triager", http.MethodPost, "/v1/products/mine/"+c.at,
+				fmt.Sprintf(c.body, shown.Component)+argued)
+			if got.Code != http.StatusCreated {
+				t.Fatalf("%s with %q answered %d: %s", c.at, shown.Component, got.Code, got.Body.String())
+			}
+			var made struct {
+				DecisionID int64 `json:"decision_id"`
+			}
+			if err := json.Unmarshal(got.Body.Bytes(), &made); err != nil {
+				t.Fatal(err)
+			}
+			rules[made.DecisionID] = c.column
+			var detail struct {
+				Source struct {
+					Package string `json:"package"`
+				} `json:"source"`
+			}
+			httpapitest.Read(t, r, "triager", fmt.Sprintf("/v1/decisions/%d", made.DecisionID), &detail)
+			if detail.Source.Package != "linux-headers-*-common-sonic" {
+				t.Errorf("%s reads back naming %q", c.at, detail.Source.Package)
+			}
+		}
+		file := httpapitest.AsPerson(t, r, "triager", http.MethodGet, "/v1/my-decisions.csv", "")
+		read, err := csv.NewReader(strings.NewReader(file.Body.String())).ReadAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cells := httpapitest.RowsUnder(read)
+		if len(cells) != 1+len(rules) {
+			t.Fatalf("the file holds %d rows, want one for each rule", len(cells)-1)
+		}
+		id, source := httpapitest.IndexOf(cells[0], "decision"), httpapitest.IndexOf(cells[0], "source")
+		if id < 0 || source < 0 {
+			t.Fatalf("the file has no decision or source column: %v", cells[0])
+		}
+		for _, row := range cells[1:] {
+			decision, err := strconv.ParseInt(row[id], 10, 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if row[source] != rules[decision] {
+				t.Errorf("the file names decision %d as %q, want %q", decision, row[source], rules[decision])
+			}
 		}
 	})
 }

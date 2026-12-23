@@ -130,7 +130,7 @@ func sourceColumn(ctx context.Context, store *triage.Store, decision triage.Deci
 		return "", err
 	}
 	if rule.Kind == triage.NameDecision {
-		return rule.Package + " matched as " + rule.Source, nil
+		return rule.PackageShown() + " matched as " + rule.Source, nil
 	}
-	return rule.Package + " through " + rule.Source + ": " + strings.Join(rule.PathList(), ", "), nil
+	return rule.PackageShown() + " through " + rule.Source + ": " + strings.Join(rule.PathList(), ", "), nil
 }

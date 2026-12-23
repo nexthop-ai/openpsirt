@@ -28,7 +28,7 @@ for every issue the kernel collects; of 20,372 CVE records listing files on
 | Part | Rule |
 |---|---|
 | Product | One; it answers in that product's builds only |
-| Package | Matched by the name the component is identified by, without regard to capitals, held in lower case |
+| Package | Named as a finding shows it, without regard to capitals, and held by its identifying name in lower case (`design-docs/data-model-components.md` § The identifying name), so a name holding its own version answers at every version; a name several packages of different identifying names are shown under answers nothing |
 | Source | Matched as the scanner records it, in lower case; differs from the package |
 | Paths | One to 64, each at most 1,024 bytes, relative to the source's root; leading and trailing slashes, `.` segments and repeated slashes are removed; the root, a path leaving it and a path holding a control character are refused; held in byte order, one a line |
 | Reason | One of the two saying something is not there |
@@ -126,7 +126,7 @@ when an incident is recorded, an answer is withdrawn for one of three reasons.
 | Surface | Carries |
 |---|---|
 | A finding's evidence | The source it was matched through and the files its record lists |
-| The decision | The package, source and paths |
+| The decision | The package, with `*` where its name holds its own version, the source and the paths |
 | A decision occurrence | The files it was answered on; where it was withdrawn, why, and the files the record then listed |
 | To reaffirm | What withdrew the answer, beside a version move and a worse rating |
 | The review queue | The package, paths and source, and the issues it answers; titled by the package and source, opening the decision |

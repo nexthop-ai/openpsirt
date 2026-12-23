@@ -56,9 +56,9 @@ type SourceCorrection struct {
 	ProductID  int64 `bun:"product_id,notnull"`
 	// Kind is its decision's: SourceDecision or NameDecision.
 	Kind DecisionKind `bun:"kind,notnull"`
-	// Package and Source are in lower case: the package answered, and the
-	// source package it is matched through, or the other name of its product
-	// it is matched under.
+	// Package and Source are in lower case: the package answered, by its
+	// identifying name, and the source package it is matched through, or the
+	// other name of its product it is matched under.
 	Package string `bun:"package_name,notnull"`
 	Source  string `bun:"source_name,notnull"`
 	// Paths is the paths within the source the package is built from, one a
@@ -76,6 +76,9 @@ func (c SourceCorrection) PathList() []string {
 	}
 	return strings.Split(c.Paths, "\n")
 }
+
+// PackageShown is the package a correction names, for a person to read.
+func (c SourceCorrection) PackageShown() string { return graph.IdentifyingShown(c.Package) }
 
 // holds reports whether an issue whose record lists these files is one the
 // correction can answer. One by name asks nothing of the record.
@@ -146,8 +149,8 @@ type BySource struct {
 // SourceProposal is somebody proposing a correction by source paths.
 type SourceProposal struct {
 	ProductID int64
-	// Package is the binary package answered, by the name it is identified
-	// by; Source is the source package it is matched through.
+	// Package is the binary package answered, by the name a finding shows;
+	// Source is the source package it is matched through.
 	Package string
 	Source  string
 	// Paths is the paths within the source the package is built from.
@@ -275,6 +278,9 @@ func (s *Store) proposeStanding(ctx context.Context, argument Proposal, rule Sou
 		}
 		recorded := rule
 		recorded.DecisionID = decision.ID
+		if recorded.Package, err = within.identifiedAs(ctx, rule); err != nil {
+			return err
+		}
 		if _, err := tx.NewInsert().Model(&recorded).Exec(ctx); err != nil {
 			return fmt.Errorf("record a standing correction: %w", err)
 		}
@@ -292,6 +298,44 @@ func (s *Store) proposeStanding(ctx context.Context, argument Proposal, rule Sou
 		return nil, err
 	}
 	return proposed, nil
+}
+
+// identifiedAs is the identifying name of the package a proposal names. A
+// person names it as a finding shows it, and a name holding its own version is
+// shown with it, where the correction answers the package at every version.
+//
+// Only the findings the correction could answer are read, so the name of a
+// package elsewhere, or of an undisclosed finding's, changes nothing. A name
+// that is an identifying name already is kept, and so is one that packages of
+// several identifying names are shown under: which is meant is not known.
+func (s *Store) identifiedAs(ctx context.Context, rule SourceCorrection) (string, error) {
+	builds := s.db.NewSelect().TableExpr(`"build" AS "sb"`).ColumnExpr(`"sb"."id"`).
+		Join(`JOIN "branch_or_tag" AS "ss" ON "ss"."id" = "sb"."branch_or_tag_id"`).
+		Where(`"ss"."product_id" = ?`, rule.ProductID)
+	var identifying []string
+	if err := s.db.NewSelect().
+		TableExpr(`"finding" AS "f"`).
+		Join(`JOIN "build" AS "b" ON "b"."id" = "f"."build_id"`).
+		Join(`JOIN "branch_or_tag" AS "st" ON "st"."id" = "b"."branch_or_tag_id"`).
+		Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
+		ColumnExpr(`DISTINCT `+graph.IdentifyingExpr("c")+` AS "identifying"`).
+		Where(`"st"."product_id" = ?`, rule.ProductID).
+		Where(`"f"."closed_at" IS NULL`).
+		Where(`"f"."visibility" = ?`, access.Public).
+		Where(matchedAs(rule), rule.Source).
+		// The row's own name, and the name a build here states for it, which is
+		// the one a finding shows.
+		Where(`"f"."component_id" IN (SELECT "named"."id" FROM (SELECT "nc"."id" FROM "component" AS "nc"`+
+			` WHERE "nc"."name_folded" = ? UNION SELECT "nn"."component_id" FROM "graph_node" AS "nn"`+
+			` WHERE "nn"."name_folded" = ? AND "nn"."build_id" IN (?)) AS "named")`,
+			rule.Package, rule.Package, builds).
+		Scan(ctx, &identifying); err != nil {
+		return "", fmt.Errorf("read what %s is identified by: %w", rule.Package, err)
+	}
+	if len(identifying) != 1 {
+		return rule.Package, nil
+	}
+	return identifying[0], nil
 }
 
 // AnswerBySource re-examines what the corrections by source paths and by name
@@ -971,7 +1015,7 @@ func (s *Store) matchedThrough(ctx context.Context, rule SourceCorrection, build
 		Where(`"f"."kind" = ?`, finding.Vulnerable).
 		Where(`"f"."visibility" = ?`, access.Public).
 		Where(matchedAs(rule), rule.Source).
-		Where(`COALESCE("c"."identifying_folded", "c"."name_folded") = ?`, rule.Package).
+		Where(graph.IdentifyingExpr("c")+` = ?`, rule.Package).
 		Where(`NOT `+otherwise, otherwiseArgs...).
 		GroupExpr(`"st"."product_id", "f"."vulnerability_id", "f"."occurrence_identity", ` +
 			`"c"."upstream_version", "c"."version", "uc"."upstream_version", "uc"."version", ` +

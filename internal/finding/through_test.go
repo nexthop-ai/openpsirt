@@ -205,6 +205,34 @@ func TestReportsOfOneIssueUnderTwoIdentifiersAreOneFinding(t *testing.T) {
 	})
 }
 
+// One component's match under its own name says nothing of another's.
+func TestAMatchAtOneComponentLeavesAnothersUnderAnotherNameOpen(t *testing.T) {
+	const cve = "CVE-2023-38039"
+	each(t, func(t *testing.T, f *fixture) {
+		f.shipped(t, twoConsumers())
+		renamed := found(cve, teamd)
+		renamed.MatchedNames = "haxx:libcurl"
+		if _, err := f.store.Apply(t.Context(), f.build, f.run(t),
+			[]finding.Reported{found(cve, swss), renamed}); err != nil {
+			t.Fatal(err)
+		}
+		var rows []struct {
+			Component string  `bun:"component"`
+			Names     *string `bun:"names"`
+		}
+		if err := f.db.NewSelect().TableExpr(`"finding" AS "f"`).
+			Join(`JOIN "component" AS "c" ON "c"."id" = "f"."component_id"`).
+			ColumnExpr(`"c"."name" AS "component", "f"."matched_names" AS "names"`).
+			Where(`"f"."closed_at" IS NULL`).OrderExpr(`"c"."name"`).Scan(t.Context(), &rows); err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 2 || rows[0].Component != swss.Name || rows[0].Names != nil ||
+			rows[1].Component != teamd.Name || rows[1].Names == nil || *rows[1].Names != "haxx:libcurl" {
+			t.Errorf("open as %+v, want one at each component, the second under haxx:libcurl", rows)
+		}
+	})
+}
+
 // A claim that a patch fixes an issue names it by one identifier. The finding
 // answers to the identifiers of every match it was made by.
 func TestAFindingAnswersToTheIdentifiersOfEveryMatch(t *testing.T) {

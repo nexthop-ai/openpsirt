@@ -3551,7 +3551,7 @@ components:
           readOnly: true
           type: string
         component:
-          description: The component answered, by the name it is identified by
+          description: The component answered, by the name a finding shows. A name holding its own version answers at every version
           maxLength: 191
           minLength: 1
           type: string
@@ -3593,7 +3593,7 @@ components:
             - vulnerable_code_not_present
           type: string
         package:
-          description: The package answered, by the name it is identified by, such as linux-perf
+          description: The package answered, by the name a finding shows, such as linux-perf. A name holding its own version answers at every version
           maxLength: 191
           minLength: 1
           type: string
@@ -14623,7 +14623,7 @@ components:
       additionalProperties: false
       properties:
         package:
-          description: The package it answers, by the name it is identified by, in lower case
+          description: The package it answers, in lower case, with * where the name holds its own version
           type: string
         paths:
           description: The paths within the source the package is built from, in byte order. Empty on a correction by name
