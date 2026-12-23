@@ -22,6 +22,7 @@ import {
   componentSearchAt,
   branchesAndTagsAt,
   dependenciesAt,
+  licensesAt,
   plannedUpgradesAt,
   variantsAt,
 } from "./routes";
@@ -293,6 +294,13 @@ export function Shell({ who, children }: { who: Who; children: ReactNode }) {
               to={build ? dependenciesAt(build) : ""}
               icon="tree"
               label="Dependencies"
+              needs={whole}
+            />
+            <Rail
+              to={build ? licensesAt(build) : ""}
+              icon="license"
+              label="Licenses"
+              hint="What this build ships, with vendors and licenses"
               needs={whole}
             />
             {/* Reading how a product goes: its page, naming every build with

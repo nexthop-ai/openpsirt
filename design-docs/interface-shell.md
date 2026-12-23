@@ -22,7 +22,7 @@ waiting on the reader, and who they are.
 | Rail group | Holds |
 |---|---|
 | Work | Home, the review queue, what nobody holds, assignments |
-| Investigate | Components, Dependency findings, Security testing, the dependency tree, Builds and releases, Uploads, what the build is waiting on |
+| Investigate | Components, Dependency findings, Security testing, the dependency tree, Licenses, Builds and releases, Uploads, what the build is waiting on |
 | Respond | Vulnerability reports, the disclosure deadlines, incidents, published advisories, Record a flaw |
 | Reports | Analytics, Code findings over time, the audit log. The audit log is here because an auditor asks about a period |
 | Manage | The catalog in order (products, then their branches and tags, then variants), teams, access, assignment rules, settings, the deployment |
@@ -35,7 +35,7 @@ waiting on the reader, and who they are.
 | Components opens the component chooser (§ The search box) with no term, a box asking for part of a name | The way into the hub without an issue to search for |
 | Builds and releases opens the product page, and with a branch or tag picked that line's own page, a tag's being its release (`design-docs/interface-catalog.md` § Product and scan pages, § A release, gathered); it declines until a product is picked | Reading how a product goes is investigation; the catalog's lists stay under Manage |
 | The comparison of two releases is not on the rail: it is a named report under Analytics, arriving with the selection made, linked from the front page | One screen, one door |
-| With a product, branch or variant unpicked, the tree, Uploads and planned upgrades entries are disabled and say why | A build-only entry declines rather than opening on a meaningless scope |
+| With a product, branch or variant unpicked, the tree, Licenses, Uploads and planned upgrades entries are disabled and say why | A build-only entry declines rather than opening on a meaningless scope |
 | Dependency findings takes whatever is selected; its count is asked with the narrowings the list writes into a silent address, as the Unassigned entry's is | The count is of what the list will show |
 | A screen's breadcrumb opens the product page from the product's name, and the branch or tag's own page from its name | The product page names every build with what is open in it |
 | The bar's search finds an issue or a component (§ The search box); "/" focuses it unless somebody is typing | |
@@ -88,9 +88,9 @@ Product, branch and variant are chosen once and every screen answers for the
 selection. The levels are independent: "this product, every branch, this
 variant" is a real question. "All" products leaves the two below unselectable.
 
-Five screens exist for one build alone, because there is no dependency graph
+Some screens exist for one build alone, because there is no dependency graph
 across branches: a finding, deciding an occurrence, the dependency tree, a bulk
-decision, and scans. On those, levels that would go to "all" are disabled and
+decision, licenses, and scans. On those, levels that would go to "all" are disabled and
 say why; a control that declines beats one that relocates.
 
 The findings list is not one of them. Its row is an issue at a component, and

@@ -85,6 +85,7 @@ const SAMPLES: Record<string, () => string[]> = {
   runAt: () => [routes.runAt(build, 7)],
   plannedUpgradesAt: () => [routes.plannedUpgradesAt(build)],
   unmatchedComponentsAt: () => [routes.unmatchedComponentsAt(build)],
+  licensesAt: () => [routes.licensesAt(build)],
   vexAt: () => [routes.vexAt(build)],
   sameScreenAt: () => [
     routes.sameScreenAt(build, ""),

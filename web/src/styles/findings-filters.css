@@ -328,3 +328,27 @@
   color: var(--faint);
   font-weight: 400;
 }
+
+/* A picker offering the values a build holds, each with its count. Wider than
+   its button, because a license is a phrase. */
+.valuepicker {
+  width: 340px;
+  max-width: 90vw;
+  max-height: 380px;
+}
+.valuepicker .check > span:nth-of-type(1) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.license-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--gap-loose);
+  max-width: 900px;
+  margin-bottom: 12px;
+}
+/* Two words that read as one answer. */
+.absent {
+  white-space: nowrap;
+}

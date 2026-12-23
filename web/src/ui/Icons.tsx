@@ -59,6 +59,8 @@ const PATHS: Record<string, string> = {
   component:
     '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
   release: '<path d="M3.5 12.5V4h8.5l9 9-8.5 8.5z"/><circle cx="8" cy="8.5" r="1.5"/>',
+  license:
+    '<path d="M12.5 15.5H5v-12h14v8"/><path d="M8 7.5h8M8 11h4"/><circle cx="17" cy="14.5" r="2.5"/><path d="m15.5 16.5-.5 4.5 2-1.3 2 1.3-.5-4.5"/>',
   shield:
     '<path fill="currentColor" stroke="none" d="M12 2.2 4.6 5.9v5.4c0 4.6 3.1 8.4 7.4 10.5 4.3-2.1 7.4-5.9 7.4-10.5V5.9Z" opacity=".35"/><path fill="currentColor" stroke="none" d="M12 4.2 6.4 7v4.3c0 3.5 2.3 6.5 5.6 8.2Z"/>',
 };
