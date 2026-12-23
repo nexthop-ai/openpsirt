@@ -3510,6 +3510,23 @@ components:
         purl:
           description: The package identifier the SBOM states, where it states one
           type: string
+        spdx_license:
+          description: The license by its SPDX License List identifier, an expression where the SBOM names several. A name the list does not know is in it as the SBOM wrote it. Absent where the list knows none of them
+          type: string
+        spdx_license_absent:
+          description: "Why there is no SPDX license. no-spdx-name: the SBOM states a license and none of the names in it is on the SPDX License List, or names no one license there. The others are the words vendor_absent uses"
+          enum:
+            - not-stated
+            - not-recorded
+            - no-spdx-name
+          type: string
+        unlisted_licenses:
+          description: The names in spdx_license that are not on the SPDX License List, as the SBOM wrote them. Absent where every name is on it
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         vendor:
           description: Who supplied the component, as the build's own SBOM states it
           type: string
@@ -3547,8 +3564,19 @@ components:
           type:
             - array
             - "null"
+        license_names:
+          description: What each name given to license_contains and exclude_license_contains stands for in this build, whatever else was asked for
+          items:
+            $ref: "#/components/schemas/LicenseNamedBody"
+          type:
+            - array
+            - "null"
         not_recorded:
           description: The number of those whose vendor and license are not known, because the build's SBOM was read before they were kept for each build
+          format: int64
+          type: integer
+        partly_spdx_license:
+          description: The number of those whose SPDX license holds a name the SPDX License List does not know
           format: int64
           type: integer
         total:
@@ -3557,6 +3585,10 @@ components:
           type: integer
         without_license:
           description: The number of those whose license the SBOM does not state
+          format: int64
+          type: integer
+        without_spdx_license:
+          description: The number of those stating a license with no SPDX name
           format: int64
           type: integer
         without_vendor:
@@ -3568,6 +3600,8 @@ components:
         - without_license
         - without_vendor
         - not_recorded
+        - without_spdx_license
+        - partly_spdx_license
         - items
         - total
       type: object
@@ -6676,6 +6710,16 @@ components:
         purl:
           description: The package identifier this build ships it under
           type: string
+        spdx_license:
+          description: The license by its SPDX License List identifier, an expression where the SBOM names several. A name the list does not know is in it as the SBOM wrote it. Absent where the list knows none of them
+          type: string
+        spdx_license_absent:
+          description: "Why there is no SPDX license. no-spdx-name: the SBOM states a license and none of the names in it is on the SPDX License List, or names no one license there. The others are the words vendor_absent uses"
+          enum:
+            - not-stated
+            - not-recorded
+            - no-spdx-name
+          type: string
         stated_versions:
           description: Every version this build stated for a container image, newest first. A container image is identified by its name, and the version a build stamps it with is recorded here rather than in Version. Absent for everything else
           items:
@@ -6686,6 +6730,13 @@ components:
         summary:
           description: One line saying what the package is, as its ecosystem's index states it. Absent where no index serves one — the Go module protocol has no such field — and where no index is asked, which is every distribution package
           type: string
+        unlisted_licenses:
+          description: The names in spdx_license that are not on the SPDX License List, as the SBOM wrote them. Absent where every name is on it
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         vendor:
           description: "Who supplied the package, as this build's own SBOM states it: a distribution, a company, a project"
           type: string
@@ -7771,20 +7822,66 @@ components:
       additionalProperties: false
       properties:
         absent:
-          description: Why these components have none. Absent where value is given
+          description: Why these components have none. Absent where value is given. no-spdx-name is a reason for an SPDX license alone
           enum:
             - not-stated
             - not-recorded
+            - no-spdx-name
           type: string
         components:
           description: The number of components in the group. Asked for with the same filters and this value, the component list has this total
           format: int64
           type: integer
+        licenses:
+          description: What the SBOM states for the components of a group by SPDX license, the most common first, five at most
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        licenses_total:
+          description: The number of different licenses the SBOM states for them
+          format: int64
+          type: integer
+        spdx_license:
+          description: The SPDX license of a group by license, where it has one
+          type: string
+        spdx_license_absent:
+          description: Why a group by license has no SPDX license
+          enum:
+            - not-stated
+            - not-recorded
+            - no-spdx-name
+          type: string
+        unlisted_licenses:
+          description: The names in the SPDX license that are not on the SPDX License List, as the SBOM wrote them. Given by license and by SPDX license
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         value:
-          description: The license or vendor as the SBOM states it, or the package type. Absent for the components without one
+          description: The SPDX license, the license or vendor as the SBOM states it, or the package type. Absent for the components without one
           type: string
       required:
         - components
+      type: object
+    LicenseNamedBody:
+      additionalProperties: false
+      properties:
+        asked:
+          description: The name as it was given
+          type: string
+        found:
+          description: The licenses of the build it stands for. Empty where the build states none
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - asked
+        - found
       type: object
     LinkBody:
       additionalProperties: false
@@ -25114,7 +25211,7 @@ paths:
   /v1/products/{product}/branches-and-tags/{branch_or_tag}/variants/{variant}/component-license-groups:
     get:
       description: |-
-        Returns each distinct license, vendor or package type the build's components carry, with how many carry it, the most common first. Components without one are a group of their own for each reason.
+        Returns each distinct SPDX license, license, vendor or package type the build's components carry, with how many carry it, the most common first. Components without one are a group of their own for each reason. A group by SPDX license names what the SBOM states for it, and a group by license names its SPDX license.
 
         Takes the filters the component list takes, and counts what that list holds.
 
@@ -25136,23 +25233,24 @@ paths:
           required: true
           schema:
             type: string
-        - description: The field to group by, license where none is given
+        - description: The field to group by, spdx_license where none is given
           explode: false
           in: query
           name: by
           schema:
-            description: The field to group by, license where none is given
+            description: The field to group by, spdx_license where none is given
             enum:
+              - spdx_license
               - license
               - vendor
               - ecosystem
             type: string
-        - description: Keep groups whose value holds this, or whose reason for having none does, such as "not stated", without regard to capitals. What a group counts does not change
+        - description: Keep groups whose value holds this, or whose reason for having none does, such as "not stated" or "no SPDX name", without regard to capitals. What a group counts does not change
           explode: false
           in: query
           name: search
           schema:
-            description: Keep groups whose value holds this, or whose reason for having none does, such as "not stated", without regard to capitals. What a group counts does not change
+            description: Keep groups whose value holds this, or whose reason for having none does, such as "not stated" or "no SPDX name", without regard to capitals. What a group counts does not change
             maxLength: 191
             type: string
         - description: Keep components whose name holds this, without regard to capitals. Repeatable; any of them matches
@@ -25293,6 +25391,90 @@ paths:
               - array
               - "null"
             uniqueItems: true
+        - description: Keep components with this SPDX license, matched whole and as spdx_license returns it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: spdx_license
+          schema:
+            description: Keep components with this SPDX license, matched whole and as spdx_license returns it. Repeatable; any of them matches
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without an SPDX license, for this reason. Beside spdx_license, either matches
+          explode: true
+          in: query
+          name: spdx_license_absent
+          schema:
+            description: Keep components without an SPDX license, for this reason. Beside spdx_license, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+                - no-spdx-name
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components with this SPDX license, matched whole and as spdx_license returns it. Repeatable
+          explode: true
+          in: query
+          name: exclude_spdx_license
+          schema:
+            description: Leave out components with this SPDX license, matched whole and as spdx_license returns it. Repeatable
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components without an SPDX license, for this reason
+          explode: true
+          in: query
+          name: exclude_spdx_license_absent
+          schema:
+            description: Leave out components without an SPDX license, for this reason
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+                - no-spdx-name
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: "Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is both: GPL-3.0 is GPL-3.0-only and GPL-3.0-or-later. license_names says what each name was found as. Repeatable; any of them matches"
+          explode: true
+          in: query
+          name: license_contains
+          schema:
+            description: "Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is both: GPL-3.0 is GPL-3.0-only and GPL-3.0-or-later. license_names says what each name was found as. Repeatable; any of them matches"
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components whose license names this one, read as license_contains reads it. Repeatable
+          explode: true
+          in: query
+          name: exclude_license_contains
+          schema:
+            description: Leave out components whose license names this one, read as license_contains reads it. Repeatable
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
         - description: Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches
           explode: true
           in: query
@@ -25393,7 +25575,9 @@ paths:
       description: |-
         Returns the components the build holds now, each with the vendor and the license its own SBOM states. Another product shipping the same package may state others.
 
-        A license is as the producer wrote it, so `Apache-2.0` and `Apache 2.0` are two. Filters on different fields all apply; values of one filter are alternatives, and an excluded value is left out whatever else matches.
+        `license` is as the SBOM's producer wrote it, so `Apache-2.0` and `Apache 2.0` are two. `spdx_license` is the same license by its SPDX License List identifier, `Apache-2.0` for both. A name the list does not know keeps the producer's wording, and one that names no version is given none: `GPL` has no SPDX name.
+
+        Filters on different fields all apply; values of one filter are alternatives, and an excluded value is left out whatever else matches.
 
         Requires: any signed-in person, and not a pipeline key. Answers only what you may see.
       operationId: list-component-licenses
@@ -25551,6 +25735,90 @@ paths:
               - array
               - "null"
             uniqueItems: true
+        - description: Keep components with this SPDX license, matched whole and as spdx_license returns it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: spdx_license
+          schema:
+            description: Keep components with this SPDX license, matched whole and as spdx_license returns it. Repeatable; any of them matches
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without an SPDX license, for this reason. Beside spdx_license, either matches
+          explode: true
+          in: query
+          name: spdx_license_absent
+          schema:
+            description: Keep components without an SPDX license, for this reason. Beside spdx_license, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+                - no-spdx-name
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components with this SPDX license, matched whole and as spdx_license returns it. Repeatable
+          explode: true
+          in: query
+          name: exclude_spdx_license
+          schema:
+            description: Leave out components with this SPDX license, matched whole and as spdx_license returns it. Repeatable
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components without an SPDX license, for this reason
+          explode: true
+          in: query
+          name: exclude_spdx_license_absent
+          schema:
+            description: Leave out components without an SPDX license, for this reason
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+                - no-spdx-name
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: "Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is both: GPL-3.0 is GPL-3.0-only and GPL-3.0-or-later. license_names says what each name was found as. Repeatable; any of them matches"
+          explode: true
+          in: query
+          name: license_contains
+          schema:
+            description: "Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is both: GPL-3.0 is GPL-3.0-only and GPL-3.0-or-later. license_names says what each name was found as. Repeatable; any of them matches"
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components whose license names this one, read as license_contains reads it. Repeatable
+          explode: true
+          in: query
+          name: exclude_license_contains
+          schema:
+            description: Leave out components whose license names this one, read as license_contains reads it. Repeatable
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
         - description: Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches
           explode: true
           in: query
@@ -25618,6 +25886,7 @@ paths:
               - ecosystem
               - vendor
               - license
+              - spdx_license
             type: string
         - description: Order the other way
           explode: false
@@ -25670,7 +25939,7 @@ paths:
       description: |-
         Every component the list returns for the same filters and order, as a CSV, JSON or Excel file. The file states the build, the filters and when it was taken.
 
-        A vendor or license the SBOM does not state reads `not stated`, and one that is not known reads `not recorded`.
+        A vendor or license the SBOM does not state reads `not stated`, and one that is not known reads `not recorded`. A license with no SPDX name reads `no SPDX name`, and `spdx_match` says whether the SPDX License List knows the whole license, part of it or none.
 
         An Excel file holds the components on one sheet and what the file states about itself on a second. A value or a row past what Excel holds is cut, and the second sheet says so.
 
@@ -25839,6 +26108,90 @@ paths:
               - array
               - "null"
             uniqueItems: true
+        - description: Keep components with this SPDX license, matched whole and as spdx_license returns it. Repeatable; any of them matches
+          explode: true
+          in: query
+          name: spdx_license
+          schema:
+            description: Keep components with this SPDX license, matched whole and as spdx_license returns it. Repeatable; any of them matches
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Keep components without an SPDX license, for this reason. Beside spdx_license, either matches
+          explode: true
+          in: query
+          name: spdx_license_absent
+          schema:
+            description: Keep components without an SPDX license, for this reason. Beside spdx_license, either matches
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+                - no-spdx-name
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: Leave out components with this SPDX license, matched whole and as spdx_license returns it. Repeatable
+          explode: true
+          in: query
+          name: exclude_spdx_license
+          schema:
+            description: Leave out components with this SPDX license, matched whole and as spdx_license returns it. Repeatable
+            items:
+              maxLength: 4096
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components without an SPDX license, for this reason
+          explode: true
+          in: query
+          name: exclude_spdx_license_absent
+          schema:
+            description: Leave out components without an SPDX license, for this reason
+            items:
+              enum:
+                - not-stated
+                - not-recorded
+                - no-spdx-name
+              type: string
+            type:
+              - array
+              - "null"
+            uniqueItems: true
+        - description: "Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is both: GPL-3.0 is GPL-3.0-only and GPL-3.0-or-later. license_names says what each name was found as. Repeatable; any of them matches"
+          explode: true
+          in: query
+          name: license_contains
+          schema:
+            description: "Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is both: GPL-3.0 is GPL-3.0-only and GPL-3.0-or-later. license_names says what each name was found as. Repeatable; any of them matches"
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
+        - description: Leave out components whose license names this one, read as license_contains reads it. Repeatable
+          explode: true
+          in: query
+          name: exclude_license_contains
+          schema:
+            description: Leave out components whose license names this one, read as license_contains reads it. Repeatable
+            items:
+              maxLength: 191
+              type: string
+            maxItems: 200
+            type:
+              - array
+              - "null"
         - description: Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches
           explode: true
           in: query
@@ -25906,6 +26259,7 @@ paths:
               - ecosystem
               - vendor
               - license
+              - spdx_license
             type: string
         - description: Order the other way
           explode: false
@@ -25927,6 +26281,8 @@ paths:
                 - type
                 - vendor
                 - license
+                - spdx_license
+                - spdx_match
                 - purl
               type: string
             type:

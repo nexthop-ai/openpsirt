@@ -89,6 +89,9 @@ type FoldPackageBody struct {
 	VendorAbsent  core.LabelAbsence `json:"vendor_absent,omitempty" doc:"Why there is no vendor. not-stated: the SBOM names none. not-recorded: the build's SBOM was read before vendors were kept for each build, and what it states is not known until an SBOM is read for the build again"`
 	License       string            `json:"license,omitempty" doc:"The license this build's own SBOM states for the package, as its producer wrote it: an SPDX expression where the producer wrote one, a producer's own license names joined with AND where it listed several, and what somebody concluded where nothing was declared"`
 	LicenseAbsent core.LabelAbsence `json:"license_absent,omitempty" doc:"Why there is no license, in the words vendor_absent uses"`
+	SPDXLicense   string            `json:"spdx_license,omitempty" doc:"The license by its SPDX License List identifier, an expression where the SBOM names several. A name the list does not know is in it as the SBOM wrote it. Absent where the list knows none of them"`
+	SPDXAbsent    core.SPDXAbsence  `json:"spdx_license_absent,omitempty" doc:"Why there is no SPDX license. no-spdx-name: the SBOM states a license and none of the names in it is on the SPDX License List, or names no one license there. The others are the words vendor_absent uses"`
+	Unlisted      []string          `json:"unlisted_licenses,omitempty" doc:"The names in spdx_license that are not on the SPDX License List, as the SBOM wrote them. Absent where every name is on it"`
 	Newest        string            `json:"newest_version,omitempty" doc:"The newest version the ecosystem's index knows of. Absent where no index is asked, which is every distribution package"`
 	NewestAt      string            `json:"newest_released_at,omitempty" doc:"The date that version shipped, where the index said"`
 	FirstSeen     string            `json:"first_seen" doc:"The moment a scan of this deployment first reported the package"`
@@ -181,6 +184,7 @@ func registerComponent(api huma.API, in core.Deps) {
 				if ecosystem == "" {
 					ecosystem = graph.EcosystemOf(one.Purl)
 				}
+				spdx, read := one.License.SPDX()
 				packages = append(packages, FoldPackageBody{
 					Name: one.Name, Version: one.Version, Purl: one.Purl,
 					Namespace:      graph.NamespaceOf(one.Purl),
@@ -188,6 +192,7 @@ func registerComponent(api huma.API, in core.Deps) {
 					Summary: one.Summary, ProjectURL: one.ProjectURL,
 					Vendor: one.Vendor.Value, VendorAbsent: core.LabelAbsence(one.Vendor.Absent),
 					License: one.License.Value, LicenseAbsent: core.LabelAbsence(one.License.Absent),
+					SPDXLicense: spdx.Value, SPDXAbsent: core.SPDXAbsence(spdx.Absent), Unlisted: read.Unlisted(),
 					Description: one.Description,
 					Newest:      one.Newest, NewestAt: core.StampAt(one.NewestAt), FirstSeen: core.Stamp(one.FirstSeen),
 					Issues: one.Issues, Consumers: one.Consumers,

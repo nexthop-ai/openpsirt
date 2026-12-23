@@ -6,6 +6,7 @@ package graph_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"reflect"
 	"slices"
@@ -366,7 +367,7 @@ func TestAGroupCountsWhatItsListHolds(t *testing.T) {
 		f.unrecord(t, "libssl")
 		build, _ := f.shipped(t, f.buildID)
 		examined := 0
-		for _, held := range []graph.LabeledFilter{{}, {Names: []string{"lib"}}, {Ecosystem: graph.LabelFilter{NotValues: []string{"golang"}}}} {
+		for _, held := range []graph.LabeledFilter{{}, {Names: []string{"lib"}}, {Holds: []string{"Zlib", "curl"}}, {Ecosystem: graph.LabelFilter{NotValues: []string{"golang"}}}} {
 			whole := len(build.Components(held, graph.ByName, false))
 			for _, by := range graph.LabelGroupings() {
 				counted := 0
@@ -379,6 +380,8 @@ func TestAGroupCountsWhatItsListHolds(t *testing.T) {
 					switch by {
 					case graph.ByLicense:
 						opened.License = only
+					case graph.BySPDX:
+						opened.SPDX = only
 					case graph.ByVendor:
 						opened.Vendor = only
 					case graph.ByEcosystem:
@@ -405,7 +408,7 @@ func TestAGroupCountsWhatItsListHolds(t *testing.T) {
 // A group without a value is found by the words that say why, and every reason
 // has some.
 func TestGroupsWithoutAValueAreSearchedByTheReason(t *testing.T) {
-	for _, why := range graph.LabelAbsences() {
+	for _, why := range graph.SPDXAbsences() {
 		if why.Said() == "" {
 			t.Errorf("%q is said in no words", why)
 		}
@@ -417,6 +420,16 @@ func TestGroupsWithoutAValueAreSearchedByTheReason(t *testing.T) {
 			got := build.Groups(graph.LabeledFilter{}, by, "Not Stated")
 			if len(got) != 1 || got[0].Absent != graph.NotStated || got[0].Components != 1 {
 				t.Errorf("searching by %s for what is not stated answers %+v", by, got)
+			}
+		}
+
+		// Told apart where one build holds both reasons.
+		f.apply(t, f.buildID, flat(labeled(zlib, "Debian", "GPL"), curl))
+		build, _ = f.shipped(t, f.buildID)
+		for search, want := range map[string]graph.LabelAbsence{"no spdx": graph.NoSPDXName, "not stated": graph.NotStated} {
+			got := build.Groups(graph.LabeledFilter{}, graph.BySPDX, search)
+			if len(got) != 1 || got[0].Absent != want || got[0].Components != 1 {
+				t.Errorf("searching the SPDX groups for %q answers %+v", search, got)
 			}
 		}
 	})
@@ -451,6 +464,7 @@ func TestTheComponentsOfABuildAreOrderedByAFieldWithTheMissingLast(t *testing.T)
 			{graph.ByLicense, false, []string{"libssl", "LibCurl", "bash", "a%b", "zlib", "lib_a", "libxa"}},
 			{graph.ByLicense, true, []string{"zlib", "a%b", "bash", "LibCurl", "libssl", "lib_a", "libxa"}},
 			{graph.ByVendor, false, []string{"a%b", "libxa", "LibCurl", "libssl", "zlib", "bash", "lib_a"}},
+			{graph.BySPDX, false, []string{"libssl", "LibCurl", "bash", "a%b", "zlib", "lib_a", "libxa"}},
 			{graph.ByEcosystem, false, []string{"bash", "LibCurl", "libssl", "zlib", "a%b", "lib_a", "libxa"}},
 		} {
 			if got := namesOfAll(build.Components(only, c.by, c.descending)); !slices.Equal(got, c.want) {
@@ -468,6 +482,193 @@ func TestTheComponentsOfABuildAreReadWithinItsProduct(t *testing.T) {
 		outsider := access.NewPerson(99, "outsider", false, nil, 0)
 		if build, err := f.store.Labeled(t.Context(), outsider, f.buildID); !errors.Is(err, access.ErrDenied) || build != nil {
 			t.Errorf("somebody with no role reads %+v, %v; want a refusal", build, err)
+		}
+	})
+}
+
+// worded is a build stating the same licenses in different words.
+func worded() graph.Snapshot {
+	of := func(name, license string) graph.Described {
+		return labeled(graph.Described{Purl: "pkg:deb/debian/" + name + "@1", Name: name, Version: "1"}, "", license)
+	}
+	return flat(
+		of("mit", "MIT"), of("expat", "Expat"), of("expat2", "Expat"), of("titled", "The MIT License"),
+		of("gpl", "GPL"), of("module", "GPL v2"),
+		of("choice", "Expat OR GPL-3.0"), of("later", "GPL-3+"),
+		of("mixed", "GPL-2.0-only AND custom"), of("silent", ""),
+	)
+}
+
+// The SPDX name stands beside the wording and never in its place, and what the
+// list does not know has none.
+func TestALicenseIsShownBySPDXNameBesideItsWording(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.apply(t, f.buildID, worded())
+		f.unrecord(t, "titled")
+		build, now := f.shipped(t, f.buildID)
+		for name, want := range map[string]struct {
+			license, spdx string
+			absent        graph.LabelAbsence
+			unlisted      []string
+		}{
+			"mit":    {license: "MIT", spdx: "MIT"},
+			"expat":  {license: "Expat", spdx: "MIT"},
+			"choice": {license: "Expat OR GPL-3.0", spdx: "MIT OR GPL-3.0-only"},
+			"mixed":  {license: "GPL-2.0-only AND custom", spdx: "GPL-2.0-only AND custom", unlisted: []string{"custom"}},
+			"gpl":    {license: "GPL", absent: graph.NoSPDXName},
+			"module": {license: "GPL v2", absent: graph.NoSPDXName},
+			"silent": {absent: graph.NotStated},
+			"titled": {absent: graph.NotRecorded},
+		} {
+			got := now[name]
+			if got.License.Value != want.license || got.SPDX != (graph.Label{Value: want.spdx, Absent: want.absent}) ||
+				!slices.Equal(got.Read.Unlisted(), want.unlisted) || got.Partly() != (want.unlisted != nil) {
+				t.Errorf("%s states %+v and reads %+v, %q not on the list", name, got.License, got.SPDX, got.Read.Unlisted())
+			}
+		}
+		want := graph.LabeledCounts{Components: 10, NoVendor: 9, NoLicense: 1, NotRecorded: 1, NoSPDX: 2, PartlySPDX: 1}
+		if got := build.Counts(); got != want {
+			t.Errorf("the build counts %+v, want %+v", got, want)
+		}
+	})
+}
+
+func TestComponentsAreFilteredByTheLicenseTheirsIsOrHolds(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.apply(t, f.buildID, worded())
+		build, _ := f.shipped(t, f.buildID)
+		noName := []graph.LabelAbsence{graph.NoSPDXName}
+		for _, c := range []struct {
+			what  string
+			asked graph.LabeledFilter
+			want  []string
+		}{
+			{"an SPDX license whole, however it is worded", graph.LabeledFilter{SPDX: graph.LabelFilter{Values: []string{"MIT"}}},
+				[]string{"expat", "expat2", "mit", "titled"}},
+			{"no SPDX name", graph.LabeledFilter{SPDX: graph.LabelFilter{Absent: noName}}, []string{"gpl", "module"}},
+			{"what has no SPDX name left out", graph.LabeledFilter{SPDX: graph.LabelFilter{NotAbsent: noName, NotValues: []string{"MIT"}}},
+				[]string{"choice", "later", "mixed", "silent"}},
+			{"the wording and the SPDX name together", graph.LabeledFilter{License: graph.LabelFilter{Values: []string{"Expat"}},
+				SPDX: graph.LabelFilter{Values: []string{"MIT"}}}, []string{"expat", "expat2"}},
+			{"a license inside an expression", graph.LabeledFilter{Holds: []string{" expat "}},
+				[]string{"choice", "expat", "expat2", "mit", "titled"}},
+			{"a version, only and or later", graph.LabeledFilter{Holds: []string{"GPL-3.0"}}, []string{"choice", "later"}},
+			{"either of two", graph.LabeledFilter{Holds: []string{"GPL-3.0-or-later", "custom"}}, []string{"later", "mixed"}},
+			{"a name the list does not know, as worded", graph.LabeledFilter{Holds: []string{"gpl"}}, []string{"gpl"}},
+			{"a license left out wherever it stands", graph.LabeledFilter{NotHolds: []string{"MIT", "GPL-3.0"}},
+				[]string{"gpl", "mixed", "module", "silent"}},
+			{"left out wins over kept", graph.LabeledFilter{Holds: []string{"MIT"}, NotHolds: []string{"GPL-3.0-only"}},
+				[]string{"expat", "expat2", "mit", "titled"}},
+			{"a blank narrows nothing", graph.LabeledFilter{Holds: []string{" "}, NotHolds: []string{""}, Names: []string{"g"}}, []string{"gpl"}},
+			{"a license nothing states", graph.LabeledFilter{Holds: []string{"ISC"}}, []string{}},
+		} {
+			if got := namesOfAll(build.Components(c.asked, graph.ByName, false)); !slices.Equal(got, c.want) {
+				t.Errorf("%s: %q, want %q", c.what, got, c.want)
+			}
+		}
+	})
+}
+
+// A license asked for says which of the build's licenses it was taken to be,
+// and one the build does not state says none.
+func TestALicenseAskedForSaysWhatItWasFoundAs(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.apply(t, f.buildID, worded())
+		build, _ := f.shipped(t, f.buildID)
+		got := build.Named([]string{"GPL-3.0", " ", "Expat", "ISC", "GPL"})
+		want := []graph.Named{
+			{Asked: "GPL-3.0", Found: []string{"GPL-3.0-only", "GPL-3.0-or-later"}},
+			{Asked: "Expat", Found: []string{"MIT"}},
+			{Asked: "ISC"},
+			{Asked: "GPL", Found: []string{"GPL"}},
+		}
+		if !slices.EqualFunc(got, want, func(a, b graph.Named) bool {
+			return a.Asked == b.Asked && slices.Equal(a.Found, b.Found)
+		}) {
+			t.Errorf("the names were found as %+v, want %+v", got, want)
+		}
+	})
+}
+
+// One license stated in many capitals was found as one.
+func TestWhatALicenseWasFoundAsHoldsEachOnce(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		var held []graph.Described
+		for i := range 30 {
+			name := fmt.Sprintf("c%d", i)
+			held = append(held, labeled(graph.Described{Purl: "pkg:deb/debian/" + name + "@1", Name: name, Version: "1"},
+				"", strings.Repeat("a", i)+strings.Repeat("A", 30-i)))
+		}
+		f.apply(t, f.buildID, flat(held...))
+		build, _ := f.shipped(t, f.buildID)
+		if got := build.Named([]string{strings.Repeat("a", 30)}); len(got) != 1 || len(got[0].Found) != 1 {
+			t.Errorf("one license in many capitals was found as %+v", got)
+		}
+	})
+}
+
+// A group by SPDX license names what the inventory states for it, the most
+// common first and a few at most, and a group by wording its SPDX license.
+func TestAGroupNamesTheOtherSideOfItsLicense(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		f.apply(t, f.buildID, worded())
+		build, _ := f.shipped(t, f.buildID)
+		bySPDX := map[graph.Label]graph.LabelGroup{}
+		for _, group := range build.Groups(graph.LabeledFilter{}, graph.BySPDX, "") {
+			bySPDX[group.Label] = group
+		}
+		mit := bySPDX[graph.Label{Value: "MIT"}]
+		if mit.Components != 4 || mit.Worded != 3 || !slices.Equal(mit.Wordings, []string{"Expat", "MIT", "The MIT License"}) {
+			t.Errorf("the group under MIT reads %+v", mit)
+		}
+		if got := bySPDX[graph.Label{Value: "GPL-2.0-only AND custom"}].Read.Unlisted(); !slices.Equal(got, []string{"custom"}) {
+			t.Errorf("the group partly on the list says %q is not", got)
+		}
+		none := bySPDX[graph.Label{Absent: graph.NoSPDXName}]
+		if none.Components != 2 || !slices.Equal(none.Wordings, []string{"GPL", "GPL v2"}) || none.Read.Parts != nil {
+			t.Errorf("the group without an SPDX name reads %+v", none)
+		}
+		if got := bySPDX[graph.Label{Absent: graph.NotStated}]; got.Worded != 0 || got.Components != 1 {
+			t.Errorf("the group stating no license reads %+v", got)
+		}
+		seen := 0
+		for _, group := range build.Groups(graph.LabeledFilter{}, graph.ByLicense, "") {
+			want, _ := group.Label.SPDX()
+			if group.SPDX != want || group.Worded != 0 {
+				t.Errorf("the group under %+v names %+v, want %+v", group.Label, group.SPDX, want)
+			}
+			seen++
+		}
+		if seen == 0 {
+			t.Fatal("no group was examined")
+		}
+
+		var many []graph.Described
+		for i := range graph.MostWordings + 2 {
+			name := fmt.Sprintf("c%d", i)
+			many = append(many, labeled(graph.Described{Purl: "pkg:deb/debian/" + name + "@1", Name: name, Version: "1"}, "", fmt.Sprintf("Custom %d", i)))
+		}
+		f.apply(t, f.buildID, flat(many...))
+		build, _ = f.shipped(t, f.buildID)
+		groups := build.Groups(graph.LabeledFilter{}, graph.BySPDX, "")
+		if len(groups) != 1 || len(groups[0].Wordings) != graph.MostWordings || groups[0].Worded != len(many) {
+			t.Errorf("%d wordings are shown as %+v", len(many), groups)
+		}
+	})
+}
+
+// A license as long as one is kept may have been cut in the middle of a name,
+// and is given no SPDX name: "GPL-2.0" is what is left of "GPL-2.0-or-later".
+func TestALicenseThatMayHaveBeenCutHasNoSPDXName(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		lead := strings.Repeat("x", 4096-len(" AND GPL-2.0")) + " AND "
+		f.apply(t, f.buildID, flat(labeled(zlib, "", lead+"GPL-2.0-or-later"), labeled(curl, "", lead[1:]+"GPL-2.0")))
+		_, now := f.shipped(t, f.buildID)
+		if got := now["zlib"]; !strings.HasSuffix(got.License.Value, " AND GPL-2.0") || got.SPDX.Absent != graph.NoSPDXName {
+			t.Errorf("a license cut at %d characters reads as %.20q", len(got.License.Value), got.SPDX.Value)
+		}
+		if got := now["curl"].SPDX.Value; !strings.HasSuffix(got, " AND GPL-2.0-only") {
+			t.Errorf("a license one character shorter reads as %.20q", got)
 		}
 	})
 }
