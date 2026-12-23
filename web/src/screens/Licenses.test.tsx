@@ -251,6 +251,25 @@ describe("the licenses of a build", () => {
     });
   });
 
+  it("offers SPDX licenses under every filter but their own, searched on the server", async () => {
+    const { asked } = await drawn(
+      "?spdx_license=MIT&spdx_license_absent=no-spdx-name&exclude_spdx_license=ISC" +
+        "&exclude_spdx_license_absent=not-stated&license=Expat&license_contains=MIT",
+    );
+    await press(mount.host(), "SPDX licenseMIT +3▾");
+    await settle();
+    const others = {
+      by: "spdx_license",
+      license: ["Expat"],
+      license_contains: ["MIT"],
+      limit: 100,
+    };
+    expect(asked("component-license-groups").at(-1)).toEqual(others);
+    change(mount.host().querySelector<HTMLInputElement>('input[type="search"]'), "no spdx");
+    await settle();
+    expect(asked("component-license-groups").at(-1)).toEqual({ ...others, search: "no spdx" });
+  });
+
   it("offers a field's values to keep or to leave out", async () => {
     const { asked } = await drawn("?license=MIT&exclude_vendor=Acme");
     expect(asked("component-license-groups")).toEqual([]);
@@ -289,6 +308,39 @@ describe("the licenses of a build", () => {
     await settle();
     // The columns are no filter.
     expect([...query()]).toEqual([["column", "name"]]);
+  });
+
+  it("removes every license filter at once, whichever name it asks by", async () => {
+    await drawn(
+      "?license_contains=GPL-3.0&exclude_license_contains=ISC&spdx_license=MIT" +
+        "&spdx_license_absent=no-spdx-name&exclude_spdx_license=Zlib" +
+        "&exclude_spdx_license_absent=not-stated&by=vendor",
+    );
+    await press(mount.host(), "Clear all 6 filters");
+    await settle();
+    expect([...query()]).toEqual([["by", "vendor"]]);
+  });
+
+  it("goes back to the first page when a license is asked for by name", async () => {
+    const { asked } = await drawn("", { ...LIST, total: 1000 });
+    for (const label of ["License contains", "License excludes"]) {
+      await press(mount.host(), "Next");
+      await settle();
+      expect(asked("component-licenses").at(-1)).toMatchObject({ offset: 200 });
+      const box = Array.from(mount.host().querySelectorAll("label"))
+        .find((each) => each.textContent?.startsWith(label))
+        ?.querySelector<HTMLInputElement>("input");
+      change(box ?? null, "MIT");
+      act(() => {
+        box?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+      await settle();
+      expect(asked("component-licenses").at(-1)).toMatchObject({ offset: 0 });
+    }
+    expect([...query()]).toEqual([
+      ["license_contains", "MIT"],
+      ["exclude_license_contains", "MIT"],
+    ]);
   });
 
   it("finds a type by what it is called here, and by its own word", async () => {

@@ -1155,7 +1155,7 @@ milliseconds:
 | 31 builds, analyzed | 36 | 29 | 47 | 47 |
 
 Naming every license by the SPDX License List is in these figures, and takes
-2 to 3 ms over the 284 of them. Narrowing, listing and grouping the components
+2 to 3 ms over the 283 of them. Narrowing, listing and grouping the components
 read takes 14 to 17 ms on top, and is the same work on every engine. Recording
 the vendors and licenses of a build whose nodes hold none takes an unchanged
 inventory from 160 to 190 ms on SQLite, 173 to 355 on PostgreSQL, 158 to 291 on

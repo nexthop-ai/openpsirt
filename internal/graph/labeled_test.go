@@ -275,7 +275,7 @@ func TestRecordingLabelsWritesWhatAnApplyWrites(t *testing.T) {
 			t.Fatal(err)
 		}
 		recorded, _ := f.shipped(t, f.buildID)
-		if got := recorded.Components(graph.LabeledFilter{}, graph.ByName, false); !slices.Equal(got, want) {
+		if got := recorded.Components(graph.LabeledFilter{}, graph.ByName, false); !reflect.DeepEqual(got, want) {
 			t.Errorf("recorded as %+v, want %+v", got, want)
 		}
 	})
