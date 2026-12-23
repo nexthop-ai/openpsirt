@@ -146,7 +146,12 @@ export function Licenses() {
         <Empty title="No SBOM has been read for this build." />
       ) : (
         <>
-          <div className="seg" role="group" aria-label="View" style={{ marginBottom: 10 }}>
+          <div
+            className="seg"
+            role="group"
+            aria-label="View"
+            style={{ marginBottom: 10, flexWrap: "wrap" }}
+          >
             {(Object.keys(VIEWS) as View[]).map((each) => (
               <button
                 key={each}
