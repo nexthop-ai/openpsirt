@@ -130,9 +130,11 @@ func (r *Runner) checkOne(ctx context.Context, reference string) (*Checking, *wa
 	if err != nil {
 		return nil, nil, err
 	}
-	if undated > 0 {
+	// Before the check waits, because what was filed is committed.
+	r.tellMerged(ctx, undated.Displaced, undated.Withdrawn)
+	if undated.Waiting > 0 {
 		return nil, &waiting{untilDated, fmt.Sprintf("%d issues wait for OSV to be asked when "+
-			"they were published", undated)}, nil
+			"they were published", undated.Waiting)}, nil
 	}
 
 	run, err := findings.Begin(ctx, finding.Run{
@@ -150,6 +152,7 @@ func (r *Runner) checkOne(ctx context.Context, reference string) (*Checking, *wa
 	if err != nil {
 		return nil, nil, err
 	}
+	r.tellMerged(ctx, checked.Displaced, checked.Withdrawn)
 	return &Checking{BuildID: replaced.BuildID, ScanID: scanID, RunID: run.ID, Checked: checked}, nil, nil
 }
 

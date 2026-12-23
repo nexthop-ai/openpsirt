@@ -36,9 +36,9 @@ var ErrNotOursToSay = refusal.New(
 type Reset struct {
 	Added  int
 	Closed int
-	// Withdrawn is the decision occurrences of standing corrections a build
-	// added withdrew. Whoever proposed each is told.
-	Withdrawn []int64
+	// Withdrawn is the answers of standing corrections a build added withdrew.
+	// Whoever proposed each is told.
+	Withdrawn []AnswerWithdrawn
 }
 
 // Affects makes the builds a recorded flaw is filed against exactly these.
@@ -107,9 +107,9 @@ func (s *Store) Affects(ctx context.Context, subject access.Subject,
 	}
 
 	out := &Reset{}
-	err = database.Within(ctx, s.db, func(ctx context.Context, tx bun.IDB) error {
+	owed, err := s.settled(ctx, func(ctx context.Context, tx bun.IDB, owed *settling) error {
 		now := s.now().UTC().Truncate(time.Microsecond)
-		out.Added, out.Closed, out.Withdrawn = 0, 0, nil
+		out.Added, out.Closed = 0, 0
 
 		// rows is what is open now, read inside the transaction: a
 		// retry re-runs this against a database somebody else may have
@@ -251,21 +251,17 @@ func (s *Store) Affects(ctx context.Context, subject access.Subject,
 				out.Closed++
 			}
 		}
-		if opened == 0 {
-			return nil
+		if opened > 0 {
+			// A correction may still answer this issue where a scanned finding
+			// of it closed, and would cover the build just added.
+			owed.issues = append(owed.issues, vulnerabilityID)
 		}
-		// A correction may still answer this issue where a scanned finding of it
-		// closed, and would cover the build just added.
-		var rematched rematching
-		if err := rematched.settle(ctx, tx, vulnerabilityID, now); err != nil {
-			return err
-		}
-		out.Withdrawn = rematched.withdrawn
-		return rematched.restamp(ctx, tx)
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	out.Withdrawn = owed.withdrawn
 	return out, nil
 }
 

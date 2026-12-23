@@ -10679,7 +10679,7 @@ export interface components {
             /** @description Whether this answer of a correction by source paths or by name was withdrawn. The row has lapsed and the finding is open for a person */
             recanted?: boolean;
             /**
-             * @description What withdrew the answer: a later CVE record listing a file under the paths or no files, the issue matched another way than the correction names or recorded by hand, or an incident recorded through the issue
+             * @description What withdrew the answer: a later CVE record listing a file under the paths or no files, the issue no longer matched only the way the correction names, or an incident recorded through the issue
              * @enum {string}
              */
             recanted_by?: "record" | "match" | "incident";
@@ -16723,7 +16723,7 @@ export interface components {
              */
             rows: number;
             /**
-             * @description What withdrew an answer of a correction by source paths or by name among the rows: the issue's record listing a file under the paths or no files, the issue matched another way than the correction names or recorded by hand, or an incident recorded through the issue
+             * @description What withdrew an answer of a correction by source paths or by name among the rows: the issue's record listing a file under the paths or no files, the issue no longer matched only the way the correction names, or an incident recorded through the issue
              * @enum {string}
              */
             source_withdrawn?: "record" | "match" | "incident";

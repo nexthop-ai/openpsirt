@@ -23,7 +23,6 @@ import (
 	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/cverecord"
 	"github.com/nexthop-ai/openpsirt/internal/database"
-	"github.com/nexthop-ai/openpsirt/internal/filed"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
 	"github.com/nexthop-ai/openpsirt/internal/graph"
 	"github.com/nexthop-ai/openpsirt/internal/rating"
@@ -33,7 +32,7 @@ import (
 // SourceDecision is a correction by source paths: a wrong match answering
 // every issue a package is matched through its source for whose record lists
 // only files outside the paths the package is built from.
-const SourceDecision DecisionKind = "source"
+const SourceDecision DecisionKind = finding.CorrectionBySource
 
 // What one correction by source paths may name.
 const (
@@ -398,22 +397,11 @@ func (s *Store) AnswerBySource(ctx context.Context, buildID int64) (BySource, er
 	}
 	// Committed, so what was withdrawn is reported even when reading who to
 	// tell fails part way.
-	for _, because := range SourceWithdrawals() {
-		ids := withdrawn[because]
-		if len(ids) == 0 {
-			continue
-		}
+	for _, ids := range withdrawn {
 		out.Withdrawn.Rows += int64(len(ids))
-		told, err := s.proposersOfAll(ctx, ids, database.InBulk.Most)
-		for i := range told {
-			told[i].SourceWithdrawn = because
-		}
-		out.Withdrawn.Told = append(out.Withdrawn.Told, told...)
-		if err != nil {
-			return out, err
-		}
 	}
-	return out, nil
+	out.Withdrawn.Told, err = s.withdrawnBy(ctx, withdrawn)
+	return out, err
 }
 
 // rematched is which of these rows of a standing correction, live or not,
@@ -436,14 +424,34 @@ func (s *Store) rematched(ctx context.Context, decision Decision, rows []Decisio
 	return finding.MatchedOtherwiseAmong(ctx, s.db, rule.standing(), ids)
 }
 
-// AnswersWithdrawn is who to tell that answers of theirs were withdrawn because
-// an issue is matched another way, for a writer beside a scan's own pass.
-func (s *Store) AnswersWithdrawn(ctx context.Context, ids []int64) ([]ForPerson, error) {
-	told, err := s.proposersOfAll(ctx, ids, database.InBulk.Most)
-	for i := range told {
-		told[i].SourceWithdrawn = WithdrawnByMatch
+// AnswersWithdrawn is who to tell that answers of theirs were withdrawn, and
+// why, for a writer beside a scan's own pass. Where reading some fails, it
+// answers the rest beside the error.
+func (s *Store) AnswersWithdrawn(ctx context.Context, answers []finding.AnswerWithdrawn) ([]ForPerson, error) {
+	by := map[SourceWithdrawal][]int64{}
+	for _, one := range answers {
+		by[one.Because] = append(by[one.Because], one.DecisionOccurrenceID)
 	}
-	return told, err
+	return s.withdrawnBy(ctx, by)
+}
+
+// withdrawnBy is who to tell about answers withdrawn, by what withdrew them.
+func (s *Store) withdrawnBy(ctx context.Context, by map[SourceWithdrawal][]int64) ([]ForPerson, error) {
+	var out []ForPerson
+	for _, because := range SourceWithdrawals() {
+		if len(by[because]) == 0 {
+			continue
+		}
+		told, err := s.proposersOfAll(ctx, by[because], database.InBulk.Most)
+		for i := range told {
+			told[i].SourceWithdrawn = because
+		}
+		out = append(out, told...)
+		if err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }
 
 // recheckBy withdraws every live answer of a correction that no longer holds,
@@ -542,34 +550,6 @@ func (s *Store) recheckBy(ctx context.Context, rule SourceCorrection) (map[Sourc
 		out[w.because] = append(out[w.because], ids...)
 	}
 	return out, nil
-}
-
-// withdrawForIncident withdraws every live answer of a standing correction
-// about an issue in a product an incident was just recorded through,
-// and answers the rows withdrawn. The correction keeps standing for every
-// other issue.
-func (s *Store) withdrawForIncident(ctx context.Context, productID, vulnerabilityID int64,
-	moment time.Time) ([]int64, error) {
-
-	var ids []int64
-	if err := s.db.NewSelect().Model((*DecisionOccurrence)(nil)).
-		Join(`JOIN "source_answer" AS "sa" ON "sa"."decision_occurrence_id" = "de"."id"`).
-		ColumnExpr(`"de"."id"`).
-		Where(`"de"."product_id" = ?`, productID).
-		Where(finding.FiledUnder(filed.DecisionOccurrenceIssue), vulnerabilityID).
-		Where(`"de"."state" IN (?, ?)`, Proposed, Approved).
-		Where(`"sa"."withdrawn_at" IS NULL`).
-		OrderExpr(`"de"."id"`).
-		Scan(ctx, &ids); err != nil {
-		return nil, fmt.Errorf("read what standing corrections answer about this issue: %w", err)
-	}
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	if err := finding.WithdrawAnswers(ctx, s.db, ids, moment, WithdrawnByIncident, nil); err != nil {
-		return nil, err
-	}
-	return ids, nil
 }
 
 // standingBySource is the corrections by source paths and by name that still

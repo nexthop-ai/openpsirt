@@ -157,7 +157,7 @@ finding.Incident A helper over a narrowed read: whether an issue stands as an in
 finding.IncidentChanged A helper over a narrowed read: it records an incident starting or ending inside the caller's authorized write.
 finding.IssuesOf Not varying by reader: which issue each identifier is read as after merges. The triage writes ask it of issues they already authorized.
 finding.KeyedDecisionOccurrences A helper over a narrowed read: it builds a table of decision occurrences for a statement the caller narrows to its subject.
-finding.LapseOccurrences A background pass: it lapses decision occurrences a scan, an analyzer run, a merge or a rating found no longer holding, by the identifiers that pass read.
+finding.LapseOccurrences A background pass: it lapses decision occurrences a scan, an analyzer run, a merge, a rating, an incident or a flaw given another build found no longer holding, by the identifiers that writer read.
 finding.LastScanned A background pass: when a scan last reached an inventory, asked by the redating pass and by the scanner checking a replaced inventory.
 finding.MatchedOtherwise A background pass: a scan, a merge or a flaw given another build reads which answers of one correction no longer hold, in every build of the product, whoever may read them. Its answer is withdrawn by and never shown.
 finding.MatchedOtherwiseAmong A helper over a narrowed read: which rows of a correction the caller already read and may decide on are matched otherwise. An undisclosed finding counts, and the answer says only that the row waits.
@@ -209,6 +209,7 @@ finding.Vulnerabilities.Intern A background pass: it files the issues a scan or 
 finding.Vulnerabilities.Ratings Not varying by reader: the ratings held for an issue. Read beside a finding the caller was authorized for.
 finding.Vulnerabilities.Rule A background pass: it files the rules an analyzer run names.
 finding.WithdrawAnswers A background pass: it withdraws answers of a correction a scan, a merge, a flaw given another build or an incident found no longer holding, inside the transaction that found it.
+finding.WithdrawForIncident A background pass: it withdraws what standing corrections answer about an issue an incident stands through, for the recording of the incident, already authorized, and for a merge. Its answer is told to whoever proposed each and never shown.
 graph.ApplyWithin A background pass: ingest applies an inventory's graph to a build.
 graph.ComponentAsIn Not varying by reader: resolving a component name inside a build its callers already resolved for the subject, within their own transaction.
 graph.Components.Intern A background pass: ingest files the components a graph names, shared by every product that ships them.

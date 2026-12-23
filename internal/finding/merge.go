@@ -331,12 +331,8 @@ func (v *Vulnerabilities) absorb(ctx context.Context, kept int64, gone Vulnerabi
 	if err := v.moveFindings(ctx, kept, gone, now); err != nil {
 		return err
 	}
-	// Before the decisions settle, so an answer about to be withdrawn takes no
-	// decision a person made out of force.
-	if err := v.rematched.settle(ctx, v.db, kept, now); err != nil {
-		return err
-	}
-	if err := v.settleDecisions(ctx, kept, record.ID, now); err != nil {
+	v.owed.issues = append(v.owed.issues, kept)
+	if err := v.owed.merged(ctx, v.db, kept, record.ID, now); err != nil {
 		return err
 	}
 	if err := v.settleRecords(ctx, kept, gone, record.ID, now); err != nil {

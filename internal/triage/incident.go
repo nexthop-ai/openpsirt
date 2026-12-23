@@ -245,7 +245,7 @@ func (s *Store) RecordIncident(ctx context.Context, subject access.Subject,
 		}
 		// A standing correction loses its answers about this issue
 		// alone; it is one argument per issue, and the rest still hold.
-		lapsed, err := within.withdrawForIncident(ctx, productID, vulnerabilityID, now)
+		lapsed, err := finding.WithdrawForIncident(ctx, tx, productID, vulnerabilityID, now)
 		if err != nil {
 			return err
 		}

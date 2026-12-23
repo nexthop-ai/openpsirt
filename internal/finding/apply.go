@@ -54,7 +54,7 @@ type at struct {
 func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Reported) (Applied, error) {
 	var applied Applied
 
-	err := database.Within(ctx, s.db, func(ctx context.Context, tx bun.IDB) error {
+	owed, err := s.settled(ctx, func(ctx context.Context, tx bun.IDB, owed *settling) error {
 		// A retry re-runs this against a database that has moved, and what an
 		// attempt that rolled back counted is not what was applied.
 		applied = Applied{}
@@ -71,7 +71,7 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 			return fmt.Errorf("take the build: %w", err)
 		}
 
-		run, err := s.readRun(ctx, tx, buildID, runID, reported, graph.Now)
+		run, err := s.readRun(ctx, tx, owed, buildID, runID, reported, graph.Now)
 		if err != nil {
 			return err
 		}
@@ -104,8 +104,6 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 			ClaimsReachingNothing: run.claimsReachingNothing,
 			Unplaced:              want.unplaced,
 			Merged:                len(run.interned.absorbed),
-			Displaced:             run.interned.displaced,
-			Withdrawn:             run.interned.rematched.withdrawn,
 		}
 		if wrote.opened > 0 {
 			if err := Arrived(ctx, tx, s.sweeps, run.productID); err != nil {
@@ -125,11 +123,9 @@ func (s *Store) Apply(ctx context.Context, buildID, runID int64, reported []Repo
 		// After this build's own rows are written, so what the scan changed
 		// here is counted as the scan's; the rows this corrects are the ones
 		// no scan was going to touch.
-		if err := Reranked(ctx, tx, run.interned.Moved(), run.startedAt, buildID); err != nil {
-			return err
-		}
-		return run.interned.rematched.restamp(ctx, tx)
+		return Reranked(ctx, tx, run.interned.Moved(), run.startedAt, buildID)
 	})
+	applied.Displaced, applied.Withdrawn = owed.displaced, owed.withdrawn
 	return applied, err
 }
 
@@ -167,7 +163,7 @@ type applyRun struct {
 
 // readRun reads what applying a scan works from, inside the transaction that
 // writes, with the build's inventory as it stood at a moment.
-func (s *Store) readRun(ctx context.Context, tx bun.IDB, buildID, runID int64,
+func (s *Store) readRun(ctx context.Context, tx bun.IDB, owed *settling, buildID, runID int64,
 	reported []Reported, at graph.Moment) (*applyRun, error) {
 
 	run := &applyRun{buildID: buildID, runID: runID}
@@ -175,8 +171,7 @@ func (s *Store) readRun(ctx context.Context, tx bun.IDB, buildID, runID int64,
 	for _, r := range reported {
 		issues = append(issues, r.Issue)
 	}
-	run.interned = NewVulnerabilities(tx)
-	run.interned.run = runID
+	run.interned = owed.vulnerabilities(tx, runID)
 	vulnerabilities, err := run.interned.Intern(ctx, issues)
 	if err != nil {
 		return nil, err

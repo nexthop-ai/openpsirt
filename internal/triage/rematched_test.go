@@ -6,15 +6,19 @@ package triage_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/uptrace/bun"
 
 	"github.com/nexthop-ai/openpsirt/internal/access"
+	"github.com/nexthop-ai/openpsirt/internal/catalog"
 	"github.com/nexthop-ai/openpsirt/internal/database"
 	"github.com/nexthop-ai/openpsirt/internal/dbtest"
 	"github.com/nexthop-ai/openpsirt/internal/finding"
+	"github.com/nexthop-ai/openpsirt/internal/graph"
+	"github.com/nexthop-ai/openpsirt/internal/refusal"
 	"github.com/nexthop-ai/openpsirt/internal/triage"
 )
 
@@ -260,43 +264,97 @@ func TestAMergeWithdrawingAnAnswerKeepsADecisionAboutTheFlaw(t *testing.T) {
 	})
 }
 
-// A pass answering an issue and a merge joining it to a recorded flaw, at once,
-// leave no answer: neither reads what the other writes, and the correction's
-// stamp makes one of them go again. Each lands inside the other.
+// elsewhere is a build of a product holding nothing.
+func (f *fixture) elsewhere(t *testing.T) build {
+	t.Helper()
+	other, err := catalog.NewStore(f.db.DB).DeclareProduct(t.Context(), "elsewhere", "Elsewhere")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f.build(t, other.ID, "main")
+}
+
+// scanJoining is a scan of this build reporting an issue under both names,
+// applied on this handle.
+func scanJoining(ctx context.Context, db *bun.DB, in build, one, other string) (finding.Applied, error) {
+	store := finding.NewStore(db)
+	run, err := store.Begin(ctx, finding.Run{BuildID: in.build, Scanner: "grype", RanHere: true})
+	if err != nil {
+		return finding.Applied{}, err
+	}
+	return store.Apply(ctx, in.build, run.ID, []finding.Reported{{
+		Issue:     finding.Named{Identifier: one, Aliases: []string{other}, Severity: "high"},
+		Component: graph.Described{Purl: "pkg:generic/elsewhere@1", Name: "elsewhere", Version: "1"},
+	}})
+}
+
+// A pass or an approval answering an issue and a merge joining it to a recorded
+// flaw, at once, leave no answer: neither reads what the other writes, and the
+// correction's stamp makes one of them go again. Each lands inside the other,
+// for a merge on its own and for one a scan of another product applies.
 func TestAPassAndAMergeAtOnceLeaveNoAnswerToARecordedFlaw(t *testing.T) {
 	const published, flaw = "CVE-2026-93001", "GHSA-AAAA-9300-0001"
 	for _, order := range []struct {
 		name, read, write string
 		mergeLands        bool
+		scan, approval    bool
 	}{
-		{"merge inside the pass", "source_correction", "decision_occurrence", true},
-		{"pass inside the merge", "source_correction", "decision_stamp", false},
+		{name: "merge inside the pass", read: "source_correction", write: "decision_occurrence", mergeLands: true},
+		{name: "pass inside the merge", read: "source_correction", write: "decision_stamp"},
+		{name: "scan inside the pass", read: "source_correction", write: "decision_occurrence", mergeLands: true, scan: true},
+		{name: "pass inside the scan", read: "source_correction", write: "decision_stamp", scan: true},
+		{name: "scan inside the approval", read: "source_correction", write: "decision_occurrence", mergeLands: true, scan: true, approval: true},
+		{name: "approval inside the scan", read: "source_correction", write: "decision_stamp", scan: true, approval: true},
 	} {
 		t.Run(order.name, func(t *testing.T) {
 			eachKind(t, servers, func(t *testing.T, f *fixture, c standingCase) {
 				decision := c.proposed(t)
-				if err := agreeTo(t.Context(), f.store, f.reviewer, decision, ""); err != nil {
-					t.Fatal(err)
+				agree := func(ctx context.Context, db *bun.DB) error {
+					return agreeTo(ctx, triage.NewStore(db), f.reviewer, decision, "")
+				}
+				if !order.approval {
+					if err := agree(t.Context(), f.db.DB); err != nil {
+						t.Fatal(err)
+					}
 				}
 				issue := f.kernelIssue(t, published, "kernel/sched/core.c")
 				c.covers(issue)
+				if order.approval {
+					if _, err := f.store.AnswerBySource(t.Context(), c.in.build); err != nil {
+						t.Fatal(err)
+					}
+				}
 				f.flawAt(t, c, f.kernelIssue(t, flaw))
+				theirs := f.elsewhere(t)
 
-				pass := func(ctx context.Context, db *bun.DB) error {
+				answer := func(ctx context.Context, db *bun.DB) error {
+					if order.approval {
+						return agree(ctx, db)
+					}
 					_, err := triage.NewStore(db).AnswerBySource(ctx, c.in.build)
 					return err
 				}
-				merge := func(ctx context.Context, db *bun.DB) error { return joining(ctx, db, published, flaw) }
-				outer, inner := merge, pass
+				merge := func(ctx context.Context, db *bun.DB) error {
+					if !order.scan {
+						return joining(ctx, db, published, flaw)
+					}
+					_, err := scanJoining(ctx, db, theirs, published, flaw)
+					return err
+				}
+				outer, inner := merge, answer
 				if order.mergeLands {
-					outer, inner = pass, merge
+					outer, inner = answer, merge
 				}
 				hooked, rival := dbtest.RivalAfterRead(t, f.db, order.read, order.write, 5*time.Second,
 					func() error { return inner(context.Background(), f.db.DB) })
-				if err := outer(t.Context(), hooked); err != nil {
+				// An approval whose rows moved under it is refused, to be read again.
+				allowed := func(err error, answers bool) bool {
+					return err == nil || order.approval && answers && refusal.In(err)
+				}
+				if err := outer(t.Context(), hooked); !allowed(err, order.mergeLands) {
 					t.Fatal(err)
 				}
-				if err := rival(); err != nil {
+				if err := rival(); !allowed(err, !order.mergeLands) {
 					t.Fatalf("the rival: %v", err)
 				}
 				live, err := f.db.DB.NewSelect().TableExpr(finding.DecisionOccurrences).
@@ -311,4 +369,35 @@ func TestAPassAndAMergeAtOnceLeaveNoAnswerToARecordedFlaw(t *testing.T) {
 			})
 		})
 	}
+}
+
+// A scan whose first attempt loses the race for a correction's stamp reports an
+// answer it withdrew once, whatever the attempt rolled back had read.
+func TestAScanGoingAgainReportsAnAnswerWithdrawnOnce(t *testing.T) {
+	const published, flaw = "CVE-2026-93001", "GHSA-AAAA-9300-0001"
+	eachKind(t, servers, func(t *testing.T, f *fixture, c standingCase) {
+		issue := f.kernelIssue(t, published, "kernel/sched/core.c")
+		c.covers(issue)
+		decision := c.proposed(t)
+		rows, _ := f.answeredIssues(t, decision)
+		f.flawAt(t, c, f.kernelIssue(t, flaw))
+		theirs := f.elsewhere(t)
+		held, err := finding.DecisionStamps(t.Context(), f.db.DB, []int64{decision})
+		if err != nil {
+			t.Fatal(err)
+		}
+		hooked, rival := dbtest.RivalAfterRead(t, f.db, "source_correction", "decision_stamp", 5*time.Second,
+			func() error { return finding.Restamp(context.Background(), f.db.DB, decision, held[decision]) })
+		applied, err := scanJoining(t.Context(), hooked, theirs, published, flaw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := rival(); err != nil {
+			t.Fatal(err)
+		}
+		want := []finding.AnswerWithdrawn{{DecisionOccurrenceID: rows[issue].ID, Because: finding.WithdrawnByMatch}}
+		if !slices.Equal(applied.Withdrawn, want) {
+			t.Errorf("the scan reports %+v withdrawn, want %+v", applied.Withdrawn, want)
+		}
+	})
 }

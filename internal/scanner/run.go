@@ -303,10 +303,19 @@ func (r *Runner) scan(ctx context.Context, reference string, records *cverecord.
 	return outcome, nil
 }
 
-// tellWithdrawn tells whoever proposed answers a merge withdrew. They are
-// withdrawn already, so a failure is reported and not fatal.
-func (r *Runner) tellWithdrawn(ctx context.Context, ids []int64) {
-	told, err := triage.NewStore(r.db.DB).AnswersWithdrawn(ctx, ids)
+// tellMerged tells people what a merge took out of force: a record another
+// stands in place of, and an answer withdrawn. Both are committed, so a failure
+// is reported and not fatal.
+func (r *Runner) tellMerged(ctx context.Context, displaced []finding.Displaced,
+	withdrawn []finding.AnswerWithdrawn) {
+
+	if r.superseded != nil && len(displaced) > 0 {
+		r.superseded(ctx, displaced)
+	}
+	if len(withdrawn) == 0 {
+		return
+	}
+	told, err := triage.NewStore(r.db.DB).AnswersWithdrawn(ctx, withdrawn)
 	if err != nil {
 		r.logger.Error("could not read whose answers a merge withdrew", "error", err)
 	}
@@ -363,13 +372,7 @@ func (r *Runner) assess(ctx context.Context, buildID, runID int64, components []
 	if err != nil {
 		return nil, result, err
 	}
-	if r.superseded != nil && len(applied.Displaced) > 0 {
-		r.superseded(ctx, applied.Displaced)
-	}
-
-	if len(applied.Withdrawn) > 0 {
-		r.tellWithdrawn(ctx, applied.Withdrawn)
-	}
+	r.tellMerged(ctx, applied.Displaced, applied.Withdrawn)
 
 	// Answer what a standing correction covers, an issue published
 	// since it was agreed to among them. A failure is reported and not fatal:

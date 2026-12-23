@@ -55,7 +55,7 @@ A decision a severity bears on also lapses when its issue is rated worse
 ### Merged issues
 
 When a report merges two issues, the live decision with less standing of two at
-one occurrence lapses, in the transaction applying the report, the merge naming
+one occurrence lapses, in the transaction merging them, the merge naming
 its replacement (`design-docs/findings-issues.md` § Merged issues;
 `design-docs/notifications-work.md` § Decision outcomes). An answer the merge
 withdraws lapses first, and takes no decision out of force.
@@ -64,8 +64,8 @@ withdraws lapses first, and takes no decision out of force.
 
 An answer of a correction by source paths or by name lapses when it is
 withdrawn: the issue's record no longer bears it out, for one by source paths;
-the issue is matched another way than the correction names, or recorded by hand;
-or an incident is recorded through the issue
+the issue is no longer matched only the way the correction names; or an incident
+stands through the issue
 (`design-docs/triage-source-paths.md` § Withdrawn answers,
 `design-docs/triage-names.md` § Standing and ending). The proposer is told
 which.

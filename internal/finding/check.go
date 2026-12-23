@@ -82,6 +82,21 @@ type Checked struct {
 	// inventory and its replacement, and Recorded how many findings that
 	// placed, closed, where nothing already said so.
 	Dated, Recorded int
+	// Displaced and Withdrawn are what the check's merges took out of force, as
+	// Applied reports them.
+	Displaced []Displaced
+	Withdrawn []AnswerWithdrawn
+}
+
+// Filed is what filing the issues a check reports did.
+type Filed struct {
+	// Waiting is how many issues still wait to be asked about.
+	Waiting int
+	// Displaced and Withdrawn are what a merge took out of force, as Applied
+	// reports them. An issue is filed where nothing holds a name of it, so it
+	// merges two held only where another writer named them first.
+	Displaced []Displaced
+	Withdrawn []AnswerWithdrawn
 }
 
 // datesSettle is how long a check waits for OSV to be asked about an issue
@@ -91,18 +106,18 @@ const datesSettle = 24 * time.Hour
 // Undated files the issues a check reports that nothing here holds, so the
 // date pass can ask about them, and counts those still waiting on it: every
 // issue not yet asked about, for a day after the later of its first sighting
-// and owed, when the check fell due. Bounded from the check falling due, so a
+// and due, when the check fell due. Bounded from the check falling due, so a
 // backlog the pass has not reached waits rather than spending the one check;
 // bounded at all, so an OSV outage cannot hold every check.
 //
 // Only while the dates are asked: with the pass off, an issue first seen by
 // the check is dated by that sighting, which falls after the replacement.
-func (s *Store) Undated(ctx context.Context, reported []Reported, asking bool, owed time.Time) (int, error) {
+func (s *Store) Undated(ctx context.Context, reported []Reported, asking bool, due time.Time) (Filed, error) {
 	if !asking || len(reported) == 0 {
-		return 0, nil
+		return Filed{}, nil
 	}
 	waiting := 0
-	err := database.Within(ctx, s.db, func(ctx context.Context, tx bun.IDB) error {
+	owed, err := s.settled(ctx, func(ctx context.Context, tx bun.IDB, owed *settling) error {
 		waiting = 0
 		known, err := knownIssues(ctx, tx, reported)
 		if err != nil {
@@ -115,7 +130,7 @@ func (s *Store) Undated(ctx context.Context, reported []Reported, asking bool, o
 			}
 		}
 		if len(unknown) > 0 {
-			if _, err := NewVulnerabilities(tx).Intern(ctx, unknown); err != nil {
+			if _, err := owed.vulnerabilities(tx, 0).Intern(ctx, unknown); err != nil {
 				return err
 			}
 			if known, err = knownIssues(ctx, tx, reported); err != nil {
@@ -125,8 +140,8 @@ func (s *Store) Undated(ctx context.Context, reported []Reported, asking bool, o
 		recent := s.now().Add(-datesSettle)
 		for _, d := range known {
 			from := d.firstSeen
-			if owed.After(from) {
-				from = owed
+			if due.After(from) {
+				from = due
 			}
 			if d.asked == nil && from.After(recent) {
 				waiting++
@@ -134,7 +149,7 @@ func (s *Store) Undated(ctx context.Context, reported []Reported, asking bool, o
 		}
 		return nil
 	})
-	return waiting, err
+	return Filed{Waiting: waiting, Displaced: owed.displaced, Withdrawn: owed.withdrawn}, err
 }
 
 // issueDating is what dates one issue for a check.
@@ -395,7 +410,7 @@ func (s *Store) redateHeld(ctx context.Context, tx bun.IDB, known map[string]iss
 // alone.
 func (s *Store) CheckReplaced(ctx context.Context, r Replaced, runID int64, reported []Reported) (Checked, error) {
 	var checked Checked
-	err := database.Within(ctx, s.db, func(ctx context.Context, tx bun.IDB) error {
+	owed, err := s.settled(ctx, func(ctx context.Context, tx bun.IDB, owed *settling) error {
 		checked = Checked{}
 		// Taken first, as applying a scan takes it, so a scan of the build
 		// and a check of it do not interleave. A fresh value, because a
@@ -462,12 +477,12 @@ func (s *Store) CheckReplaced(ctx context.Context, r Replaced, runID int64, repo
 			return taken()
 		}
 
-		before, err := s.readRun(ctx, tx, r.BuildID, runID, kept, graph.AtScan(r.ScanID))
+		before, err := s.readRun(ctx, tx, owed, r.BuildID, runID, kept, graph.AtScan(r.ScanID))
 		if err != nil {
 			return err
 		}
 		merged = append(merged, before.interned)
-		after, err := s.readRun(ctx, tx, r.BuildID, runID, kept, graph.AtScan(r.ReplacementID))
+		after, err := s.readRun(ctx, tx, owed, r.BuildID, runID, kept, graph.AtScan(r.ReplacementID))
 		if err != nil {
 			return err
 		}
@@ -594,6 +609,7 @@ func (s *Store) CheckReplaced(ctx context.Context, r Replaced, runID int64, repo
 		checked.Recorded = len(fresh)
 		return Reranked(ctx, tx, before.interned.Moved(), before.startedAt, r.BuildID)
 	})
+	checked.Displaced, checked.Withdrawn = owed.displaced, owed.withdrawn
 	return checked, err
 }
 

@@ -287,14 +287,140 @@ func TestAMergeWithAMatchOnThePackageItselfPublishesNoAnswer(t *testing.T) {
 	})
 }
 
+// Two issues matched under two different names, joined in a build that held
+// both, are one finding matched under both: more than the correction names.
+func TestAMergeOfMatchesUnderTwoNamesPublishesNoAnswer(t *testing.T) {
+	httpapitest.EachReach(t, func(t *testing.T, r *httpapitest.Reach) {
+		w := &rematchedWorld{r: r, kind: standingKinds[0]}
+		// The covered one opens first, so it is the finding that stays.
+		w.r.Scan(t, "first", curlIn, []finding.Reported{w.kind.covers(answeredCVE)})
+		w.r.Scan(t, "answered", curlIn, []finding.Reported{w.kind.covers(answeredCVE),
+			{Issue: finding.Named{Identifier: flawsOther, Severity: "high"}, Component: curl8, MatchedNames: "acme:curl"}})
+		w.agreed(t, "mine", 1)
+		saidOf(t, w, "agreed", answeredCVE, []string{"master"}, true)
+		w.reportedElsewhere(t, w.kind.covers(answeredCVE, flawsOther))
+		saidOf(t, w, "joined", answeredCVE, []string{"master"}, false)
+	})
+}
+
+// wrapOnly is a build holding no curl.
+func wrapOnly() graph.Snapshot {
+	wrap := graph.Described{Purl: "pkg:generic/wrap@1", Name: "wrap", Version: "1"}
+	return graph.Snapshot{Root: httpapitest.SeededRoot, Components: []graph.Described{wrap},
+		Dependencies: []graph.Dependency{{Parent: httpapitest.SeededRoot, Child: wrap}}}
+}
+
+// A scan joining an answered issue to one its own build held judges that build
+// by what the scan reports. The match it replaces withdraws nothing, one a run
+// that recorded no sources wrote among them, and a match on the package itself
+// it reports withdraws.
+func TestAScanJoiningIssuesIsJudgedByWhatItReports(t *testing.T) {
+	onItself := finding.Reported{Issue: finding.Named{Identifier: flawsOther, Severity: "high"}, Component: curl8}
+	for _, c := range []struct {
+		name     string
+		ships    graph.Snapshot
+		reports  func(k standingKind) finding.Reported
+		unread   bool
+		recanted []string
+		// said is how many places publish the answer: master's OpenVEX, each
+		// build's public one, and CSAF.
+		said int
+	}{
+		{"the package dropped", wrapOnly(), func(standingKind) finding.Reported {
+			return finding.Reported{Issue: finding.Named{Identifier: answeredCVE, Aliases: []string{flawsOther}, Severity: "high"},
+				Component: wrapOnly().Components[0]}
+		}, false, []string{""}, 3},
+		{"matched the way the correction names", curlIn, func(k standingKind) finding.Reported {
+			return k.covers(answeredCVE, flawsOther)
+		}, false, []string{""}, 4},
+		{"no sources recorded before", curlIn, func(k standingKind) finding.Reported {
+			return k.covers(answeredCVE, flawsOther)
+		}, true, []string{""}, 4},
+		{"matched on the package itself", curlIn, func(standingKind) finding.Reported {
+			return finding.Reported{Issue: finding.Named{Identifier: answeredCVE, Aliases: []string{flawsOther}, Severity: "high"},
+				Component: curl8}
+		}, false, []string{"match"}, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			eachStanding(t, func(t *testing.T, w *rematchedWorld) {
+				w.tag(t, "202611", curlIn)
+				shipped := httpapitest.Build{Product: "mine", BranchOrTag: "202611", Variant: "broadcom"}
+				w.r.ScanAt(t, shipped, "held", curlIn, []finding.Reported{onItself})
+				w.r.Scan(t, "answered", curlIn, []finding.Reported{w.kind.covers(answeredCVE)})
+				decision := w.agreed(t, "mine", 1)
+				if c.unread {
+					if _, err := w.r.DB.NewUpdate().Table("scan_run").Set(`"sources_recorded" = ?`, false).
+						Where("1 = 1").Exec(t.Context()); err != nil {
+						t.Fatal(err)
+					}
+				}
+				w.r.ScanAt(t, shipped, "joining", c.ships, []finding.Reported{c.reports(w.kind)})
+				// One row, so an answer is neither withdrawn nor written again.
+				if because := recantedBy(t, w.r, "triager", "mine", decision); !slices.Equal(because, c.recanted) {
+					t.Errorf("the answers read as withdrawn by %q, want %q", because, c.recanted)
+				}
+				if got := w.notAffected(t, answeredCVE, "master"); len(got) != c.said {
+					t.Errorf("published as not affected at %v, want %d places", got, c.said)
+				}
+			})
+		})
+	}
+}
+
+// A merge bringing a standing incident onto an answered issue withdraws the
+// answer in the product the incident stands in, and no document publishes it.
+// The incident is through another package, so no match withdraws it. The same
+// rule keeps its answer in a product with no incident, and its answer about an
+// issue the merge does not touch.
+func TestAMergeBringingAnIncidentPublishesNoAnswer(t *testing.T) {
+	eachStanding(t, func(t *testing.T, w *rematchedWorld) {
+		wrap := wrapOnly()
+		w.tag(t, "202611", wrap)
+		w.r.ScanAt(t, httpapitest.Build{Product: "mine", BranchOrTag: "202611", Variant: "broadcom"}, "attacked", wrap,
+			[]finding.Reported{{Issue: finding.Named{Identifier: flawsOther, Severity: "high"}, Component: wrap.Components[0]}})
+		w.r.Scan(t, "answered", curlIn, []finding.Reported{w.kind.covers(answeredCVE), w.kind.covers(untouchedCVE)})
+		decision := w.agreed(t, "mine", 2)
+		w.grantedInTheirs(t, "triager", "reviewer")
+		w.reportedElsewhere(t, w.kind.covers(answeredCVE))
+		elsewhere := w.agreed(t, "theirs", 1)
+		w.r.AttackedThrough(t, flawsOther, time.Now().Add(-time.Hour))
+		saidOf(t, w, "attacked under another name", answeredCVE, []string{"master"}, true)
+
+		stamp := stampHeld(t, w.r, decision)
+		w.reportedElsewhere(t, w.kind.covers(answeredCVE, flawsOther))
+		saidOf(t, w, "joined", answeredCVE, []string{"master"}, false)
+		saidOf(t, w, "joined", untouchedCVE, []string{"master"}, true)
+		if because := recantedBy(t, w.r, "triager", "mine", decision); !slices.Equal(because, []string{"", "incident"}) {
+			t.Errorf("the answers read as withdrawn by %q, want the joined one alone, by the incident", because)
+		}
+		if because := recantedBy(t, w.r, "triager", "theirs", elsewhere); !slices.Equal(because, []string{""}) {
+			t.Errorf("the other product's answer reads as withdrawn by %q, want it standing", because)
+		}
+		if stampHeld(t, w.r, decision) == stamp {
+			t.Error("the merge left the correction's stamp, so a pass beside it loses no race")
+		}
+		// A pass brings nothing back.
+		build := w.r.BuildOf(t, httpapitest.SeededBuild)
+		if _, err := triage.NewStore(w.r.DB.DB).AnswerBySource(t.Context(), build); err != nil {
+			t.Fatal(err)
+		}
+		saidOf(t, w, "a pass later", answeredCVE, []string{"master"}, false)
+	})
+}
+
 // A merge of two issues matched the way the correction names, in a build that
-// held both, withdraws nothing.
+// held both, withdraws nothing and leaves one answer standing.
 func TestAMergeOfTwoAnsweredIssuesKeepsAnAnswer(t *testing.T) {
 	eachStanding(t, func(t *testing.T, w *rematchedWorld) {
 		w.r.Scan(t, "answered", curlIn, []finding.Reported{w.kind.covers(answeredCVE), w.kind.covers(flawsOther)})
-		w.agreed(t, "mine", 2)
+		decision := w.agreed(t, "mine", 2)
 		w.reportedElsewhere(t, w.kind.covers(answeredCVE, flawsOther))
 		saidOf(t, w, "joined", answeredCVE, []string{"master"}, true)
+		live, err := w.r.DB.NewSelect().Table("decision_occurrence").Where(`"decision_id" = ?`, decision).
+			Where(`"live_key" IS NOT NULL`).Count(t.Context())
+		if err != nil || live != 1 {
+			t.Errorf("%d answers stand at the one occurrence (%v), want one", live, err)
+		}
 	})
 }
 
