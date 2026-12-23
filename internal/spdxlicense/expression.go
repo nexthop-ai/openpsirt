@@ -4,6 +4,7 @@
 package spdxlicense
 
 import (
+	"iter"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -35,13 +36,14 @@ func (p Part) Name() string {
 	return p.License + " WITH " + p.Exception
 }
 
-// Keys is what the license is found by: its own name, and its name with the
-// exception where it has one.
-func (p Part) Keys() []string {
-	if p.Exception == "" {
-		return []string{folded(p.License)}
+// Keys is what the license is found by, each with the name it stands for: its
+// own, and its own with the exception where it has one.
+func (p Part) Keys() iter.Seq2[string, string] {
+	return func(yield func(key, name string) bool) {
+		if yield(folded(p.License), p.License) && p.Exception != "" {
+			yield(folded(p.Name()), p.Name())
+		}
 	}
-	return []string{folded(p.License), folded(p.Name())}
 }
 
 // Reading is a stated license read against the list.
@@ -384,7 +386,7 @@ func Named(asked ...string) Naming {
 // Holds is whether a license stated is one of those asked for, whatever
 // exception it is stated with.
 func (n Naming) Holds(part Part) bool {
-	for _, key := range part.Keys() {
+	for key := range part.Keys() {
 		if n[key] {
 			return true
 		}

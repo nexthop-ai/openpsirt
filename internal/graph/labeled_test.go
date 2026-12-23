@@ -587,21 +587,33 @@ func TestALicenseAskedForSaysWhatItWasFoundAs(t *testing.T) {
 		}) {
 			t.Errorf("the names were found as %+v, want %+v", got, want)
 		}
+
+		// One asked for with its exception was found with it.
+		f.apply(t, f.buildID, flat(labeled(graph.Described{Purl: "pkg:deb/debian/openjdk@1", Name: "openjdk", Version: "1"},
+			"", "GPL-2.0 WITH Classpath-exception-2.0")))
+		build, _ = f.shipped(t, f.buildID)
+		excepted := "GPL-2.0-only WITH Classpath-exception-2.0"
+		got = build.Named([]string{excepted, "GPL-2.0"})
+		if len(got) != 2 || !slices.Equal(got[0].Found, []string{excepted}) || !slices.Equal(got[1].Found, []string{"GPL-2.0-only"}) {
+			t.Errorf("a license with an exception was found as %+v", got)
+		}
 	})
 }
 
-// One license stated in many capitals was found as one.
+// One license stated in many capitals was found as one, the first of them in
+// byte order, whatever order the engine reads them in.
 func TestWhatALicenseWasFoundAsHoldsEachOnce(t *testing.T) {
 	each(t, func(t *testing.T, f *fixture) {
 		var held []graph.Described
 		for i := range 30 {
 			name := fmt.Sprintf("c%d", i)
 			held = append(held, labeled(graph.Described{Purl: "pkg:deb/debian/" + name + "@1", Name: name, Version: "1"},
-				"", strings.Repeat("a", i)+strings.Repeat("A", 30-i)))
+				"", strings.Repeat("a", (i+10)%30)+strings.Repeat("A", 30-(i+10)%30)))
 		}
 		f.apply(t, f.buildID, flat(held...))
 		build, _ := f.shipped(t, f.buildID)
-		if got := build.Named([]string{strings.Repeat("a", 30)}); len(got) != 1 || len(got[0].Found) != 1 {
+		if got := build.Named([]string{strings.Repeat("a", 30)}); len(got) != 1 ||
+			!slices.Equal(got[0].Found, []string{strings.Repeat("A", 30)}) {
 			t.Errorf("one license in many capitals was found as %+v", got)
 		}
 	})
@@ -648,11 +660,15 @@ func TestAGroupNamesTheOtherSideOfItsLicense(t *testing.T) {
 			name := fmt.Sprintf("c%d", i)
 			many = append(many, labeled(graph.Described{Purl: "pkg:deb/debian/" + name + "@1", Name: name, Version: "1"}, "", fmt.Sprintf("Custom %d", i)))
 		}
+		// The last by name, stated twice.
+		commonest := fmt.Sprintf("Custom %d", graph.MostWordings+1)
+		many = append(many, labeled(graph.Described{Purl: "pkg:deb/debian/again@1", Name: "again", Version: "1"}, "", commonest))
 		f.apply(t, f.buildID, flat(many...))
 		build, _ = f.shipped(t, f.buildID)
 		groups := build.Groups(graph.LabeledFilter{}, graph.BySPDX, "")
-		if len(groups) != 1 || len(groups[0].Wordings) != graph.MostWordings || groups[0].Worded != len(many) {
-			t.Errorf("%d wordings are shown as %+v", len(many), groups)
+		if len(groups) != 1 || len(groups[0].Wordings) != graph.MostWordings || groups[0].Worded != graph.MostWordings+2 ||
+			groups[0].Wordings[0] != commonest {
+			t.Errorf("%d wordings, the commonest %q, are shown as %+v", graph.MostWordings+2, commonest, groups)
 		}
 	})
 }

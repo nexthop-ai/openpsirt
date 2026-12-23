@@ -478,9 +478,9 @@ func (b *LabeledBuild) Named(asked []string) []Named {
 		}
 		seen[one.License.Value] = true
 		for _, part := range one.Read.Parts {
-			for _, key := range part.Keys() {
-				if as, already := index[key]; !already || part.License < as {
-					index[key] = part.License
+			for key, stated := range part.Keys() {
+				if as, already := index[key]; !already || stated < as {
+					index[key] = stated
 				}
 			}
 		}
@@ -497,7 +497,7 @@ func (b *LabeledBuild) Named(asked []string) []Named {
 			}
 		}
 		slices.Sort(found)
-		out = append(out, Named{Asked: name, Found: slices.Compact(found)})
+		out = append(out, Named{Asked: name, Found: found})
 	}
 	return out
 }

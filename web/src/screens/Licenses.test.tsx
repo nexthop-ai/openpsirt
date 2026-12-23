@@ -427,6 +427,8 @@ describe("the licenses of a build", () => {
     });
     expect(text()).toContain("GPL-3.0 matches GPL-3.0-only, GPL-3.0-or-later");
     expect(text()).toContain("ISC matches no license in this build");
+    // Each picker shows its own field, and not one whose name holds its.
+    expect(text()).toContain("SBOM licenseAny▾");
     await press(mount.host(), "SPDX license: no SPDX name×");
     await settle();
     expect(query().getAll("spdx_license_absent")).toEqual([]);
