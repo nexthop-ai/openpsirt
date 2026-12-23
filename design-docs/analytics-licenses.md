@@ -3,7 +3,7 @@
 What one build ships, with the vendor and the license its own inventory states
 for each component: the list, its filters, its groups and its files.
 
-Satisfies REQ-08, REQ-42, REQ-50, REQ-66, REQ-69.
+Satisfies REQ-08, REQ-42, REQ-50, REQ-66, REQ-95.
 
 ## Contents
 
@@ -17,8 +17,8 @@ Satisfies REQ-08, REQ-42, REQ-50, REQ-66, REQ-69.
 ## The component list
 
 A row is a component the build holds now: name, version, package type, vendor,
-license and package identifier. The build's root is the product, and is not a
-row.
+license and package identifier. The list is filtered, counted and exported as it
+is shown (REQ-95). The build's root is the product, and is not a row.
 
 | Rule | Reason |
 |---|---|
@@ -86,6 +86,6 @@ CSV, JSON and Excel, of every row the filters keep, in the list's order (REQ-50;
 
 | Limit | Detail |
 |---|---|
-| Nothing is judged, normalized or completed | A license stated as `GPL` names no version, and none is guessed. A component whose inventory states none is listed as such, and no package index is asked |
+| Nothing is judged, normalized or completed; license policy and legal analysis are out of scope | A license stated as `GPL` names no version, and none is guessed. A component whose inventory states none is listed as such, and no package index is asked |
 | One build at a time | |
 | A build of an earlier day is not listed | A node holds what its build's latest inventory stated |
