@@ -19,7 +19,7 @@ func TestEveryNameIsACurrentIdentifierOfTheList(t *testing.T) {
 			current[fields[1]] = true
 		}
 	}
-	examined := 0
+	examined, unsaids := 0, 0
 	for line := range lines(written) {
 		name, id, _ := strings.Cut(line, "\t")
 		read := Read(name)
@@ -27,6 +27,16 @@ func TestEveryNameIsACurrentIdentifierOfTheList(t *testing.T) {
 			if read.Standard != "" {
 				t.Errorf("%q is withheld and reads as %s", name, read.Standard)
 			}
+			continue
+		}
+		if version, ok := strings.CutPrefix(id, unsaid); ok {
+			// Given neither identifier, and found by the version it says.
+			named := Named(version)
+			if !current[version+only] || !current[version+orLater] || read.Standard != "" ||
+				!slices.ContainsFunc(read.Parts, named.Holds) || !strings.Contains(name, strings.TrimSuffix(version[strings.Index(version, "-")+1:], ".0")) {
+				t.Errorf("%q is given as a name of %s and reads as %+v", name, version, read)
+			}
+			unsaids++
 			continue
 		}
 		if !current[id] || read.Standard != id || len(read.Unlisted()) != 0 {
@@ -43,8 +53,8 @@ func TestEveryNameIsACurrentIdentifierOfTheList(t *testing.T) {
 		}
 		examined++
 	}
-	if examined == 0 || len(current) == 0 {
-		t.Fatalf("%d names were held against %d licenses", examined, len(current))
+	if examined == 0 || unsaids == 0 || len(current) == 0 {
+		t.Fatalf("%d names and %d without only or or-later were held against %d licenses", examined, unsaids, len(current))
 	}
 }
 
@@ -167,6 +177,19 @@ func TestAnExpressionKeepsItsOperatorsAndNamesWhatItKnows(t *testing.T) {
 		{"MIT AND Expat (MIT/X11) AND ISC", "MIT AND Expat (MIT/X11) AND ISC", []string{"Expat (MIT/X11)"}},
 		{"(MIT AND Broadcom Inc. proprietary (EULA)) OR ISC", "MIT AND Broadcom Inc. proprietary (EULA) OR ISC",
 			[]string{"Broadcom Inc. proprietary (EULA)"}},
+		{"MIT AND VENDOR LICENSE", "MIT AND VENDOR LICENSE", []string{"VENDOR LICENSE"}},
+		{"MIT AND EULA (A OR B)", "MIT AND EULA (A OR B)", []string{"EULA (A OR B)"}},
+		{"custom WITH Classpath-exception-2.0 AND MIT", "custom WITH Classpath-exception-2.0 AND MIT",
+			[]string{"custom WITH Classpath-exception-2.0"}},
+		{"MIT AND (ISC AND MIT)", "MIT AND ISC", nil},
+		{"custom AND (MIT OR custom)", "custom AND (MIT OR custom)", []string{"custom"}},
+		// A name's own "or" keeps the parentheses that say what it covers, and
+		// no parentheses that say nothing.
+		{"(Artistic or GPL-1+) AND MIT", "(Artistic or GPL-1+) AND MIT", []string{"Artistic or GPL-1+"}},
+		{"MIT AND ((Artistic Or GPL-1+))", "MIT AND (Artistic Or GPL-1+)", []string{"Artistic Or GPL-1+"}},
+		{"MIT OR (Artistic or GPL-1+)", "MIT OR Artistic or GPL-1+", []string{"Artistic or GPL-1+"}},
+		{"(Artistic) AND MIT", "Artistic AND MIT", []string{"Artistic"}},
+		{"(ORACLE Corporation) AND MIT", "ORACLE Corporation AND MIT", []string{"ORACLE Corporation"}},
 		{"MIT AND ORACLE AND ANDROID", "MIT AND ORACLE AND ANDROID", []string{"ORACLE", "ANDROID"}},
 	} {
 		got := Read(c.stated)
@@ -188,6 +211,7 @@ func TestAnExpressionThatDoesNotPairIsLeftAsStated(t *testing.T) {
 		"MIT AND", "AND MIT", "OR", "MIT OR OR ISC", "MIT AND OR ISC", "(MIT", "((MIT) OR ISC", "()", "MIT AND ()",
 		"(MIT) ISC", "MIT WITH", "MIT WITH AND ISC", "(MIT OR ISC) WITH GCC-exception-3.1",
 		"MIT WITH GCC-exception-3.1 WITH GCC-exception-3.1",
+		"MIT) OR ISC", "ISC OR MIT)", "MIT AND foo (bar AND ISC", "foo (bar OR MIT", "MIT WITH foo) AND ISC",
 	} {
 		if got := Read(stated); got.Standard != "" || len(got.Parts) != 1 || got.Parts[0].License != stated {
 			t.Errorf("%q reads as %+v", stated, got)
@@ -244,8 +268,21 @@ func TestALicenseIsFoundInsideAnExpression(t *testing.T) {
 		found, not []string
 	}{
 		{"GPL-3.0", []string{"GPL-3.0-only", "GPL-3.0", "GPL-3.0+", "MIT OR GPL-3.0-only", "Foo AND GPLv3+",
-			"GPL-3.0-or-later WITH GCC-exception-3.1", "GPL-3.0-with-GCC-exception"},
-			[]string{"GPL-2.0-or-later", "LGPL-3.0-only", "AGPL-3.0-only", "GPL", "GPLv3", "GPL-3.0-foo"}},
+			"GPL-3.0-or-later WITH GCC-exception-3.1", "GPL-3.0-with-GCC-exception",
+			"GPLv3", "MIT AND GNU General Public License v3", "GPL-3 WITH foo"},
+			[]string{"GPL-2.0-or-later", "LGPL-3.0-only", "AGPL-3.0-only", "GPL", "GPLv2", "LGPLv3", "GPL-3.0-foo"}},
+		{"GPLv3", []string{"GPLv3", "GPL v3", "GPL-3.0-only", "GPL-3.0-or-later"}, []string{"GPLv2", "GPL"}},
+		// A kernel module's words are not a statement of their version.
+		{"GPL-2.0", []string{"GPLv2", "GPL-2.0-only"}, []string{"GPL v2", "GPL", "Dual BSD/GPL", "GPLv3"}},
+		{"LGPL-2.0", []string{"LGPL-2.0-only"}, []string{"LGPLv2", "LGPL-2", "LGPL-2.1-only"}},
+		{"GFDL-1.3", []string{"GFDL-1.3-only", "GFDL-1.3-no-invariants-or-later", "GFDL-1.3-invariants-only"},
+			[]string{"GFDL-1.2-only", "GFDL-1.2-invariants-only"}},
+		{"GPL-2.0 WITH Classpath-exception-2.0", []string{"GPL-2.0 WITH Classpath-exception-2.0",
+			"GPL-2.0-or-later WITH Classpath-exception-2.0", "MIT OR GPL-2.0+ WITH classpath-exception-2.0", "GPLv2 WITH Classpath-exception-2.0"},
+			[]string{"GPL-2.0-only", "GPL-2.0-or-later WITH GCC-exception-2.0", "GPL-3.0-only WITH Classpath-exception-2.0"}},
+		{"GPL-2.0-only WITH Classpath-exception-2.0", []string{"GPL-2.0 WITH Classpath-exception-2.0"},
+			[]string{"GPL-2.0-or-later WITH Classpath-exception-2.0"}},
+		{" ", nil, []string{"MIT", "custom"}},
 		{"gpl-3.0-only", []string{"GPL-3.0", "MIT OR GPL-3.0-only"}, []string{"GPL-3.0-or-later", "GPL-3.0-with-GCC-exception"}},
 		{"GPL-3.0+", []string{"GPL-3.0-or-later"}, []string{"GPL-3.0-only"}},
 		{"AGPL-3.0", []string{"AGPL-3.0", "AGPL-3.0-only", "AGPL-3.0+"}, []string{"AGPL-1.0"}},
@@ -274,21 +311,29 @@ func TestALicenseIsFoundInsideAnExpression(t *testing.T) {
 // rather than read around.
 func TestAFileThatCannotBeReadIsRefused(t *testing.T) {
 	const good = "license\tMIT\tMIT License\ndeprecated\tOld\tOld License\nexception\tX\tX exception\n"
-	if _, err := parse(good, "# said\nExpat\tMIT\n"); err != nil {
-		t.Fatalf("a good pair is refused: %v", err)
+	const gnu = good + "license\tG-1.0-only\tG 1 only\nlicense\tG-1.0-or-later\tG 1 or later\nlicense\tL-1.0-only\tL 1 only\n"
+	for list, names := range map[string]string{good: "# said\nExpat\tMIT\n", gnu: "GPLv1\t?G-1.0\n"} {
+		if _, err := parse(list, names); err != nil {
+			t.Fatalf("a good pair is refused: %v", err)
+		}
 	}
 	for what, c := range map[string][2]string{
-		"a line of the list without a name": {good + "license\tISC\n", ""},
-		"a kind there is not":               {good + "text\tISC\tISC License\n", ""},
-		"two licenses of one name":          {good + "license\tISC\tMIT License\n", ""},
-		"no exception":                      {"license\tMIT\tMIT License\n", ""},
-		"a name without an identifier":      {good, "Expat\n"},
-		"an identifier there is not":        {good, "Expat\tMTI\n"},
-		"an identifier misspelled":          {good, "Expat\tmit\n"},
-		"a deprecated identifier":           {good, "Older\tOld\n"},
-		"a name read already":               {good, "mit license\tMIT\n"},
-		"a name given twice":                {good, "Expat\tMIT\nexpat\tMIT\n"},
-		"a withheld name there is not":      {good, "Expat\t-\n"},
+		"a line of the list without a name":    {good + "license\tISC\n", ""},
+		"a kind there is not":                  {good + "text\tISC\tISC License\n", ""},
+		"two licenses of one name":             {good + "license\tISC\tMIT License\n", ""},
+		"no exception":                         {"license\tMIT\tMIT License\n", ""},
+		"a name without an identifier":         {good, "Expat\n"},
+		"an identifier there is not":           {good, "Expat\tMTI\n"},
+		"an identifier misspelled":             {good, "Expat\tmit\n"},
+		"a deprecated identifier":              {good, "Older\tOld\n"},
+		"a name read already":                  {good, "mit license\tMIT\n"},
+		"a name given twice":                   {good, "Expat\tMIT\nexpat\tMIT\n"},
+		"a withheld name there is not":         {good, "Expat\t-\n"},
+		"a version there is not":               {gnu, "GPLv9\t?G-9.0\n"},
+		"a version with no later one":          {gnu, "LGPLv1\t?L-1.0\n"},
+		"a version's name that is a license's": {gnu, "mit license\t?G-1.0\n"},
+		"a version's name given twice":         {gnu, "GPLv1\t?G-1.0\ngplv1\t?G-1.0\n"},
+		"a version's name given a license":     {gnu, "GPLv1\t?G-1.0\nGPLv1\tMIT\n"},
 	} {
 		if _, err := parse(c[0], c[1]); err == nil {
 			t.Errorf("%s is read", what)

@@ -3301,7 +3301,7 @@ export interface paths {
          * List a build's components with their licenses
          * @description Returns the components the build holds now, each with the vendor and the license its own SBOM states. Another product shipping the same package may state others.
          *
-         *     `license` is as the SBOM's producer wrote it, so `Apache-2.0` and `Apache 2.0` are two. `spdx_license` is the same license by its SPDX License List identifier, `Apache-2.0` for both. A name the list does not know keeps the producer's wording, and one that names no version is given none: `GPL` has no SPDX name.
+         *     `license` is as the SBOM's producer wrote it, so `Apache-2.0` and `Apache 2.0` are two. `spdx_license` is the same license by its SPDX License List identifier, `Apache-2.0` for both. A name the list does not know keeps the producer's wording, and one that does not settle which license or version it is has no SPDX name: `GPL`, or `GPLv3`, which says neither only nor or later.
          *
          *     Filters on different fields all apply; values of one filter are alternatives, and an excluded value is left out whatever else matches.
          *
@@ -22710,7 +22710,7 @@ export interface operations {
                 exclude_spdx_license?: string[] | null;
                 /** @description Leave out components without an SPDX license, for this reason */
                 exclude_spdx_license_absent?: ("not-stated" | "not-recorded" | "no-spdx-name")[] | null;
-                /** @description Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is both: GPL-3.0 is GPL-3.0-only and GPL-3.0-or-later. license_names says what each name was found as. Repeatable; any of them matches */
+                /** @description Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is every statement of it: GPL-3.0 is GPL-3.0-only, GPL-3.0-or-later and GPLv3. GPL v2, as a Linux kernel module states it, is found by that name alone. license_names says what each name was found as. Repeatable; any of them matches */
                 license_contains?: string[] | null;
                 /** @description Leave out components whose license names this one, read as license_contains reads it. Repeatable */
                 exclude_license_contains?: string[] | null;
@@ -22788,7 +22788,7 @@ export interface operations {
                 exclude_spdx_license?: string[] | null;
                 /** @description Leave out components without an SPDX license, for this reason */
                 exclude_spdx_license_absent?: ("not-stated" | "not-recorded" | "no-spdx-name")[] | null;
-                /** @description Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is both: GPL-3.0 is GPL-3.0-only and GPL-3.0-or-later. license_names says what each name was found as. Repeatable; any of them matches */
+                /** @description Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is every statement of it: GPL-3.0 is GPL-3.0-only, GPL-3.0-or-later and GPLv3. GPL v2, as a Linux kernel module states it, is found by that name alone. license_names says what each name was found as. Repeatable; any of them matches */
                 license_contains?: string[] | null;
                 /** @description Leave out components whose license names this one, read as license_contains reads it. Repeatable */
                 exclude_license_contains?: string[] | null;
@@ -22870,7 +22870,7 @@ export interface operations {
                 exclude_spdx_license?: string[] | null;
                 /** @description Leave out components without an SPDX license, for this reason */
                 exclude_spdx_license_absent?: ("not-stated" | "not-recorded" | "no-spdx-name")[] | null;
-                /** @description Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is both: GPL-3.0 is GPL-3.0-only and GPL-3.0-or-later. license_names says what each name was found as. Repeatable; any of them matches */
+                /** @description Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is every statement of it: GPL-3.0 is GPL-3.0-only, GPL-3.0-or-later and GPLv3. GPL v2, as a Linux kernel module states it, is found by that name alone. license_names says what each name was found as. Repeatable; any of them matches */
                 license_contains?: string[] | null;
                 /** @description Leave out components whose license names this one, read as license_contains reads it. Repeatable */
                 exclude_license_contains?: string[] | null;

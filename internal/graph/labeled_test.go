@@ -600,6 +600,39 @@ func TestALicenseAskedForSaysWhatItWasFoundAs(t *testing.T) {
 	})
 }
 
+// What a name is said to have been found as is what asking for it keeps and
+// what excluding it leaves out, whatever capitals or operators it holds.
+func TestALicenseSaidToMatchIsTheOneKept(t *testing.T) {
+	each(t, func(t *testing.T, f *fixture) {
+		named := []string{"École License", "Expat WITH foo", "Apache License, Version 2.0", "GPLv3",
+			"GPL-2.0-or-later WITH Classpath-exception-2.0", "GFDL-1.3-no-invariants-or-later"}
+		var held []graph.Described
+		for i, license := range named {
+			name := fmt.Sprintf("c%d", i)
+			held = append(held, labeled(graph.Described{Purl: "pkg:deb/debian/" + name + "@1", Name: name, Version: "1"}, "", license))
+		}
+		f.apply(t, f.buildID, flat(held...))
+		build, _ := f.shipped(t, f.buildID)
+		for i, asked := range []string{"École License", "Expat WITH foo", "Apache License, Version 2.0", "GPL-3.0",
+			"GPL-2.0 WITH Classpath-exception-2.0", "GFDL-1.3"} {
+			if got := build.Named([]string{asked}); len(got) != 1 || len(got[0].Found) != 1 {
+				t.Errorf("%q was found as %+v, want the one stating %q", asked, got, named[i])
+			}
+			kept := build.Components(graph.LabeledFilter{Holds: []string{asked, " "}}, graph.ByName, false)
+			if len(kept) != 1 || kept[0].License.Value != named[i] {
+				t.Errorf("%q keeps %+v, want the one stating %q", asked, kept, named[i])
+			}
+			left := build.Components(graph.LabeledFilter{NotHolds: []string{asked, " "}}, graph.ByName, false)
+			if len(left) != len(named)-1 || slices.ContainsFunc(left, func(one graph.Labeled) bool { return one.License.Value == named[i] }) {
+				t.Errorf("leaving out %q leaves %d of %d", asked, len(left), len(named))
+			}
+		}
+		if got := build.Components(graph.LabeledFilter{Holds: []string{" "}}, graph.ByName, false); len(got) != len(named) {
+			t.Errorf("a blank keeps %d of %d", len(got), len(named))
+		}
+	})
+}
+
 // One license stated in many capitals was found as one, the first of them in
 // byte order, whatever order the engine reads them in.
 func TestWhatALicenseWasFoundAsHoldsEachOnce(t *testing.T) {

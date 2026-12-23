@@ -5,6 +5,7 @@ package spdxlicense
 
 import (
 	"iter"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -104,10 +105,13 @@ func Read(stated string) Reading {
 
 // tree is an expression: one license, or several joined by one operator.
 type tree struct {
-	part   Part
-	known  bool // the license of part is on the list, whatever its exception
-	joined string
-	under  []*tree
+	part  Part
+	known bool // the license of part is on the list, whatever its exception
+	// grouped is whether the license stood in parentheses and holds an "or" of
+	// its producer's, which reads as an operator without them.
+	grouped bool
+	joined  string
+	under   []*tree
 }
 
 // each is every license of the expression, in the order stated.
@@ -149,6 +153,10 @@ func (t *tree) reading() Reading {
 // there and no others.
 func (t *tree) write(b *strings.Builder, above string) {
 	if t.joined == "" {
+		if t.grouped && above == "AND" {
+			b.WriteString("(" + t.part.Name() + ")")
+			return
+		}
 		b.WriteString(t.part.Name())
 		return
 	}
@@ -286,6 +294,8 @@ func (p *parser) one(depth int) (*tree, bool) {
 			return nil, false
 		}
 		p.at++
+		read.grouped = read.joined == "" && !read.part.Listed &&
+			slices.Contains(strings.Fields(folded(read.part.Name())), "or")
 		return read, true
 	}
 	name := p.name(depth)
@@ -322,7 +332,7 @@ func (p *parser) one(depth int) (*tree, bool) {
 
 // name is the words up to the next operator, or to the parenthesis closing a
 // group. A parenthesis opened inside a name closes inside it: "Expat
-// (MIT/X11)" is one name.
+// (MIT/X11)" is one name. One that does not pair leaves no name.
 func (p *parser) name(depth int) string {
 	from, inside := p.at, 0
 	word := true // a word begins here
@@ -338,9 +348,14 @@ func (p *parser) name(depth int) string {
 			inside--
 		case r == ')' && depth > 0:
 			return strings.TrimSpace(p.text[from:p.at])
+		case r == ')':
+			return ""
 		}
 		word = unicode.IsSpace(r) || r == ')'
 		p.at += size
+	}
+	if inside > 0 {
+		return ""
 	}
 	return strings.TrimSpace(p.text[from:p.at])
 }
@@ -352,23 +367,27 @@ type Naming map[string]bool
 // Named reads the names somebody asks for.
 //
 // A version named without saying "only" or "or later" is every statement of
-// that version: GPL-3.0 is GPL-3.0-only, GPL-3.0-or-later, GPL-3.0+ and the
-// deprecated identifiers that are it with an exception. One named with either
-// is itself. Any other name is the license the list says it is, and a name the
-// list does not know is that name as somebody stated it.
+// that version: GPL-3.0 is GPL-3.0-only, GPL-3.0-or-later, GPL-3.0+, the
+// identifiers that say more of it, such as an exception, and the names that
+// say neither, such as GPLv3. With an exception beside it, it is each of those
+// with that exception. One named with either is itself. Any other name is the
+// license the list says it is, and a name the list does not know is that name
+// as somebody stated it.
 func Named(asked ...string) Naming {
 	k := list()
 	names := Naming{}
 	for _, one := range asked {
 		name := folded(one)
-		_, exact := k.licenses[name+only]
-		_, later := k.licenses[name+orLater]
-		if exact || later {
-			names[name], names[name+"+"], names[name+only], names[name+orLater] = true, true, true, true
-			for id := range k.licenses {
-				if strings.HasPrefix(id, name+"-with-") {
-					names[id] = true
+		if name == "" {
+			continue
+		}
+		bare, exception, excepted := strings.Cut(name, " with ")
+		if version := k.version(bare); version != nil {
+			for _, each := range version {
+				if excepted {
+					each += " with " + exception
 				}
+				names[each] = true
 			}
 			continue
 		}
@@ -381,6 +400,29 @@ func Named(asked ...string) Naming {
 		}
 	}
 	return names
+}
+
+// version is every name of the version of a GNU license that a name says
+// without "only" or "or later", or nothing where it says no such version.
+func (k *known) version(name string) []string {
+	if as, ok := k.either[name]; ok {
+		name = as
+	}
+	if !k.gnu(name) {
+		return nil
+	}
+	out := []string{name, name + "+"}
+	for id := range k.licenses {
+		if strings.HasPrefix(id, name+"-") {
+			out = append(out, id)
+		}
+	}
+	for stated, as := range k.either {
+		if as == name {
+			out = append(out, stated)
+		}
+	}
+	return out
 }
 
 // Holds is whether a license stated is one of those asked for, whatever

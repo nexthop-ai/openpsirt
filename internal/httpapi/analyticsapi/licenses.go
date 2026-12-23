@@ -93,7 +93,7 @@ type ComponentLicenseFilter struct {
 	SPDXAbsent         []core.SPDXAbsence  `query:"spdx_license_absent,explode" uniqueItems:"true" doc:"Keep components without an SPDX license, for this reason. Beside spdx_license, either matches"`
 	ExcludeSPDXLicense []string            `query:"exclude_spdx_license,explode" maxItems:"200" maxLength:"4096" doc:"Leave out components with this SPDX license, matched whole and as spdx_license returns it. Repeatable"`
 	ExcludeNoSPDX      []core.SPDXAbsence  `query:"exclude_spdx_license_absent,explode" uniqueItems:"true" doc:"Leave out components without an SPDX license, for this reason"`
-	LicenseHolds       []string            `query:"license_contains,explode" maxItems:"200" maxLength:"191" doc:"Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is both: GPL-3.0 is GPL-3.0-only and GPL-3.0-or-later. license_names says what each name was found as. Repeatable; any of them matches"`
+	LicenseHolds       []string            `query:"license_contains,explode" maxItems:"200" maxLength:"191" doc:"Keep components whose license names this one, alone or inside an expression. A GNU version without only or or-later is every statement of it: GPL-3.0 is GPL-3.0-only, GPL-3.0-or-later and GPLv3. GPL v2, as a Linux kernel module states it, is found by that name alone. license_names says what each name was found as. Repeatable; any of them matches"`
 	ExcludeHolds       []string            `query:"exclude_license_contains,explode" maxItems:"200" maxLength:"191" doc:"Leave out components whose license names this one, read as license_contains reads it. Repeatable"`
 	Vendor             []string            `query:"vendor,explode" maxItems:"200" maxLength:"4096" doc:"Keep components from this vendor, matched whole and as the SBOM states it. Repeatable; any of them matches"`
 	VendorAbsent       []core.LabelAbsence `query:"vendor_absent,explode" uniqueItems:"true" doc:"Keep components without a vendor, for this reason. Beside vendor, either matches"`
@@ -218,7 +218,8 @@ func registerComponentLicenses(api huma.API, in core.Deps) {
 			"`license` is as the SBOM's producer wrote it, so `Apache-2.0` and `Apache 2.0` are " +
 			"two. `spdx_license` is the same license by its SPDX License List identifier, " +
 			"`Apache-2.0` for both. A name the list does not know keeps the producer's wording, " +
-			"and one that names no version is given none: `GPL` has no SPDX name.\n\n" +
+			"and one that does not settle which license or version it is has no SPDX name: `GPL`, or " +
+			"`GPLv3`, which says neither only nor or later.\n\n" +
 			"Filters on different fields all apply; values of one filter are alternatives, and " +
 			"an excluded value is left out whatever else matches.",
 		Tags: []string{"Analytics"},

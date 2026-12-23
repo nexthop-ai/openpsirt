@@ -167,7 +167,7 @@ func (f LabeledFilter) folded() LabeledFilter {
 	}
 	f.Names, f.NotNames = fold(f.Names), fold(f.NotNames)
 	f.Ecosystem.Values, f.Ecosystem.NotValues = fold(f.Ecosystem.Values), fold(f.Ecosystem.NotValues)
-	f.holds, f.notHolds = spdxlicense.Named(fold(f.Holds)...), spdxlicense.Named(fold(f.NotHolds)...)
+	f.holds, f.notHolds = spdxlicense.Named(f.Holds...), spdxlicense.Named(f.NotHolds...)
 	return f
 }
 

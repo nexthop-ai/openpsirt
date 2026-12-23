@@ -33,6 +33,10 @@ type known struct {
 	// names is an identifier for each name that is one, a deprecated
 	// identifier the list gives another's name among them.
 	names map[string]string
+	// either is the version, as GPL-3.0, for each name that says one and
+	// neither "only" nor "or later". Such a name is no identifier, and is found
+	// by its version.
+	either map[string]string
 }
 
 var list = sync.OnceValue(func() *known {
@@ -47,6 +51,9 @@ var list = sync.OnceValue(func() *known {
 // withheld marks a name the list gives that is used for other licenses.
 const withheld = "-"
 
+// unsaid stands before the version a name says without "only" or "or later".
+const unsaid = "?"
+
 // parse reads the two files.
 //
 // A deprecated identifier stands for a current one only where the list gives
@@ -54,7 +61,8 @@ const withheld = "-"
 // License v2.0 only". Any other is left as it is: AGPL-3.0 is named "v3.0",
 // and which of -only and -or-later was meant is not said.
 func parse(published, written string) (*known, error) {
-	k := &known{licenses: map[string]string{}, exceptions: map[string]string{}, names: map[string]string{}}
+	k := &known{licenses: map[string]string{}, exceptions: map[string]string{}, names: map[string]string{},
+		either: map[string]string{}}
 	deprecated := map[string]string{}
 	for line := range lines(published) {
 		kind, rest, _ := strings.Cut(line, "\t")
@@ -98,10 +106,19 @@ func parse(published, written string) (*known, error) {
 			delete(k.names, name)
 			continue
 		}
+		if version, ok := strings.CutPrefix(id, unsaid); ok {
+			_, named := k.identified(name)
+			if _, twice := k.either[name]; named || twice || !k.gnu(folded(version)) {
+				return nil, fmt.Errorf("%q cannot be a name of %q, said without only or or-later", name, version)
+			}
+			k.either[name] = folded(version)
+			continue
+		}
 		if _, old := deprecated[folded(id)]; old || k.licenses[folded(id)] != id {
 			return nil, fmt.Errorf("%q is read as %q, which is no current license of the list", name, id)
 		}
-		if as, ok := k.identified(name); ok {
+		_, either := k.either[name]
+		if as, ok := k.identified(name); ok || either {
 			return nil, fmt.Errorf("%q is read as %s already", name, as)
 		}
 		k.names[name] = id
@@ -162,6 +179,14 @@ const (
 	only    = "-only"
 	orLater = "-or-later"
 )
+
+// gnu is whether a folded name is a version the list has as -only and as
+// -or-later.
+func (k *known) gnu(name string) bool {
+	_, exact := k.licenses[name+only]
+	_, later := k.licenses[name+orLater]
+	return exact && later
+}
 
 func versioned(id string) bool {
 	return strings.HasSuffix(id, only) || strings.HasSuffix(id, orLater)

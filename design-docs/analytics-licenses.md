@@ -61,7 +61,8 @@ What is read as an identifier:
 | Rule | Reason |
 |---|---|
 | The written list is a file of names and identifiers, each group under the source that says so | A person reviews it. A name resembling a license is no evidence |
-| A name that could be two licenses, or a version of a GNU license saying neither "only" nor "or later", is not on it: `GPL`, `GPLv2`, `BSD`, `LGPLv2+`, `PSF` | Naming one is a statement about somebody's rights that nobody made |
+| A name that could be two licenses is not on it: `GPL`, `BSD`, `LGPLv2+`, `PSF` | Naming one is a statement about somebody's rights that nobody made |
+| A version of a GNU license saying neither "only" nor "or later", such as `GPLv2`, is written there as that version and has no SPDX name | It is found by its version, and which of the two identifiers it is nobody said |
 | No license string of a Linux kernel module is on it, `GPL v2` included | The kernel defines `GPL v2` as the same as `GPL`, saying nothing of "only" against "or later", and the tag as no way to determine the exact license (the kernel's `license-rules` document, § `MODULE_LICENSE`) |
 | A `LicenseRef-` name is not on the list, whatever follows the prefix | It refers to a text only its own document holds |
 | A letter outside ASCII is itself | One that only looks like another names no license |
@@ -81,7 +82,7 @@ v2.0 or later" is one name. Any other is read as an SPDX expression.
 | A name the list does not know stays as it was written, and the license is named **in part** | |
 | A license none of whose names is on the list has no SPDX name | |
 | An exception not on the list leaves its license in part | |
-| A license repeated under one operator is named once, and parentheses changing nothing are dropped | Neither changes what an expression says. A distribution's package names one license in two words, and states dozens |
+| A license repeated under one operator is named once, and parentheses changing nothing are dropped. A name holding an "or" of its own keeps them beside an `AND`: `(Artistic or GPL-1+) AND MIT` | Neither changes what an expression says. A distribution's package names one license in two words, and states dozens |
 | An expression whose operators or parentheses do not pair is one name, as it was written | What it says is not known |
 | Parentheses are followed 64 deep | |
 | A license at the length one is kept to (`design-docs/findings-components.md` § Component licenses) has no SPDX name | It may have been cut, and what is left of `GPL-2.0-or-later` is `GPL-2.0` |
@@ -110,13 +111,18 @@ A license asked for inside an expression:
 
 | Asked | Finds |
 |---|---|
-| `GPL-3.0`, a GNU version saying neither | Every statement of that version: `GPL-3.0-only`, `GPL-3.0-or-later`, and either with an exception |
+| `GPL-3.0` or `GPLv3`, a GNU version saying neither | Every statement of that version: `GPL-3.0-only`, `GPL-3.0-or-later`, either with an exception, and names saying neither, such as `GPLv3` |
+| `GFDL-1.3` | The same, with invariant sections, without, or not saying |
+| `GPL-2.0 WITH Classpath-exception-2.0` | That version with that exception, `-only` and `-or-later` |
 | `GPL-3.0-only` | Itself, with an exception or without |
 | `Expat` | `MIT`, which it is |
 | `GPL`, a name the list does not know | That name as an inventory writes it, and no other |
 
 | Rule | Reason |
 |---|---|
+| `GPL v2` is found by that name alone, and not by `GPL-2.0` | A Linux kernel module states it as another spelling of `GPL`, which names no version elsewhere |
+| A name is read the same to keep, to leave out and to say what it matched | One read two ways says it matches a license the list does not hold |
+| A license box takes a name whole, commas included, up to the length the server takes | "Apache License, Version 2.0" is one license |
 | A later version is not found by an earlier one: `GPL-3.0` does not find `GPL-2.0-or-later` | The inventory names version 2. Taking a later one is the recipient's choice |
 | Which of the build's licenses each name was found as is stated beside the list and in the file, whatever else is asked | `GPL-3.0` covers two licenses, and a name that finds none is told from a list narrowed to nothing |
 
@@ -166,7 +172,8 @@ CSV, JSON and Excel, of every row the filters keep, in the list's order (REQ-50;
 | Limit | Detail |
 |---|---|
 | Nothing is judged or completed; license policy and legal analysis are out of scope | An SPDX name says which license the inventory names, and nothing of whether the inventory is right. A license stated as `GPL` names no version, and none is guessed. A component whose inventory states none is listed as such, and no package index is asked |
-| `GPLv2`, `GPLv3` and `GNU General Public License v3` have no SPDX name | GNU writes the first two for that version alone, and packages state all three without saying whether a later version is allowed |
+| `GPLv2`, `GPLv3` and `GNU General Public License v3` have no SPDX name | GNU writes the first two for that version alone, and packages state all three without meaning to refuse a later one. Asked for by version, each is found |
+| `GPL-2.0-with-classpath-exception`, a deprecated identifier, is found by `GPL-2.0` and by itself, and not by `GPL-2.0 WITH Classpath-exception-2.0` | The SPDX list gives the two no name in common |
 | `MIT AND ISC` and `ISC AND MIT` are two SPDX licenses | The order is the producer's |
 | One build at a time | |
 | No grouped view, by SPDX license, SBOM license or vendor, has a file of its counts | Its files hold the components, as every view's do; a spreadsheet counts them |
