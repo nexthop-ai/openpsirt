@@ -33,7 +33,7 @@ ARG ALPINE_IMAGE=alpine:3.24@sha256:294b683cb724975bec92580e1e685676bd4b50bda910
 #
 # Building it here also means the image needs nothing of the builder's machine
 # but docker, which is what lets one command stand a working instance up.
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS web
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS web
 
 WORKDIR /web
 
@@ -148,14 +148,14 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # measured the same way — so "whatever was latest at build time" is not good
 # enough. Taken from the project's own image, so Dependabot proposes each
 # release; the image is the binary alone, and is copied out of.
-FROM anchore/grype:v0.122.1@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c AS scanner
+FROM anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 AS scanner
 
 # The generator for the image inventory, and for the interface's part of the
 # binary's.
 #
 # Pinned the same way the scanner is, and from the same project. Its image
 # has no shell, so the binary is run from the base.
-FROM anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a AS syft
+FROM anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03 AS syft
 
 FROM ${ALPINE_IMAGE} AS inventory-tool
 COPY --from=syft /syft /out/syft
